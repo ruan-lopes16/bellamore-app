@@ -24,6 +24,7 @@ import { normalizarComissoes, comissoesPorProfissional, resumoComissoes, MENSAGE
 import { carregarComissoesDoPeriodo, pagarComissoes } from '@shared/comissoes-consultas';
 import { carregarUltimasVisitas } from '@shared/dashboard-consultas';
 import { datasDasUltimasVisitas } from '@shared/dashboard';
+import { carregarContagemAgendadas } from '@shared/clientes-agendadas';
 
 export type { PeriodoRelatorio };
 
@@ -98,6 +99,20 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
     enabled: !!empresaId && aba === 'avaliacoes',
     staleTime: 1000 * 60 * 5,
     queryFn: () => carregarAvaliacoes(supabase, empresaId!, atual),
+  });
+
+  // Clientes agendadas no período e no anterior (mesma regra do web; período futuro = já agendado).
+  const agendadasQ = useQuery({
+    queryKey: ['rel-agendadas', empresaId, chave],
+    enabled: !!empresaId,
+    staleTime: 1000 * 60,
+    queryFn: async () => {
+      const [a, b] = await Promise.all([
+        carregarContagemAgendadas(supabase, empresaId!, atual),
+        carregarContagemAgendadas(supabase, empresaId!, anterior),
+      ]);
+      return { atual: a, anterior: b };
+    },
   });
 
   const pagar = useMutation({
@@ -196,6 +211,8 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
     avaliacoes: resumoAvaliacoes(avaliacoesQ.data ?? []),
     avaliacoesRecentes: (avaliacoesQ.data ?? []).slice(0, 20),
     avaliacoesPronto: avaliacoesQ.isSuccess, avaliacoesErro: avaliacoesQ.isError,
+    /** Clientes agendadas no período e no anterior (null = carregando/erro → '—'). */
+    agendadas: agendadasQ.data ?? null,
     pagarComissoes: (ids: string[]) => pagar.mutateAsync(ids),
     pagando: pagar.isPending,
     atual,

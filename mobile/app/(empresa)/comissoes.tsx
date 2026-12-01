@@ -35,6 +35,8 @@ import { BotaoExportar } from '@/components/BotaoExportar';
 import { definicaoComissoes } from '@shared/exportacao/comissoes';
 import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { casaBusca, filtrarPorBusca } from '@shared/busca';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -249,6 +251,7 @@ function Comissoes() {
   const [deslocamento, setDeslocamento] = useState(0);
   const [filtro, setFiltro] = useState<FiltroComissao>('todas');
   const [pagandoId, setPagandoId] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
 
   // Trava de permissão dentro da tela (a rota também é alcançável pela Equipe ou por deep link).
   const { pode } = usePermissoes();
@@ -261,6 +264,10 @@ function Comissoes() {
   const pagando = profissionais.find((x) => x.profissionalId === pagandoId && x.pendente > 0) ?? null;
   const setPagando = (x: ComissoesDaProfissional | null) => setPagandoId(x?.profissionalId ?? null);
   const rotulo = rotuloPeriodoComissao(periodo, limites);
+  // Busca (igual ao web): nome da profissional mostra todas as linhas dela; senão filtra por cliente/serviço.
+  const profsBusca = profissionais
+    .map((p) => ({ p, itens: casaBusca(busca, p.nome) ? p.itens : filtrarPorBusca(p.itens, busca, (c) => [c.clienteNome, c.servicoNome]) }))
+    .filter((x) => x.itens.length > 0);
   const podeAvancar = deslocamento < 0;
 
   const [fontsLoaded] = useFonts({
@@ -376,6 +383,14 @@ function Comissoes() {
           ))}
         </View>
 
+        <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar por profissional, cliente ou serviço"
+          style={{ marginHorizontal: 24, marginBottom: 16 }} />
+        {pronto && busca.trim().length > 0 && profsBusca.length === 0 && profissionais.length > 0 && (
+          <Text style={{ textAlign: 'center', marginBottom: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+            Nada encontrado para “{busca.trim()}”.
+          </Text>
+        )}
+
         {/* Cards */}
         {pronto && profissionais.length === 0
           ? (
@@ -384,10 +399,10 @@ function Comissoes() {
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, marginTop: 6 }}>Nenhuma comissão neste período.</Text>
             </View>
           )
-          : !pronto ? null : profissionais.map((p, i) => (
+          : !pronto ? null : profsBusca.map(({ p, itens }, i) => (
             <ProfCard
               key={p.profissionalId}
-              item={p}
+              item={{ ...p, itens }}
               index={i}
               filtro={filtro}
               periodo={periodo}

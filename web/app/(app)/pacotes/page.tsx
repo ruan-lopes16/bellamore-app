@@ -28,6 +28,8 @@ import { ExportButton } from '@/components/ExportButton';
 import { Sk } from '@/components/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SmoothTabs } from '@/components/SmoothTabs';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 import { PacoteForm } from '@/components/pacotes/PacoteForm';
 import { VenderPacoteModal } from '@/components/pacotes/VenderPacoteModal';
 import { GerenciarSessoes, type PacoteParaSessoes } from '@/components/pacotes/GerenciarSessoes';
@@ -189,7 +191,16 @@ export default function PacotesPage() {
     return vendidosRaw.map(v => enriquecer(v, hoje));
   }, [vendidosRaw]);
   const listaVendidos = vendidos ?? [];
-  const vendidosFiltrados = useMemo(() => filtrarVendidos(listaVendidos, filtroStatus), [listaVendidos, filtroStatus]);
+  // Busca (Catálogo: pacote ou serviço · Vendidos: cliente ou pacote), sem acento/maiúscula.
+  const [buscaPac, setBuscaPac] = useState('');
+  const vendidosFiltrados = useMemo(
+    () => filtrarPorBusca(filtrarVendidos(listaVendidos, filtroStatus), buscaPac, v => [v.cliente.nome, v.pacote.nome]),
+    [listaVendidos, filtroStatus, buscaPac],
+  );
+  const pacotesVisiveis = useMemo(
+    () => (pacotes ? filtrarPorBusca(pacotes, buscaPac, p => [p.nome, ...p.servicos.map(s => s.nome)]) : []),
+    [pacotes, buscaPac],
+  );
   const conta = (f: FiltroVendidos) => (vendidos ? String(filtrarVendidos(vendidos, f).length) : '—');
 
   // ── Stats ("—" com erro)
@@ -392,6 +403,11 @@ export default function PacotesPage() {
         onChange={key => setAba(key as typeof aba)}
       />
 
+      {aba !== 'relatorio' && (
+        <BarraBusca valor={buscaPac} onChange={setBuscaPac} className="mb-4"
+          placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}/>
+      )}
+
       {/* ══════════ TAB: CATÁLOGO ══════════ */}
       {aba === 'catalogo' && (
         loading ? (
@@ -409,9 +425,11 @@ export default function PacotesPage() {
               </button>
             )}
           </div>
+        ) : pacotesVisiveis.length === 0 ? (
+          <p className="text-center py-12 text-sm text-text-3">Nenhum pacote encontrado para “{buscaPac.trim()}”.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pacotes.map((p, idx) => {
+            {pacotesVisiveis.map((p, idx) => {
               const total = totalSessoes(p.servicos);
               return (
                 <div key={p.id} className={`bm-stagger bg-surface border rounded-2xl p-5 shadow-sm flex flex-col gap-3 transition ${!p.ativo ? 'opacity-60 border-border' : 'border-border hover:border-accent/40'}`}
@@ -510,7 +528,7 @@ export default function PacotesPage() {
             <div className="text-center py-12">
               <Tag size={28} className="mx-auto mb-2 text-text-4"/>
               <p className="text-sm text-text-3">
-                {textoVendidosVazio(filtroStatus)}
+                {buscaPac.trim() ? `Nenhum pacote vendido encontrado para “${buscaPac.trim()}”.` : textoVendidosVazio(filtroStatus)}
               </p>
             </div>
           ) : (

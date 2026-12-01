@@ -25,8 +25,11 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   TrendingUp, BarChart2, Users, Package, Scissors,
   ChevronDown, ChevronLeft, ChevronRight, DollarSign, Target, Activity, User, Check, Star, CreditCard, XCircle,
-  Receipt,
+  Receipt, CalendarPlus,
 } from 'lucide-react';
+import { carregarContagemAgendadas, type ContagemAgendadas } from '@shared/clientes-agendadas';
+import { variacaoPercentual } from '@shared/kpis-financeiros';
+import { ROTULO_COMPARACAO } from '@shared/periodos';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoRelatorio } from '@shared/exportacao/relatorios';
 import { createClient } from '@/lib/supabase/client';
@@ -256,6 +259,8 @@ export default function RelatoriosPage() {
   const [avaliacoes, setAvaliacoes] = useState<AvaliacaoRow[]>([]);
   // Clientes sumidas (+60d) até o fim do período; null = ainda não carregou / falhou.
   const [sumidas, setSumidas] = useState<number | null>(null);
+  // Clientes agendadas no período e no anterior (delta); null = ainda não carregou / falhou.
+  const [agendadas, setAgendadas] = useState<{ atual: ContagemAgendadas; anterior: ContagemAgendadas } | null>(null);
   // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
   const [isOwner, setIsOwner] = useState(false);
   const [retiradasRows,     setRetiradasRows]     = useState<RetiradaSociaRow[]>([]);
@@ -294,10 +299,12 @@ export default function RelatoriosPage() {
     setErroCarga('');
     const { atual: lAtual, anterior: lAnterior } = limitesDoPeriodo(per, hojeBRT(), opts);
     try {
-      const [d, rCom, ultimas] = await Promise.all([
+      const [d, rCom, ultimas, agAtual, agAnterior] = await Promise.all([
         carregarDadosFinanceiros(supabase, empId, uniaoLimites(lAnterior, lAtual)),
         carregarComissoesDoPeriodo(supabase, empId, lAtual),
         carregarUltimasVisitas(supabase, empId, lAtual.endIso),
+        carregarContagemAgendadas(supabase, empId, lAtual),
+        carregarContagemAgendadas(supabase, empId, lAnterior),
       ]);
       if (req !== reqRef.current) return;   // resposta velha
       const ids = clientesAtendidosNoPeriodo(recortarDados(d, lAtual).agendamentos);
@@ -307,12 +314,14 @@ export default function RelatoriosPage() {
       setComissoes(normalizarComissoes(rCom));
       setSumidas(clientesSumidas(datasDasUltimasVisitas(ultimas), lAtual.endIso));
       setHistoricoClientes(hist);
+      setAgendadas({ atual: agAtual, anterior: agAnterior });
     } catch (e) {
       if (req !== reqRef.current) return;
       const msg = `Erro ao carregar o relatório: ${(e as Error).message}`;
       setDados(DADOS_VAZIOS);
       setComissoes([]);
       setSumidas(null);
+      setAgendadas(null);
       setHistoricoClientes(new Set());
       setErroCarga(msg); // o banner do topo já mostra o erro geral (sem toast repetido)
     }
@@ -632,6 +641,13 @@ export default function RelatoriosPage() {
             sub={c.sub ?? undefined} delta={c.delta} rotuloDelta={c.rotuloDelta ?? undefined}
             cor={c.negativo ? '#DC2626' : COR_KPI[c.id]} loading={loading} />
         ))}
+        {/* Pessoas diferentes com horário no período (sem cancelados); período futuro = já agendado. */}
+        <KpiCard icon={CalendarPlus} label="Clientes agendadas"
+          value={agendadas ? String(agendadas.atual.clientes) : '—'}
+          sub={agendadas ? `${agendadas.atual.horarios} horários` : undefined}
+          delta={agendadas ? variacaoPercentual(agendadas.atual.clientes, agendadas.anterior.clientes) : null}
+          rotuloDelta={ROTULO_COMPARACAO[periodo]}
+          cor="#4A2A86" loading={loading} />
       </div>}
       {!erroCarga && avisoExtras && <p className="text-xs text-text-3 -mt-3 mb-6">{avisoExtras}</p>}
 

@@ -12,7 +12,9 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 import {
   Plus, TrendingUp, TrendingDown,
   CheckCircle2, AlertTriangle, Ban, X, Layers, Banknote, CreditCard, Gift,
@@ -1084,6 +1086,11 @@ export default function FinanceiroPage() {
   const [topServicos,   setTopServicos]   = useState<TopServico[]>([]);
   const [metodos,       setMetodos]       = useState<MetodoPag[]>([]);
   const [despesas,      setDespesas]      = useState<Despesa[]>([]);
+  const [buscaDespesa,  setBuscaDespesa]  = useState('');
+  const despesasVisiveis = useMemo(
+    () => filtrarPorBusca(despesas, buscaDespesa, d => [d.descricao, d.categoria]),
+    [despesas, buscaDespesa],
+  );
   const [taxasCancelamento,      setTaxasCancelamento]      = useState<TaxaCancelamento[]>([]);
   const [taxasReserva,      setTaxasReserva]      = useState<TaxaReserva[]>([]);
   const [evolucao,      setEvolucao]      = useState<{ mes: string; receita: number; comissoes: number; gastos: number }[]>([]);
@@ -1580,8 +1587,14 @@ export default function FinanceiroPage() {
                 </button>
               )}
             </div>
-          ) : (
-            despesas.map((d, i) => {
+          ) : (<>
+            <div className="px-4 pt-3 pb-1">
+              <BarraBusca valor={buscaDespesa} onChange={setBuscaDespesa} placeholder="Buscar despesa ou categoria"/>
+            </div>
+            {despesasVisiveis.length === 0 && (
+              <p className="p-6 text-center text-sm text-text-4">Nenhuma despesa encontrada para “{buscaDespesa.trim()}”.</p>
+            )}
+            {despesasVisiveis.map((d, i) => {
               const vencimentoPendente = d.status === 'pendente' ? d.data_vencimento : undefined;
               const dias = vencimentoPendente
                 ? diasParaVencimento(vencimentoPendente, hojeIso)
@@ -1596,7 +1609,7 @@ export default function FinanceiroPage() {
 
               return (
                 <div key={d.id}
-                  className={`relative flex items-center gap-2 px-4 py-3 ${i < despesas.length - 1 ? 'border-b border-border' : ''}`}>
+                  className={`relative flex items-center gap-2 px-4 py-3 ${i < despesasVisiveis.length - 1 ? 'border-b border-border' : ''}`}>
                   <div
                     className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${d.status === 'pendente' && podeDespesas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
                     onClick={() => d.status === 'pendente' && podeDespesas && setMarcarPago(d)}>
@@ -1650,8 +1663,8 @@ export default function FinanceiroPage() {
                   )}
                 </div>
               );
-            })
-          )}
+            })}
+          </>)}
         </div>
 
         {/* Taxas de cancelamento */}

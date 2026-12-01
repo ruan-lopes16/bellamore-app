@@ -16,7 +16,8 @@ import { Secret } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
-import { buildTaxaReservaInsert } from '@shared/taxa-reserva';
+import { buildTaxaReservaInsert, buildPagamentoAdiantadoInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
+import { PagamentoAdiantadoCampo } from '@/components/PagamentoAdiantadoCampo';
 import {
   montarAgendamento, valorDigitadoValido, instanteBRT, conflitosDeHorario, instanteNoPassado,
   msgConflito, MSG_HORARIO_PASSADO,
@@ -114,6 +115,11 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
   const [taxaEditadaManual, setTaxaEditadaManual] = useState(false);
   const [taxaReservaCobrada, setTaxaReservaCobrada] = useState(false);
   const [taxaReservaMetodo,  setTaxaReservaMetodo]  = useState<MetodoPagTaxa | null>(null);
+  // "Cliente pagou adiantado?" (mesma regra da Agenda): nasce com o total, até a pessoa digitar.
+  const [pagouAdiantado,   setPagouAdiantado]   = useState(false);
+  const [valorAdiantado,   setValorAdiantado]   = useState('');
+  const [adiantadoEditado, setAdiantadoEditado] = useState(false);
+  const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
 
   const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
 
@@ -170,6 +176,10 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
     if (!taxaReservaCfg.ativa || taxaEditadaManual) return;
     setTaxaReserva(String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ','));
   }, [taxaReservaCfg, taxaEditadaManual, valorTotal]);
+  useEffect(() => {
+    if (!pagouAdiantado || adiantadoEditado) return;
+    setValorAdiantado(valorTotal.toFixed(2).replace('.', ','));
+  }, [pagouAdiantado, adiantadoEditado, valorTotal]);
 
   // Pergunta pendente antes de gravar (conflito de horário, depois horário passado) — mesmas regras
   // e textos da agenda (shared/agenda).
@@ -203,7 +213,10 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
       return;
     }
     if (!valorOk) { setErro('Corrija o valor do serviço (use 0 para cortesia).'); return; }
-    if (aplicarTaxaReserva && taxaReservaCfg.ativa && !valorDigitadoValido(taxaReserva)) { setErro('Corrija o valor da taxa de reserva.'); return; }
+    if (pagouAdiantado) {
+      const msg = validarPagamentoAdiantado(parseValorBR(valorAdiantado), valorTotal);
+      if (msg) { setErro(msg); return; }
+    } else if (aplicarTaxaReserva && taxaReservaCfg.ativa && !valorDigitadoValido(taxaReserva)) { setErro('Corrija o valor da taxa de reserva.'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) { setErro('Informe a data e o horário.'); return; }
     // Dia e hora em Brasília, nunca no fuso do navegador.
     const inicio = new Date(instanteBRT(data, hora));
@@ -251,8 +264,21 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
     });
     if (error) { setSalvando(false); setErro(mensagemErroBanco(error, 'criar agendamento')); return; }
 
+    // Pagou adiantado: uma linha já paga com o valor informado (no lugar da taxa de reserva).
+    // Falha só aqui: o agendamento segue salvo e a pessoa é avisada (sem nova tentativa que duplique).
+    let avisoAdiantado = '';
+    if (pagouAdiantado) {
+      const adiantadoPayload = buildPagamentoAdiantadoInsert({
+        empresaId, agendamentoId: ag.id, clienteId, valor: parseValorBR(valorAdiantado), metodo: metodoAdiantado,
+      }, new Date().toISOString());
+      if (adiantadoPayload) {
+        const { error: erroAdiantado } = await supabase.from('taxas_reserva').insert(adiantadoPayload);
+        if (erroAdiantado) {
+          avisoAdiantado = `Agendamento criado, mas o pagamento adiantado não foi registrado (${mensagemErroBanco(erroAdiantado, 'registrar o pagamento adiantado')}). Registre o valor na comanda.`;
+        }
+      }
     // Só cria a linha com o switch "Cobrar taxa de reserva neste atendimento" ligado.
-    if (aplicarTaxaReserva) {
+    } else if (aplicarTaxaReserva) {
       const taxaReservaValorNum = parseValorBR(taxaReserva);
       const taxaReservaPayload = buildTaxaReservaInsert({
         empresaId, agendamentoId: ag.id, clienteId, valor: taxaReservaValorNum,
@@ -268,6 +294,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
 
     const ok = await gravarLinha(ag.id);
     setSalvando(false);
+    if (avisoAdiantado) window.alert(avisoAdiantado);
     if (ok) onSalvo();
   }
 
@@ -326,7 +353,15 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
               {!valorOk && <p className="text-[10px] text-red mt-0.5">Valor inválido (use 0 para cortesia)</p>}
             </div>
           </div>
-          {taxaReservaCfg.ativa && (
+          <PagamentoAdiantadoCampo
+            ligado={pagouAdiantado}
+            onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(false); setMetodoAdiantado(null); } }}
+            valor={valorAdiantado}
+            onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
+            metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
+            total={valorTotal} inputClass={inputCls}
+          />
+          {taxaReservaCfg.ativa && !pagouAdiantado && (
             <div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input

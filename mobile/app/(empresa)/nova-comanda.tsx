@@ -81,6 +81,8 @@ import {
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 
 
 const statusCor = (C: Paleta): Record<string, { bg: string; text: string }> => ({
@@ -512,7 +514,14 @@ function NovaComandaScreen() {
       id: c.clienteId, chave: c.chave, nome: c.nome, telefone: c.telefone,
       agendamentos: c.agendamentos, comandaId: c.comandaId,
     })), [agDia, soExtrasDia]);
-  const clientesVisiveis = useMemo(() => filtrarCartoesPorProfissional(clientesDia, filtroAtivo), [clientesDia, filtroAtivo]);
+  // Busca por cliente ou serviço (mesma regra do web).
+  const [buscaCliente, setBuscaCliente] = useState('');
+  const clientesVisiveis = useMemo(
+    () => filtrarPorBusca(filtrarCartoesPorProfissional(clientesDia, filtroAtivo), buscaCliente, c => [
+      c.nome,
+      ...c.agendamentos.flatMap(a => [a.servico?.nome, ...(a.agendamento_servicos ?? []).map(s => s.servico?.nome)]),
+    ]),
+    [clientesDia, filtroAtivo, buscaCliente]);
   const backlogVisivel = useMemo(() => filtrarBacklogPorProfissional(backlog, filtroAtivo), [backlog, filtroAtivo]);
 
   // Dia da comanda (Brasília): a validade do pacote vale no dia do atendimento, não "hoje".
@@ -1715,6 +1724,10 @@ function NovaComandaScreen() {
             </ScrollView>
           )}
 
+          {view !== 'mes' && (
+            <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço" />
+          )}
+
           {backlogVisivel.length > 0 && (
             <TouchableOpacity onPress={() => selecionarDia(backlogVisivel[0].data)} activeOpacity={0.7}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.roseSoft, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(212,96,138,0.25)', paddingHorizontal: 12, paddingVertical: 8 }}>
@@ -1780,7 +1793,8 @@ function NovaComandaScreen() {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
             <Receipt size={28} color={C.text4} />
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text3, marginTop: 8 }}>
-              {chaveDiaExibido(dataComanda) === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
+              {buscaCliente.trim() ? `Nenhuma cliente encontrada para “${buscaCliente.trim()}”`
+                : chaveDiaExibido(dataComanda) === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
             </Text>
           </View>
         ) : (

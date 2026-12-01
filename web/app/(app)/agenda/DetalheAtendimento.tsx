@@ -6,7 +6,8 @@
  * - `useDetalheComanda`  — busca a comanda do atendimento só quando o detalhe abre
  *                          (`carregarDetalheAtendimento`, a mesma consulta do perfil da cliente);
  * - `DetalheAtendimento` — botões Ligar / WhatsApp / Perfil e o bloco da comanda com os pagamentos;
- * - `ResumoDoDiaCards`   — os 4 números do dia (`resumoDoDia`, os mesmos do app).
+ * - `ResumoDoDiaCards`   — os 4 números do dia (`resumoDoDia`, os mesmos do app);
+ * - `ClientesAgendadasFaixa` — clientes agendadas no dia / semana / mês (`@shared/clientes-agendadas`).
  */
 
 import { useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ import { carregarDetalheAtendimento } from '@shared/atendimento-detalhe-consulta
 import type { DetalheAtendimento as DetalheComanda } from '@shared/atendimento-detalhe';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { carregarAvaliacao, salvarAvaliacao } from '@shared/agenda-consultas';
+import type { ResumoAgendadas } from '@shared/clientes-agendadas';
 
 const supabase = createClient();
 
@@ -191,6 +193,40 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Clientes agendadas no dia, na semana (domingo a sábado) e no mês do dia escolhido — regra única
+ * de `@shared/clientes-agendadas` (pessoas diferentes, sem cancelados). Vale para dias futuros.
+ * Carregando mostra esqueleto; com erro mostra "—" (nunca zero).
+ */
+export function ClientesAgendadasFaixa({ resumo, carregando, erro, rotuloSemana, rotuloMes }: {
+  resumo: ResumoAgendadas | null;
+  carregando: boolean;
+  erro: boolean;
+  rotuloSemana: string;
+  rotuloMes: string;
+}) {
+  const itens: { valor: number | undefined; texto: string }[] = [
+    { valor: resumo?.dia.clientes, texto: 'no dia' },
+    { valor: resumo?.semana.clientes, texto: `na semana (${rotuloSemana})` },
+    { valor: resumo?.mes.clientes, texto: `em ${rotuloMes}` },
+  ];
+  return (
+    <div className="bg-surface border border-border rounded-2xl px-4 py-3 mb-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <p className="text-[11px] font-semibold text-text-3 uppercase tracking-wide">Clientes agendadas</p>
+      {itens.map(i => (
+        <div key={i.texto} className="flex items-baseline gap-1.5 text-sm text-text-3">
+          {carregando ? <Sk className="h-5 w-8"/> : (
+            <span className="text-lg font-bold tabular-nums" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-sans)' }}>
+              {erro || i.valor === undefined ? '—' : i.valor}
+            </span>
+          )}
+          <span>{i.texto}</span>
+        </div>
+      ))}
     </div>
   );
 }

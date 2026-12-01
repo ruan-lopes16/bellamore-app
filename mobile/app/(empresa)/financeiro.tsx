@@ -58,6 +58,8 @@ import { colunaCobrarTaxaExiste } from '@shared/taxas-atendimento';
 import { mensagemErroBanco } from '@shared/erros';
 import { useAuthStore } from '@/stores/authStore';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -1441,6 +1443,9 @@ function Financeiro() {
     retiradas, retiradasDevs, aDonaDeve, retiradasPeriodo,
   } = useFinanceiro(mesRef);
   const devPorRetirada = somaDevolucoesPorRetirada(retiradasDevs);
+  // Busca nas despesas do mês (descrição ou categoria), igual ao web.
+  const [buscaDespesa, setBuscaDespesa] = useState('');
+  const despesasVisiveis = filtrarPorBusca(despesas, buscaDespesa, (d) => [d.descricao, d.categoria]);
   const despesasPendentes = despesas.filter(d => d.status === 'pendente');
   const totalPendente     = despesasPendentes.reduce((soma, d) => soma + Number(d.valor), 0);
   const hojeIso            = format(new Date(), 'yyyy-MM-dd');
@@ -1970,20 +1975,27 @@ function Financeiro() {
                   Nenhuma despesa registrada
                 </Text>
               </View>
-            ) : (
-              despesas.map((d, i) => (
+            ) : (<>
+              <BarraBusca valor={buscaDespesa} onChange={setBuscaDespesa} placeholder="Buscar despesa ou categoria"
+                style={{ margin: 12, marginBottom: 4 }} />
+              {despesasVisiveis.length === 0 && (
+                <Text style={{ padding: 20, textAlign: 'center', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
+                  Nenhuma despesa encontrada para “{buscaDespesa.trim()}”.
+                </Text>
+              )}
+              {despesasVisiveis.map((d, i) => (
                 <DespesaRow
                   key={d.id}
                   item={d}
-                  isLast={i === despesas.length - 1}
+                  isLast={i === despesasVisiveis.length - 1}
                   hojeIso={hojeIso}
                   historico={despesasHistorico}
                   onMarcarPago={setDespesaSelecionada}
                   onEditar={setDespesaParaEditar}
                   podeGerenciar={podeDespesas}
                 />
-              ))
-            )}
+              ))}
+            </>)}
           </View>
         </MotiView>
 

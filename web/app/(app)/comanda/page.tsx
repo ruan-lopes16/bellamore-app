@@ -49,6 +49,8 @@ import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import {
   format, startOfDay, endOfDay, parseISO,
@@ -595,8 +597,13 @@ export default function ComandaPage() {
       agendamentos: c.agendamentos, comandaId: c.comandaId,
     })), [agDia, soExtrasDia]);
 
+  const [buscaCliente, setBuscaCliente] = useState('');
   const clientesVisiveis = useMemo(
-    () => filtrarCartoesPorProfissional(clientesDia, filtroAtivo), [clientesDia, filtroAtivo]);
+    () => filtrarPorBusca(filtrarCartoesPorProfissional(clientesDia, filtroAtivo), buscaCliente, c => [
+      c.nome,
+      ...c.agendamentos.flatMap(a => [a.servico?.nome, ...(a.agendamento_servicos ?? []).map(s => s.servico?.nome)]),
+    ]),
+    [clientesDia, filtroAtivo, buscaCliente]);
   const backlogVisivel = useMemo(
     () => filtrarBacklogPorProfissional(backlog, filtroAtivo), [backlog, filtroAtivo]);
 
@@ -1623,6 +1630,10 @@ export default function ComandaPage() {
               />
             </div>
           )}
+          {view !== 'mes' && (
+            <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço"
+              ariaLabel="Buscar cliente na comanda" className="mt-2"/>
+          )}
           {backlogVisivel.length > 0 && (
             <button
               onClick={() => selecionarDia(backlogVisivel[0].data)}
@@ -1683,7 +1694,8 @@ export default function ComandaPage() {
             <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">
               <Receipt size={28} className="text-text-4 mb-2" />
               <p className="text-sm text-text-3">
-                {diaComanda === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
+                {buscaCliente.trim() ? `Nenhuma cliente encontrada para “${buscaCliente.trim()}”`
+                  : diaComanda === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
               </p>
             </div>
           ) : (

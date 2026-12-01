@@ -3,6 +3,8 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef } from 'react';
 import { Plus, Clock, Edit3, X, Trash2, Package2, Layers, Zap, EyeOff, ChevronDown, Tags } from 'lucide-react';
+import { BarraBusca } from '@/components/BarraBusca';
+import { casaBusca, compararNome } from '@shared/busca';
 import {
   IconCilios, IconSobrancelhas, IconDepilacao, IconUnhas,
   IconPele, IconDermaplaning, IconMaquiagem, IconOutros,
@@ -581,6 +583,7 @@ export default function ServicosPage() {
   const [modal,       setModal]       = useState<ModalState | null>(null);
   const [gerenciarCategorias, setGerenciarCategorias] = useState(false);
   const [colapsos,    setColapsos]    = useState<Set<string>>(new Set(CATEGORIAS.map(c => c.key)));
+  const [busca,       setBusca]       = useState('');
   const [excluindoId,   setExcluindoId]   = useState<string | null>(null);
   const [toastErro,     setToastErro]     = useState('');
   const [erroCarga,     setErroCarga]     = useState('');
@@ -683,9 +686,14 @@ export default function ServicosPage() {
       iconeCustom: c.icone, categoriaId: c.id,
     })),
   ];
+  // Busca por nome do serviço ou da categoria; dentro de cada categoria, sempre A → Z.
+  const buscando = busca.trim().length > 0;
   const porCategoria = gruposBase.map(grupo => ({
     grupo,
-    items: servicos.filter(s => resolverCategoriaServico(s.categoria, s.categoria_id, categorias).chave === grupo.chave),
+    items: servicos
+      .filter(s => resolverCategoriaServico(s.categoria, s.categoria_id, categorias).chave === grupo.chave)
+      .filter(s => casaBusca(busca, s.nome, grupo.label))
+      .sort((a, b) => compararNome(a.nome, b.nome)),
   })).filter(g => g.items.length > 0);
 
   return (
@@ -820,7 +828,11 @@ export default function ServicosPage() {
             </div>
           ))}
         </div>
-      ) : servicos.length === 0 ? (
+      ) : (<>
+      {servicos.length > 0 && (
+        <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" className="mb-6"/>
+      )}
+      {servicos.length === 0 ? (
         <div className="text-center py-16 rounded-2xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
           <IconOutros size={32} style={{ margin: '0 auto 12px', color: 'var(--color-ink4)' }} strokeWidth={1.5}/>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--color-ink3)', marginBottom: podeGerenciar ? 12 : 0 }}>Nenhum serviço cadastrado ainda.</p>
@@ -832,8 +844,12 @@ export default function ServicosPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-8">
+          {buscando && porCategoria.length === 0 && (
+            <p className="text-center py-10 text-sm text-text-3">Nenhum serviço encontrado para “{busca.trim()}”.</p>
+          )}
           {porCategoria.map(({ grupo, items }) => {
-            const colapsado = colapsos.has(grupo.chave);
+            // Buscando, todas as categorias com resultado ficam abertas.
+            const colapsado = !buscando && colapsos.has(grupo.chave);
             return (
               <div key={grupo.chave}>
                 {/* Header da categoria */}
@@ -897,6 +913,7 @@ export default function ServicosPage() {
           })}
         </div>
       )}
+      </>)}
       </>)}
 
       {/* Modal */}

@@ -89,10 +89,13 @@ describe('despesas vencendo, meta, comandas e navegação', () => {
     expect(resumoComandasNaoFechadas([{ id: 'a', data_hora_inicio: 'x' }, { id: 'b', data_hora_inicio: 'y' }]))
       .toEqual({ quantidade: 2, maisAntiga: { id: 'a', data_hora_inicio: 'x' } });
   });
-  it('navegação de mês (nunca o futuro)', () => {
-    expect(navegacaoMesDashboard(undefined, HOJE)).toEqual({ chave: '2026-09', isMesAtual: true, anterior: '2026-08', seguinte: null });
-    expect(navegacaoMesDashboard('2026-03', HOJE)).toEqual({ chave: '2026-03', isMesAtual: false, anterior: '2026-02', seguinte: '2026-04' });
-    for (const x of ['2026-10', '2026-13', 'abc']) expect(navegacaoMesDashboard(x, HOJE).chave).toBe('2026-09');
+  it('navegação de mês (até 12 meses à frente)', () => {
+    expect(navegacaoMesDashboard(undefined, HOJE)).toEqual({ chave: '2026-09', isMesAtual: true, isFuturo: false, anterior: '2026-08', seguinte: '2026-10' });
+    expect(navegacaoMesDashboard('2026-03', HOJE)).toEqual({ chave: '2026-03', isMesAtual: false, isFuturo: false, anterior: '2026-02', seguinte: '2026-04' });
+    expect(navegacaoMesDashboard('2026-10', HOJE)).toEqual({ chave: '2026-10', isMesAtual: false, isFuturo: true, anterior: '2026-09', seguinte: '2026-11' });
+    // Último mês liberado: sem seta para frente; além dele (ou inválido) volta ao mês atual.
+    expect(navegacaoMesDashboard('2027-09', HOJE).seguinte).toBeNull();
+    for (const x of ['2027-10', '2026-13', 'abc']) expect(navegacaoMesDashboard(x, HOJE).chave).toBe('2026-09');
     expect(navegacaoMesDashboard('2025-12', HOJE).seguinte).toBe('2026-01');
   });
 });

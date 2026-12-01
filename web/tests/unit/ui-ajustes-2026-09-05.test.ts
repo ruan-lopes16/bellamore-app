@@ -154,6 +154,7 @@ describe('CountUp — casas decimais e truncamento', () => {
     expect(src).not.toContain('Math.round(from + (value - from)');
   });
   it('o card Receita do Dashboard mostra os centavos', () => {
-    expect(read('app/(app)/dashboard/page.tsx')).toContain('<CountUp value={bruto} decimals={2} />');
+    // Mês futuro mostra a receita prevista no mesmo card (2026-11-30).
+    expect(read('app/(app)/dashboard/page.tsx')).toContain('<CountUp value={receitaPrevista ?? bruto} decimals={2} />');
   });
 });

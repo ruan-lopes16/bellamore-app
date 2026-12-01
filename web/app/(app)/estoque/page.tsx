@@ -9,7 +9,7 @@
  * - `estoque_movimentos` — log de entradas/saídas (trigger no banco atualiza estoque_atual)
  *
  * ## Fluxo de movimentação
- * 1. Usuário clica no ícone RefreshCw de um produto → abre MovModal
+ * 1. Usuário clica em "Saída" ou "Entrada" na linha do produto → abre MovModal já nesse tipo
  * 2. Seleciona Entrada ou Saída + informa quantidade
  * 3. Ao confirmar: INSERT em estoque_movimentos
  *    → trigger `trg_atualizar_estoque` atualiza produtos.estoque_atual automaticamente
@@ -29,7 +29,7 @@ import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Package2, AlertTriangle, DollarSign, Wallet,
-  Search, Edit3, X, ArrowUp, ArrowDown, RefreshCw,
+  Search, Edit3, X, ArrowUp, ArrowDown, RefreshCw, Minus,
   ChevronLeft, ChevronRight, List, CalendarDays, Check, Trash2, Ruler,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
@@ -391,14 +391,47 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
 
 // ── Modal: Movimentação de estoque ────────────────────────────
 
-function MovModal({ produto, onClose, onSalvo }: {
+/** Cartão do produto no topo da movimentação: deixa claro QUAL item está sendo movimentado. */
+function ItemDaMovimentacao({ produto }: { produto: Produto }) {
+  const cat = CAT_MAP[produto.categoria] ?? CAT_MAP['outros'];
+  const minimo = Number(produto.estoque_minimo) || 0;
+  const atual = Number(produto.estoque_atual) || 0;
+  // Barra: o mínimo fica a 1/3 da largura (escala = 3× o mínimo); sem mínimo, a barra só aparece cheia.
+  const escala = minimo > 0 ? minimo * 3 : Math.max(atual, 1);
+  const pct = Math.max(0, Math.min(100, (atual / escala) * 100));
+  const corBarra = minimo > 0 && atual <= minimo ? 'var(--color-amber)' : 'var(--color-green)';
+  const dentro = unidadePedeQtdPorUnidade(produto.unidade) && produto.qtd_por_unidade > 1
+    ? ` (${Math.round(atual * produto.qtd_por_unidade)} un)` : '';
+  return (
+    <div className="rounded-xl border border-border bg-bg px-3 py-3 flex gap-3">
+      <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: cat.bg }}>
+        <Package2 size={20} style={{ color: cat.cor }} strokeWidth={1.8}/>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-text truncate">{produto.nome}</p>
+        <p className="text-xs text-text-4">{cat.label}{produto.tipo === 'venda' ? ' · vendido no PDV' : ''}</p>
+        <div className="flex items-center justify-between mt-2 text-xs text-text-3">
+          <span>Atual <strong className="text-text"><Secret>{formatarQuantidadeBR(atual)}</Secret> {produto.unidade}</strong>{dentro}</span>
+          <span>mín. {minimo > 0 ? `${formatarQuantidadeBR(minimo)} ${produto.unidade}` : '—'}</span>
+        </div>
+        <div className="relative h-1.5 rounded-full mt-1.5" style={{ background: 'var(--color-bg2)' }}>
+          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: corBarra }}/>
+          {minimo > 0 && <div className="absolute -top-0.5 -bottom-0.5 w-0.5" style={{ left: '33.33%', background: 'var(--color-amber)' }}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
   produto: Produto;
+  tipoInicial?: 'entrada' | 'saida';
   onClose: () => void;
   onSalvo: (novoEstoque: number, tipo: 'entrada' | 'saida', qtd: number) => void;
 }) {
   useScrollLock();
 
-  const [tipo,     setTipo]     = useState<'entrada' | 'saida'>('entrada');
+  const [tipo,     setTipo]     = useState<'entrada' | 'saida'>(tipoInicial);
   const [qtd,      setQtd]      = useState('');
   const [obs,      setObs]      = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -510,11 +543,8 @@ function MovModal({ produto, onClose, onSalvo }: {
             </button>
           </div>
 
-          {/* Estoque atual */}
-          <div className="bg-bg rounded-xl px-4 py-3 flex items-center justify-between">
-            <span className="text-sm text-text-3">Estoque atual</span>
-            <span className="font-bold text-text"><Secret>{formatarQuantidadeBR(produto.estoque_atual)}</Secret> {produto.unidade}</span>
-          </div>
+          {/* Item à vista: categoria, saldo, mínimo e barra até o mínimo */}
+          <ItemDaMovimentacao produto={produto}/>
 
           {/* Quantidade */}
           <div>
@@ -526,18 +556,28 @@ function MovModal({ produto, onClose, onSalvo }: {
                 {produto.unidade}
               </span>
             </div>
+            {/* Atalhos: somam à quantidade digitada */}
+            <div className="flex gap-2 mt-2">
+              {[1, 5, 10].map(n => (
+                <button key={n} type="button"
+                  onClick={() => setQtd(formatarQuantidadeBR(Math.max(0, qtdNum) + n))}
+                  className="h-8 px-3 rounded-full border border-border text-xs font-bold text-primary hover:bg-bg transition">
+                  +{n}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Preview novo estoque */}
+          {/* Como fica o estoque depois */}
           {qtdNum > 0 && (
             <div className={`rounded-xl px-4 py-3 flex items-center justify-between ${
-              novoEstoque < 0 ? 'bg-red/10' : tipo === 'entrada' ? 'bg-green/10' : 'bg-bg'
+              novoEstoque < 0 ? 'bg-red/10' : novoEstoque <= produto.estoque_minimo && produto.estoque_minimo > 0 ? 'bg-amber/10' : tipo === 'entrada' ? 'bg-green/10' : 'bg-bg'
             }`}>
-              <span className="text-sm text-text-3">Novo estoque</span>
+              <span className="text-sm text-text-3">Fica com</span>
               <span className={`font-bold text-base ${
-                novoEstoque < 0 ? 'text-red' : tipo === 'entrada' ? 'text-green' : 'text-text'
+                novoEstoque < 0 ? 'text-red' : novoEstoque <= produto.estoque_minimo && produto.estoque_minimo > 0 ? 'text-amber' : tipo === 'entrada' ? 'text-green' : 'text-text'
               }`}>
-                {formatarQuantidadeBR(novoEstoque)} {produto.unidade}
+                <Secret>{formatarQuantidadeBR(produto.estoque_atual)}</Secret> → {formatarQuantidadeBR(novoEstoque)} {produto.unidade}
               </span>
             </div>
           )}
@@ -590,7 +630,8 @@ export default function EstoquePage() {
   const [filtroSt,     setFiltroSt]     = useState<'todos' | 'alertas'>('todos');
   const [filtroPorTipo,setFiltroPorTipo]= useState<'todos' | 'material' | 'venda'>('todos');
   const [modalProd, setModalProd] = useState<ProdutoModalState | null>(null);
-  const [modalMov,  setModalMov]  = useState<Produto | null>(null);
+  // Entrada/Saída abrem a mesma janela já no tipo escolhido na linha.
+  const [modalMov,  setModalMov]  = useState<{ produto: Produto; tipo: 'entrada' | 'saida' } | null>(null);
 
   // ── Estado: unidades de medida (ajuste exige a migration 088) ──
   const [visiveis,           setVisiveis]           = useState<string[] | null>(null);
@@ -1021,8 +1062,57 @@ export default function EstoquePage() {
             </button>
           )}
         </div>
-      ) : (
-        <div className="bg-surface border border-border rounded-2xl overflow-y-hidden shadow-sm overflow-x-auto max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]">
+      ) : (<>
+        {/* Celular/PWA: cartões (nome e saldo sempre à vista, Saída/Entrada grandes logo abaixo) */}
+        <div className="md:hidden flex flex-col gap-2">
+          {filtrados.map(p => {
+            const status = getStatus(p);
+            const cfg    = STATUS_CFG[status];
+            const cat    = CAT_MAP[p.categoria] ?? CAT_MAP['outros'];
+            return (
+              <div key={p.id} className="bg-surface border border-border rounded-2xl p-3 shadow-sm flex flex-col gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: cat.bg }}>
+                    <Package2 size={15} style={{ color: cat.cor }} strokeWidth={2}/>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-text truncate">{p.nome}</p>
+                    <p className="text-xs text-text-4">
+                      {cat.label} · mín. {p.estoque_minimo > 0 ? `${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : '—'}
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className={`text-sm font-bold ${status === 'critico' ? 'text-red' : status === 'baixo' ? 'text-amber-600' : 'text-text'}`}>
+                      {formatarQuantidadeBR(Number(p.estoque_atual))} <span className="text-xs font-normal text-text-4">{p.unidade}</span>
+                    </p>
+                    <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${cfg.bgClass} ${cfg.textClass}`}>{cfg.label}</span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => setModalMov({ produto: p, tipo: 'saida' })} aria-label={`Registrar saída de ${p.nome}`}
+                    className="flex-1 h-10 rounded-xl border flex items-center justify-center gap-1 text-sm font-bold"
+                    style={{ background: 'var(--color-red-soft)', color: 'var(--color-red)', borderColor: 'color-mix(in srgb, var(--color-red) 25%, transparent)' }}>
+                    <Minus size={15} strokeWidth={2.5}/> Saída
+                  </button>
+                  <button onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} aria-label={`Registrar entrada de ${p.nome}`}
+                    className="flex-1 h-10 rounded-xl border flex items-center justify-center gap-1 text-sm font-bold"
+                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)', borderColor: 'color-mix(in srgb, var(--color-green) 25%, transparent)' }}>
+                    <Plus size={15} strokeWidth={2.5}/> Entrada
+                  </button>
+                  <button onClick={() => abrirHistoricoProduto(p)} aria-label={`Histórico de ${p.nome}`}
+                    className="w-10 h-10 rounded-xl border border-border flex items-center justify-center text-text-3">
+                    <CalendarDays size={15} strokeWidth={2}/>
+                  </button>
+                  <button onClick={() => setModalProd({ modo: 'editar', produto: p })} aria-label={`Editar ${p.nome}`}
+                    className="w-10 h-10 rounded-xl border border-border flex items-center justify-center text-text-3">
+                    <Edit3 size={15} strokeWidth={2}/>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="hidden md:block bg-surface border border-border rounded-2xl overflow-y-hidden shadow-sm overflow-x-auto max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]">
           {/* Cabeçalho */}
           <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg text-xs font-semibold text-text-3 uppercase tracking-wide min-w-[720px]">
             <div className="col-span-3">Produto</div>
@@ -1099,10 +1189,19 @@ export default function EstoquePage() {
                     <CalendarDays size={13} strokeWidth={2}/>
                     Histórico
                   </button>
-                  <button onClick={() => setModalMov(p)} title="Registrar entrada ou saída de estoque"
-                    className="h-8 px-3 rounded-lg border border-border flex items-center gap-1.5 text-text-3 text-xs font-semibold hover:bg-bg hover:text-text-2 hover:border-accent transition flex-shrink-0">
-                    <RefreshCw size={13} strokeWidth={2}/>
-                    Movimentar
+                  <button onClick={() => setModalMov({ produto: p, tipo: 'saida' })} title="Registrar saída de estoque"
+                    aria-label={`Registrar saída de ${p.nome}`}
+                    className="h-8 px-3 rounded-lg border flex items-center gap-1 text-xs font-bold transition flex-shrink-0 hover:opacity-90"
+                    style={{ background: 'var(--color-red-soft)', color: 'var(--color-red)', borderColor: 'color-mix(in srgb, var(--color-red) 25%, transparent)' }}>
+                    <Minus size={13} strokeWidth={2.5}/>
+                    Saída
+                  </button>
+                  <button onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} title="Registrar entrada de estoque"
+                    aria-label={`Registrar entrada de ${p.nome}`}
+                    className="h-8 px-3 rounded-lg border flex items-center gap-1 text-xs font-bold transition flex-shrink-0 hover:opacity-90"
+                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)', borderColor: 'color-mix(in srgb, var(--color-green) 25%, transparent)' }}>
+                    <Plus size={13} strokeWidth={2.5}/>
+                    Entrada
                   </button>
                   <button onClick={() => setModalProd({ modo: 'editar', produto: p })} title="Editar produto"
                     className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-text-4 hover:bg-bg hover:text-text-2 transition flex-shrink-0">
@@ -1113,7 +1212,7 @@ export default function EstoquePage() {
             );
           })}
         </div>
-      )}
+      </>)}
       </>}
 
       {/* ── ABA: MOVIMENTAÇÕES ─────────────────────────────────── */}
@@ -1357,9 +1456,10 @@ export default function EstoquePage() {
       )}
       {modalMov && (
         <MovModal
-          produto={modalMov}
+          produto={modalMov.produto}
+          tipoInicial={modalMov.tipo}
           onClose={() => setModalMov(null)}
-          onSalvo={(novoEst, tipo, qtd) => onMovSalvo(modalMov, novoEst, tipo, qtd)}/>
+          onSalvo={(novoEst, tipo, qtd) => onMovSalvo(modalMov.produto, novoEst, tipo, qtd)}/>
       )}
     </div>
   );

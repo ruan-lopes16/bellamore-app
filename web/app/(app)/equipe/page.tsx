@@ -3,6 +3,8 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { SENHA_MINIMA, validarSenhaMinima } from '@/lib/senha';
 import { useState, useEffect, useRef } from 'react';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 import {
   Plus, X, Phone, Edit3, PowerOff, Power, Percent, UserCog, ChevronDown, CheckCircle2,
   Eye, EyeOff, Copy, Check, Sparkles, Shield,
@@ -749,6 +751,7 @@ function HistoricoEquipePainel({ linhas, profs, carregando, erro, temMais, onMai
 export default function EquipePage() {
   const empresaAtiva = useEmpresaAtiva();
   const [profs,     setProfs]     = useState<Profissional[]>([]);
+  const [buscaProf, setBuscaProf] = useState('');
   const [loading,   setLoading]   = useState(true);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [modal,          setModal]          = useState(false);
@@ -960,6 +963,7 @@ export default function EquipePage() {
     if (mensagem) showToast(mensagem);
   }
 
+  const profsVisiveis = filtrarPorBusca(profs, buscaProf, p => [p.user.nome, p.user.email]);
   const ativos   = profs.filter(p => p.ativo).length;
   const inativos = profs.length - ativos;
   const mesChave = chaveMesBRT(new Date());
@@ -1085,8 +1089,12 @@ export default function EquipePage() {
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, color: 'var(--color-ink4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }} className="capitalize">
             {mes} · {ativos} {ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}
           </p>
+          <BarraBusca valor={buscaProf} onChange={setBuscaProf} placeholder="Buscar profissional por nome ou e-mail" className="mb-4"/>
+          {profsVisiveis.length === 0 && (
+            <p className="text-center py-10 text-sm text-text-3">Nenhuma profissional encontrada para “{buscaProf.trim()}”.</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {profs.map((p, i) => (
+            {profsVisiveis.map((p, i) => (
               <div key={p.id} className="bm-stagger"
                 style={{ '--bm-i': i, '--bm-step': '60ms' } as React.CSSProperties}>
                 <ProfCard

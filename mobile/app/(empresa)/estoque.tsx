@@ -17,7 +17,7 @@ import { MotiView } from 'moti';
 import {
   Plus, Package, AlertTriangle, CheckCircle2,
   ChevronRight, ChevronLeft, X, ArrowDownCircle, ArrowUpCircle,
-  Search, DollarSign, Wallet, List, CalendarDays, RefreshCw, Ruler,
+  Search, DollarSign, Wallet, List, CalendarDays, RefreshCw, Ruler, Minus,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -118,13 +118,15 @@ function Cartao({ label, value, sub, Icon, cor, bg }: {
 
 interface ModalMovProps {
   produto: Produto | null;
+  /** Tipo escolhido na linha (Saída/Entrada). */
+  tipoInicial?: 'entrada' | 'saida';
   onClose: () => void;
   onConfirmar: (tipo: 'entrada' | 'saida', quantidade: number, motivo: string) => Promise<{ novoSaldo: number }>;
 }
 
-function ModalMovimentacao({ produto, onClose, onConfirmar }: ModalMovProps) {
+function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfirmar }: ModalMovProps) {
   const { C } = useTema();
-  const [tipo, setTipo] = useState<'entrada' | 'saida'>('entrada');
+  const [tipo, setTipo] = useState<'entrada' | 'saida'>(tipoInicial);
   const [quantidade, setQuantidade] = useState('');
   const [motivo, setMotivo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -256,18 +258,40 @@ function ModalMovimentacao({ produto, onClose, onConfirmar }: ModalMovProps) {
             })}
           </View>
 
-          {/* Estoque atual */}
-          <View style={{
-            flexDirection: 'row', justifyContent: 'space-between',
-            backgroundColor: C.bg, borderRadius: 12, padding: 12, marginBottom: 20,
-          }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
-              Estoque atual
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>
-              {formatarQuantidadeBR(produto.estoque_atual)} {produto.unidade}
-            </Text>
-          </View>
+          {/* Item à vista: categoria, saldo, mínimo e barra até o mínimo (igual ao web) */}
+          {(() => {
+            const minimo = Number(produto.estoque_minimo) || 0;
+            const atual = Number(produto.estoque_atual) || 0;
+            const escala = minimo > 0 ? minimo * 3 : Math.max(atual, 1);
+            const pct = Math.max(0, Math.min(100, (atual / escala) * 100));
+            const dentro = unidadePedeQtdPorUnidade(produto.unidade) && produto.qtd_por_unidade > 1
+              ? ` (${Math.round(atual * produto.qtd_por_unidade)} un)` : '';
+            return (
+              <View style={{ backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12, marginBottom: 20, flexDirection: 'row', gap: 12 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Package size={19} color={C.primaryTexto} strokeWidth={1.8} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{produto.nome}</Text>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
+                    {rotuloCategoriaProduto(produto.categoria)}{produto.tipo === 'venda' ? ' · vendido no PDV' : ''}
+                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>
+                      Atual <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', color: C.text }}>{formatarQuantidadeBR(atual)} {produto.unidade}</Text>{dentro}
+                    </Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>
+                      mín. {minimo > 0 ? `${formatarQuantidadeBR(minimo)} ${produto.unidade}` : '—'}
+                    </Text>
+                  </View>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: C.border, marginTop: 6 }}>
+                    <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: minimo > 0 && atual <= minimo ? C.amber : C.green }} />
+                    {minimo > 0 && <View style={{ position: 'absolute', left: '33.33%', top: -2, bottom: -2, width: 2, backgroundColor: C.amber }} />}
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
 
           {/* Quantidade */}
           <Text style={rotuloSecao(C)}>Quantidade *</Text>
@@ -280,26 +304,35 @@ function ModalMovimentacao({ produto, onClose, onConfirmar }: ModalMovProps) {
             editable={!loading}
             style={{
               backgroundColor: C.bg, borderWidth: 1, borderColor: C.border,
-              borderRadius: 12, padding: 14, marginBottom: 12,
+              borderRadius: 12, padding: 14, marginBottom: 8,
               fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text,
             }}
           />
+          {/* Atalhos: somam à quantidade digitada */}
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            {[1, 5, 10].map((n) => (
+              <TouchableOpacity key={n} disabled={loading}
+                onPress={() => setQuantidade(formatarQuantidadeBR(Math.max(0, qtdNum) + n))}
+                style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>+{n}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
-          {/* Prévia do novo estoque */}
-          {qtdNum > 0 && (
-            <View style={{
-              flexDirection: 'row', justifyContent: 'space-between', borderRadius: 12, padding: 12, marginBottom: 16,
-              backgroundColor: novoEstoque < 0 ? C.redSoft : tipo === 'entrada' ? C.greenSoft : C.bg,
-            }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>Novo estoque</Text>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13,
-                color: novoEstoque < 0 ? C.redTexto : tipo === 'entrada' ? C.greenTexto : C.text,
-              }}>
-                {formatarQuantidadeBR(novoEstoque)} {produto.unidade}
-              </Text>
-            </View>
-          )}
+          {/* Como fica o estoque depois */}
+          {qtdNum > 0 && (() => {
+            const abaixo = produto.estoque_minimo > 0 && novoEstoque <= produto.estoque_minimo;
+            const cor = novoEstoque < 0 ? C.redTexto : abaixo ? C.amberTexto : tipo === 'entrada' ? C.greenTexto : C.text;
+            const fundo = novoEstoque < 0 ? C.redSoft : abaixo ? C.amberSoft : tipo === 'entrada' ? C.greenSoft : C.bg;
+            return (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderRadius: 12, padding: 12, marginBottom: 16, backgroundColor: fundo }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>Fica com</Text>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: cor }}>
+                  {formatarQuantidadeBR(produto.estoque_atual)} → {formatarQuantidadeBR(novoEstoque)} {produto.unidade}
+                </Text>
+              </View>
+            );
+          })()}
 
           {/* Motivo */}
           <Text style={rotuloSecao(C)}>Motivo (opcional)</Text>
@@ -405,7 +438,7 @@ function ModalEscolherProduto({ produtos, valor, onEscolher, onClose }: {
 // ── Card de produto ──────────────────────────────────────────
 
 function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
-  produto: Produto; onMovimentar: () => void; onHistorico: () => void; onEdit: () => void;
+  produto: Produto; onMovimentar: (tipo: 'entrada' | 'saida') => void; onHistorico: () => void; onEdit: () => void;
 }) {
   const { C } = useTema();
   const pct = produto.estoque_minimo > 0
@@ -426,7 +459,7 @@ function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
     <View style={{ borderBottomWidth: 1, borderBottomColor: C.border }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <TouchableOpacity
-          onPress={onMovimentar}
+          onPress={() => onMovimentar('entrada')}
           activeOpacity={0.7}
           style={{
             flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -495,15 +528,21 @@ function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
         </TouchableOpacity>
       </View>
 
-      {/* Ações */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 66, paddingRight: 16, paddingBottom: 12 }}>
-        <TouchableOpacity onPress={onHistorico} style={estiloAcao(C)}>
-          <CalendarDays size={12} color={C.text3} strokeWidth={2} />
-          <Text style={textoAcao(C)}>Histórico</Text>
+      {/* Ações: Saída / Entrada direto na linha (abrem a janela já no tipo), igual ao web */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
+        <TouchableOpacity onPress={() => onMovimentar('saida')} accessibilityLabel={`Registrar saída de ${produto.nome}`}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.red + '40', backgroundColor: C.redSoft }}>
+          <Minus size={14} color={C.redTexto} strokeWidth={2.5} />
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.redTexto }}>Saída</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={onMovimentar} style={estiloAcao(C)}>
-          <RefreshCw size={12} color={C.text3} strokeWidth={2} />
-          <Text style={textoAcao(C)}>Movimentar</Text>
+        <TouchableOpacity onPress={() => onMovimentar('entrada')} accessibilityLabel={`Registrar entrada de ${produto.nome}`}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.green + '40', backgroundColor: C.greenSoft }}>
+          <Plus size={14} color={C.greenTexto} strokeWidth={2.5} />
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.greenTexto }}>Entrada</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onHistorico} accessibilityLabel={`Histórico de ${produto.nome}`}
+          style={{ width: 38, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+          <CalendarDays size={14} color={C.text3} strokeWidth={2} />
         </TouchableOpacity>
       </View>
     </View>
@@ -585,6 +624,7 @@ function EstoqueScreen() {
   const [filtroSt, setFiltroSt] = useState<FiltroSituacao>('todos');
   const [filtroCat, setFiltroCat] = useState<string | null>(null);
   const [produtoSelecionado, setProdutoSelecionado] = useState<Produto | null>(null);
+  const [tipoMov, setTipoMov] = useState<'entrada' | 'saida'>('entrada');
   const [modalUnidades, setModalUnidades] = useState(false);
 
   // Movimentações
@@ -924,7 +964,7 @@ function EstoqueScreen() {
                     >
                       <ProdutoRow
                         produto={produto}
-                        onMovimentar={() => setProdutoSelecionado(produto)}
+                        onMovimentar={(tipo) => { setTipoMov(tipo); setProdutoSelecionado(produto); }}
                         onHistorico={() => abrirHistoricoProduto(produto)}
                         onEdit={() => router.push(`/(empresa)/editar-produto/${produto.id}` as any)}
                       />
@@ -1058,8 +1098,9 @@ function EstoqueScreen() {
 
       {/* Modal de movimentação */}
       <ModalMovimentacao
-        key={produtoSelecionado?.id ?? 'nenhum'}
+        key={`${produtoSelecionado?.id ?? 'nenhum'}-${tipoMov}`}
         produto={produtoSelecionado}
+        tipoInicial={tipoMov}
         onClose={() => setProdutoSelecionado(null)}
         onConfirmar={(tipo, quantidade, motivo) => movimentar(produtoSelecionado!, tipo, quantidade, motivo)}
       />
