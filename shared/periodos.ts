@@ -168,13 +168,14 @@ export function mesesInteirosDoIntervalo(l: Limites): string[] {
 // ── Períodos dos relatórios (lista ÚNICA web + mobile) ─────────────
 
 export type PeriodoRelatorio =
-  | 'hoje' | 'semana' | 'mes' | 'mes_anterior' | 'trimestre' | 'semestre' | 'ano' | 'custom';
+  | 'hoje' | 'semana' | 'mes' | 'mes_anterior' | 'proximo_mes' | 'trimestre' | 'semestre' | 'ano' | 'custom';
 
 export const PERIODOS_RELATORIO: { key: PeriodoRelatorio; label: string }[] = [
   { key: 'hoje',         label: 'Hoje' },
   { key: 'semana',       label: 'Semana' },
   { key: 'mes',          label: 'Mês' },
   { key: 'mes_anterior', label: 'Mês anterior' },
+  { key: 'proximo_mes',  label: 'Próximo mês' },
   { key: 'trimestre',    label: '3 meses' },
   { key: 'semestre',     label: '6 meses' },
   { key: 'ano',          label: 'Ano' },
@@ -187,6 +188,7 @@ export const ROTULO_COMPARACAO: Record<PeriodoRelatorio, string> = {
   semana:       'vs semana anterior',
   mes:          'vs mês anterior',
   mes_anterior: 'vs mês retrasado',
+  proximo_mes:  'vs mês atual',
   trimestre:    'vs 3 meses anteriores',
   semestre:     'vs 6 meses anteriores',
   ano:          'vs ano anterior',
@@ -239,6 +241,8 @@ export function limitesDoPeriodo(
       return { atual: limitesMes(mes), anterior: limitesMes(somarMeses(mes, -1)) };
     case 'mes_anterior':
       return { atual: limitesMes(somarMeses(mes, -1)), anterior: limitesMes(somarMeses(mes, -2)) };
+    case 'proximo_mes':
+      return { atual: limitesMes(somarMeses(mes, 1)), anterior: limitesMes(mes) };
     case 'trimestre':
       return blocoDeMeses(mes, 3);
     case 'semestre':
@@ -290,6 +294,7 @@ export function rotuloDoPeriodo(periodo: PeriodoRelatorio, l: Limites): string {
       return `${ddmm(l.startDate)} – ${ddmm(l.endDate)}`;
     case 'mes':
     case 'mes_anterior':
+    case 'proximo_mes':
       return `${MESES[Number(l.startDate.slice(5, 7)) - 1]} ${l.startDate.slice(0, 4)}`;
     case 'trimestre':
     case 'semestre':

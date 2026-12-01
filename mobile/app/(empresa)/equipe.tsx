@@ -41,6 +41,8 @@ import { formatarMoeda } from '@shared/moeda';
 import { toWhatsApp } from '@shared/mascaras';
 import { ConvitesPendentesSecao, HistoricoEquipeSecao } from '@/components/EquipeConvites';
 import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -394,6 +396,7 @@ function Equipe() {
 
   const { data: membros = [], isLoading, isFetching, isError, error, refetch } = useEquipe(podeGerenciarEquipe);
   const [pagandoId, setPagandoId] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
   const pagandoRef = useRef(false);
 
   const { data: cfgPermissoes } = useQuery({
@@ -430,6 +433,7 @@ function Equipe() {
 
   const empresaId = empresaAtiva?.id;
   const meuRole = isOwner ? 'owner' : (roleAtivo ?? 'profissional');
+  const membrosVisiveis = filtrarPorBusca(membros, busca, (m) => [m.user?.nome, m.user?.email]);
   const ativos   = membros.filter((m) => m.ativo).length;
   const inativos = membros.length - ativos;
   const mesChave = chaveMesBRT(new Date());
@@ -620,8 +624,15 @@ function Equipe() {
               {mesNome} · {ativos} {ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}
             </Text>
 
+            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar profissional por nome ou e-mail"
+              style={{ marginHorizontal: 24, marginBottom: 14 }} />
+            {busca.trim().length > 0 && membrosVisiveis.length === 0 && (
+              <Text style={{ textAlign: 'center', marginBottom: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+                Nenhuma profissional encontrada para “{busca.trim()}”.
+              </Text>
+            )}
             <View style={{ paddingHorizontal: 24 }}>
-              {membros.map((m) => (
+              {membrosVisiveis.map((m) => (
                 <ProfCard
                   key={m.id}
                   membro={m}

@@ -489,7 +489,8 @@ function VendasScreen() {
 
         {aba === 'nova' ? (
           <>
-            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 200, gap: 16 }} keyboardShouldPersistTaps="handled">
+            {/* Folga só do tamanho do rodapé fixo (Finalizar + aviso), sem rolagem à toa. */}
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120, gap: 16 }} keyboardShouldPersistTaps="handled">
               {erroCarga && (
                 <TouchableOpacity onPress={carregar} style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
                   <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto }}>{erroCarga} — toque para tentar de novo.</Text>

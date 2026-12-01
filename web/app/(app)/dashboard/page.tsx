@@ -34,6 +34,9 @@ import {
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import { formatarMoeda as fmt } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
+import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
+import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
+import { resumoDoDia } from '@shared/agenda';
 
 const STATUS_MAP: Record<string, { label: string; tone: string }> = {
   agendado:   { label: 'Agendado',   tone: 'accent'   },
@@ -83,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const hoje     = new Date(`${hojeStr}T12:00:00`);   // só para rótulos e aniversários
   const diaLabel = format(hoje, "EEEE, d 'de' MMMM", { locale: ptBR });
 
-  // Mês em exibição: navegável via ?mes=yyyy-MM, padrão = mês atual, sem ir ao futuro.
+  // Mês em exibição: navegável via ?mes=yyyy-MM, padrão = mês atual, até 12 meses à frente.
   const { mes: mesParam } = await searchParams;
   const nav           = navegacaoMesDashboard(mesParam, hojeStr);
   const mesRefKey     = nav.chave;
@@ -126,6 +129,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         : { rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
       carregarComandasNaoFechadas(supabase, empresaId, new Date().toISOString()),
       isOwnerP,
+      // Clientes agendadas: dia/semana de hoje no mês atual; nos outros meses vale só o mês.
+      carregarResumoAgendadas(supabase, empresaId, isMesAtual ? hojeStr : `${mesRefKey}-01`),
+      // Mês futuro: receita prevista = o que já está agendado (mesma regra do "Receita prevista" da Agenda).
+      nav.isFuturo
+        ? buscarTodasOuLancar<{ status: string; profissional_id: string; valor: number | null; pacote_cliente_id: string | null }>((de, ate) =>
+            supabase.from('agendamentos').select('status,profissional_id,valor,pacote_cliente_id')
+              .eq('empresa_id', empresaId).neq('status', 'cancelado')
+              .gte('data_hora_inicio', limMes.startIso).lte('data_hora_inicio', limMes.endIso)
+              .order('data_hora_inicio').order('id').range(de, ate))
+        : Promise.resolve(null),
     ] as const);
     const isOwnerCarga = resultado[10];
 
@@ -159,7 +172,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     agendamentosHoje, estoqueBaixo, despVencendo,
     ultimasVisitas, clientesComAniversario,
     dados, dadosDeHoje, comissoesPendentesRows, retiradasDados, comandasRows,
+    , resumoAgendadas, agsMesFuturo,
   ] = carga.resultado;
+  const receitaPrevista = agsMesFuturo ? resumoDoDia(agsMesFuturo).receitaPrevista : null;
 
   // KPIs — mesmas funções do Financeiro, Relatórios e app mobile.
   const kpis     = calcularKpisFinanceiros(dados, limMes);
@@ -231,12 +246,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
         <div className="relative" style={{ zIndex: 1 }}>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.48)', textTransform: 'uppercase', letterSpacing: '0.13em', marginBottom: 8 }}>
-            Receita - {format(mesRef, 'MMMM yyyy', { locale: ptBR }).toUpperCase()}
+            {receitaPrevista !== null ? 'Receita prevista' : 'Receita'} - {format(mesRef, 'MMMM yyyy', { locale: ptBR }).toUpperCase()}
           </p>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'clamp(28px, 8vw, 38px)', fontWeight: 800, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1 }}>
             <span style={{ fontSize: 16, fontWeight: 500, opacity: 0.6, marginRight: 4 }}>R$</span>
-            <Secret><CountUp value={bruto} decimals={2} /></Secret>
+            <Secret><CountUp value={receitaPrevista ?? bruto} decimals={2} /></Secret>
           </p>
+          {receitaPrevista !== null ? (
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 10, maxWidth: 'calc(100% - 140px)' }}>
+              Soma do que já está agendado até agora. Muda conforme entram novos horários.
+            </p>
+          ) : (
           <div className="flex items-center gap-3 mt-3">
             {pctBruto !== null && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: pctBruto >= 0 ? 'rgba(52,201,146,0.20)' : 'rgba(232,114,154,0.20)', borderRadius: 999, padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, color: pctBruto >= 0 ? '#A8F0D4' : '#F4B8CE' }}>
@@ -248,6 +268,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               Lucro <Secret>{fmt(lucro)}</Secret>
             </span>
           </div>
+          )}
           {kpis.mesesComFechamento.length > 0 && (
             <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 10, maxWidth: 'calc(100% - 140px)' }}>
               Mês com fechamento importado — o gráfico diário mostra só os lançamentos ao vivo.
@@ -292,11 +313,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* ── KPIs do dia ── */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-7">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-7">
         {[
           { label: 'Agenda hoje',    value: String(agsHoje.length), sub: `${agsConcluidos.length} concluído(s)`, icon: CalendarDays,  color: 'var(--color-accent)'   },
           { label: 'Fat. hoje',       value: fmt(fatHoje),         sub: 'Serv. + vendas + taxas',                     icon: ShoppingBag,   color: 'var(--color-primary)' },
           { label: 'Clientes atendidas', value: String(clientesAtendidosMes), sub: 'No mês',                icon: Users,         color: 'var(--color-amber)'    },
+          // Pessoas diferentes com horário no mês exibido (sem cancelados) — regra de @shared/clientes-agendadas.
+          { label: 'Clientes agendadas', value: String(resumoAgendadas.mes.clientes),
+            sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês',
+            icon: CalendarPlus, color: 'var(--color-primary)' },
         ].map(({ label, value, sub, icon: Icon, color }, i) => (
           <div key={label} className="rounded-2xl p-3 md:p-5 bm-stagger min-w-0"
             style={{ '--bm-i': i + 3, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' } as React.CSSProperties}>

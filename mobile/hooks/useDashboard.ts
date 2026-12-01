@@ -1,8 +1,9 @@
 /**
  * @file useDashboard.ts
  * Dashboard do app — mesmas regras e fontes do Dashboard web (@shared/dashboard,
- * @shared/kpis-financeiros, @shared/dashboard-consultas). Mês navegável (nunca o
- * futuro); "hoje" sempre em Brasília; "Agenda hoje" não conta cancelados.
+ * @shared/kpis-financeiros, @shared/dashboard-consultas). Mês navegável (até 12 meses
+ * à frente: receita prevista e clientes agendadas); "hoje" sempre em Brasília; "Agenda hoje"
+ * não conta cancelados.
  */
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +23,9 @@ import {
 import {
   carregarComandasNaoFechadas, carregarDespesasVencendo, carregarUltimasVisitas, carregarAniversariantes,
 } from '@shared/dashboard-consultas';
+import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
+import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
+import { resumoDoDia } from '@shared/agenda';
 
 /** Permissões vêm da tela (mesma regra do web): sem elas as consultas nem rodam. */
 export function useDashboard(
@@ -91,6 +95,32 @@ export function useDashboard(
     enabled: !!empresaId && podeVerFinanceiro && !nav.isMesAtual,
     staleTime: 1000 * 60,
     queryFn: () => carregarDadosFinanceiros(supabase, empresaId!, limHoje),
+  });
+
+  // Clientes agendadas (mesma regra do web): dia/semana de hoje no mês atual; nos outros meses vale o mês.
+  const agendadas = useQuery({
+    queryKey: ['dash-agendadas', empresaId, nav.chave, hoje],
+    enabled: !!empresaId && podeVerFinanceiro,
+    placeholderData: keepPreviousData,
+    staleTime: 1000 * 60,
+    queryFn: async () => ({
+      chave: nav.chave,
+      resumo: await carregarResumoAgendadas(supabase, empresaId!, nav.isMesAtual ? hoje : `${nav.chave}-01`),
+    }),
+  });
+  // Mês futuro: receita prevista = o que já está agendado (mesma regra do "Receita prevista" da Agenda).
+  const previsto = useQuery({
+    queryKey: ['dash-previsto', empresaId, nav.chave],
+    enabled: !!empresaId && podeVerFinanceiro && nav.isFuturo,
+    staleTime: 1000 * 60,
+    queryFn: async () => {
+      const ags = await buscarTodasOuLancar<{ status: string; profissional_id: string; valor: number | null; pacote_cliente_id: string | null }>((de, ate) =>
+        supabase.from('agendamentos').select('status,profissional_id,valor,pacote_cliente_id')
+          .eq('empresa_id', empresaId!).neq('status', 'cancelado')
+          .gte('data_hora_inicio', limMes.startIso).lte('data_hora_inicio', limMes.endIso)
+          .order('data_hora_inicio').order('id').range(de, ate));
+      return resumoDoDia(ags).receitaPrevista;
+    },
   });
 
   // Comissões pendentes — TODAS, de qualquer mês (mesma regra do alerta do web)
@@ -166,7 +196,8 @@ export function useDashboard(
   // Só as consultas ATIVAS contam para erro e para atualizar: refetch() ignora `enabled`.
   const ativas = [
     agendamentosHoje, estoqueBaixo,
-    ...(podeVerFinanceiro ? [financeiro, comissoesPendentes, despesasVencendo, reconquista, aniversariantes, meta] : []),
+    ...(podeVerFinanceiro ? [financeiro, comissoesPendentes, despesasVencendo, reconquista, aniversariantes, meta, agendadas] : []),
+    ...(podeVerFinanceiro && nav.isFuturo ? [previsto] : []),
     ...(podeVerFinanceiro && !nav.isMesAtual ? [financeiroHoje] : []),
     ...(podeVerFinanceiro && isOwner ? [retiradas] : []),
     ...(podeFecharComanda ? [comandasNaoFechadas] : []),
@@ -202,6 +233,10 @@ export function useDashboard(
     financeiroPronto: financeiro.isSuccess,
     hojePronto: navDados.isMesAtual ? financeiro.isSuccess : financeiroHoje.isSuccess,
     comissoesPendentesPronto: comissoesPendentes.isSuccess,
+    /** Clientes agendadas do mês em tela (null = carregando/erro → '—'). Só vale se for do mês pedido. */
+    agendadas: agendadas.data && agendadas.data.chave === nav.chave && !agendadas.isPlaceholderData ? agendadas.data.resumo : null,
+    /** Mês futuro: receita prevista (null fora do futuro ou carregando). */
+    receitaPrevista: nav.isFuturo && previsto.isSuccess ? previsto.data : null,
     isLoading: agendamentosHoje.isLoading || financeiro.isLoading,
     isError: ativas.some(q => q.isError),
     erro: (ativas.find(q => q.isError)?.error ?? null) as Error | null,

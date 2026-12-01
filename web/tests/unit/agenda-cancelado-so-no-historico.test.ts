@@ -25,9 +25,11 @@ describe('agenda web — cancelado oculto', () => {
   });
 
   it('as três chamadas de view recebem agsVisiveis, não o ags cru', () => {
-    // ListaDia (semana + mês) e TimelineView.
-    const comFiltro = src.match(/ags=\{agsVisiveis\}/g) ?? [];
-    expect(comFiltro.length).toBeGreaterThanOrEqual(3);
+    // TimelineView recebe agsVisiveis; ListaDia (semana + mês) recebe agsDaLista, que é
+    // agsVisiveis filtrado pela barra de busca (nunca o ags cru, com cancelados).
+    expect((src.match(/ags=\{agsVisiveis\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect((src.match(/ags=\{agsDaLista\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(src).toMatch(/agsDaLista = useMemo\(\s*\(\) => filtrarPorBusca\(agsVisiveis,/);
     // Nenhum call site pode continuar passando ags={ags}.
     expect(src).not.toMatch(/ags=\{ags\}/);
     // O Exportar também precisa da lista filtrada — senão o PDF/XLSX sai com

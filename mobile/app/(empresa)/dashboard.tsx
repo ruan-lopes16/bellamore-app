@@ -11,7 +11,7 @@ import {
   Bell, Calendar, FileText, User, DollarSign,
   TrendingUp, AlertTriangle, ChevronRight, Receipt,
   Home, BarChart2, Users, MoreHorizontal, TrendingDown,
-  ChevronLeft, UserMinus, Cake,
+  ChevronLeft, UserMinus, Cake, CalendarPlus,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -116,6 +116,8 @@ function Dashboard() {
     comissoesPendentesPronto,
     mesDosNumeros,
     trocaMes,
+    agendadas,
+    receitaPrevista,
     isLoading,
     isError,
     erro,
@@ -401,7 +403,7 @@ function Dashboard() {
                   textTransform: 'uppercase',
                   marginBottom: 8,
                 }}>
-                  Receita do Mês · {rotuloMesAno(mesDosNumeros)}
+                  {nav.isFuturo ? 'Receita prevista' : 'Receita do Mês'} · {rotuloMesAno(mesDosNumeros)}
                 </Text>
 
                 <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{
@@ -411,10 +413,17 @@ function Dashboard() {
                   lineHeight: 48,
                   letterSpacing: -1,
                   marginBottom: 10,
-                }}>{financeiroPronto ? formatarMoeda(receitaMes) : '—'}</SecretText>
+                }}>{nav.isFuturo
+                  ? (receitaPrevista === null ? '—' : formatarMoeda(receitaPrevista))
+                  : financeiroPronto ? formatarMoeda(receitaMes) : '—'}</SecretText>
+                {nav.isFuturo && (
+                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>
+                    Soma do que já está agendado até agora. Muda conforme entram novos horários.
+                  </Text>
+                )}
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  {variacaoReceitaMes !== null && (
+                  {variacaoReceitaMes !== null && !nav.isFuturo && (
                     <View style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -659,6 +668,28 @@ function Dashboard() {
           </View>
           )}
         </MotiView>
+
+        {/* ── Clientes agendadas (mesma regra do web: pessoas diferentes, sem cancelados) ── */}
+        {podeVerFinanceiro && (
+          <View style={{ marginHorizontal: 24, marginBottom: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <CalendarPlus size={17} color={C.primaryTexto} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1 }}>
+                Clientes agendadas · {rotuloMesAno(nav.chave)}
+              </Text>
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
+                {agendadas === null ? ' '
+                  : nav.isMesAtual ? `${agendadas.dia.clientes} hoje · ${agendadas.semana.clientes} nesta semana`
+                  : nav.isFuturo ? 'Agendadas até agora' : 'No mês'}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: C.primaryTexto }}>
+              {agendadas === null ? '—' : agendadas.mes.clientes}
+            </Text>
+          </View>
+        )}
 
         {/* ── Meta do mês ── */}
         {podeVerFinanceiro && metaPronta && meta.temMeta && (

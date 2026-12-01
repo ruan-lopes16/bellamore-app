@@ -37,6 +37,8 @@ import { formatarMoeda } from '@shared/moeda';
 import { mensagemErroBanco } from '@shared/erros';
 import { definirAtivoServico } from '@/components/servicos/servicos-gravacao';
 import { useTema, comTemaDoUsuario } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { casaBusca, compararNome } from '@shared/busca';
 
 /** Cor/fundo/label/ícone de uma chave de categoria resolvida (built-in ou id de personalizada). */
 function infoChave(chave: string, customs: CategoriaCustom[]): {
@@ -171,6 +173,7 @@ function Servicos() {
   const servicos = data?.servicos ?? [];
   const categorias = data?.categorias ?? [];
   const [gerenciar, setGerenciar] = useState(false);
+  const [busca, setBusca] = useState('');
   const podeGerenciar = pode('servicos.gerenciar');
 
   const [fontsLoaded] = useFonts({
@@ -185,12 +188,15 @@ function Servicos() {
 
   if (!fontsLoaded) return null;
 
-  // Agrupa por chave de categoria resolvida (built-in, id de personalizada, ou 'outros')
-  const porCategoria = servicos.reduce<Record<string, Servico[]>>((acc, s) => {
-    const chave = resolverCategoriaServico(s.categoria, s.categoria_id, categorias).chave;
-    (acc[chave] ??= []).push(s);
+  // Agrupa por chave de categoria resolvida (built-in, id de personalizada, ou 'outros').
+  // Busca por nome do serviço ou da categoria; dentro de cada categoria, sempre A → Z (igual ao web).
+  const porCategoria = [...servicos].sort((a, b) => compararNome(a.nome, b.nome)).reduce<Record<string, Servico[]>>((acc, s) => {
+    const cat = resolverCategoriaServico(s.categoria, s.categoria_id, categorias);
+    if (!casaBusca(busca, s.nome, cat.label)) return acc;
+    (acc[cat.chave] ??= []).push(s);
     return acc;
   }, {});
+  const buscandoSemResultado = busca.trim().length > 0 && Object.keys(porCategoria).length === 0;
 
   const total  = servicos.length;
   const ativos = servicos.filter((s) => s.ativo).length;
@@ -291,6 +297,16 @@ function Servicos() {
             </View>
           ))}
         </MotiView>
+
+        {servicos.length > 0 && (
+          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria"
+            style={{ marginHorizontal: 24, marginBottom: 16 }} />
+        )}
+        {buscandoSemResultado && (
+          <Text style={{ textAlign: 'center', marginTop: 24, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+            Nenhum serviço encontrado para “{busca.trim()}”.
+          </Text>
+        )}
 
         {/* ── Seções por categoria ── */}
         {Object.entries(porCategoria).map(([chave, items], gi) => {

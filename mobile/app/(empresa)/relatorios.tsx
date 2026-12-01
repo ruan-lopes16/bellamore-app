@@ -120,7 +120,7 @@ function Vazio({ texto }: { texto: string }) {
   );
 }
 
-function CartaoKpi({ c }: { c: CartaoKpiRelatorio }) {
+function CartaoKpi({ c }: { c: Omit<CartaoKpiRelatorio, 'id'> }) {
   const { C } = useTema();
   return (
     <View style={{ width: '48%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14 }}>
@@ -522,6 +522,15 @@ function Relatorios() {
               {cartoesKpiRelatorio(r.kpis, r.kpisAnt, { periodo, isOwner: r.isOwner, retiradasPeriodo: r.retiradasPeriodo, fmt: formatarMoeda })
                 .filter(c => c.id !== 'bruto')
                 .map(c => <CartaoKpi key={c.id} c={c} />)}
+              {/* Pessoas diferentes com horário no período (sem cancelados) — mesmo cartão do web. */}
+              <CartaoKpi c={{
+                rotulo: 'Clientes agendadas',
+                valor: r.agendadas ? String(r.agendadas.atual.clientes) : '—',
+                sub: r.agendadas ? `${r.agendadas.atual.horarios} horários` : null,
+                delta: r.agendadas ? variacaoPercentual(r.agendadas.atual.clientes, r.agendadas.anterior.clientes) : null,
+                rotuloDelta: ROTULO_COMPARACAO[periodo],
+                negativo: false,
+              }} />
             </View>
             {avisoExtras && (
               <Text style={{ marginHorizontal: 24, marginTop: -12, marginBottom: 16, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>

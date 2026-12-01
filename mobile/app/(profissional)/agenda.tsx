@@ -34,6 +34,9 @@ import { motivoBloqueioLabel } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
+import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 import { VisaoMes } from '@/components/agenda/VisaoMes';
 import { AlternarVisao, type VisaoAgenda } from '@/components/agenda/AlternarVisao';
 import {
@@ -202,6 +205,12 @@ function AgendaProfissional() {
   const remover = useRemoverBloqueio();
   const [modalBloqueio, setModalBloqueio] = useState(false);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<typeof bloqueios[number] | null>(null);
+  // Faixa de clientes agendadas recarrega quando a lista do dia muda; busca igual à do web.
+  const [versaoRefresh, setVersaoRefresh] = useState(0);
+  const versaoAgenda = `${agendamentos.map((a) => `${a.id}:${a.status}`).join(',')}|${versaoRefresh}`;
+  const [busca, setBusca] = useState('');
+  const buscando = busca.trim().length > 0;
+  const agsBusca = filtrarPorBusca(agendamentos, busca, (a) => [a.cliente?.nome, a.servico?.nome]);
 
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
@@ -212,7 +221,7 @@ function AgendaProfissional() {
   });
 
   const onRefresh = useCallback(() => {
-    refetch(); refetchMes(); refetchMes2(); refetchBloqueios(); refetchKpis();
+    refetch(); refetchMes(); refetchMes2(); refetchBloqueios(); refetchKpis(); setVersaoRefresh((v) => v + 1);
   }, [refetch, refetchMes, refetchMes2, refetchBloqueios, refetchKpis]);
 
   if (!fontsLoaded) return null;
@@ -359,11 +368,27 @@ function AgendaProfissional() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Timeline (visão Dia) ── */}
+        {/* ── Clientes agendadas (só as dela) ── */}
+        <ClientesAgendadasFaixa empresaId={empresaAtiva?.id} dia={dia} profissionalId={user?.id ?? null} versao={versaoAgenda} />
+
+        {visao === 'dia' && !erroDia && (
+          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente ou serviço"
+            style={{ marginHorizontal: 24, marginBottom: 14 }} />
+        )}
+
+        {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
         {visao === 'dia' && (erroDia ? (
           <Text style={{ marginHorizontal: 24, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto }}>
             Não foi possível carregar a agenda do dia. Puxe para atualizar.
           </Text>
+        ) : buscando ? (
+          <View style={{ paddingHorizontal: 24 }}>
+            {agsBusca.length === 0 ? (
+              <Text style={{ textAlign: 'center', marginTop: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+                Nada encontrado para “{busca.trim()}” neste dia.
+              </Text>
+            ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)}
+          </View>
         ) : (
         <View style={{ paddingHorizontal: 24 }}>
           <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text, marginBottom: 12 }}>

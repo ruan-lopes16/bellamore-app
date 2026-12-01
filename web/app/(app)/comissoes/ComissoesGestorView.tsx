@@ -16,6 +16,8 @@ import { Sk } from '@/components/Skeleton';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { ExportButton } from '@/components/ExportButton';
+import { BarraBusca } from '@/components/BarraBusca';
+import { casaBusca, filtrarPorBusca } from '@shared/busca';
 import { definicaoComissoes, type LinhaComissao } from '@shared/exportacao/comissoes';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
 import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
@@ -54,6 +56,7 @@ export default function ComissoesGestorView() {
   const [erroCarga, setErroCarga] = useState('');
   const [categoriasCustom, setCategoriasCustom] = useState<CategoriaCustom[]>([]);
   const [filtro, setFiltro] = useState<FiltroComissao>('todas');
+  const [buscaCom, setBuscaCom] = useState('');
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
   const [pagando, setPagando] = useState<string | null>(null);
   useScrollLock(!!pagando);
@@ -109,6 +112,14 @@ export default function ComissoesGestorView() {
   useEffect(() => { setExpandidos(new Set()); }, [periodo, deslocamento]);
 
   const profissionais = useMemo(() => comissoesPorProfissional(itens), [itens]);
+  // Busca: nome da profissional mostra todas as linhas dela; senão filtra as linhas por cliente/serviço.
+  const visiveis = useMemo(() => profissionais
+    .map(prof => {
+      const doFiltro = filtrarComissoes(prof.itens, filtro);
+      const list = casaBusca(buscaCom, prof.nome) ? doFiltro : filtrarPorBusca(doFiltro, buscaCom, c => [c.clienteNome, c.servicoNome]);
+      return { prof, list };
+    })
+    .filter(x => x.list.length > 0), [profissionais, filtro, buscaCom]);
   const resumo = useMemo(() => resumoComissoes(itens), [itens]);
 
   function toggleExpand(id: string) {
@@ -277,6 +288,8 @@ export default function ComissoesGestorView() {
         ))}
       </div>
 
+      <BarraBusca valor={buscaCom} onChange={setBuscaCom} placeholder="Buscar por profissional, cliente ou serviço" className="mb-4"/>
+
       {/* Filtros */}
       <div className="flex gap-2 mb-5">
         {FILTROS_COMISSAO.map(f => (
@@ -314,9 +327,10 @@ export default function ComissoesGestorView() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {profissionais.map(prof => {
-            const list = filtrarComissoes(prof.itens, filtro);
-            if (list.length === 0) return null;
+          {buscaCom.trim() && visiveis.length === 0 && (
+            <p className="text-center py-10 text-sm" style={{ color: 'var(--color-ink3)' }}>Nada encontrado para “{buscaCom.trim()}”.</p>
+          )}
+          {visiveis.map(({ prof, list }) => {
 
             const expanded    = expandidos.has(prof.profissionalId);
             const temPendente = prof.pendente > 0;

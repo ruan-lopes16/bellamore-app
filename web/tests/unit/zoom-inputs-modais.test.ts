@@ -67,6 +67,7 @@ describe('modais ancorados no viewport dinamico', () => {
 
     const vendas = read('app/(app)/vendas/page.tsx');
     expect(vendas).toContain('max-h-[50dvh]');
-    expect(vendas).toContain('lg:h-[calc(100dvh-220px)]');
+    // Abas ao lado do título (2026-11-30): a coluna ganhou ~50px de altura útil.
+    expect(vendas).toContain('lg:h-[calc(100dvh-170px)]');
   });
 });

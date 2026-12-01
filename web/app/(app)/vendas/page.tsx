@@ -388,7 +388,8 @@ export default function VendasPage() {
   return (
     <div className="bm-page">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      {/* Abas ao lado do título: economiza a altura que fazia a tela rolar à toa. */}
+      <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-8 mb-5">
         <div>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Ponto de Venda</p>
           <div className="flex items-center gap-3">
@@ -396,16 +397,13 @@ export default function VendasPage() {
             <PrivacyToggle />
           </div>
         </div>
+        <SmoothTabs
+          variant="underline"
+          tabs={[{ key: 'pdv', label: 'PDV' }, { key: 'historico', label: 'Histórico' }]}
+          active={aba}
+          onChange={key => setAba(key as 'pdv' | 'historico')}
+        />
       </div>
-
-      {/* Tabs */}
-      <SmoothTabs
-        variant="underline"
-        className="mb-6"
-        tabs={[{ key: 'pdv', label: 'PDV' }, { key: 'historico', label: 'Histórico' }]}
-        active={aba}
-        onChange={key => setAba(key as 'pdv' | 'historico')}
-      />
 
       {/* ══════════ PÓS-VENDA (igual ao app) ══════════ */}
       {aba === 'pdv' && sucesso && (
@@ -476,7 +474,7 @@ export default function VendasPage() {
 
       {/* ══════════ TAB: PDV ══════════ */}
       {aba === 'pdv' && !sucesso && (
-        <div className="flex flex-col lg:flex-row gap-6 lg:h-[calc(100dvh-220px)]">
+        <div className="flex flex-col lg:flex-row gap-6 lg:h-[calc(100dvh-170px)]">
 
           {/* ── Coluna esquerda: produtos ── */}
           <div className="w-full lg:w-[300px] lg:flex-shrink-0 flex flex-col gap-3 max-h-[50dvh] lg:max-h-none overflow-y-auto lg:overflow-visible">
@@ -533,10 +531,11 @@ export default function VendasPage() {
           </div>
 
           {/* ── Coluna direita: carrinho + checkout ── */}
-          <div className="flex-1 flex flex-col gap-4 overflow-y-auto min-w-0">
+          {/* Só o carrinho encolhe e rola por dentro; cliente, pagamento, total e Finalizar ficam sempre à vista. */}
+          <div className="flex-1 flex flex-col gap-4 lg:overflow-y-auto min-w-0 min-h-0">
 
             {/* Carrinho */}
-            <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-3">
+            <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-3 lg:flex-1 lg:min-h-[140px] min-h-0">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-text flex items-center gap-2">
                   <ShoppingCart size={15}/>
@@ -561,7 +560,7 @@ export default function VendasPage() {
                   <p className="text-sm text-text-4">Clique nos produtos à esquerda para adicionar</p>
                 </div>
               ) : (
-                <div className="flex flex-col">
+                <div className="flex flex-col lg:overflow-y-auto lg:flex-1 min-h-0 pr-1">
                   {cart.map((item, idx) => (
                     <div key={item.produtoId}
                       className={`flex items-center gap-3 py-2.5 ${idx < cart.length - 1 ? 'border-b border-border' : ''}`}>
@@ -841,8 +840,8 @@ export default function VendasPage() {
               </div>
             )}
 
-            {/* Botão finalizar */}
-            <div className="flex-shrink-0">
+            {/* Botão finalizar — preso ao rodapé da coluna se a tela for baixa demais */}
+            <div className="flex-shrink-0 lg:sticky lg:bottom-0 lg:pb-1" style={{ background: 'var(--color-bg)' }}>
               <button
                 onClick={finalizar}
                 disabled={finalizando || !configPronta || cart.length === 0 || !empresaId || !resumo.podeFechar || !!vendaIncompleta}

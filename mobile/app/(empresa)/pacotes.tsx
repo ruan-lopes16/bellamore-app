@@ -63,6 +63,8 @@ import {
 } from '@shared/pacotes-consultas';
 import { acoesPacoteVendido, atendimentosVinculaveis } from '@shared/permissoes';
 import { type Paleta, useTema, comTemaDoUsuario } from '@/lib/tema';
+import { BarraBusca } from '@/components/BarraBusca';
+import { filtrarPorBusca } from '@shared/busca';
 
 // ── Constantes ────────────────────────────────────────────────
 
@@ -725,6 +727,7 @@ function Pacotes() {
 
   const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
   const [filtro, setFiltro] = useState<FiltroVendidos>('todos');
+  const [busca, setBusca] = useState('');
   const [modalSessao, setModalSessao] = useState<PacoteVendido | null>(null);
   const [vendendo, setVendendo] = useState<PacoteCatalogo | null>(null);
 
@@ -746,10 +749,13 @@ function Pacotes() {
 
   if (!fontsLoaded) return null;
 
-  const ativos   = pacotes.filter((p) => p.ativo);
-  const inativos = pacotes.filter((p) => !p.ativo);
+  // Busca (Catálogo: pacote ou serviço · Vendidos: cliente ou pacote), igual ao web.
+  const pacotesBusca = filtrarPorBusca(pacotes, busca, (p) => [p.nome, ...p.servicos.map((s) => s.nome)]);
+  const ativos   = pacotesBusca.filter((p) => p.ativo);
+  const inativos = pacotesBusca.filter((p) => !p.ativo);
   const conta = (f: FiltroVendidos) => filtrarVendidos(vendidos, f).length;
-  const vendidosFiltrados = filtrarVendidos(vendidos, filtro);
+  const vendidosFiltrados = filtrarPorBusca(filtrarVendidos(vendidos, filtro), busca, (v) => [v.cliente.nome, v.pacote.nome]);
+  const buscando = busca.trim().length > 0;
   const relatorio = rel.data;
   // Número só com a carga certa: carregando ou com erro mostra '—', nunca zero.
   const num = (ok: boolean, n: number) => (ok ? String(n) : '—');
@@ -897,7 +903,7 @@ function Pacotes() {
         {/* Stats */}
         <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 24, marginTop: 16, marginBottom: 16 }}>
           {[
-            { value: num(catalogo.isSuccess, ativos.length), label: 'Ativos', color: C.primaryTexto },
+            { value: num(catalogo.isSuccess, pacotes.filter((p) => p.ativo).length), label: 'Ativos', color: C.primaryTexto },
             { value: num(vend.isSuccess, vendidos.length), label: 'Vendas', color: C.greenTexto },
             { value: num(vend.isSuccess, conta('ativo')), label: 'Em uso', color: C.accent },
             { value: num(vend.isSuccess, conta('a_cobrar')), label: 'A cobrar', color: C.amberTexto },
@@ -924,6 +930,12 @@ function Pacotes() {
           />
         </View>
 
+        {aba !== 'relatorio' && (
+          <BarraBusca valor={busca} onChange={setBusca}
+            placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}
+            style={{ marginHorizontal: 24, marginBottom: 16 }} />
+        )}
+
         {/* ══ CATÁLOGO ══ */}
         {aba === 'catalogo' && (
           erroCatalogo ? <Aviso texto={erroCatalogo} onTentar={() => catalogo.refetch()} /> : catalogo.isPending ? (
@@ -932,6 +944,11 @@ function Pacotes() {
             <>
               {renderSection(ativos,   'Pacotes ativos', 100)}
               {renderSection(inativos, 'Inativos',       160)}
+              {buscando && pacotes.length > 0 && pacotesBusca.length === 0 && (
+                <Text style={{ textAlign: 'center', marginTop: 8, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+                  Nenhum pacote encontrado para “{busca.trim()}”.
+                </Text>
+              )}
               {pacotes.length === 0 && (
                 <View style={{ marginHorizontal: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 32, alignItems: 'center', gap: 12 }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Nenhum pacote cadastrado ainda.</Text>
@@ -971,7 +988,7 @@ function Pacotes() {
               ) : vendidosFiltrados.length === 0 ? (
                 <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 28, alignItems: 'center' }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3, textAlign: 'center' }}>
-                    {textoVendidosVazio(filtro)}
+                    {buscando ? `Nenhum pacote vendido encontrado para “${busca.trim()}”.` : textoVendidosVazio(filtro)}
                   </Text>
                 </View>
               ) : (

@@ -36,6 +36,8 @@ import {
   ChevronLeft, ChevronRight, Plus, Clock, User, X,
   CalendarPlus, AlertTriangle, Pencil, Star, Ban, Trash2, UserPlus, Check,
 } from 'lucide-react';
+import { BarraBusca } from '@/components/BarraBusca';
+import { PagamentoAdiantadoCampo } from '@/components/PagamentoAdiantadoCampo';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoAgenda } from '@shared/exportacao/agenda';
 import { buscarTodasPaginas } from '@shared/paginacao';
@@ -49,7 +51,7 @@ import {
   type CategoriaServico, type CategoriaCustom,
   resolverCategoriaServico, bgDaCor,
 } from '@shared/categorias';
-import { buildTaxaReservaInsert } from '@shared/taxa-reserva';
+import { buildTaxaReservaInsert, buildPagamentoAdiantadoInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
 import {
   linhasIniciaisEdicao, montarAgendamento, instanteNoPassado, msgConflito, msgBloqueio,
   valorDigitadoValido, MSG_HORARIO_PASSADO, MSG_CONCLUIDO_COM_COMANDA, janelaDoDia, horariosDoDia, instanteBRT,
@@ -90,7 +92,9 @@ import {
 } from './visoes';
 import { MesView } from './MesView';
 import { BloqueiosDoDia } from './BloqueiosDoDia';
-import { DetalheAtendimento, ResumoDoDiaCards, useDetalheComanda } from './DetalheAtendimento';
+import { DetalheAtendimento, ResumoDoDiaCards, ClientesAgendadasFaixa, useDetalheComanda } from './DetalheAtendimento';
+import { carregarResumoAgendadas, limitesSemanaDe, type ResumoAgendadas } from '@shared/clientes-agendadas';
+import { filtrarPorBusca } from '@shared/busca';
 
 const supabase = createClient();
 
@@ -422,6 +426,13 @@ function NovoAgModal({
   const [taxaReservaCobrada, setTaxaReservaCobrada] = useState(false);
   const [taxaReservaMetodo,  setTaxaReservaMetodo]  = useState<MetodoPagTaxa | null>(null);
 
+  // "Cliente pagou adiantado?": valor livre que nasce com o total (tudo pago) e acompanha o total
+  // até a pessoa digitar. Grava como taxa de reserva já paga (regra em @shared/taxa-reserva).
+  const [pagouAdiantado,   setPagouAdiantado]   = useState(false);
+  const [valorAdiantado,   setValorAdiantado]   = useState('');
+  const [adiantadoEditado, setAdiantadoEditado] = useState(false);
+  const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
+
   // Pacote do cliente a consumir neste agendamento (opcional)
   const [pacotesCliente,  setPacotesCliente]  = useState<PacoteClienteOpt[]>([]);
   const [pacoteClienteId, setPacoteClienteId] = useState(() => agEditar?.pacote_cliente_id ?? '');
@@ -503,6 +514,12 @@ function NovoAgModal({
     if (!taxaReservaCfg.ativa || taxaEditadaManual) return;
     setTaxaReserva(String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ','));
   }, [taxaReservaCfg, taxaEditadaManual, valorTotal]);
+
+  // Pagamento adiantado: padrão = total do atendimento (tudo pago), até a pessoa mudar o valor.
+  useEffect(() => {
+    if (!pagouAdiantado || adiantadoEditado) return;
+    setValorAdiantado(valorCampo(valorTotal));
+  }, [pagouAdiantado, adiantadoEditado, valorTotal]);
 
   useEffect(() => {
     Promise.all([
@@ -791,8 +808,20 @@ function NovoAgModal({
       if (error) { setSalvando(false); setErro(mensagemErroBanco(error, 'criar agendamento')); return; }
       agId = novoId;
 
+      // Pagou adiantado: uma linha já paga com o valor informado (no lugar da taxa de reserva).
+      if (pagouAdiantado) {
+        const adiantadoPayload = buildPagamentoAdiantadoInsert({
+          empresaId, agendamentoId: agId, clienteId, valor: parseValorBR(valorAdiantado), metodo: metodoAdiantado,
+        }, new Date().toISOString());
+        if (adiantadoPayload) {
+          const { error: erroAdiantado } = await supabase.from('taxas_reserva').insert(adiantadoPayload);
+          if (erroAdiantado) {
+            console.error('Erro ao registrar pagamento adiantado:', erroAdiantado.message);
+            setAvisoTaxaReserva('Agendamento criado, mas o pagamento adiantado não pôde ser registrado. Registre na comanda.');
+          }
+        }
       // Só cria a linha com o switch "Cobrar taxa de reserva neste atendimento" ligado.
-      if (aplicarTaxaReserva) {
+      } else if (aplicarTaxaReserva) {
         const taxaReservaValorNum = parseValorBR(taxaReserva);
         const taxaReservaPayload = buildTaxaReservaInsert({
           empresaId, agendamentoId: agId, clienteId, valor: taxaReservaValorNum,
@@ -859,7 +888,10 @@ function NovoAgModal({
     }
     if (!valoresOk) { setErro('Corrija o valor do serviço (use 0 para cortesia).'); return; }
     if (pacoteFixoParcial) { setErro(MOTIVO_SALVAR_PACOTE_PARCIAL); return; }
-    if (aplicarTaxaReserva && taxaReservaCfg.ativa && !agEditar && !valorDigitadoValido(taxaReserva)) {
+    if (pagouAdiantado && !agEditar) {
+      const msg = validarPagamentoAdiantado(parseValorBR(valorAdiantado), valorTotal);
+      if (msg) { setErro(msg); return; }
+    } else if (aplicarTaxaReserva && taxaReservaCfg.ativa && !agEditar && !valorDigitadoValido(taxaReserva)) {
       setErro('Corrija o valor da taxa de reserva.'); return;
     }
     const inicio = inicioDe(hora);
@@ -1310,7 +1342,18 @@ function NovoAgModal({
             })()}
           </div>
 
-          {taxaReservaCfg.ativa && !agEditar && (
+          {!agEditar && (
+            <PagamentoAdiantadoCampo
+              ligado={pagouAdiantado}
+              onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(false); setMetodoAdiantado(null); } }}
+              valor={valorAdiantado}
+              onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
+              metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
+              total={valorTotal} inputClass={inputClass}
+            />
+          )}
+
+          {taxaReservaCfg.ativa && !agEditar && !pagouAdiantado && (
             <div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -2306,6 +2349,29 @@ export default function AgendaPage() {
     [agsVisiveis],
   );
 
+  // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
+  // filtro de profissional da tela. Recarrega quando a lista do dia muda (novo, status, exclusão).
+  const [agendadas, setAgendadas] = useState<{ resumo: ResumoAgendadas | null; carregando: boolean; erro: boolean }>(
+    { resumo: null, carregando: true, erro: false },
+  );
+  const reqAgendadas = useRef(0);
+  useEffect(() => {
+    if (!empresaId) return;
+    const id = ++reqAgendadas.current;
+    setAgendadas(s => ({ ...s, carregando: s.resumo === null }));
+    carregarResumoAgendadas(supabase, empresaId, chaveDiaExibido(dataSel), filtro === TODAS ? null : filtro)
+      .then(resumo => { if (id === reqAgendadas.current) setAgendadas({ resumo, carregando: false, erro: false }); })
+      .catch(() => { if (id === reqAgendadas.current) setAgendadas({ resumo: null, carregando: false, erro: true }); });
+  }, [empresaId, dataSel, filtro, ags]);
+  const semanaAgendadas = limitesSemanaDe(chaveDiaExibido(dataSel));
+
+  // Busca na lista do dia/mês: cliente, serviço ou profissional (ignora acentos e maiúsculas).
+  const [busca, setBusca] = useState('');
+  const agsDaLista = useMemo(
+    () => filtrarPorBusca(agsVisiveis, busca, a => [a.cliente?.nome, a.servico?.nome, a.profissional?.nome]),
+    [agsVisiveis, busca],
+  );
+
   function showErro(msg: string) {
     setToastErro(msg);
     setTimeout(() => setToastErro(''), 4000);
@@ -2790,8 +2856,19 @@ export default function AgendaPage() {
         <ResumoDoDiaCards resumo={resumoDia} carregando={loading} erro={!!erroDia}/>
       )}
 
+      <ClientesAgendadasFaixa
+        resumo={agendadas.resumo} carregando={agendadas.carregando} erro={agendadas.erro}
+        rotuloSemana={`${format(dataDoDia(semanaAgendadas.startDate), 'dd/MM')}–${format(dataDoDia(semanaAgendadas.endDate), 'dd/MM')}`}
+        rotuloMes={format(dataSel, 'MMMM', { locale: ptBR })}
+      />
+
+      {view !== 'timeline' && (
+        <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
+          ariaLabel="Buscar na agenda" className="mb-4"/>
+      )}
+
       {view === 'semana' ? (
-        <ListaDia ags={agsVisiveis} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
+        <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
       ) : view === 'timeline' ? (
         <TimelineView
           ags={agsVisiveis}
@@ -2842,7 +2919,7 @@ export default function AgendaPage() {
             <MesView mes={dataSel} agsPorDia={agsMes} diasBloqueados={diasBloqueadosMes} diaSel={dataSel} onDiaClick={selecionarDia}/>
           </div>
           </div>
-          <ListaDia ags={agsVisiveis} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
+          <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
         </>
       )}
 

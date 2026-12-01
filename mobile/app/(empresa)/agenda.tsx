@@ -34,6 +34,9 @@ import { agendarLembretesLocais } from '@/lib/notifications';
 import { motivoBloqueioLabel } from '@shared/bloqueios';
 import { janelaDoDia, resumoDoDia } from '@shared/agenda';
 import { hojeBRT, horaBRT } from '@shared/periodos';
+import { filtrarPorBusca } from '@shared/busca';
+import { BarraBusca } from '@/components/BarraBusca';
+import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
 import { VisaoMes } from '@/components/agenda/VisaoMes';
 import { AlternarVisao, type VisaoAgenda } from '@/components/agenda/AlternarVisao';
@@ -272,6 +275,13 @@ function Agenda() {
   const recusar = useRecusarBloqueio();
   // Mesmos 4 números do web (sem cancelados; receita prevista sem faltas e sessões de pacote).
   const resumo = resumoDoDia(agendamentos);
+  // Recarrega a faixa de clientes agendadas quando a lista do dia muda (status, novo, exclusão).
+  const [versaoRefresh, setVersaoRefresh] = useState(0);
+  const versaoAgenda = `${agendamentos.map((a) => `${a.id}:${a.status}`).join(',')}|${versaoRefresh}`;
+  // Busca do dia: cliente, serviço ou profissional (mesma regra do web).
+  const [busca, setBusca] = useState('');
+  const buscando = busca.trim().length > 0;
+  const agsBusca = filtrarPorBusca(agendamentos, busca, (a) => [a.cliente?.nome, nomesServicos(a), a.profissional?.nome]);
 
   // Categorias personalizadas presentes no dia (para a legenda, além das 8 fixas)
   const customsNoDia = Array.from(
@@ -291,7 +301,7 @@ function Agenda() {
   });
 
   const onRefresh = useCallback(() => {
-    refetch(); refetchMes(); refetchMes2(); refetchBloqueios(); refetchProfissionais();
+    refetch(); refetchMes(); refetchMes2(); refetchBloqueios(); refetchProfissionais(); setVersaoRefresh((v) => v + 1);
   }, [refetch, refetchMes, refetchMes2, refetchBloqueios, refetchProfissionais]);
 
   // Reprograma os lembretes locais (30 min antes) sempre que a lista muda.
@@ -500,6 +510,10 @@ function Agenda() {
             <FaixaSemana dia={dia} hoje={hoje} contagem={contagemSemana} onSelecionar={setDia} />
           )}
 
+          {/* Clientes agendadas: dia / semana / mês do dia escolhido */}
+          <ClientesAgendadasFaixa empresaId={empresaAtiva?.id} dia={dia}
+            profissionalId={filtro === TODAS ? null : filtro} versao={versaoAgenda} />
+
           {visao === 'dia' && (<>
           {/* Resumo do dia */}
           <View style={{
@@ -618,11 +632,24 @@ function Agenda() {
           )}
         </View>
 
-        {/* ── Timeline (visão Dia) ── */}
+        {visao === 'dia' && !erroDia && (
+          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
+            style={{ marginHorizontal: 24, marginBottom: 14 }} />
+        )}
+
+        {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
         {visao === 'dia' && (erroDia ? (
           <Text style={{ marginHorizontal: 24, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto }}>
             Não foi possível carregar a agenda do dia. Puxe para atualizar.
           </Text>
+        ) : buscando ? (
+          <View style={{ paddingHorizontal: 24 }}>
+            {agsBusca.length === 0 ? (
+              <Text style={{ textAlign: 'center', marginTop: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+                Nada encontrado para “{busca.trim()}” neste dia.
+              </Text>
+            ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)}
+          </View>
         ) : filtro === TODAS ? (
           <TimelineColunas
             colunas={colunas}

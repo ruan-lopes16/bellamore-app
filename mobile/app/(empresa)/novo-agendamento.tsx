@@ -50,7 +50,7 @@ import {
   DIAS_SEMANA_ABREV, rotuloMesAno, rotuloDiaCurto,
 } from '@shared/periodos';
 import { parseValorBR } from '@shared/comanda-fechamento';
-import { buildTaxaReservaInsert } from '@shared/taxa-reserva';
+import { buildTaxaReservaInsert, buildPagamentoAdiantadoInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
 import { valorTaxaReservaSugerida } from '@shared/taxas-atendimento';
 import { maskPhone } from '@shared/mascaras';
 import { nomeClienteValido, erroTelefoneCliente } from '@shared/clientes';
@@ -202,6 +202,11 @@ function NovoAgendamento() {
   const [taxaReservaEditada, setTaxaReservaEditada] = useState(false);
   const [taxaReservaCobrada, setTaxaReservaCobrada] = useState(false);
   const [taxaReservaMetodo, setTaxaReservaMetodo]   = useState<MetodoPagTaxa | null>(null);
+  // "Cliente pagou adiantado?" (igual ao web): nasce com o total (tudo pago) até a pessoa digitar.
+  const [pagouAdiantado, setPagouAdiantado]     = useState(false);
+  const [valorAdiantado, setValorAdiantado]     = useState('');
+  const [adiantadoEditado, setAdiantadoEditado] = useState(false);
+  const [metodoAdiantado, setMetodoAdiantado]   = useState<MetodoPagTaxa | null>(null);
   const [obs, setObs]           = useState('');
   const [salvando, setSalvando] = useState(false);
   const [sucesso, setSucesso] = useState<{ clienteNome: string; servicoNome: string; profNome: string; inicioIso: string; fimIso: string } | null>(null);
@@ -475,6 +480,12 @@ function NovoAgendamento() {
     setTaxaReserva(sugerido > 0 ? valorParaCampo(sugerido) : '');
   }, [valorTotal, taxaReservaAtiva, taxaReservaEditada, taxaReservaModo, taxaReservaCfgValor, editId]);
 
+  // Pagamento adiantado: padrão = total do atendimento (tudo pago), até a pessoa mudar o valor.
+  useEffect(() => {
+    if (!pagouAdiantado || adiantadoEditado) return;
+    setValorAdiantado(valorParaCampo(valorTotal));
+  }, [pagouAdiantado, adiantadoEditado, valorTotal]);
+
   useEffect(() => {
     if (!sucesso) return;
     const t = setTimeout(() => router.back(), avisoTaxaReserva ? 2800 : 1500);
@@ -490,7 +501,8 @@ function NovoAgendamento() {
   });
 
   // ── Regras de bloqueio do formulário ──
-  const usaTaxaReserva = !editId && taxaReservaAtiva && cobrarTaxaReserva;
+  // Com o pagamento adiantado ligado, a taxa de reserva não é criada (uma linha só).
+  const usaTaxaReserva = !editId && taxaReservaAtiva && cobrarTaxaReserva && !pagouAdiantado;
   const valoresOk  = linhasPreenchidas.every((l) => valorDigitadoValido(l.valor));
   const duracoesOk = linhasPreenchidas.every((l) => duracaoDigitada(l.duracao) != null);
   const duracaoTotalOk = duracaoTxt.trim() === '' || duracaoEditadaMin != null;
@@ -613,6 +625,10 @@ function NovoAgendamento() {
    */
   async function confirmar() {
     if (!podeSalvar || !empresaId || !inicioIso || salvando) return;
+    if (pagouAdiantado && !editId && !idCriado) {
+      const msg = validarPagamentoAdiantado(parseValorBR(valorAdiantado), valorTotal);
+      if (msg) { Alert.alert('Pagamento adiantado', msg); return; }
+    }
     const profId = profSelecionado!.id;
     const fimIso = montado.fimIso;
     setSalvando(true);
@@ -726,8 +742,21 @@ function NovoAgendamento() {
         }
         agId = novoAg.id;
 
+        // Pagou adiantado: uma linha já paga com o valor informado (no lugar da taxa de reserva).
+        if (pagouAdiantado) {
+          const adiantadoPayload = buildPagamentoAdiantadoInsert({
+            empresaId, agendamentoId: novoAg.id, clienteId: cliente.id,
+            valor: parseValorBR(valorAdiantado), metodo: metodoAdiantado,
+          }, new Date().toISOString());
+          if (adiantadoPayload) {
+            const { error: erroAdiantado } = await supabase.from('taxas_reserva').insert(adiantadoPayload);
+            if (erroAdiantado) {
+              console.error('Erro ao registrar pagamento adiantado:', erroAdiantado.message);
+              setAvisoTaxaReserva('Agendamento criado, mas o pagamento adiantado não pôde ser registrado. Registre na comanda.');
+            }
+          }
         // Só cria a linha com o switch "Cobrar taxa de reserva neste atendimento" ligado.
-        if (novoAg && taxaReservaAtiva && cobrarTaxaReserva) {
+        } else if (novoAg && taxaReservaAtiva && cobrarTaxaReserva) {
           const taxaReservaPayload = buildTaxaReservaInsert({
             empresaId, agendamentoId: novoAg.id,
             clienteId: cliente.id, valor: parseValorBR(taxaReserva),
@@ -1214,9 +1243,68 @@ function NovoAgendamento() {
           )}
         </Secao>
 
-        {/* ── 6. Taxa de reserva (só ao criar, como no web) ── */}
-        {taxaReservaAtiva && !editId && (
-          <Secao numero={6} titulo="Taxa de reserva">
+        {/* ── 6. Pagamento adiantado (só ao criar, como no web) ── */}
+        {!editId && (
+          <Secao numero={6} titulo="Pagamento adiantado">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Switch
+                value={pagouAdiantado}
+                onValueChange={(v) => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(false); setMetodoAdiantado(null); } }}
+                disabled={formTravado}
+                trackColor={{ false: C.border, true: C.primary }}
+              />
+              <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>
+                Cliente pagou adiantado?
+              </Text>
+            </View>
+            {pagouAdiantado && (() => {
+              const pago = parseValorBR(valorAdiantado);
+              const erroValor = validarPagamentoAdiantado(pago, valorTotal);
+              return (
+                <>
+                  <View style={{
+                    marginTop: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: erroValor ? C.redTexto : C.border,
+                    borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14,
+                  }}>
+                    <DollarSign size={16} color={C.text4} strokeWidth={1.8} />
+                    <TextInput
+                      editable={!formTravado}
+                      value={valorAdiantado}
+                      onChangeText={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
+                      placeholder="Valor pago (0,00)"
+                      placeholderTextColor={C.text4}
+                      keyboardType="decimal-pad"
+                      accessibilityLabel="Valor pago adiantado"
+                      style={{ flex: 1, paddingVertical: 14, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text }}
+                    />
+                  </View>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: erroValor ? C.redTexto : C.text3, marginTop: 6 }}>
+                    {valorTotal <= 0 ? 'Escolha o serviço: o valor é preenchido com o total do atendimento.'
+                      : erroValor ?? (pago >= valorTotal - 0.005
+                      ? 'Tudo pago. Na comanda o atendimento já aparece quitado.'
+                      : `Na comanda o valor é descontado; faltará ${formatarMoeda(Math.max(0, valorTotal - pago))}.`)}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {METODOS_TAXA.filter(m => m.key !== 'cortesia').map(m => {
+                      const ativo = metodoAdiantado === m.key;
+                      return (
+                        <TouchableOpacity key={m.key} onPress={() => setMetodoAdiantado(ativo ? null : m.key)}
+                          accessibilityState={{ selected: ativo }}
+                          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: ativo ? C.primary : C.border, backgroundColor: ativo ? C.primary : C.surface }}>
+                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: ativo ? '#fff' : C.text2 }}>{m.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              );
+            })()}
+          </Secao>
+        )}
+
+        {/* ── 7. Taxa de reserva (só ao criar, como no web; some com o pagamento adiantado) ── */}
+        {taxaReservaAtiva && !editId && !pagouAdiantado && (
+          <Secao numero={7} titulo="Taxa de reserva">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Switch
                 value={cobrarTaxaReserva}
@@ -1306,7 +1394,7 @@ function NovoAgendamento() {
         )}
 
         {/* ── 7. Observação ── */}
-        <Secao numero={7} titulo="Observação (opcional)">
+        <Secao numero={8} titulo="Observação (opcional)">
           <View style={{
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
             borderRadius: 14, paddingHorizontal: 14, paddingTop: 12,

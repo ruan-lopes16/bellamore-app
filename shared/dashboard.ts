@@ -102,11 +102,20 @@ const RE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** Mês do Dashboard: o pedido se for válido e não futuro; senão o atual. */
 export function navegacaoMesDashboard(
   solicitado: string | null | undefined, hoje: string,
-): { chave: string; isMesAtual: boolean; anterior: string; seguinte: string | null } {
+): { chave: string; isMesAtual: boolean; isFuturo: boolean; anterior: string; seguinte: string | null } {
   const atual = hoje.slice(0, 7);
-  const chave = solicitado && RE_MES.test(solicitado) && solicitado <= atual ? solicitado : atual;
-  return { chave, isMesAtual: chave === atual, anterior: somarMeses(chave, -1), seguinte: chave === atual ? null : somarMeses(chave, 1) };
+  // Meses futuros liberados (pedido do dono, 2026-11-30) até MESES_FUTUROS_DASHBOARD à frente:
+  // mostram o que já está agendado (receita prevista e clientes agendadas).
+  const limite = somarMeses(atual, MESES_FUTUROS_DASHBOARD);
+  const chave = solicitado && RE_MES.test(solicitado) && solicitado <= limite ? solicitado : atual;
+  return {
+    chave, isMesAtual: chave === atual, isFuturo: chave > atual,
+    anterior: somarMeses(chave, -1), seguinte: chave >= limite ? null : somarMeses(chave, 1),
+  };
 }
+
+/** Quantos meses à frente o Dashboard deixa navegar. */
+export const MESES_FUTUROS_DASHBOARD = 12;
 
 export type EstadoTrocaMes = {
   /** Os números na tela não são do mês pedido (ou ainda estão chegando): esmaecer e marcar. */
