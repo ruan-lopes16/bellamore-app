@@ -3,7 +3,7 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, UserPlus, Phone, X, ChevronRight, Users, CalendarPlus, Crown, AlertTriangle, UserX, Hourglass, LayoutGrid, List, MapPin } from 'lucide-react';
+import { Search, Phone, X, ChevronRight, Users, LayoutGrid, List, MapPin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import type { Cliente } from '@/types';
@@ -14,7 +14,7 @@ import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, e
 import {
   contarSegmentos, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
   ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES, CARTOES_CLIENTES,
-  type Agregado, type ClienteBase, type FiltroClientes, type ChaveCartaoClientes,
+  type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
 import { hojeBRT } from '@shared/periodos';
@@ -23,6 +23,7 @@ import { Secret } from '@/components/privacy';
 import { mensagemErroBanco } from '@shared/erros';
 import { avancarComEnter } from '@/lib/formNav';
 import { ExportButton } from '@/components/ExportButton';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
 import { usePermissoes } from '@/components/PermissoesProvider';
 
@@ -212,15 +213,6 @@ const COR_TAG: Record<string, { cor: string; bg: string }> = {
 };
 const COR_TAG_PADRAO = { cor: 'var(--color-ink3)', bg: 'var(--color-bg)' };
 
-/** Visual de cada cartão (rótulo e filtro vêm de `CARTOES_CLIENTES`). */
-const VISUAL_CARTAO: Record<ChaveCartaoClientes, { color: string; bg: string; icon: typeof Users }> = {
-  total:          { color: 'var(--color-primary)', bg: 'var(--color-primary-soft)', icon: Users },
-  novasMes:       { color: 'var(--color-green)',   bg: 'var(--color-green-soft)',   icon: CalendarPlus },
-  vip:            { color: 'var(--color-amber)',   bg: 'var(--color-amber-soft)',   icon: Crown },
-  em_risco:       { color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)',    icon: AlertTriangle },
-  sumida:         { color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)',    icon: UserX },
-  nunca_atendida: { color: 'var(--color-ink3)',    bg: 'var(--color-bg)',           icon: Hourglass },
-};
 
 /** Tags da linha (segmentos ou "Arquivada"), por `tagsDaLinha`. */
 function Tags({ cliente, agregado, hojeChave }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string }) {
@@ -278,7 +270,7 @@ export default function ClientesPage() {
   );
 
   const cartoes = CARTOES_CLIENTES.map(c => ({
-    label: c.rotulo, filtro: c.filtro, value: contagem ? contagem[c.chave] : null, ...VISUAL_CARTAO[c.chave],
+    label: c.rotulo, filtro: c.filtro, value: contagem ? contagem[c.chave] : null,
   }));
 
   const infoLinha = (c: ClienteBase) => {
@@ -293,17 +285,9 @@ export default function ClientesPage() {
 
   return (
     <div className="bm-page">
-      {/* Header Bellamore */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>
-            Base de clientes
-          </p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
-            Clientes
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2 sm:pt-1 bm-mobile-page-actions">
+      {/* Header (padrão do dono, 2026-12): olho no canto; Exportar e "+ Novo cliente" por último. */}
+      <CabecalhoTela rotulo="Base de clientes" titulo="Clientes">
+        <div className="flex items-center gap-2 ml-auto">
           {/* Toggle lista/grade — visível apenas no desktop */}
           <div className="hidden sm:flex items-center rounded-xl border border-border overflow-hidden">
             <button
@@ -323,19 +307,13 @@ export default function ClientesPage() {
           </div>
           <ExportButton
             disabled={loading || !!erroCarga}
-            variant="mobileHeader"
-            className="bm-mobile-header-export"
+            variant="icone"
             definicao={definicaoClientes()}
             getLinhas={() => filtrados.map(c => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
           />
-          {pode('clientes.cadastrar') && (
-            <button onClick={() => setModal(true)} className="press flex items-center gap-2 px-4 h-10 rounded-2xl text-white text-sm font-bold"
-              style={{ background: 'var(--color-primary)', boxShadow: '0 6px 20px rgba(44,23,80,0.18)' }}>
-              <UserPlus size={15} strokeWidth={2.5}/>Novo cliente
-            </button>
-          )}
+          {pode('clientes.cadastrar') && <BotaoCriar rotulo="Novo cliente" onClick={() => setModal(true)}/>}
         </div>
-      </div>
+      </CabecalhoTela>
 
       {erroCarga && (
         <div role="alert" className="rounded-2xl p-4 mb-5 text-sm" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)', color: 'var(--color-rose)', fontFamily: 'var(--font-sans)' }}>
@@ -343,26 +321,24 @@ export default function ClientesPage() {
         </div>
       )}
 
-      {/* Cartões clicáveis: aplicam o filtro correspondente */}
+      {/* Mini-filtros discretos, sem ícone (padrão do dono, 2026-12): número + rótulo; clicar aplica o filtro. */}
       {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-          {[1,2,3,4,5,6].map(i => <div key={i} className="rounded-2xl p-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}><Sk className="h-6 w-16 mb-2"/><Sk className="h-3 w-24"/></div>)}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5 mb-5">
+          {[1,2,3,4,5,6].map(i => <div key={i} className="rounded-xl px-2.5 py-2" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)' }}><Sk className="h-4 w-8 mb-1"/><Sk className="h-3 w-14"/></div>)}
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-          {cartoes.map(({ label, filtro: alvo, value, color, bg, icon: Icon }, i) => (
-            <button key={label} type="button" onClick={() => setFiltro(alvo)} aria-pressed={filtro === alvo}
-              className="press bm-stagger rounded-2xl p-4 flex items-center gap-3 text-left"
-              style={{ background: 'var(--color-surface)', border: `1px solid ${filtro === alvo ? color : 'var(--color-border)'}`, boxShadow: '0 2px 6px rgba(44,23,80,0.06)', '--bm-i': i, '--bm-step': '55ms' } as React.CSSProperties}>
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: bg }}>
-                <Icon size={18} style={{ color }} strokeWidth={2}/>
-              </div>
-              <div>
-                <p className="text-2xl font-bold leading-none" style={{ fontFamily: 'var(--font-sans)', color }}>{value ?? '—'}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{label}</p>
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5 mb-5">
+          {cartoes.map(({ label, filtro: alvo, value }) => {
+            const ativo = filtro === alvo;
+            return (
+              <button key={label} type="button" onClick={() => setFiltro(alvo)} aria-pressed={ativo}
+                className="press rounded-xl px-2.5 py-2 text-left min-w-0 transition"
+                style={{ background: 'var(--color-surface)', border: `1px solid ${ativo ? 'var(--color-primary)' : 'var(--color-border-soft)'}` }}>
+                <p className="text-[15px] font-bold leading-tight tabular-nums" style={{ fontFamily: 'var(--font-sans)', color: ativo ? 'var(--color-primary)' : 'var(--color-ink)' }}>{value ?? '—'}</p>
+                <p className="text-[10.5px] leading-tight truncate" style={{ color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{label}</p>
+              </button>
+            );
+          })}
         </div>
       )}
 

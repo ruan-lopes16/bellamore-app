@@ -6,7 +6,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
-import { ChevronLeft, ChevronRight, TrendingUp, Clock } from 'lucide-react-native';
 import {
   useFonts,
   Fraunces_600SemiBold,
@@ -23,9 +22,10 @@ import {
 } from '@shared/periodos';
 import { FILTROS_COMISSAO, filtrarComissoes, type FiltroComissao } from '@shared/comissoes';
 
-import { useAuthStore } from '@/stores/authStore';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import {
   useComissoesProfissional, useResumoComissoes,
   type ComissaoItem,
@@ -74,7 +74,7 @@ function ComissaoCard({ item, index }: { item: ComissaoItem; index: number }) {
           {/* Cálculo transparente */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>
-              <SecretText>{formatarMoeda(item.valorServico)}</SecretText>
+              Bruto <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text2 }}>{formatarMoeda(item.valorServico)}</SecretText>
             </Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>×</Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.accent }}>
@@ -111,7 +111,6 @@ function ComissaoCard({ item, index }: { item: ComissaoItem; index: number }) {
 function Comissoes() {
   const { C } = useTema();
   const insets = useSafeAreaInsets();
-  const { user } = useAuthStore();
 
   const [periodo, setPeriodo] = useState<PeriodoComissao>('mes');
   const [deslocamento, setDeslocamento] = useState(0);
@@ -152,67 +151,31 @@ function Comissoes() {
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        {/* ── Header ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: -8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380 }}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 16 }}
-        >
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-            {user?.nome?.split(' ')[0]}
-          </Text>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text }}>
-            Comissões
-          </Text>
-        </MotiView>
+        {/* ── Header padrão (2026-12) ── */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Minha conta" titulo="Minhas comissões" marginBottom={12} />
+        </View>
 
-        {/* ── Período + navegação ── */}
-        <MotiView
-          from={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ type: 'timing', duration: 350, delay: 60 }}
-          style={{ marginHorizontal: 24, marginBottom: 16 }}
-        >
-          <SmoothTabs
-            tabs={PERIODOS_COMISSAO}
-            active={periodo}
-            onChange={key => { setPeriodo(key as PeriodoComissao); setDeslocamento(0); }}
-            activeColor={C.primary}
-            trackBg={C.surface}
-            trackBorder={C.border}
-            inactiveTextColor={C.text3}
-            style={{ marginBottom: 10 }}
-          />
-          <View style={{
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 14, padding: 10, paddingHorizontal: 14,
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-          }}>
-            <TouchableOpacity
-              onPress={() => setDeslocamento(d => d - 1)}
-              style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}
-            >
-              <ChevronLeft size={14} color={C.text2} strokeWidth={2.5} />
-            </TouchableOpacity>
-            <View style={{ alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
-                {rotulo}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 1 }}>
-                {numRes(resumo?.atendimentos ?? 0)} atendimentos
-              </Text>
-            </View>
-            <TouchableOpacity
-              disabled={!podeAvancar}
-              onPress={() => podeAvancar && setDeslocamento(d => d + 1)}
-              style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg, opacity: podeAvancar ? 1 : 0.3 }}
-            >
-              <ChevronRight size={14} color={C.text2} strokeWidth={2.5} />
-            </TouchableOpacity>
-          </View>
-        </MotiView>
+        {/* ── Período ── */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }}
+          contentContainerStyle={{ paddingHorizontal: 24, gap: 6 }}>
+          {PERIODOS_COMISSAO.map(p => {
+            const ativo = periodo === p.key;
+            return (
+              <TouchableOpacity key={p.key} onPress={() => { setPeriodo(p.key as PeriodoComissao); setDeslocamento(0); }}
+                style={{ height: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: ativo ? C.primary : 'transparent' }}>
+                <Text style={{ fontFamily: ativo ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text3 }}>{p.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* ── Navegação do período (nunca o futuro) ── */}
+        <View style={{ marginHorizontal: 24, marginBottom: 16, flexDirection: 'row' }}>
+          <SeletorMes rotulo={rotulo}
+            onAnterior={() => setDeslocamento(d => d - 1)}
+            onSeguinte={podeAvancar ? () => setDeslocamento(d => d + 1) : null} />
+        </View>
 
         {/* Erro ao carregar: nunca mostrar zeros no lugar dos números */}
         {erro && (
@@ -230,70 +193,55 @@ function Comissoes() {
           </TouchableOpacity>
         )}
 
-        {/* ── Hero total ── */}
+        {/* ── Destaque: bruto produzido e comissão do período (padrão 2026-12, igual ao web) ── */}
         <MotiView
           from={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'timing', duration: 400, delay: 100 }}
-          style={{ marginHorizontal: 24, marginBottom: 12 }}
+          style={{ marginHorizontal: 24, marginBottom: 10 }}
         >
           <LinearGradient
-            colors={['#2C1654', '#3D1F72']}
+            colors={['#2C1654', '#4A2A86']}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={{ borderRadius: 20, padding: 22, shadowColor: '#1A0A3C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}
+            style={{ borderRadius: 20, padding: 18, flexDirection: 'row', gap: 12 }}
           >
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 8 }}>
-              Total de comissões · {rotulo}
-            </Text>
-            <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 36, color: '#fff', letterSpacing: -1, lineHeight: 40, marginBottom: 12 }}>{fmtRes(resumo?.total ?? 0)}</SecretText>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 10 }}>
-                <TrendingUp size={10} color="#6EE7B7" strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: '#6EE7B7' }}>
-                  <SecretText>{fmtRes(resumo?.pago ?? 0)}</SecretText> recebido
+            {[
+              { label: 'Bruto produzido', value: fmtRes(resumo?.faturamentoBruto ?? 0) },
+              { label: 'Total comissão', value: fmtRes(resumo?.total ?? 0) },
+            ].map((k) => (
+              <View key={k.label} style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 6 }}>
+                  {k.label}
                 </Text>
+                <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: '#fff', letterSpacing: -0.5 }}>{k.value}</SecretText>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 10 }}>
-                <Clock size={10} color="#FCD34D" strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: '#FCD34D' }}>
-                  <SecretText>{fmtRes(resumo?.pendente ?? 0)}</SecretText> a receber
-                </Text>
-              </View>
-            </View>
+            ))}
           </LinearGradient>
         </MotiView>
 
-        {/* ── KPIs ── */}
+        {/* ── KPIs (2 × 2) ── */}
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
           transition={{ type: 'timing', duration: 380, delay: 140 }}
-          style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', gap: 8 }}
+          style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
         >
           {[
+            { label: 'Recebido', value: fmtRes(resumo?.pago ?? 0), color: C.greenTexto },
+            { label: 'A receber', value: fmtRes(resumo?.pendente ?? 0), color: C.amberTexto },
             { label: 'Atendimentos', value: numRes(resumo?.atendimentos ?? 0), color: C.primaryTexto },
             { label: 'Comissão média', value: fmtRes(resumo?.ticketMedio ?? 0), color: C.primaryTexto },
-            { label: 'Já recebido', value: fmtRes(resumo?.pago ?? 0), color: C.greenTexto, pill: 'pago' },
-            { label: 'Pendente', value: fmtRes(resumo?.pendente ?? 0), color: C.amberTexto, pill: 'pendente' },
           ].map((k) => (
             <View key={k.label} style={{
-              flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+              width: '48.5%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
               borderRadius: 16, padding: 12,
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
             }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
                 {k.label}
               </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: k.color, letterSpacing: -0.5, lineHeight: 20, marginBottom: 4 }}>
+              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: k.color, letterSpacing: -0.5 }}>
                 {k.value}
-              </Text>
-              {k.pill && (
-                <View style={{ backgroundColor: k.pill === 'pago' ? C.greenSoft : C.amberSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: k.pill === 'pago' ? C.greenTexto : C.amberTexto, textTransform: 'uppercase' }}>
-                    {k.pill}
-                  </Text>
-                </View>
-              )}
+              </SecretText>
             </View>
           ))}
         </MotiView>

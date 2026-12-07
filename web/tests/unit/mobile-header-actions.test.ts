@@ -16,15 +16,14 @@ const headerPages = [
 ];
 
 describe('mobile header actions', () => {
-  it('uses the shared pink export variant in every requested header', () => {
+  it('every header follows the single standard: CabecalhoTela, export as icon next to the eye (2026-12)', () => {
     const exportButton = read('components/ExportButton.tsx');
-
-    expect(exportButton).toContain("variant?: 'default' | 'mobileHeader'");
-    expect(exportButton).toContain('bm-mobile-header-export-button');
+    // Menu de exportar em camada própria: nunca fica atrás de textos ou cards.
+    expect(exportButton).toContain('createPortal(');
 
     for (const page of headerPages) {
-      expect(read(page)).toContain('variant="mobileHeader"');
-      expect(read(page)).toContain('bm-mobile-page-header');
+      expect(read(page), page).toContain('<CabecalhoTela');
+      expect(read(page), page).toContain('variant="icone"');
     }
   });
 

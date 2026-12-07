@@ -9,13 +9,15 @@ import { exportarExcel, exportarPdf } from '@/lib/exportar';
  * Ícone de Download do cabeçalho: pergunta Excel ou PDF, gera com o que a tela
  * mostra (getLinhas) e abre o compartilhar. `definicao` nula esconde o botão.
  */
-export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false }: {
+export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, redondo = false }: {
   definicao: DefinicaoExportacao<T> | null;
   getLinhas: () => T[];
   /** Cor do ícone; sem ela, usa o texto secundário do tema. */
   cor?: string;
   /** Desliga o botão enquanto a carga dos dados exportados está com erro ou carregando. */
   disabled?: boolean;
+  /** Padrão 2026-12: botão redondo de 40px com borda, igual ao web (`variant="icone"`). */
+  redondo?: boolean;
 }) {
   const { C } = useTema();
   const corIcone = cor ?? C.text3;
@@ -54,8 +56,10 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false }
 
   return (
     <TouchableOpacity onPress={escolher} disabled={gerando || disabled} accessibilityLabel="Exportar"
-      style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={16} color={corIcone} strokeWidth={1.8} />}
+      style={redondo
+        ? { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
+        : { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
+      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={redondo ? 17 : 16} color={corIcone} strokeWidth={1.8} />}
     </TouchableOpacity>
   );
 }

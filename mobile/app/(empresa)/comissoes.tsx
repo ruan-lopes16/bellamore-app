@@ -7,7 +7,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, ChevronRight, Banknote, CircleCheck } from 'lucide-react-native';
+import { Banknote, CircleCheck } from 'lucide-react-native';
 import {
   useFonts,
   Fraunces_600SemiBold,
@@ -23,15 +23,16 @@ import { router } from 'expo-router';
 import { usePermissoes } from '@/lib/permissions';
 import { useComissoesGestor } from '@/hooks/useComissoesGestor';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { PERIODOS_COMISSAO, rotuloPeriodoComissao, horaBRT, chaveDiaBRT, type PeriodoComissao } from '@shared/periodos';
 import {
   FILTROS_COMISSAO, filtrarComissoes, agruparComissoesPorData, rotuloPercentualComissao,
   type ComissoesDaProfissional, type FiltroComissao,
 } from '@shared/comissoes';
 import { resolverCategoriaServico, type CategoriaCustom, type CategoriaServico } from '@shared/categorias';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import { definicaoComissoes } from '@shared/exportacao/comissoes';
 import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
@@ -53,6 +54,11 @@ function initials(nome: string) {
 }
 
 // ── Card do profissional ──────────────────────────────────────
+
+/** Bruto (valor do serviço) das comissões listadas — soma em centavos. */
+function brutoDe(itens: { valorServico: number }[]): number {
+  return Math.round(itens.reduce((t, c) => t + Math.round(c.valorServico * 100), 0)) / 100;
+}
 
 function ProfCard({
   item, index, filtro, periodo, categorias, onPagar, podePagar,
@@ -86,36 +92,53 @@ function ProfCard({
         shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
       }}
     >
-      {/* Header do profissional */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
-        <LinearGradient colors={[from, to]} style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
-            {initials(item.nome)}
-          </Text>
-        </LinearGradient>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text, marginBottom: 2 }} numberOfLines={1}>
-            {item.nome}
-          </Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }} numberOfLines={1}>
-            {`${rotuloPercentualComissao(item.percentual)} de comissão · ${item.atendimentos} atend.`}
-          </Text>
+      {/* Cabeçalho: nome inteiro, números do período e "Pagar R$ X" largo */}
+      <View style={{ padding: 14, gap: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          <LinearGradient colors={[from, to]} style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
+              {initials(item.nome)}
+            </Text>
+          </LinearGradient>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text, lineHeight: 18 }}>
+              {item.nome}
+            </Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3, marginTop: 2 }}>
+              {`${item.atendimentos} atend.${item.percentual !== null ? ` · ${rotuloPercentualComissao(item.percentual)} de comissão` : ''}`}
+            </Text>
+          </View>
+          {!temPendente && (
+            <View style={{ backgroundColor: C.greenSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <CircleCheck size={12} color={C.greenTexto} strokeWidth={2} />
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.greenTexto }}>Pago</Text>
+            </View>
+          )}
         </View>
 
-        {/* Pagar — visível direto no cabeçalho, sem precisar rolar até o rodapé */}
-        {temPendente ? (podePagar ? (
-          <TouchableOpacity
-            onPress={onPagar}
-            style={{ backgroundColor: C.green, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}
-          >
-            <Banknote size={12} color="#fff" strokeWidth={2} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: '#fff' }}>Pagar</Text>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: C.bg }}>
+          {[
+            { label: 'Bruto',    val: brutoDe(item.itens), cor: C.primaryTexto },
+            { label: 'Comissão', val: item.total,          cor: C.text },
+            { label: 'Pendente', val: item.pendente,       cor: temPendente ? C.amberTexto : C.greenTexto },
+          ].map(n => (
+            <View key={n.label} style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 1 }}>{n.label}</Text>
+              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: n.cor, marginTop: 4 }}>
+                {formatarMoeda(n.val)}
+              </SecretText>
+            </View>
+          ))}
+        </View>
+
+        {temPendente && podePagar && (
+          <TouchableOpacity onPress={onPagar} accessibilityRole="button"
+            style={{ height: 46, borderRadius: 14, backgroundColor: C.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <Banknote size={16} color="#fff" strokeWidth={2} />
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>
+              Pagar <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>{formatarMoeda(item.pendente)}</SecretText>
+            </Text>
           </TouchableOpacity>
-        ) : null) : (
-          <View style={{ backgroundColor: C.greenSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-            <CircleCheck size={12} color={C.greenTexto} strokeWidth={2} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.greenTexto }}>Pago</Text>
-          </View>
         )}
       </View>
 
@@ -150,7 +173,7 @@ function ProfCard({
                     {c.servicoNome}
                   </Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>
-                    <SecretText>{formatarMoeda(c.valorServico)} × {c.percentual}% = {formatarMoeda(c.valorComissao)}</SecretText>
+                    {c.clienteNome ? `${c.clienteNome} · ` : ''}<SecretText>bruto {formatarMoeda(c.valorServico)} × {c.percentual}%</SecretText>
                     {c.dataAtendimento ? ' · ' + horaBRT(c.dataAtendimento) : ''}
                   </Text>
                 </View>
@@ -300,45 +323,37 @@ function Comissoes() {
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => refetch()} tintColor={C.accent} />}
       >
-        {/* Header */}
-        <MotiView from={{ opacity: 0, translateY: -6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350 }}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 16 }}
-        >
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>Equipe</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text }}>Comissões</Text><PrivacyToggle color={C.text2} bg={C.surface} borderColor={C.border} size={34} /><BotaoExportar
+        {/* Header padrão */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Equipe" titulo="Comissões" marginBottom={12} />
+        </View>
+
+        {/* Período */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}
+          contentContainerStyle={{ paddingHorizontal: 24, gap: 6 }}>
+          {PERIODOS_COMISSAO.map(p => {
+            const ativo = periodo === p.key;
+            return (
+              <TouchableOpacity key={p.key} onPress={() => { setPeriodo(p.key as PeriodoComissao); setDeslocamento(0); }}
+                style={{ height: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: ativo ? C.primary : 'transparent' }}>
+                <Text style={{ fontFamily: ativo ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text3 }}>{p.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Navegação do período (nunca o futuro) + Exportar */}
+        <View style={{ marginHorizontal: 24, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <SeletorMes rotulo={rotulo}
+            onAnterior={() => setDeslocamento((d) => d - 1)}
+            onSeguinte={podeAvancar ? () => setDeslocamento((d) => d + 1) : null} />
+          <BotaoExportar
+            redondo
             definicao={pronto && !isError ? definicaoComissoes(rotulo) : null}
             getLinhas={() => profissionais.flatMap((p) => p.itens).map((c) => ({ profissional: c.profissionalNome, dia: chaveDiaBRT(c.dataAtendimento ?? c.criadaEm), servico: c.servicoNome, valorServico: c.valorServico, percentual: c.percentual, comissao: c.valorComissao, pago: c.status === 'pago' }))}
             cor={C.text2}
-          /></View>
-        </MotiView>
-
-        {/* Período */}
-        <SmoothTabs
-          tabs={PERIODOS_COMISSAO}
-          active={periodo}
-          onChange={(k) => { setPeriodo(k as PeriodoComissao); setDeslocamento(0); }}
-          activeColor={C.primary} trackBg={C.surface} trackBorder={C.border} inactiveTextColor={C.text3}
-          style={{ marginHorizontal: 24, marginBottom: 12 }}
-        />
-
-        {/* Navegação do período (nunca o futuro) */}
-        <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 350, delay: 60 }}
-          style={{ marginHorizontal: 24, marginBottom: 16 }}
-        >
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 }}>
-            <TouchableOpacity onPress={() => setDeslocamento((d) => d - 1)} style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-              <ChevronLeft size={14} color={C.text2} strokeWidth={2.5} />
-            </TouchableOpacity>
-            <View style={{ alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
-                {rotulo}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => podeAvancar && setDeslocamento((d) => d + 1)} disabled={!podeAvancar} style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity: podeAvancar ? 1 : 0.3 }}>
-              <ChevronRight size={14} color={C.text2} strokeWidth={2.5} />
-            </TouchableOpacity>
-          </View>
-        </MotiView>
+          />
+        </View>
 
         {/* Erro ao carregar: nunca mostrar zeros no lugar dos números */}
         {isError && (

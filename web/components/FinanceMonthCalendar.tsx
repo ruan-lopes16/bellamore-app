@@ -13,6 +13,8 @@ export type FinanceMonthCalendarProps = {
   onToggle: () => void;
   onPreviousMonth: () => void;
   onNextMonth: () => void;
+  /** Ações à direita do seletor (ex.: Exportar, "+ Criar" por último). */
+  acoes?: React.ReactNode;
 };
 
 /**
@@ -27,22 +29,27 @@ export function FinanceMonthCalendar({
   onToggle,
   onPreviousMonth,
   onNextMonth,
+  acoes,
 }: FinanceMonthCalendarProps) {
   const chave = chaveDoMesExibido(month);
   const labelTitle = rotuloMesAno(chave);
   const rangeLabel = rotuloIntervaloMes(chave);
   const gridDays = gradeCalendarioMes(chave, chaveDiaExibido(month));
 
+  // Mesmo visual do seletor de mês único (pílula branca, setas de 34px — padrão do dono, 2026-12);
+  // tocar no mês abre o calendário. `acoes` ficam à direita da mesma linha (ex.: Exportar).
+  const seta = 'w-[34px] h-[34px] rounded-full flex items-center justify-center text-text-2 hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition active:scale-90 disabled:opacity-30 disabled:pointer-events-none';
   return (
-    <div className="flex flex-col items-center mb-6">
-      <div className="bg-surface border border-border rounded-[20px] flex items-center gap-2 px-3 py-2 shadow-sm">
+    <div className="flex flex-col mb-5">
+      <div className="flex items-center justify-between gap-2">
+      <div className="inline-flex items-center bg-surface border border-border rounded-full p-[3px] flex-shrink-0">
         <button
           type="button"
           onClick={onPreviousMonth}
-          aria-label="Mes anterior"
-          className="min-h-11 min-w-11 rounded-[12px] flex items-center justify-center text-text-3 hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
+          aria-label="Mês anterior"
+          className={seta}
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={18} strokeWidth={2.4} />
         </button>
 
         <button
@@ -50,33 +57,34 @@ export function FinanceMonthCalendar({
           onClick={onToggle}
           aria-expanded={isOpen}
           aria-controls="finance-month-calendar-grid"
-          aria-label={`${isOpen ? 'Fechar' : 'Abrir'} calendario de ${labelTitle}`}
-          className="min-h-11 min-w-[180px] px-3 rounded-[14px] text-center hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
+          aria-label={`${isOpen ? 'Fechar' : 'Abrir'} calendário de ${labelTitle} (${rangeLabel})`}
+          className="h-[34px] min-w-[120px] px-2 rounded-full text-center hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
         >
-          <span className="flex items-center justify-center gap-1.5 text-sm font-semibold capitalize text-text">
+          <span className="flex items-center justify-center gap-1 text-[13.5px] font-bold capitalize text-text whitespace-nowrap">
             {labelTitle}
             <ChevronDown
-              size={14}
+              size={13}
               aria-hidden="true"
               className={`text-text-4 transition ${isOpen ? 'rotate-180' : ''}`}
             />
           </span>
-          <span className="block text-xs mt-0.5 text-text-4">{rangeLabel}</span>
         </button>
 
         <button
           type="button"
           onClick={onNextMonth}
           disabled={isNextDisabled}
-          aria-label="Proximo mes"
-          className="min-h-11 min-w-11 rounded-[12px] flex items-center justify-center text-text-3 hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition disabled:opacity-30 disabled:pointer-events-none"
+          aria-label="Próximo mês"
+          className={seta}
         >
-          <ChevronRight size={16} />
+          <ChevronRight size={18} strokeWidth={2.4} />
         </button>
+      </div>
+      {acoes && <div className="flex items-center gap-2">{acoes}</div>}
       </div>
 
       {isOpen && (
-        <div className="mt-3 bg-surface border border-border rounded-2xl p-4 sm:p-5 w-full max-w-md shadow-sm">
+        <div className="mt-3 bg-surface border border-border rounded-2xl p-4 sm:p-5 w-full max-w-md shadow-sm self-center">
           <div
             id="finance-month-calendar-grid"
             role="grid"

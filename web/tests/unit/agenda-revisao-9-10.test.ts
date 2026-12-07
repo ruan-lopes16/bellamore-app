@@ -102,7 +102,9 @@ describe('contatos do app pela regra de shared (sem duplicar o DDI 55)', () => {
 describe('resumo do dia com a mesma entrada', () => {
   it('web passa o profissional_id da linha (como o app), não o do embed', () => {
     const t = ler(WEB);
-    expect(t).toContain('profissional_id: a.profissional_id ?? a.profissional?.id');
+    // Padrão 2026-12: a Agenda web não mostra mais os cartões do resumo do dia (só a faixa de
+    // clientes agendadas). O que fica travado: nunca voltar ao profissional_id do embed.
+    expect(t).not.toContain('resumoDoDia(');
     expect(t).not.toContain("profissional_id: a.profissional?.id ?? '',");
   });
 });

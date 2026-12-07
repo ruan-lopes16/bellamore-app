@@ -11,7 +11,7 @@ import {
   Bell, Calendar, FileText, User, DollarSign,
   TrendingUp, AlertTriangle, ChevronRight, Receipt,
   Home, BarChart2, Users, MoreHorizontal, TrendingDown,
-  ChevronLeft, UserMinus, Cake, CalendarPlus,
+  UserMinus, Cake, CalendarPlus,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -34,8 +34,10 @@ import { useDashboard } from '@/hooks/useDashboard';
 import { useSino } from '@/hooks/useNotificacoes';
 import { usePermissoes } from '@/lib/permissions';
 import TiltCard from '@/components/TiltCard';
-import { SparkLinha } from '@/components/SparkLinha';
-import { rotuloMesAno, horaBRT, rotuloDataHoraBRT } from '@shared/periodos';
+import { LinhaDesempenho } from '@/components/LinhaDesempenho';
+import { LogoEmpresa } from '@/components/LogoEmpresa';
+import { SeletorMes } from '@/components/SeletorMes';
+import { rotuloMesAno, horaBRT, rotuloDataHoraBRT, somarMeses } from '@shared/periodos';
 import { cartoesKpiDashboard, rotuloProgressoMeta } from '@shared/dashboard';
 import { formatarMoeda } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
@@ -88,13 +90,14 @@ function Dashboard() {
   const podeVerFinanceiro = pode('financeiro.ver');
   const podeFecharComanda = pode('comanda.fechar');
   const [mesSolicitado, setMesSolicitado] = useState<string | null>(null);
-  const [larguraHero, setLarguraHero] = useState(0);
 
   const {
     nav,
     kpisMes,
     kpisAnt,
     sparkline,
+    sparklineAnterior,
+    diasDoMes,
     meta,
     metaValor,
     metaPronta,
@@ -172,49 +175,20 @@ function Dashboard() {
             paddingBottom: 16,
             flexDirection: 'row',
             justifyContent: 'space-between',
-            alignItems: 'flex-start',
+            alignItems: 'center',
+            gap: 12,
           }}
         >
-          <View>
-            <Text style={{
-              fontFamily: 'Fraunces_600SemiBold',
-              fontSize: 28,
-              color: C.text,
-              lineHeight: 32,
-            }}>
-              {saudacao(primeiroNome(user?.nome), new Date())}
-            </Text>
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              marginTop: 6,
-              backgroundColor: C.primarySoft,
-              borderWidth: 1,
-              borderColor: 'rgba(44,22,84,0.1)',
-              borderRadius: 20,
-              paddingVertical: 3,
-              paddingHorizontal: 10,
-              alignSelf: 'flex-start',
-            }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent }} />
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_500Medium',
-                fontSize: 11,
-                color: C.primaryTexto,
-              }}>
-                {empresaAtiva?.nome ?? 'Meu Estúdio'}
-              </Text>
-            </View>
-          </View>
+          <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} />
 
           <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
-            <PrivacyToggle color={C.text2} bg={C.surface} borderColor={C.border} />
+            <PrivacyToggle color={C.text2} bg={C.surface} borderColor={C.border} size={40} redondo />
             <TouchableOpacity
               onPress={() => router.push('/(empresa)/notificacoes' as any)}
+              accessibilityLabel="Notificações"
               style={{
-                width: 38, height: 38,
-                borderRadius: 12,
+                width: 40, height: 40,
+                borderRadius: 20,
                 backgroundColor: C.surface,
                 borderWidth: 1,
                 borderColor: C.border,
@@ -249,9 +223,10 @@ function Dashboard() {
 
             <TouchableOpacity
               onPress={() => router.push('/(empresa)/configuracoes' as any)}
+              accessibilityLabel="Configurações"
               style={{
-                width: 38, height: 38,
-                borderRadius: 12,
+                width: 40, height: 40,
+                borderRadius: 20,
                 overflow: 'hidden',
               }}
             >
@@ -272,6 +247,14 @@ function Dashboard() {
             </TouchableOpacity>
           </View>
         </MotiView>
+
+        {/* ── Título + saudação (uma linha de apoio) ── */}
+        <View style={{ paddingHorizontal: 24, marginBottom: 14 }}>
+          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 28, color: C.text, lineHeight: 32 }}>Dashboard</Text>
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, marginTop: 3 }}>
+            {saudacao(primeiroNome(user?.nome), new Date())}
+          </Text>
+        </View>
 
         {/* ── Pílula de data ── */}
         <MotiView
@@ -338,21 +321,13 @@ function Dashboard() {
 
         {/* ── Navegação de mês (nunca o futuro) ── */}
         {podeVerFinanceiro && (
-          <View style={{ marginHorizontal: 24, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <TouchableOpacity onPress={() => setMesSolicitado(nav.anterior)} accessibilityLabel="Mês anterior" style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-              <ChevronLeft size={14} color={C.text3} strokeWidth={2.4} />
-            </TouchableOpacity>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2 }}>
-              {rotuloMesAno(nav.chave)}
-            </Text>
-            {nav.seguinte ? (
-              <TouchableOpacity onPress={() => setMesSolicitado(nav.seguinte)} accessibilityLabel="Próximo mês" style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-                <ChevronRight size={14} color={C.text3} strokeWidth={2.4} />
-              </TouchableOpacity>
-            ) : <View style={{ width: 26 }} />}
+          <View style={{ marginHorizontal: 24, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <SeletorMes rotulo={rotuloMesAno(nav.chave)}
+              onAnterior={() => setMesSolicitado(nav.anterior)}
+              onSeguinte={nav.seguinte ? () => setMesSolicitado(nav.seguinte) : null}/>
             {!nav.isMesAtual && (
-              <TouchableOpacity onPress={() => setMesSolicitado(null)} style={{ backgroundColor: C.primarySoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.accent }}>Hoje</Text>
+              <TouchableOpacity onPress={() => setMesSolicitado(null)} style={{ height: 32, justifyContent: 'center', backgroundColor: C.primarySoft, borderRadius: 999, paddingHorizontal: 12 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Hoje</Text>
               </TouchableOpacity>
             )}
             {trocaMes.aviso && (
@@ -383,7 +358,6 @@ function Dashboard() {
                 colors={['#2C1654', '#3D1F72']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                onLayout={e => setLarguraHero(e.nativeEvent.layout.width)}
                 style={{
                   borderRadius: 20,
                   padding: 22,
@@ -450,7 +424,7 @@ function Dashboard() {
                   <Text style={{
                     fontFamily: 'PlusJakartaSans_600SemiBold',
                     fontSize: 11,
-                    color: 'rgba(255,255,255,0.6)',
+                    color: 'rgba(255,255,255,0.85)',
                   }}>
                     Lucro <SecretText>{financeiroPronto ? formatarMoeda(kpisMes.lucro) : '—'}</SecretText>
                   </Text>
@@ -464,13 +438,15 @@ function Dashboard() {
                 </View>
                 {kpisMes.mesesComFechamento.length > 0 && (
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 8 }}>
-                    Mês com fechamento importado — o gráfico diário mostra só os lançamentos ao vivo.
+                    Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.
                   </Text>
                 )}
-                <View pointerEvents="none" style={{ position: 'absolute', right: 16, bottom: 10 }}>
-                  {/* Largura segue o cartão (40%, máx. 200) para não passar por cima do texto em tela estreita */}
-                  <SparkLinha dados={sparkline} largura={larguraHero > 0 ? Math.min(200, Math.round(larguraHero * 0.4)) : 120} />
-                </View>
+                {/* Linha de desempenho: mês exibido x mês anterior (não existe para mês futuro). */}
+                {!nav.isFuturo && financeiroPronto && (
+                  <LinhaDesempenho atual={sparkline} anterior={sparklineAnterior} totalDias={diasDoMes}
+                    rotuloAtual={rotuloMesAno(mesDosNumeros).split(' ')[0]}
+                    rotuloAnterior={rotuloMesAno(somarMeses(mesDosNumeros, -1)).split(' ')[0]} />
+                )}
               </LinearGradient>
             </TouchableOpacity>
             </TiltCard>

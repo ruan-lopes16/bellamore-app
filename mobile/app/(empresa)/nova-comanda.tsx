@@ -82,6 +82,7 @@ import {
 } from '@shared/comanda-gravacao';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
+import { SecretText } from '@/components/Secret';
 import { filtrarPorBusca } from '@shared/busca';
 
 
@@ -556,6 +557,19 @@ function NovaComandaScreen() {
     () => agDia.filter(ag => ag.status === 'concluido').reduce((s, ag) => s + valorCobradoAtendimento(ag), 0),
     [agDia],
   );
+  /**
+   * Total do dia da profissional do filtro (padrão do dono, 2026-12, igual ao web): o número grande
+   * segue o filtro e o total do salão fica ao lado. Com "Todas", só o total do salão.
+   */
+  const totalDiaProf = useMemo(
+    () => filtroAtivo
+      ? agDia.filter(ag => ag.status === 'concluido' && ag.profissional?.id === filtroAtivo)
+          .reduce((s, ag) => s + valorCobradoAtendimento(ag), 0)
+      : null,
+    [agDia, filtroAtivo],
+  );
+  const nomeProfFiltro = filtroAtivo ? (membros.find(m => m.id === filtroAtivo)?.nome ?? '').split(' ')[0] : '';
+  const pctDiaProf = totalDiaProf !== null && totalDia > 0 ? Math.min(100, Math.round((totalDiaProf / totalDia) * 100)) : 0;
 
   /** Próximo cliente da fila: comanda ainda aberta e horário do atendimento já passou */
   function proximoClienteAberto(excluirChave: string): ClienteComanda | null {
@@ -1642,16 +1656,6 @@ function NovaComandaScreen() {
               {chaveDiaExibido(dataComanda) === hojeBRT() ? 'Hoje' : format(dataComanda, "EEEE, d 'de' MMM", { locale: ptBR })}
             </Text>
           </View>
-          {totalDia > 0 && (
-            <View style={{ backgroundColor: C.greenSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 7, alignItems: 'flex-end' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                Total do dia
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.greenTexto }}>
-                {formatarMoeda(totalDia)}
-              </Text>
-            </View>
-          )}
         </View>
 
         {/* Escolha do dia: semana / mês, "Hoje" e aviso de comandas abertas */}
@@ -1722,6 +1726,32 @@ function NovaComandaScreen() {
                 );
               })}
             </ScrollView>
+          )}
+
+          {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
+          {!loading && (
+            <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                  Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
+                </Text>
+                <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, letterSpacing: -0.3, color: (totalDiaProf ?? totalDia) > 0 ? C.greenTexto : C.text4 }}>
+                  {formatarMoeda(totalDiaProf ?? totalDia)}
+                </SecretText>
+              </View>
+              {totalDiaProf !== null && (
+                <>
+                  <View style={{ height: 6, borderRadius: 3, marginTop: 8, overflow: 'hidden', backgroundColor: C.bg }}>
+                    <View style={{ height: '100%', width: `${pctDiaProf}%`, borderRadius: 3, backgroundColor: C.green }} />
+                  </View>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.text3, marginTop: 6 }}>
+                    <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.text3 }}>{`${pctDiaProf}% do dia`}</SecretText>
+                    {' · Total do salão '}
+                    <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11.5, color: C.text }}>{formatarMoeda(totalDia)}</SecretText>
+                  </Text>
+                </>
+              )}
+            </View>
           )}
 
           {view !== 'mes' && (

@@ -15,9 +15,9 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
 import {
-  Plus, Package, AlertTriangle, CheckCircle2,
-  ChevronRight, ChevronLeft, X, ArrowDownCircle, ArrowUpCircle,
-  Search, DollarSign, Wallet, List, CalendarDays, RefreshCw, Ruler, Minus,
+  Package, AlertTriangle, CheckCircle2,
+  ChevronRight, X, ArrowDownCircle, ArrowUpCircle,
+  Search, DollarSign, Wallet, List, CalendarDays, RefreshCw, Ruler,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -34,6 +34,8 @@ import {
 import { useEstoque, useMovimentosMes, type Produto } from '@/hooks/useEstoque';
 import SuccessCheck from '@/components/SuccessCheck';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
 import { UnidadesEstoqueModal } from '@/components/UnidadesEstoqueModal';
@@ -528,32 +530,27 @@ function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
         </TouchableOpacity>
       </View>
 
-      {/* Ações: Saída / Entrada direto na linha (abrem a janela já no tipo), igual ao web */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
-        <TouchableOpacity onPress={() => onMovimentar('saida')} accessibilityLabel={`Registrar saída de ${produto.nome}`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.red + '40', backgroundColor: C.redSoft }}>
-          <Minus size={14} color={C.redTexto} strokeWidth={2.5} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.redTexto }}>Saída</Text>
-        </TouchableOpacity>
+      {/* Ações: Entrada / Saída / Histórico grandes, na mesma largura (padrão 2026-12) */}
+      <View style={{ flexDirection: 'row', gap: 6, paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
         <TouchableOpacity onPress={() => onMovimentar('entrada')} accessibilityLabel={`Registrar entrada de ${produto.nome}`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.green + '40', backgroundColor: C.greenSoft }}>
-          <Plus size={14} color={C.greenTexto} strokeWidth={2.5} />
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, backgroundColor: C.greenSoft }}>
+          <ArrowUpCircle size={14} color={C.greenTexto} strokeWidth={2.2} />
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.greenTexto }}>Entrada</Text>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => onMovimentar('saida')} accessibilityLabel={`Registrar saída de ${produto.nome}`}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, backgroundColor: C.roseSoft }}>
+          <ArrowDownCircle size={14} color={C.rose} strokeWidth={2.2} />
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose }}>Saída</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={onHistorico} accessibilityLabel={`Histórico de ${produto.nome}`}
-          style={{ width: 38, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
-          <CalendarDays size={14} color={C.text3} strokeWidth={2} />
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+          <CalendarDays size={14} color={C.text2} strokeWidth={2} />
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>Histórico</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
-
-const estiloAcao = (C: Paleta) => ({
-  flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5,
-  paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, borderWidth: 1, borderColor: C.border,
-});
-const textoAcao = (C: Paleta) => ({ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 });
 
 // ── Mostrar mais (paginação local) ───────────────────────────
 
@@ -760,52 +757,38 @@ function EstoqueScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Header */}
-        <View style={{ paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: 16 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                Insumos & produtos
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 26, color: C.text }}>
-                Estoque
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              {aba === 'produtos' ? (
-                <BotaoExportar
-                  definicao={isLoading || isError ? null : definicaoEstoqueProdutos()}
-                  getLinhas={() => listaFiltrada.map((p) => ({ nome: p.nome, categoria: rotuloCategoriaProduto(p.categoria), unidade: p.unidade, estoqueAtual: p.estoque_atual, estoqueMinimo: p.estoque_minimo, precoCusto: p.preco_custo, status: rotuloStatusEstoque(statusEstoque(p.estoque_atual, p.estoque_minimo)) }))}
-                  cor={C.text2}
-                />
-              ) : (
-                <BotaoExportar
-                  definicao={definicaoExport}
-                  getLinhas={() => movFiltrados.map((m) => ({ criadoEm: m.created_at, produto: m.produto?.nome ?? '—', tipo: m.tipo, quantidade: m.quantidade, unidade: m.produto?.unidade ?? '', motivo: m.motivo }))}
-                  cor={C.text2}
-                />
-              )}
-              {aba === 'produtos' && pode('estoque.acessar') && unidadesDisponivel && (
-                <TouchableOpacity
-                  onPress={() => setModalUnidades(true)}
-                  accessibilityLabel="Unidades"
-                  style={{ height: 38, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                >
-                  <Ruler size={14} color={C.text2} strokeWidth={2} />
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>Unidades</Text>
-                </TouchableOpacity>
-              )}
-              {aba === 'produtos' && (
-                <TouchableOpacity
-                  onPress={() => router.push('/(empresa)/novo-produto')}
-                  accessibilityLabel="Novo produto"
-                  style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Plus size={18} color="#fff" strokeWidth={2.5} />
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
+        {/* Header padrão */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Insumos & produtos" titulo="Estoque" marginBottom={14}>
+            <Espacador />
+            {aba === 'produtos' ? (
+              <BotaoExportar
+                redondo
+                definicao={isLoading || isError ? null : definicaoEstoqueProdutos()}
+                getLinhas={() => listaFiltrada.map((p) => ({ nome: p.nome, categoria: rotuloCategoriaProduto(p.categoria), unidade: p.unidade, estoqueAtual: p.estoque_atual, estoqueMinimo: p.estoque_minimo, precoCusto: p.preco_custo, status: rotuloStatusEstoque(statusEstoque(p.estoque_atual, p.estoque_minimo)) }))}
+                cor={C.text2}
+              />
+            ) : (
+              <BotaoExportar
+                redondo
+                definicao={definicaoExport}
+                getLinhas={() => movFiltrados.map((m) => ({ criadoEm: m.created_at, produto: m.produto?.nome ?? '—', tipo: m.tipo, quantidade: m.quantidade, unidade: m.produto?.unidade ?? '', motivo: m.motivo }))}
+                cor={C.text2}
+              />
+            )}
+            {aba === 'produtos' && pode('estoque.acessar') && unidadesDisponivel && (
+              <TouchableOpacity
+                onPress={() => setModalUnidades(true)}
+                accessibilityLabel="Unidades de medida"
+                style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ruler size={16} color={C.text2} strokeWidth={2} />
+              </TouchableOpacity>
+            )}
+            {aba === 'produtos' && (
+              <BotaoCriar rotulo="Novo produto" onPress={() => router.push('/(empresa)/novo-produto')} />
+            )}
+          </CabecalhoTela>
         </View>
 
         {/* Abas */}
@@ -988,18 +971,8 @@ function EstoqueScreen() {
             )}
 
             {/* Navegação de mês */}
-            <View style={{ alignItems: 'center', marginBottom: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.border, paddingHorizontal: 10, paddingVertical: 6 }}>
-                <TouchableOpacity onPress={() => navMes(-1)} accessibilityLabel="Mês anterior" style={{ padding: 6 }}>
-                  <ChevronLeft size={16} color={C.text3} />
-                </TouchableOpacity>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text, minWidth: 140, textAlign: 'center' }}>
-                  {rotuloMesAno(mes)}
-                </Text>
-                <TouchableOpacity onPress={() => navMes(1)} disabled={!podeAvancar} accessibilityLabel="Próximo mês" style={{ padding: 6, opacity: podeAvancar ? 1 : 0.3 }}>
-                  <ChevronRight size={16} color={C.text3} />
-                </TouchableOpacity>
-              </View>
+            <View style={{ marginHorizontal: 24, marginBottom: 14, flexDirection: 'row' }}>
+              <SeletorMes rotulo={rotuloMesAno(mes)} onAnterior={() => navMes(-1)} onSeguinte={podeAvancar ? () => navMes(1) : null} />
             </View>
 
             {/* Filtro por produto ativo */}

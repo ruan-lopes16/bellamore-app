@@ -253,6 +253,16 @@ html { scrollbar-gutter: stable; }
   .bm-mobile-header-export { position: static; }
 }
 
+/* ── Data e hora nunca saem da seção (iOS dá largura mínima própria a esses campos) ── */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
+
 /* ── Acessibilidade de movimento ───────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .bm-stagger, .bm-pop, .bm-grow, .bm-page { animation: none !important; }

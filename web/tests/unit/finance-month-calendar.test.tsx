@@ -18,10 +18,11 @@ describe('FinanceMonthCalendar', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: /abrir calendario de julho 2026/i })).toBeInTheDocument();
-    expect(screen.getByText('01/07 - 31/07')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /abrir calend[aá]rio de julho 2026/i })).toBeInTheDocument();
+    // Seletor em pílula (padrão 2026-12): o intervalo do mês vai no nome acessível do botão.
+    expect(screen.getByRole('button', { name: /01\/07 - 31\/07/ })).toBeInTheDocument();
     expect(screen.queryByRole('grid', { name: /calendario de julho 2026/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /proximo mes/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /pr[oó]ximo m[eê]s/i })).toBeDisabled();
   });
 
   it('shows the month grid with dimmed outside days when opened', () => {
@@ -61,9 +62,9 @@ describe('FinanceMonthCalendar', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /mes anterior/i }));
-    await user.click(screen.getByRole('button', { name: /abrir calendario/i }));
-    await user.click(screen.getByRole('button', { name: /proximo mes/i }));
+    await user.click(screen.getByRole('button', { name: /m[eê]s anterior/i }));
+    await user.click(screen.getByRole('button', { name: /abrir calend[aá]rio/i }));
+    await user.click(screen.getByRole('button', { name: /pr[oó]ximo m[eê]s/i }));
 
     expect(onPreviousMonth).toHaveBeenCalledTimes(1);
     expect(onToggle).toHaveBeenCalledTimes(1);

@@ -109,7 +109,7 @@ describe('varredura das agendas', () => {
     expect(src).toContain('intervalosDaVespera(vespera)');
     expect(src).toContain('desde ontem');
     expect(src).toContain('vespera={vespera}');
-    expect(src).not.toMatch(/resumoDoDia\([^]*?vespera[^]*?\[agsVisiveis\]/);
-    expect(src).toMatch(/const resumoDia = useMemo\(\s*\(\) => resumoDoDia\(agsVisiveis/);
+    // Os 4 cards do resumo do dia saíram da agenda (decisão do dono, 2026-12).
+    expect(src).not.toContain('resumoDoDia(');
   });
 });

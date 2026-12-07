@@ -6,7 +6,6 @@
  * - `useDetalheComanda`  — busca a comanda do atendimento só quando o detalhe abre
  *                          (`carregarDetalheAtendimento`, a mesma consulta do perfil da cliente);
  * - `DetalheAtendimento` — botões Ligar / WhatsApp / Perfil e o bloco da comanda com os pagamentos;
- * - `ResumoDoDiaCards`   — os 4 números do dia (`resumoDoDia`, os mesmos do app);
  * - `ClientesAgendadasFaixa` — clientes agendadas no dia / semana / mês (`@shared/clientes-agendadas`).
  */
 
@@ -15,12 +14,10 @@ import Link from 'next/link';
 import { MessageCircle, Phone, Star, UserRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
-import { Secret } from '@/components/privacy';
 import { ConteudoComanda } from '@/components/ConteudoComanda';
-import { contatosCliente, type resumoDoDia } from '@shared/agenda';
+import { contatosCliente } from '@shared/agenda';
 import { carregarDetalheAtendimento } from '@shared/atendimento-detalhe-consultas';
 import type { DetalheAtendimento as DetalheComanda } from '@shared/atendimento-detalhe';
-import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { carregarAvaliacao, salvarAvaliacao } from '@shared/agenda-consultas';
 import type { ResumoAgendadas } from '@shared/clientes-agendadas';
 
@@ -209,56 +206,26 @@ export function ClientesAgendadasFaixa({ resumo, carregando, erro, rotuloSemana,
   rotuloSemana: string;
   rotuloMes: string;
 }) {
+  // Faixa compacta (padrão do dono, 2026-12): sem os 4 cards do dia, só as clientes agendadas.
   const itens: { valor: number | undefined; texto: string }[] = [
     { valor: resumo?.dia.clientes, texto: 'no dia' },
-    { valor: resumo?.semana.clientes, texto: `na semana (${rotuloSemana})` },
-    { valor: resumo?.mes.clientes, texto: `em ${rotuloMes}` },
+    { valor: resumo?.semana.clientes, texto: rotuloSemana },
+    { valor: resumo?.mes.clientes, texto: rotuloMes },
   ];
   return (
-    <div className="bg-surface border border-border rounded-2xl px-4 py-3 mb-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <p className="text-[11px] font-semibold text-text-3 uppercase tracking-wide">Clientes agendadas</p>
+    <div className="bg-surface border border-border rounded-2xl px-3.5 py-2.5 mb-5 flex items-center gap-3">
+      <p className="flex-1 min-w-0 text-[10.5px] font-bold text-text-3 uppercase tracking-wide leading-tight">Clientes agendadas</p>
       {itens.map(i => (
-        <div key={i.texto} className="flex items-baseline gap-1.5 text-sm text-text-3">
-          {carregando ? <Sk className="h-5 w-8"/> : (
-            <span className="text-lg font-bold tabular-nums" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-sans)' }}>
+        <div key={i.texto} className="text-center flex-shrink-0">
+          {carregando ? <Sk className="h-5 w-8 mx-auto"/> : (
+            <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-sans)' }}>
               {erro || i.valor === undefined ? '—' : i.valor}
-            </span>
+            </p>
           )}
-          <span>{i.texto}</span>
+          <p className="text-[10px] text-text-3 whitespace-nowrap">{i.texto}</p>
         </div>
       ))}
     </div>
   );
 }
 
-/**
- * Os 4 números do dia (Agendamentos, Receita prevista, Profissionais, Pendentes), os mesmos do app.
- * Carregando mostra esqueleto; com erro de carga mostra "—" (nunca zero).
- */
-export function ResumoDoDiaCards({ resumo, carregando, erro }: {
-  resumo: ReturnType<typeof resumoDoDia>;
-  carregando: boolean;
-  erro: boolean;
-}) {
-  const semNumero = erro;
-  const cards: { label: string; valor: React.ReactNode; cor: string }[] = [
-    { label: 'Agendamentos', valor: semNumero ? '—' : String(resumo.total), cor: 'var(--color-ink)' },
-    { label: 'Receita prevista', valor: semNumero ? '—' : <Secret>{fmtBRL(resumo.receitaPrevista)}</Secret>, cor: 'var(--color-green)' },
-    { label: 'Profissionais', valor: semNumero ? '—' : String(resumo.profissionais), cor: 'var(--color-ink)' },
-    { label: 'Pendentes', valor: semNumero ? '—' : String(resumo.pendentes), cor: !semNumero && resumo.pendentes > 0 ? 'var(--color-amber)' : 'var(--color-ink)' },
-  ];
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-6">
-      {cards.map(c => (
-        <div key={c.label} className="bg-surface border border-border rounded-2xl px-4 py-3 min-w-0">
-          {carregando ? (
-            <Sk className="h-6 w-16 mb-1"/>
-          ) : (
-            <p className="text-lg font-bold whitespace-nowrap tabular-nums truncate" style={{ color: c.cor, fontFamily: 'var(--font-sans)' }}>{c.valor}</p>
-          )}
-          <p className="text-[11px] font-semibold text-text-3 uppercase tracking-wide">{c.label}</p>
-        </div>
-      ))}
-    </div>
-  );
-}

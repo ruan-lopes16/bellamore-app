@@ -38,7 +38,8 @@ export function PrivacyToggle({
   bg = 'rgba(255,255,255,0.1)',
   borderColor = 'rgba(255,255,255,0.1)',
   size = 38,
-}: { color?: string; bg?: string; borderColor?: string; size?: number }) {
+  redondo = false,
+}: { color?: string; bg?: string; borderColor?: string; size?: number; /** Padrão 2026-12: círculo. */ redondo?: boolean }) {
   const { hidden, toggle } = usePrivacyStore();
   return (
     <TouchableOpacity
@@ -46,13 +47,13 @@ export function PrivacyToggle({
       accessibilityRole="button"
       accessibilityLabel={hidden ? 'Mostrar valores' : 'Ocultar valores'}
       style={{
-        width: size, height: size, borderRadius: 12,
+        width: size, height: size, borderRadius: redondo ? size / 2 : 12,
         backgroundColor: bg,
         borderWidth: 1, borderColor,
         alignItems: 'center', justifyContent: 'center',
       }}
     >
-      {hidden ? <EyeOff size={16} color={color} strokeWidth={2} /> : <Eye size={16} color={color} strokeWidth={2} />}
+      {hidden ? <EyeOff size={redondo ? 18 : 16} color={color} strokeWidth={2} /> : <Eye size={redondo ? 18 : 16} color={color} strokeWidth={2} />}
     </TouchableOpacity>
   );
 }

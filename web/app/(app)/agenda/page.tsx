@@ -55,7 +55,7 @@ import { buildTaxaReservaInsert, buildPagamentoAdiantadoInsert, validarPagamento
 import {
   linhasIniciaisEdicao, montarAgendamento, instanteNoPassado, msgConflito, msgBloqueio,
   valorDigitadoValido, MSG_HORARIO_PASSADO, MSG_CONCLUIDO_COM_COMANDA, janelaDoDia, horariosDoDia, instanteBRT,
-  statusPermitidos, precisaConfirmarStatus, resumoDoDia, MSG_REABRIR, type StatusAg,
+  statusPermitidos, precisaConfirmarStatus, MSG_REABRIR, type StatusAg,
 } from '@shared/agenda';
 import {
   TODAS, dataDoDia, filtroInicialAgenda, type FiltroProfissional, bloqueiosDaProfissional, colunasComExtras, horasDaJanela, itensDaJanela,
@@ -92,7 +92,8 @@ import {
 } from './visoes';
 import { MesView } from './MesView';
 import { BloqueiosDoDia } from './BloqueiosDoDia';
-import { DetalheAtendimento, ResumoDoDiaCards, ClientesAgendadasFaixa, useDetalheComanda } from './DetalheAtendimento';
+import { DetalheAtendimento, ClientesAgendadasFaixa, useDetalheComanda } from './DetalheAtendimento';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { carregarResumoAgendadas, limitesSemanaDe, type ResumoAgendadas } from '@shared/clientes-agendadas';
 import { filtrarPorBusca } from '@shared/busca';
 
@@ -1499,7 +1500,7 @@ function computeLanes(colAgs: Ag[]): Map<string, { lane: number; totalLanes: num
 
 // ── Modal de bloqueio ─────────────────────────────────────────
 
-function NovoBloqueioModal({ data, empresaId, meuUserId, meuNome, membros, onClose, onSalvo }: {
+function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSalvo }: {
   data: Date;
   empresaId: string;
   meuUserId: string;
@@ -1570,11 +1571,15 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, meuNome, membros, onClo
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <Ban size={16} style={{ color: 'var(--color-rose)' }} strokeWidth={2}/>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--color-ink)' }}>
-              Bloquear horário
-            </h2>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Ban size={16} style={{ color: 'var(--color-rose)' }} strokeWidth={2}/>
+              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--color-ink)' }}>
+                Bloquear horário
+              </h2>
+            </div>
+            {/* Profissional (padrão 2026-12): o bloqueio é sempre dela; o aviso fica sob o título. */}
+            {!ehGestao && <p className="text-xs text-text-4 mt-1">Vai para aprovação da dona ou gestora.</p>}
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
@@ -1607,12 +1612,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, meuNome, membros, onClo
                 </div>
               )}
             </>
-          ) : (
-            <div className="rounded-xl bg-bg border border-border px-3 py-2.5 text-sm text-text-2">
-              Bloqueio para: <span className="font-semibold text-text">{meuNome}</span>
-              <p className="text-xs text-text-4 mt-1">Vai para aprovação da dona ou gestora.</p>
-            </div>
-          )}
+          ) : null}
 
           <div>
             <label className={labelCls}>Motivo</label>
@@ -2337,17 +2337,6 @@ export default function AgendaPage() {
     () => ags.filter(a => a.status !== 'cancelado'),
     [ags],
   );
-  /** Os 4 números do dia (Agendamentos, Receita prevista, Profissionais, Pendentes), iguais aos do app. */
-  const resumoDia = useMemo(
-    () => resumoDoDia(agsVisiveis.map(a => ({
-      status: a.status,
-      profissional_id: a.profissional_id ?? a.profissional?.id ?? '',
-      valor: a.valor,
-      pacote_cliente_id: a.pacote_cliente_id ?? null,
-      desconto_rateado: a.desconto_rateado ?? null,
-    }))),
-    [agsVisiveis],
-  );
 
   // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
   // filtro de profissional da tela. Recarrega quando a lista do dia muda (novo, status, exclusão).
@@ -2755,31 +2744,36 @@ export default function AgendaPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }} className="capitalize">
-            {format(dataSel, 'MMMM yyyy', { locale: ptBR })}
-          </p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Agenda</h1>
-        </div>
-        <div className="bm-mobile-actions bm-mobile-page-actions sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:pt-1">
+      {/* Header (padrão do dono, 2026-12): título; Exportar e olho no canto; ações embaixo, "Novo" por último. */}
+      <CabecalhoTela
+        rotulo={format(dataSel, 'MMMM yyyy', { locale: ptBR })}
+        titulo="Agenda"
+        acoesTopo={
+          <ExportButton
+            disabled={loading || !!erroDia}
+            variant="icone"
+            definicao={definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
+            getLinhas={() => agsVisiveis.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
+          />
+        }
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
           {/* Toggle view */}
-          <div className="bm-mobile-action-wide" style={{ display: 'flex', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, overflow: 'hidden' }}>
+          <div className="w-full sm:w-auto" style={{ display: 'flex', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, overflow: 'hidden' }}>
             {([
               { key: 'semana',   label: 'Semana'   },
               { key: 'mes',      label: 'Mês'      },
               { key: 'timeline', label: 'Timeline' },
             ] as const).map(({ key, label }) => (
-              <button key={key} onClick={() => setView(key)}
+              <button key={key} type="button" onClick={() => setView(key)} aria-pressed={view === key}
                 style={view === key
-                  ? { flex: 1, textAlign: 'center', background: 'var(--color-primary)', color: '#fff', fontWeight: 700, fontFamily: 'var(--font-sans)', fontSize: 12, padding: '16px 12px' }
-                  : { flex: 1, textAlign: 'center', color: 'var(--color-ink3)', fontWeight: 600, fontFamily: 'var(--font-sans)', fontSize: 12, padding: '16px 12px' }}
+                  ? { flex: 1, textAlign: 'center', background: 'var(--color-primary)', color: '#fff', fontWeight: 700, fontFamily: 'var(--font-sans)', fontSize: 12, height: 40, padding: '0 14px' }
+                  : { flex: 1, textAlign: 'center', color: 'var(--color-ink3)', fontWeight: 600, fontFamily: 'var(--font-sans)', fontSize: 12, height: 40, padding: '0 14px' }}
                 className="transition">{label}</button>
             ))}
           </div>
           {ehGestao && profissionaisEmpresa.length > 1 && (
-            <div className="bm-mobile-action-wide" style={{ minWidth: 200 }}>
+            <div className="w-full sm:w-auto" style={{ minWidth: 200 }}>
               <SearchSelect
                 options={[...(ehGestao ? [{ value: TODAS, label: 'Todas as profissionais' }] : []), ...profissionaisEmpresa.map(p => ({ value: p.id, label: p.nome }))]}
                 value={filtro}
@@ -2789,32 +2783,25 @@ export default function AgendaPage() {
               />
             </div>
           )}
-          <ExportButton
-            disabled={loading || !!erroDia}
-            variant="mobileHeader"
-            className="bm-mobile-header-export"
-            definicao={definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
-            getLinhas={() => agsVisiveis.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
-          />
-          <button onClick={() => setModalBloq(true)}
-            className="press flex items-center gap-2 px-3 h-10 rounded-2xl text-sm font-bold border border-border transition hover:bg-bg"
-            style={{ fontFamily: 'var(--font-sans)', color: 'var(--color-rose)' }}
-            title="Bloquear horário">
-            <Ban size={14} strokeWidth={2}/><span>Bloquear</span>
-          </button>
-          {podeAprovarBloqueios && (
-            <PendentesBloqueioBtn
-              pendentes={bloqueiosPendentes}
-              onAprovar={aprovarBloqueio}
-              onRecusar={recusarBloqueio}
-            />
-          )}
-          <button onClick={() => { setModalParams({}); setModal(true); }} className="press flex items-center gap-2 px-4 h-10 rounded-2xl text-white text-sm font-bold"
-            style={{ background: 'var(--color-primary)', boxShadow: '0 6px 20px rgba(44,23,80,0.18)', fontFamily: 'var(--font-sans)' }}>
-            <Plus size={15} strokeWidth={2.5}/>Novo
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            <button type="button" onClick={() => setModalBloq(true)}
+              className="press flex items-center gap-1.5 px-3 h-10 rounded-full text-sm font-bold border border-border bg-surface transition hover:bg-bg"
+              style={{ fontFamily: 'var(--font-sans)', color: 'var(--color-rose)' }}
+              title="Bloquear horário">
+              <Ban size={14} strokeWidth={2}/><span>Bloquear</span>
+            </button>
+            {podeAprovarBloqueios && (
+              <PendentesBloqueioBtn
+                pendentes={bloqueiosPendentes}
+                onAprovar={aprovarBloqueio}
+                onRecusar={recusarBloqueio}
+              />
+            )}
+            <span className="flex-1 sm:hidden"/>
+            <BotaoCriar rotulo="Novo" onClick={() => { setModalParams({}); setModal(true); }}/>
+          </div>
         </div>
-      </div>
+      </CabecalhoTela>
 
       {/* Navegador de semana — visível em Semana e Timeline */}
       {(view === 'semana' || view === 'timeline') && (
@@ -2849,11 +2836,6 @@ export default function AgendaPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Resumo do dia — mesmos 4 números do app (resumoDoDia, sem cancelados) */}
-      {(view === 'semana' || view === 'timeline') && (
-        <ResumoDoDiaCards resumo={resumoDia} carregando={loading} erro={!!erroDia}/>
       )}
 
       <ClientesAgendadasFaixa

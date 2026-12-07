@@ -67,7 +67,8 @@ describe('todas as telas usam as funções únicas e nenhum cálculo antigo sobr
     'web/app/(app)/financeiro/page.tsx':  ['carregarDadosFinanceiros(', 'calcularKpisFinanceiros('],
     'web/app/(app)/dashboard/page.tsx':   ['carregarDadosFinanceiros(', 'calcularKpisFinanceiros('],
     'web/app/(app)/relatorios/page.tsx':  ['carregarDadosFinanceiros(', 'calcularKpisFinanceiros('],
-    'web/app/(app)/dashboard/DashboardProfissionalView.tsx': ['resumoComissoesProfissional(', 'faturamentoPrevistoDia('],
+    'web/app/(app)/dashboard/DashboardProfissionalView.tsx': ['carregarInicioProfissional(', 'faturamentoPrevistoDia('],
+    'shared/inicio-profissional.ts': ['resumoComissoesProfissional(', 'faturamentoPrevistoDia('],
     'mobile/hooks/useFinanceiro.ts':      ['carregarDadosFinanceiros(', 'calcularKpisFinanceiros('],
     // A tela também grava datas (excluir recorrência): as regras de data valem para ela.
     'mobile/app/(empresa)/financeiro.tsx': [],

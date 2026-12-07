@@ -8,7 +8,10 @@
  */
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Banknote } from 'lucide-react';
+import { Banknote } from 'lucide-react';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
+import { Secret } from '@/components/privacy';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
@@ -86,8 +89,8 @@ export default function ComissoesProfissionalView() {
 
   const lista = useMemo(() => filtrarComissoes(itens, filtro), [itens, filtro]);
 
+  // Bruto produzido e Total comissão ficam no card de destaque (padrão do dono, 2026-12).
   const cards = [
-    { label: 'Total',          val: fmtBRL(resumo.comissaoTotal),    cor: 'var(--color-primary)' },
     { label: 'Recebido',       val: fmtBRL(resumo.comissaoPaga),     cor: 'var(--color-green)'   },
     { label: 'A receber',      val: fmtBRL(resumo.comissaoPendente), cor: 'var(--color-amber)'   },
     { label: 'Atendimentos',   val: String(resumo.atendimentos),     cor: 'var(--color-ink)'     },
@@ -96,45 +99,27 @@ export default function ComissoesProfissionalView() {
 
   return (
     <div className="bm-page">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Minha conta</p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
-            Minhas Comissões
-          </h1>
-        </div>
-      </div>
+      <CabecalhoTela rotulo="Minha conta" titulo="Minhas comissões" className="!mb-3" />
 
       {/* Tabs de período */}
-      <div className="flex gap-1 mb-4 p-1 rounded-2xl w-fit max-w-full overflow-x-auto no-scrollbar border border-border" style={{ background: 'var(--color-surface)' }}>
+      <div className="flex gap-1.5 mb-3 overflow-x-auto -mr-4 pr-4 sm:mr-0 sm:pr-0" style={{ scrollbarWidth: 'none' }}>
         {PERIODOS_COMISSAO.map(p => (
-          <button key={p.key}
+          <button key={p.key} type="button"
             onClick={() => { setPeriodo(p.key); setDeslocamento(0); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-              periodo === p.key
-                ? 'bg-surface text-primary border border-border shadow-sm'
-                : 'text-text-2 hover:text-text'
-            }`}>
+            className="press h-8 px-3 rounded-full text-xs flex-shrink-0 transition"
+            style={periodo === p.key
+              ? { background: 'var(--color-primary)', color: '#fff', fontWeight: 700 }
+              : { background: 'transparent', color: 'var(--color-ink3)', fontWeight: 600 }}>
             {p.label}
           </button>
         ))}
       </div>
 
       {/* Navegação de período */}
-      <div className="flex items-center justify-center gap-3 mb-5">
-        <div className="bg-surface border border-border rounded-[20px] flex items-center gap-2 px-3 py-2">
-          <button onClick={() => setDeslocamento(x => x - 1)}
-            className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition">
-            <ChevronLeft size={16}/>
-          </button>
-          <span className="text-sm font-semibold text-text text-center" style={{ minWidth: 160 }}>{periodoLabel}</span>
-          <button onClick={() => podeAvancar && setDeslocamento(x => x + 1)}
-            disabled={!podeAvancar}
-            className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition disabled:opacity-30">
-            <ChevronRight size={16}/>
-          </button>
-        </div>
+      <div className="flex items-center gap-2 mb-5">
+        <SeletorMes rotulo={periodoLabel}
+          onAnterior={() => setDeslocamento(x => x - 1)}
+          onSeguinte={podeAvancar ? () => setDeslocamento(x => x + 1) : null}/>
       </div>
 
       {erroCarga && (
@@ -143,14 +128,30 @@ export default function ComissoesProfissionalView() {
         </div>
       )}
 
+      {/* Destaque: bruto produzido e comissão do período */}
+      <div className="grid grid-cols-2 gap-3 mb-3 rounded-2xl p-4"
+        style={{ background: 'linear-gradient(135deg, #2C1750 0%, #4A2A86 100%)', boxShadow: '0 8px 24px rgba(44,23,80,0.16)' }}>
+        {[
+          { label: 'Bruto produzido', val: fmtBRL(resumo.faturamentoBruto) },
+          { label: 'Total comissão',  val: fmtBRL(resumo.comissaoTotal) },
+        ].map(s => (
+          <div key={s.label} className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5 truncate" style={{ color: 'rgba(255,255,255,0.6)' }}>{s.label}</p>
+            <p className="text-xl sm:text-2xl font-extrabold whitespace-nowrap tabular-nums" style={{ color: '#fff', letterSpacing: '-0.03em' }}>
+              {loading || erroCarga ? '—' : <Secret>{s.val}</Secret>}
+            </p>
+          </div>
+        ))}
+      </div>
+
       {/* Resumo */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {cards.map(s => (
           <div key={s.label} className="bg-surface border border-border rounded-2xl p-4 min-w-0"
             style={{ boxShadow: '0 1px 4px rgba(44,23,80,0.04)' }}>
             <p className="text-[10px] font-bold uppercase tracking-widest mb-2 truncate" style={{ color: 'var(--color-ink4)' }}>{s.label}</p>
             <p className="text-base sm:text-lg font-bold whitespace-nowrap tabular-nums" style={{ color: s.cor, letterSpacing: '-0.02em' }}>
-              {loading || erroCarga ? '—' : s.val}
+              {loading || erroCarga ? '—' : <Secret>{s.val}</Secret>}
             </p>
           </div>
         ))}
@@ -209,12 +210,12 @@ export default function ComissoesProfissionalView() {
                     {c.clienteNome}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--color-ink3)' }}>
-                    {fmtBRL(c.valorServico)} × {c.percentual}%
+                    Bruto <Secret>{fmtBRL(c.valorServico)}</Secret> × {c.percentual}%
                     <span className="ml-1.5 opacity-70">{rotuloDataHoraBRT(c.dataAtendimento ?? c.criadaEm)}</span>
                   </p>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-bold" style={{ color: 'var(--color-ink)' }}>{fmtBRL(c.valorComissao)}</p>
+                  <p className="text-sm font-bold" style={{ color: 'var(--color-ink)' }}><Secret>{fmtBRL(c.valorComissao)}</Secret></p>
                   <span className={`inline-block text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md mt-0.5 ${
                     c.status === 'pago' ? 'bg-green-soft text-green' : 'bg-amber-soft text-amber'
                   }`}>

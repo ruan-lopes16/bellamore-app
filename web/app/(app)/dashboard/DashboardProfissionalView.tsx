@@ -1,13 +1,17 @@
 import Link from 'next/link';
-import { CalendarDays, Wallet, BadgeDollarSign, AlertTriangle, UserX } from 'lucide-react';
+import { CalendarDays, Wallet, BadgeDollarSign, AlertTriangle, UserX, Users, CheckCircle2, Receipt, ArrowUp, ArrowDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import type { AppContext } from '@/lib/auth/server-context';
 import MetaPessoalCard from './MetaPessoalCard';
-import { hojeBRT, limitesDias, limitesMes } from '@shared/periodos';
-import { resumoComissoesProfissional, faturamentoPrevistoDia } from '@shared/kpis-financeiros';
+import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
+import { LinhaDesempenho } from '@/components/LinhaDesempenho';
+import { LogoEmpresa } from '@/components/LogoEmpresa';
+import { hojeBRT, limitesDias, rotuloMesAno } from '@shared/periodos';
+import { faturamentoPrevistoDia } from '@shared/kpis-financeiros';
 import { classificarClientesReconquista, type VisitaClienteProfissional } from '@shared/dashboard-profissional';
+import { carregarInicioProfissional } from '@shared/inicio-profissional';
 import { formatarMoeda as fmt } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
 
@@ -23,11 +27,14 @@ const STATUS_LABEL: Record<string, string> = {
  * (as mesmas funções do app mobile) e datas em Brasília via @shared/periodos.
  */
 export default async function DashboardProfissionalView({
-  supabase, empresaId, userId,
+  supabase, empresaId, userId, empresa, mes,
 }: {
   supabase: AppContext['supabase'];
   empresaId: string;
   userId: string;
+  empresa: { nome: string; logo_url?: string | null };
+  /** `?mes=yyyy-MM` da URL (padrão: mês atual). */
+  mes?: string;
 }) {
   // Datas em Brasília (o servidor roda em UTC) — @shared/periodos.
   const hojeStr  = hojeBRT();
@@ -35,19 +42,17 @@ export default async function DashboardProfissionalView({
   const limHoje  = limitesDias(hojeStr, hojeStr);
   const { data: euUsuario } = await supabase.from('users').select('nome').eq('id', userId).maybeSingle();
   const textoSaudacao = saudacao(primeiroNome(euUsuario?.nome), new Date());
-  const limMes   = limitesMes(hojeStr.slice(0, 7));
 
-  const [{ data: agendaHoje, error: erroAgenda }, { data: comissoesMes, error: erroComissoes }, { data: membro, error: erroMembro }, { data: historico, error: erroHistorico }] = await Promise.all([
+  const [{ data: agendaHoje, error: erroAgenda }, inicio, { data: membro, error: erroMembro }, { data: historico, error: erroHistorico }] = await Promise.all([
     supabase.from('agendamentos')
       .select('id, data_hora_inicio, status, valor, desconto_rateado, pacote_cliente_id, cliente:clientes!agendamentos_cliente_id_fkey(nome), servico:servicos(nome)')
       .eq('empresa_id', empresaId).eq('profissional_id', userId)
       .gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
       .neq('status', 'cancelado')
       .order('data_hora_inicio'),
-    supabase.from('comissoes')
-      .select('agendamento_id, valor_servico, valor_comissao, status')
-      .eq('empresa_id', empresaId).eq('profissional_id', userId)
-      .gte('created_at', limMes.startIso).lte('created_at', limMes.endIso),
+    // Mês exibido (padrão do dono, 2026-12): mesma regra e navegação do app (@shared/inicio-profissional).
+    // Falha lança e vai para o error boundary.
+    carregarInicioProfissional(supabase, empresaId, userId, mes, hojeStr),
     supabase.from('empresa_membros').select('meta_mensal_pessoal')
       .eq('empresa_id', empresaId).eq('user_id', userId).maybeSingle(),
     supabase.from('agendamentos')
@@ -59,7 +64,6 @@ export default async function DashboardProfissionalView({
 
   // Nunca mostrar zeros no lugar dos números: o erro vai para o error boundary.
   if (erroAgenda) throw erroAgenda;
-  if (erroComissoes) throw erroComissoes;
   if (erroMembro) throw erroMembro;
   if (erroHistorico) throw erroHistorico;
 
@@ -87,56 +91,99 @@ export default async function DashboardProfissionalView({
   const ags       = (agendaHoje ?? []) as any[];
   // Previsto do dia: sem cancelados, faltas nem sessões de pacote (mesma regra do app).
   const fatHoje   = faturamentoPrevistoDia(ags);
-  const resumoMes = resumoComissoesProfissional(comissoesMes ?? []);
-  const faturamentoBrutoMes = resumoMes.faturamentoBruto;
-  const comissaoPendenteMes = resumoMes.comissaoPendente;
-  const atendimentosMes     = resumoMes.atendimentos;
+  const mesKey   = inicio.mes;
+  const nomeMes  = (chave: string) => format(new Date(`${chave}-01T12:00:00`), 'MMMM', { locale: ptBR });
+  const mesCurto = format(new Date(`${inicio.anterior}-01T12:00:00`), 'MMM', { locale: ptBR });
+  const { ticket, ticketAnterior } = inicio;
+
+  const cartoes = [
+    { label: 'Agenda hoje',       value: String(ags.length), sub: `${ags.filter(a => a.status === 'concluido').length} concluído(s)`, icon: CalendarDays, color: 'var(--color-accent)' },
+    { label: 'Fat. hoje',         value: fmt(fatHoje),               sub: 'Meus atendimentos',                                          icon: Wallet,       color: 'var(--color-primary)' },
+    { label: 'Comissão do mês',   value: fmt(inicio.comissao), sub: inicio.comissaoPendente > 0 ? `${fmt(inicio.comissaoPendente)} pendente` : 'Em dia', icon: BadgeDollarSign, color: 'var(--color-amber)' },
+    { label: 'Clientes agendadas', value: String(inicio.agendadasMes.clientes), sub: inicio.agendadasSemana ? `no mês · ${inicio.agendadasSemana.clientes} nesta semana` : 'no mês', icon: Users, color: 'var(--color-accent)' },
+    { label: 'Atendimentos',      value: String(inicio.atendimentos), sub: 'concluídos no mês',                                         icon: CheckCircle2, color: 'var(--color-green)' },
+    { label: 'Ticket médio',      value: ticket !== null ? fmt(ticket) : '—',
+      sub: ticket !== null && ticketAnterior !== null ? `${ticket >= ticketAnterior ? '+' : '−'}${fmt(Math.abs(ticket - ticketAnterior))} vs ${mesCurto}` : 'por atendimento',
+      icon: Receipt, color: 'var(--color-primary)' },
+  ];
 
   return (
-    <div className="bm-page">
-      <div className="mb-6 flex items-center justify-between gap-3">
+    <div className="bm-page max-w-5xl mx-auto w-full">
+      <TrocaMesProvider mes={mesKey} hoje={hojeStr}>
+      {/* Header (padrão do dono, 2026-12): logo + olho; título com a saudação; mês em pílula. */}
+      <div className="mb-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url ?? null} />
+          <PrivacyToggle />
+        </div>
         <div>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>
             {diaLabel}
           </p>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginBottom: 6 }}>
-            {textoSaudacao}
-          </p>
-          <div className="flex items-center gap-3">
           <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
             Minha agenda
           </h1>
-          <PrivacyToggle />
-          </div>
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginTop: 6 }}>
+            {textoSaudacao}
+          </p>
         </div>
+        <NavegacaoMes />
       </div>
 
-      {/* KPIs do dia/mês */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-7">
-        {[
-          { label: 'Agenda hoje',       value: String(ags.length), sub: `${ags.filter(a => a.status === 'concluido').length} concluído(s)`, icon: CalendarDays, color: 'var(--color-accent)' },
-          { label: 'Fat. hoje',         value: fmt(fatHoje),               sub: 'Meus atendimentos',                                          icon: Wallet,       color: 'var(--color-primary)' },
-          { label: 'Fat. bruto do mês', value: fmt(faturamentoBrutoMes),   sub: `${atendimentosMes} atendimento(s)`,                          icon: Wallet,       color: 'var(--color-primary)' },
-          { label: 'Comissão do mês',   value: fmt(resumoMes.comissaoTotal), sub: comissaoPendenteMes > 0 ? `${fmt(comissaoPendenteMes)} pendente` : 'Em dia', icon: BadgeDollarSign, color: 'var(--color-amber)' },
-        ].map(({ label, value, sub, icon: Icon, color }, i) => (
-          <div key={label} className="rounded-2xl p-3 md:p-5 bm-stagger min-w-0"
+      <ConteudoMes>
+      {/* Card roxo: meu faturamento bruto do mês + comissão + linha de desempenho. */}
+      <div className="relative overflow-hidden mb-4"
+        style={{ background: 'linear-gradient(135deg, #2C1750 0%, #4A2A86 100%)', borderRadius: 24, padding: '22px 24px 24px', boxShadow: '0 12px 36px rgba(44,23,80,0.20), 0 4px 10px rgba(44,23,80,0.12)' }}>
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: '0.13em', marginBottom: 8 }}>
+          {inicio.previsto !== null ? 'Meu faturamento previsto' : 'Meu faturamento bruto'} · {nomeMes(mesKey)}
+        </p>
+        <p className="tabular-nums" style={{ fontFamily: 'var(--font-sans)', fontSize: 'clamp(28px, 8vw, 38px)', fontWeight: 800, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1 }}>
+          <Secret>{fmt(inicio.previsto ?? inicio.bruto)}</Secret>
+        </p>
+        {inicio.previsto !== null ? (
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>
+            Soma do que já está agendado em {rotuloMesAno(mesKey)}.
+          </p>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 mt-3">
+              {inicio.deltaBruto !== null && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: inicio.deltaBruto >= 0 ? 'rgba(52,201,146,0.20)' : 'rgba(232,114,154,0.20)', borderRadius: 999, padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, color: inicio.deltaBruto >= 0 ? '#A8F0D4' : '#F4B8CE' }}>
+                  {inicio.deltaBruto >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
+                  <Secret>{inicio.deltaBruto >= 0 ? '+' : '-'}{Math.abs(inicio.deltaBruto).toFixed(0)}%</Secret>
+                </span>
+              )}
+              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' }}>
+                Comissão <Secret>{fmt(inicio.comissao)}</Secret>
+              </span>
+            </div>
+            <LinhaDesempenho atual={inicio.linhaAtual} anterior={inicio.linhaAnterior} totalDias={inicio.diasDoMes}
+              rotuloAtual={nomeMes(mesKey)} rotuloAnterior={nomeMes(inicio.anterior)} />
+          </>
+        )}
+      </div>
+
+      {/* KPIs (padrão 2026-12): mesma altura, rótulo em até 2 linhas. */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 mb-7">
+        {cartoes.map(({ label, value, sub, icon: Icon, color }, i) => (
+          <div key={label} className="rounded-2xl p-3 md:p-5 bm-stagger min-w-0 min-h-[96px] flex flex-col"
             style={{ '--bm-i': i, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' } as React.CSSProperties}>
             <div className="flex items-start justify-between mb-2 gap-1">
-              <p className="truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 9, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</p>
+              <p className="line-clamp-2" style={{ fontFamily: 'var(--font-sans)', fontSize: 9, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</p>
               <Icon size={12} style={{ color, opacity: 0.7, flexShrink: 0 }} strokeWidth={2} />
             </div>
-            <p className="whitespace-nowrap tabular-nums" style={{ fontFamily: 'var(--font-sans)', fontSize: 16, fontWeight: 700, color, letterSpacing: '-0.03em', lineHeight: 1 }}><Secret>{value}</Secret></p>
+            <p className="whitespace-nowrap tabular-nums mt-auto" style={{ fontFamily: 'var(--font-sans)', fontSize: 16, fontWeight: 700, color, letterSpacing: '-0.03em', lineHeight: 1 }}><Secret>{value}</Secret></p>
             <p className="truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'var(--color-ink4)', marginTop: 4 }}><Secret>{sub}</Secret></p>
           </div>
         ))}
       </div>
 
-      <MetaPessoalCard metaInicial={metaMensalPessoal} faturamentoBrutoMes={faturamentoBrutoMes} empresaId={empresaId} />
+      <MetaPessoalCard metaInicial={metaMensalPessoal} faturamentoBrutoMes={inicio.bruto} empresaId={empresaId} />
 
       {/* Agenda de hoje */}
       <div className="mb-7">
         <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>
-          Atendimentos de hoje
+          Agenda de hoje
         </p>
         {ags.length === 0 ? (
           <div className="rounded-2xl p-6 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
@@ -209,6 +256,8 @@ export default async function DashboardProfissionalView({
           </div>
         </div>
       )}
+      </ConteudoMes>
+      </TrocaMesProvider>
     </div>
   );
 }

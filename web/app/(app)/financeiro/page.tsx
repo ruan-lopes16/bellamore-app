@@ -21,6 +21,7 @@ import {
   RefreshCw, Check, Pencil, Trash2,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import { FinanceMonthCalendar } from '@/components/FinanceMonthCalendar';
 import { createClient } from '@/lib/supabase/client';
@@ -51,7 +52,7 @@ import type {
   TaxaCancelamento, TaxaReserva, RetiradaSocia, RetiradaSociaDevolucao,
   RetiradaSociaTipo, MetodoPagamentoRetirada,
 } from '@/types';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { avisoExtrasSoProprias } from '@shared/permissoes';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
@@ -1220,6 +1221,45 @@ export default function FinanceiroPage() {
 
   function recarregar() { if (empresaId) carregar(empresaId, mesRef); }
 
+  /**
+   * "Pagar" direto (padrão do dono, 2026-12): marca a despesa como paga hoje (Brasília) com o valor
+   * cadastrado, sem modal, e mostra "Desfazer" por alguns segundos. Valor ou data diferentes: lápis.
+   */
+  const [pagandoId,    setPagandoId]    = useState<string | null>(null);
+  const [desfazerPago, setDesfazerPago] = useState<{ despesa: Despesa } | null>(null);
+  const [erroPagar,    setErroPagar]    = useState('');
+  useEffect(() => {
+    if (!desfazerPago) return;
+    const t = setTimeout(() => setDesfazerPago(null), 7000);
+    return () => clearTimeout(t);
+  }, [desfazerPago]);
+
+  async function pagarDireto(d: Despesa) {
+    if (pagandoId) return;
+    setPagandoId(d.id); setErroPagar('');
+    const payload = buildDespesaPagamentoUpdate(hojeBRT(), formatValorMonetarioInput(Number(d.valor)));
+    if (!payload) { setPagandoId(null); setMarcarPago(d); return; }
+    // .select('id'): RLS recusando o UPDATE devolve 0 linhas sem erro (sucesso falso).
+    const { data: pagas, error } = await supabase.from('despesas').update(payload)
+      .eq('id', d.id).eq('status', 'pendente').select('id');
+    setPagandoId(null);
+    if (error) { setErroPagar(error.message); return; }
+    if (!pagas || pagas.length === 0) { setErroPagar('Não foi possível pagar: a despesa mudou ou você não tem permissão.'); recarregar(); return; }
+    setDesfazerPago({ despesa: d });
+    recarregar();
+  }
+
+  async function desfazerPagamento() {
+    const alvo = desfazerPago?.despesa;
+    if (!alvo) return;
+    setDesfazerPago(null);
+    const { data: voltou, error } = await supabase.from('despesas')
+      .update({ status: 'pendente', data_pagamento: null, valor: alvo.valor })
+      .eq('id', alvo.id).eq('status', 'pago').select('id');
+    if (error || !voltou || voltou.length === 0) setErroPagar(error?.message ?? 'Não foi possível desfazer o pagamento.');
+    recarregar();
+  }
+
   async function lancarRecorrentes() {
     if (!empresaId || erroCarga || loading || lancandoRec || recorrentesParaLancar.length === 0) return;
     setLancandoRec(true);
@@ -1340,24 +1380,8 @@ export default function FinanceiroPage() {
 
   return (
     <div className="bm-page">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div className="flex items-center gap-3">
-          <div>
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Visão Geral</p>
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Financeiro</h1>
-          </div>
-          <PrivacyToggle />
-        </div>
-        <ExportButton
-          disabled={loading || !!erroCarga}
-          variant="mobileHeader"
-          className="bm-mobile-header-export"
-          definicao={definicaoDespesas(format(mesRef, 'yyyy-MM'))}
-          getLinhas={() => despesas.map(d => ({ descricao: d.descricao, categoria: d.categoria ?? null, valor: d.valor, vencimento: d.data_vencimento ?? null, pagamento: d.data_pagamento ?? null, pago: d.status === 'pago', recorrente: !!d.recorrente }))}
-        />
-      </div>
-
+      {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula + Exportar na linha de baixo. */}
+      <CabecalhoTela rotulo="Visão geral" titulo="Financeiro" className="!mb-3" />
       <FinanceMonthCalendar
         month={mesRef}
         isOpen={calendarioAberto}
@@ -1365,6 +1389,14 @@ export default function FinanceiroPage() {
         onToggle={() => setCalendarioAberto(open => !open)}
         onPreviousMonth={() => setMesRef(m => subMonths(m, 1))}
         onNextMonth={() => setMesRef(m => addMonths(m, 1))}
+        acoes={
+          <ExportButton
+            disabled={loading || !!erroCarga}
+            variant="icone"
+            definicao={definicaoDespesas(format(mesRef, 'yyyy-MM'))}
+            getLinhas={() => despesas.map(d => ({ descricao: d.descricao, categoria: d.categoria ?? null, valor: d.valor, vencimento: d.data_vencimento ?? null, pagamento: d.data_pagamento ?? null, pago: d.status === 'pago', recorrente: !!d.recorrente }))}
+          />
+        }
       />
 
       {erroCarga && (
@@ -1610,50 +1642,50 @@ export default function FinanceiroPage() {
               return (
                 <div key={d.id}
                   className={`relative flex items-center gap-2 px-4 py-3 ${i < despesasVisiveis.length - 1 ? 'border-b border-border' : ''}`}>
-                  <div
-                    className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${d.status === 'pendente' && podeDespesas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
-                    onClick={() => d.status === 'pendente' && podeDespesas && setMarcarPago(d)}>
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${d.status === 'pago' ? 'bg-green-soft' : 'bg-amber-soft'}`}>
+                  {/* Sem ícone de alerta (padrão do dono, 2026-12): "Pagar" direto e lápis para editar. */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] font-semibold text-text truncate">{d.descricao}</p>
+                    <p className="text-[11px] text-text-3 mt-0.5">
                       {d.status === 'pago'
-                        ? <CheckCircle2 size={14} strokeWidth={2} className="text-green"/>
-                        : <AlertTriangle size={14} strokeWidth={2} className="text-amber"/>
+                        ? `Pago ${d.data_pagamento ? format(new Date(d.data_pagamento + 'T12:00'), 'dd/MM') : ''}`
+                        : `Vence ${d.data_vencimento ? format(new Date(d.data_vencimento + 'T12:00'), 'dd/MM') : 'sem data'}`
                       }
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-text truncate">{d.descricao}</p>
-                      <p className="text-[11px] text-text-3 mt-0.5">
-                        {d.status === 'pago'
-                          ? `Pago ${d.data_pagamento ? format(new Date(d.data_pagamento + 'T12:00'), 'dd/MM') : ''}`
-                          : `Vence ${d.data_vencimento ? format(new Date(d.data_vencimento + 'T12:00'), 'dd/MM') : 'sem data'}`
+                      {d.recorrente && <> · <span className="font-semibold text-text-2">Recorrente</span></>}
+                      {(() => {
+                        let parcela = '';
+                        if (d.total_parcelas) parcela = `(${d.parcela_atual ?? 1}/${d.total_parcelas})`;
+                        else if (d.recorrente && d.periodicidade === 'mensal' && d.recorrencia_ate && d.data_vencimento) {
+                          const derivada = calcularParcelaDerivada(d.descricao, d.categoria, d.data_vencimento, d.recorrencia_ate, historicoMensal);
+                          if (derivada) parcela = `(${derivada.atual}/${derivada.total})`;
                         }
-                        {d.recorrente && <> · <span className="font-semibold text-text-2">Recorrente</span></>}
-                        {(() => {
-                          let parcela = '';
-                          if (d.total_parcelas) parcela = `(${d.parcela_atual ?? 1}/${d.total_parcelas})`;
-                          else if (d.recorrente && d.periodicidade === 'mensal' && d.recorrencia_ate && d.data_vencimento) {
-                            const derivada = calcularParcelaDerivada(d.descricao, d.categoria, d.data_vencimento, d.recorrencia_ate, historicoMensal);
-                            if (derivada) parcela = `(${derivada.atual}/${derivada.total})`;
-                          }
-                          return parcela ? <> · <span className="font-semibold text-text-2">{parcela}</span></> : null;
-                        })()}
-                        {labelDias && ` · ${labelDias}`}
-                      </p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-sm font-bold text-red"><Secret>{fmtBRL(d.valor)}</Secret></p>
-                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
-                        d.status === 'pago' ? 'bg-green-soft text-green' : 'bg-amber-soft text-amber'
-                      }`}>
-                        {d.status === 'pago' ? 'Pago' : podeDespesas ? 'Toque p/ pagar' : 'Pendente'}
-                      </span>
-                    </div>
+                        return parcela ? <> · <span className="font-semibold text-text-2">{parcela}</span></> : null;
+                      })()}
+                      {labelDias && <span className={dias !== null && dias < 0 ? 'text-red font-semibold' : ''}>{` · ${labelDias}`}</span>}
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-sm font-bold text-red whitespace-nowrap"><Secret>{fmtBRL(d.valor)}</Secret></p>
+                    {d.status === 'pago' && (
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-green-soft text-green">Pago</span>
+                    )}
                   </div>
                   {podeDespesas && (
                     <button
+                      type="button"
                       onClick={() => setEditarDespesa(d)}
+                      aria-label={`Editar despesa ${d.descricao}`}
                       title="Editar despesa"
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:bg-bg hover:text-text-2 transition flex-shrink-0">
-                      <Pencil size={12} strokeWidth={2}/>
+                      className="w-9 h-9 rounded-[10px] border border-border bg-surface flex items-center justify-center text-text-2 hover:bg-bg transition flex-shrink-0">
+                      <Pencil size={15} strokeWidth={2}/>
+                    </button>
+                  )}
+                  {podeDespesas && d.status === 'pendente' && (
+                    <button
+                      type="button"
+                      onClick={() => pagarDireto(d)}
+                      disabled={!!pagandoId}
+                      className="h-9 px-3.5 rounded-full bg-green text-white text-[12.5px] font-bold flex-shrink-0 disabled:opacity-60 transition hover:opacity-90">
+                      {pagandoId === d.id ? '...' : 'Pagar'}
                     </button>
                   )}
                   {progresso !== null && (
@@ -1857,6 +1889,23 @@ export default function FinanceiroPage() {
       {modalDespesa && empresaId && (
         <NovaDespesaModal empresaId={empresaId} onClose={() => setModalDespesa(false)} onSalvo={() => { setModalDespesa(false); recarregar(); }}/>
       )}
+      {(desfazerPago || erroPagar) && (
+        <div role="status" className="fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold"
+          style={{ bottom: 'calc(var(--bm-mobile-nav-space, 0px) + 16px)', background: erroPagar ? 'var(--color-rose)' : 'var(--color-ink)', color: '#fff', maxWidth: 'calc(100vw - 32px)' }}>
+          {erroPagar ? (
+            <>
+              <span>{erroPagar}</span>
+              <button type="button" onClick={() => setErroPagar('')} className="underline font-bold">Ok</button>
+            </>
+          ) : (
+            <>
+              <span className="truncate">Paga: {desfazerPago?.despesa.descricao}</span>
+              <button type="button" onClick={desfazerPagamento} className="font-bold" style={{ color: '#C9B3FF' }}>Desfazer</button>
+            </>
+          )}
+        </div>
+      )}
+
       {marcarPago && (
         <MarcarPagoModal despesa={marcarPago} onClose={() => setMarcarPago(null)} onSalvo={() => { setMarcarPago(null); recarregar(); }}/>
       )}

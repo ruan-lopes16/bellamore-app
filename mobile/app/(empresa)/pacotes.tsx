@@ -16,11 +16,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  StatusBar, Alert, Switch, RefreshControl, Modal, ActivityIndicator,
+  Alert, Switch, RefreshControl, Modal, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { Plus, Edit3, Trash2, X, CalendarPlus, ShoppingBag } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -46,6 +45,7 @@ import {
 } from '@/hooks/usePacotes';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
 import { VenderPacoteSheet } from '@/components/pacotes/VenderPacoteSheet';
 import { definicaoPacotesCatalogo, definicaoPacotesVendidos, definicaoPacotesUtilizacao } from '@shared/exportacao/pacotes';
 import { formatarMoeda } from '@shared/moeda';
@@ -62,7 +62,7 @@ import {
   desfazerVinculoPacote, erroEscritaPacoteUso, marcarComboUtilizado, pacotesDaMesmaVenda,
 } from '@shared/pacotes-consultas';
 import { acoesPacoteVendido, atendimentosVinculaveis } from '@shared/permissoes';
-import { type Paleta, useTema, comTemaDoUsuario } from '@/lib/tema';
+import { type Paleta, useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 
@@ -860,45 +860,46 @@ function Pacotes() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
+      <BarraDeStatus comFundo />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        refreshControl={<RefreshControl refreshing={catalogo.isFetching || vend.isFetching} onRefresh={onRefresh} tintColor="#fff" />}
+        refreshControl={<RefreshControl refreshing={catalogo.isFetching || vend.isFetching} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 20 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                {empresaAtiva?.nome}
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>Pacotes</Text>
-            </View>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Catálogo e vendas" titulo="Pacotes" apoio={empresaAtiva?.nome} marginBottom={0}>
+            <Espacador />
             {aba === 'catalogo' && catalogo.isSuccess ? (
               <BotaoExportar
                 disabled={catalogo.isFetching || catalogo.isError}
                 definicao={definicaoPacotesCatalogo()}
                 getLinhas={() => pacotes.map((p) => ({ nome: p.nome, preco: p.preco, validadeDias: p.validade_dias, servicos: p.servicos.map((s) => ({ nome: s.nome, quantidade: s.quantidade })), ativo: p.ativo }))}
-                cor="#fff"
+                redondo
+                cor={C.text2}
               />
             ) : aba === 'vendidos' && vend.isSuccess ? (
               <BotaoExportar
                 disabled={vend.isFetching || vend.isError}
                 definicao={definicaoPacotesVendidos()}
                 getLinhas={() => vendidosFiltrados.map((v) => ({ cliente: v.cliente.nome, pacote: v.pacote.nome, usadas: v.usadas, totalSessoes: v.total_sessoes, valorPago: v.valor_pago, inicio: v.data_inicio, validade: v.data_validade, status: rotuloStatusVendido(v) }))}
-                cor="#fff"
+                redondo
+                cor={C.text2}
               />
             ) : aba === 'relatorio' && rel.isSuccess && relatorio ? (
               <BotaoExportar
                 disabled={rel.isFetching || rel.isError}
                 definicao={definicaoPacotesUtilizacao()}
                 getLinhas={() => relatorio.porPacote.map((l) => ({ nome: l.nome, vendas: l.vendas, totalSessoes: l.totalSessoes, sessoesUsadas: l.sessoesUsadas, receita: l.receita }))}
-                cor="#fff"
+                redondo
+                cor={C.text2}
               />
             ) : null}
-          </View>
-        </LinearGradient>
+            {podeGerenciarCatalogo && (
+              <BotaoCriar rotulo="Novo pacote" onPress={() => router.push('/(empresa)/novo-pacote' as any)} />
+            )}
+          </CabecalhoTela>
+        </View>
 
         {/* Stats */}
         <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 24, marginTop: 16, marginBottom: 16 }}>
@@ -1064,20 +1065,6 @@ function Pacotes() {
         )}
       </ScrollView>
 
-      {podeGerenciarCatalogo && (
-        <TouchableOpacity
-          onPress={() => router.push('/(empresa)/novo-pacote' as any)}
-          accessibilityLabel="Novo pacote"
-          style={{
-            position: 'absolute', bottom: insets.bottom + 24, right: 24,
-            width: 52, height: 52, borderRadius: 16, backgroundColor: C.primary,
-            alignItems: 'center', justifyContent: 'center',
-            shadowColor: C.primary, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
-          }}
-        >
-          <Plus size={22} color="#fff" strokeWidth={2.5} />
-        </TouchableOpacity>
-      )}
 
       {modalSessao && empresaId && (
         <SessoesModal

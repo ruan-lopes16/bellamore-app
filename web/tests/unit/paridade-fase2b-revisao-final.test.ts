@@ -15,8 +15,8 @@ describe('Fase 2B — correções da revisão final', () => {
   });
   it('início da profissional: KPIs com "—" enquanto carrega/erro', () => {
     const s = ler('mobile/app/(profissional)/inicio.tsx');
-    expect(s).toContain('const semResumo = erroResumo || carregandoResumo || !resumoMes;');
-    expect(s).toContain("semResumo ? '—' : formatarMoeda(resumoMes.total)");
+    expect(s).toContain('const semResumo = erroResumo || carregandoResumo || !inicioMes;');
+    expect(s).toContain("semResumo ? '—' : formatarMoeda(inicioMes.comissao)");
     expect(s).toContain("erroKpis || carregandoKpis || !kpisDia ? '—'");
   });
   it('Relatórios web: Pagar desabilitado enquanto a chamada roda', () => {

@@ -17,7 +17,9 @@ describe('comissões da profissional iguais ao web', () => {
     for (const t of ['subMonths', 'Ticket médio', 'new Date(item.data_hora)']) expect(tela).not.toContain(t);
   });
   it('início usa o mês em Brasília', () => {
-    expect(inicio).toContain('useResumoComissoes(mesAtual)');
+    // Mês exibido navegável (padrão 2026-12), limites em Brasília dentro de @shared/inicio-profissional (hojeBRT + limitesMes).
+    expect(inicio).toContain('useInicioProfissional(mesSolicitado)');
+    expect(hook).toContain('hojeBRT()');
   });
   it('dias com agendamento: Brasília + empresa ativa + erro conferido', () => {
     const t = hook.slice(hook.indexOf('export function useDiasProfissional'), hook.indexOf('// ── Bloqueios da própria agenda'));

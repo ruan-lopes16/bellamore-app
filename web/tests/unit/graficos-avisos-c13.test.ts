@@ -42,8 +42,9 @@ describe('avisos e telas (C13)', () => {
   it('Relatórios do app usa o helper do eixo e a Sparkline segue o cartão', () => {
     expect(ler('mobile/app/(empresa)/relatorios.tsx')).toMatch(/rotulosEixoVisiveis\(/);
     const dash = ler('mobile/app/(empresa)/dashboard.tsx');
-    expect(dash).toMatch(/onLayout=\{e => setLarguraHero/);
-    expect(dash).toMatch(/<SparkLinha dados=\{sparkline\} largura=/);
+    // Linha de desempenho (padrão 2026-12): mede a própria largura e ocupa todo o cartão.
+    expect(dash).toMatch(/<LinhaDesempenho atual=\{sparkline\}/);
+    expect(ler('mobile/components/LinhaDesempenho.tsx')).toMatch(/onLayout=\{e => setW\(/);
   });
   it('erro geral dos Relatórios aparece só no banner', () => {
     expect(ler('web/app/(app)/relatorios/page.tsx')).not.toMatch(/setErroCarga\(msg\);\s*showErro\(msg\)/);

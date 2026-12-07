@@ -32,7 +32,7 @@ describe('web', () => {
     expect(web).toContain('++reqMov.current');
     expect(web).toContain('req !== reqMov.current');
     expect(web).toContain('rotuloDataHoraBRT');
-    expect(web).toContain('disabled={mesMov >= chaveMesBRT(new Date())}');
+    expect(web).toContain('onSeguinte={mesMov >= chaveMesBRT(new Date()) ? null');
     expect(web).not.toContain("from 'date-fns'");
   });
   it('erros de carga escondem cartões, lista e tabela; modais não fecham gravando', () => {
@@ -109,7 +109,8 @@ describe('app', () => {
     }
   });
   it('próximo mês travado, trava de duplo toque e paginação local', () => {
-    expect(tela).toContain('disabled={!podeAvancar}');
+    // Seletor de mês padrão: sem seta "próximo" no mês atual.
+    expect(tela).toContain('onSeguinte={podeAvancar ? () => navMes(1) : null}');
     expect(tela).toContain('gravandoRef');
     expect(modal).toContain('salvandoRef');
     expect(tela).toContain('Mostrar mais');

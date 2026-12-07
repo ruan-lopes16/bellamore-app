@@ -32,7 +32,7 @@ describe('web Dashboard usa os números únicos de shared', () => {
     expect(src).toContain('if (r.error) throw');
   });
   it('gráfico diário avisa quando o mês tem fechamento importado', () => {
-    expect(src).toContain('Mês com fechamento importado — o gráfico diário mostra só os lançamentos ao vivo.');
+    expect(src).toContain('Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.');
     expect(src).toContain('kpis.mesesComFechamento');
   });
 });

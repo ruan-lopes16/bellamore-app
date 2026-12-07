@@ -4,7 +4,8 @@ import DashboardProfissionalView from './DashboardProfissionalView';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
 import Link from 'next/link';
 import { CountUp } from '@/components/CountUp';
-import { SparkBars } from '@/components/SparkBars';
+import { LinhaDesempenho } from '@/components/LinhaDesempenho';
+import { LogoEmpresa } from '@/components/LogoEmpresa';
 import Tilt from '@/components/Tilt';
 import {
   CalendarDays, Users, Wallet,
@@ -73,7 +74,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { supabase, empresaId, empresa, user, permissoes } = await getAppContext();
 
   if (!pode(permissoes, 'financeiro.ver')) {
-    return <DashboardProfissionalView supabase={supabase} empresaId={empresaId} userId={user.id} />;
+    const { mes } = await searchParams;
+    return <DashboardProfissionalView supabase={supabase} empresaId={empresaId} userId={user.id} empresa={empresa} mes={mes} />;
   }
 
   // Saudação do cabeçalho (hora de Brasília); sem nome, só "Bom dia". A consulta do nome corre em
@@ -209,28 +211,35 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const meta             = progressoMetaEmpresa(bruto, empresa.meta_mensal);
   const cartoesMes       = cartoesKpiDashboard(kpis, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt });
 
-  // Receita acumulada dia a dia (mês atual: até hoje · mês passado: completo), em Brasília.
-  const sparkData = receitaAcumuladaPorDia(dados, limMes, isMesAtual ? hojeStr : limMes.endDate);
+  // Linha de desempenho: receita acumulada dia a dia do mês exibido (mês atual: até hoje) contra o
+  // mês anterior completo, em Brasília. Mês futuro não tem linha (nada faturado ainda).
+  const linhaAtual    = receitaAcumuladaPorDia(dados, limMes, isMesAtual ? hojeStr : limMes.endDate);
+  const linhaAnterior = receitaAcumuladaPorDia(dados, limAnt, limAnt.endDate);
+  const diasDoMes     = Number(limMes.endDate.slice(8, 10));
+  const nomeMes       = (chave: string) => format(new Date(`${chave}-01T12:00:00`), 'MMMM', { locale: ptBR });
 
 
   return (
     <div className="bm-page max-w-5xl mx-auto w-full">
       <TrocaMesProvider mes={mesRefKey} hoje={hojeStr}>
 
-      {/* ── Header ── */}
-      <div className="mb-6">
-        {/* Navegação de mês no cliente: rótulo troca no clique e mostra "Atualizando…". */}
-        <NavegacaoMes />
-        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginBottom: 6 }}>
-          {textoSaudacao}
-        </p>
-        {/* Olho ao lado do título, no mesmo lugar das outras telas (padrão do dono, 2026-11-21). */}
-        <div className="flex items-center gap-2">
+      {/* ── Header (padrão do dono, 2026-12): logo do estúdio + olho no canto; título com a
+           saudação embaixo; seletor de mês em pílula. ── */}
+      <div className="mb-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url} />
+          <PrivacyToggle />
+        </div>
+        <div>
           <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
             Dashboard
           </h1>
-          <PrivacyToggle />
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginTop: 6 }}>
+            {textoSaudacao}
+          </p>
         </div>
+        {/* Navegação de mês no cliente: rótulo troca no clique e mostra "Atualizando…". */}
+        <NavegacaoMes />
       </div>
 
       <ConteudoMes>
@@ -253,8 +262,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Secret><CountUp value={receitaPrevista ?? bruto} decimals={2} /></Secret>
           </p>
           {receitaPrevista !== null ? (
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 10, maxWidth: 'calc(100% - 140px)' }}>
-              Soma do que já está agendado até agora. Muda conforme entram novos horários.
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 10 }}>
+              Soma do que já está agendado até agora.
             </p>
           ) : (
           <div className="flex items-center gap-3 mt-3">
@@ -264,21 +273,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <Secret>{pctBruto >= 0 ? '+' : '-'}{Math.abs(pctBruto).toFixed(0)}%</Secret>
               </span>
             )}
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'rgba(255,255,255,0.38)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'rgba(255,255,255,0.7)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Lucro <Secret>{fmt(lucro)}</Secret>
             </span>
           </div>
           )}
+          {receitaPrevista === null && (
+            <LinhaDesempenho atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
+              rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)} />
+          )}
           {kpis.mesesComFechamento.length > 0 && (
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 10, maxWidth: 'calc(100% - 140px)' }}>
-              Mês com fechamento importado — o gráfico diário mostra só os lançamentos ao vivo.
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 10 }}>
+              Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.
             </p>
           )}
         </div>
 
-        <div className="absolute pointer-events-none" style={{ right: 24, bottom: 14, zIndex: 0 }}>
-          <SparkBars data={sparkData} />
-        </div>
       </div>
       </Tilt>
 
@@ -295,7 +305,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             style={{ '--bm-i': i, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' } as React.CSSProperties}>
             <div className="flex items-start justify-between mb-2 gap-1">
               <p className="min-w-0 leading-tight sm:truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 9, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{rotulo}</p>
-              <Icon size={12} style={{ color, opacity: 0.7, flexShrink: 0 }} strokeWidth={2} />
+              <Icon size={12} className="hidden sm:block" style={{ color, opacity: 0.7, flexShrink: 0 }} strokeWidth={2} />
             </div>
             <p className="whitespace-nowrap tabular-nums" style={{ fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: 700, color, letterSpacing: '-0.03em', lineHeight: 1 }}><Secret>{valor}</Secret></p>
             {delta !== null && (

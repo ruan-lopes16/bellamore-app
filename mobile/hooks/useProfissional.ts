@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { format, differenceInDays } from 'date-fns';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
@@ -14,6 +14,8 @@ import {
 } from '@shared/kpis-financeiros';
 import { montarInsertBloqueio, type MontarInsertBloqueioInput } from '@shared/bloqueios';
 import { classificarClientesReconquista, type VisitaClienteProfissional } from '@shared/dashboard-profissional';
+import { carregarInicioProfissional } from '@shared/inicio-profissional';
+import { hojeBRT } from '@shared/periodos';
 
 // ── Tipos ────────────────────────────────────────────────────
 
@@ -143,6 +145,26 @@ export function useKpisDiaProfissional(dia: Date) {
         totalPendente: resumoComissoesPendentes(pendRes.data ?? []).total,
       };
     },
+  });
+}
+
+// ── Início: números do mês exibido (padrão do dono, 2026-12) ──
+/**
+ * Card roxo, clientes agendadas, atendimentos e ticket do mês `mes` ('yyyy-MM'; null = mês atual),
+ * pela mesma função do web (@shared/inicio-profissional). Troca de mês mantém os números anteriores
+ * na tela (`placeholderData`) — a tela esmaece enquanto `isPlaceholderData`.
+ */
+export function useInicioProfissional(mes: string | null) {
+  const { user, empresaAtiva } = useAuthStore();
+  const userId    = user?.id;
+  const empresaId = empresaAtiva?.id;
+  const hoje      = hojeBRT();
+  return useQuery({
+    queryKey: ['prof-inicio-mes', userId, empresaId, mes ?? 'atual', hoje],
+    enabled: !!userId && !!empresaId,
+    staleTime: 1000 * 60,
+    placeholderData: keepPreviousData,
+    queryFn: () => carregarInicioProfissional(supabase, empresaId!, userId!, mes, hoje),
   });
 }
 

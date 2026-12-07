@@ -24,7 +24,7 @@ import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   TrendingUp, BarChart2, Users, Package, Scissors,
-  ChevronDown, ChevronLeft, ChevronRight, DollarSign, Target, Activity, User, Check, Star, CreditCard, XCircle,
+  ChevronDown, DollarSign, Target, Activity, User, Check, Star, CreditCard, XCircle,
   Receipt, CalendarPlus,
 } from 'lucide-react';
 import { carregarContagemAgendadas, type ContagemAgendadas } from '@shared/clientes-agendadas';
@@ -63,7 +63,9 @@ import { carregarComissoesDoPeriodo, pagarComissoes } from '@shared/comissoes-co
 import { carregarUltimasVisitas } from '@shared/dashboard-consultas';
 import { datasDasUltimasVisitas } from '@shared/dashboard';
 import type { RetiradaSociaRow, RetiradaSociaDevolucaoRow } from '@shared/retiradas-socia';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { avisoExtrasSoProprias } from '@shared/permissoes';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
@@ -120,17 +122,17 @@ function KpiCard({
 }) {
   if (loading) return <KpiCardSkeleton />;
   return (
-    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3 min-w-0">
-      <div className="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center"
-        style={{ background: cor + '18' }}>
-        <Icon size={18} style={{ color: cor }} />
+    // Todos os cartões com a mesma altura: rótulo em cima (até 2 linhas), valor embaixo.
+    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col justify-between gap-2 min-w-0 h-full min-h-[96px]">
+      <div className="flex items-start gap-2 min-w-0">
+        <p className="flex-1 min-w-0 text-[10.5px] font-bold uppercase tracking-wider text-text-3 leading-snug line-clamp-2">{label}</p>
+        <Icon size={16} className="hidden sm:block flex-shrink-0" style={{ color: cor }} />
       </div>
-      <div className="flex-1 min-w-0 w-full overflow-hidden">
-        <p className="text-sm sm:text-lg font-bold text-text leading-tight whitespace-nowrap tabular-nums"><Secret>{value}</Secret></p>
-        <p className="text-[11px] sm:text-xs text-text-3 leading-tight">{label}</p>
-        {sub && <p className="text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight" style={{ color: cor }}><Secret>{sub}</Secret></p>}
+      <div className="min-w-0 overflow-hidden">
+        <p className="text-base sm:text-lg font-bold leading-tight whitespace-nowrap tabular-nums" style={{ color: cor }}><Secret>{value}</Secret></p>
+        {sub && <p className="text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight text-text-4 truncate"><Secret>{sub}</Secret></p>}
         {delta !== null && (
-          <p className={`text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight ${delta >= 0 ? 'text-green' : 'text-red'}`}>
+          <p className={`text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight truncate ${delta >= 0 ? 'text-green' : 'text-red'}`}>
             <Secret>{delta >= 0 ? '+' : ''}{delta}%</Secret> {rotuloDelta}
           </p>
         )}
@@ -530,21 +532,17 @@ export default function RelatoriosPage() {
         </div>
       )}
 
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Análise</p>
-          <div className="flex items-center gap-3"><h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Relatórios</h1><PrivacyToggle /></div>
-          {!loading && (
-            periodo === 'custom' ? (
-              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+      <CabecalhoTela rotulo="Análise" titulo="Relatórios" className="!mb-3">
+        <div className="w-full flex items-center justify-between gap-2">
+          {periodo === 'custom' ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <input
                   type="date"
                   value={customIni}
                   max={customFim}
                   onChange={e => atualizarCustomIni(e.target.value)}
                   aria-label="Data inicial"
-                  className="text-xs text-text-2 bg-surface border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="h-10 text-sm text-text-2 bg-surface border border-border rounded-full px-3 focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
                 <span className="text-text-4 text-xs">até</span>
                 <input
@@ -554,66 +552,30 @@ export default function RelatoriosPage() {
                   max={hojeBRT()}
                   onChange={e => atualizarCustomFim(e.target.value)}
                   aria-label="Data final"
-                  className="text-xs text-text-2 bg-surface border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="h-10 text-sm text-text-2 bg-surface border border-border rounded-full px-3 focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             ) : periodo === 'semana' ? (
-              <div className="flex items-center gap-1 mt-0.5">
-                <button
-                  onClick={() => setSemanaOffset(o => o - 1)}
-                  aria-label="Semana anterior"
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-text-3 hover:bg-surface hover:text-text transition flex-shrink-0"
-                >
-                  <ChevronLeft size={13} />
-                </button>
-                <p className="text-sm text-text-3">{labelPeriodo}</p>
-                <button
-                  onClick={() => setSemanaOffset(o => Math.min(o + 1, 0))}
-                  disabled={semanaOffset >= 0}
-                  aria-label="Próxima semana"
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-text-3 hover:bg-surface hover:text-text transition disabled:opacity-30 disabled:pointer-events-none flex-shrink-0"
-                >
-                  <ChevronRight size={13} />
-                </button>
-              </div>
+              <SeletorMes rotulo={labelPeriodo}
+                onAnterior={() => setSemanaOffset(o => o - 1)}
+                onSeguinte={semanaOffset >= 0 ? null : () => setSemanaOffset(o => Math.min(o + 1, 0))}/>
             ) : periodo === 'ano' ? (
-              <div className="flex items-center gap-1 mt-0.5">
-                <button
-                  onClick={() => setAnoOffset(o => o - 1)}
-                  aria-label="Ano anterior"
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-text-3 hover:bg-surface hover:text-text transition flex-shrink-0"
-                >
-                  <ChevronLeft size={13} />
-                </button>
-                <p className="text-sm text-text-3">{labelPeriodo}</p>
-                <button
-                  onClick={() => setAnoOffset(o => Math.min(o + 1, 0))}
-                  disabled={anoOffset >= 0}
-                  aria-label="Próximo ano"
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-text-3 hover:bg-surface hover:text-text transition disabled:opacity-30 disabled:pointer-events-none flex-shrink-0"
-                >
-                  <ChevronRight size={13} />
-                </button>
-              </div>
+              <SeletorMes rotulo={labelPeriodo}
+                onAnterior={() => setAnoOffset(o => o - 1)}
+                onSeguinte={anoOffset >= 0 ? null : () => setAnoOffset(o => Math.min(o + 1, 0))}/>
             ) : (
-              <p className="text-sm text-text-3 mt-0.5 capitalize">{labelPeriodo}</p>
-            )
-          )}
-        </div>
-
-        {/* Exportar */}
-        <div className="flex items-center gap-2 bm-mobile-export-only">
+              <span className="inline-flex items-center h-10 px-4 rounded-full bg-surface border border-border text-[13.5px] font-bold text-text capitalize">{labelPeriodo}</span>
+            )}
           {!loading && !erroCarga && aba !== 'avaliacoes' && (
             <ExportButton
               disabled={loading || loadingAba || !!erroCarga}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoRelatorio(aba, ABA_OPTS.find(a => a.key === aba)?.label ?? '', labelPeriodo)}
               getLinhas={() => linhasExportacao}
             />
           )}
         </div>
-      </div>
+      </CabecalhoTela>
 
       {/* Seletor de período — tabs */}
       <SmoothTabs
@@ -809,26 +771,22 @@ export default function RelatoriosPage() {
                     style={{ background: avatarCor(prof.nome) }}>
                     {iniciais(prof.nome)}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-semibold text-text truncate">{prof.nome}</span>
-                      <span className="text-sm font-bold text-text">{fmtBRL(prof.valor)}</span>
+                  {/* Nome inteiro em cima; atend. · % · valor na linha de baixo */}
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <span className="text-sm font-semibold text-text leading-snug">{prof.nome}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-text-3">{prof.qtd} atend. · {prof.pct.toFixed(1).replace('.', ',')}%</span>
+                      <span className="font-bold text-text tabular-nums whitespace-nowrap"><Secret>{fmtBRL(prof.valor)}</Secret></span>
                     </div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="flex-1 bg-bg rounded-full h-1.5">
-                        <div className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${prof.pct}%`, background: '#7C3AED' }} />
-                      </div>
-                      <span className="text-xs text-text-3 w-10 text-right flex-shrink-0">{prof.pct.toFixed(1)}%</span>
+                    <div className="bg-bg rounded-full h-1.5">
+                      <div className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${prof.pct}%`, background: '#7C3AED' }} />
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-text-3">{prof.qtd} atend.</span>
-                      {prof.comissao > 0 && (
-                        <span className="text-xs font-semibold text-text-2">
-                          Comissão: {fmtBRL(prof.comissao)}
-                        </span>
-                      )}
-                    </div>
+                    {prof.comissao > 0 && (
+                      <span className="text-xs font-semibold text-text-2">
+                        Comissão: <Secret>{fmtBRL(prof.comissao)}</Secret>
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

@@ -35,7 +35,8 @@ import { createClient } from '@/lib/supabase/client';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import type { Cliente as ClienteBase } from '@/types';
 import { Sk } from '@/components/Skeleton';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { SearchSelect } from '@/components/SearchSelect';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import {
@@ -387,23 +388,15 @@ export default function VendasPage() {
   // ── Render ────────────────────────────────────────────────────
   return (
     <div className="bm-page">
-      {/* Header */}
-      {/* Abas ao lado do título: economiza a altura que fazia a tela rolar à toa. */}
-      <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-8 mb-5">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Ponto de Venda</p>
-          <div className="flex items-center gap-3">
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Vendas</h1>
-            <PrivacyToggle />
-          </div>
-        </div>
+      {/* Header (padrão do dono, 2026-12): olho no canto; abas PDV / Histórico embaixo. */}
+      <CabecalhoTela rotulo="Ponto de venda" titulo="Vendas">
         <SmoothTabs
           variant="underline"
           tabs={[{ key: 'pdv', label: 'PDV' }, { key: 'historico', label: 'Histórico' }]}
           active={aba}
           onChange={key => setAba(key as 'pdv' | 'historico')}
         />
-      </div>
+      </CabecalhoTela>
 
       {/* ══════════ PÓS-VENDA (igual ao app) ══════════ */}
       {aba === 'pdv' && sucesso && (
@@ -563,34 +556,37 @@ export default function VendasPage() {
                 <div className="flex flex-col lg:overflow-y-auto lg:flex-1 min-h-0 pr-1">
                   {cart.map((item, idx) => (
                     <div key={item.produtoId}
-                      className={`flex items-center gap-3 py-2.5 ${idx < cart.length - 1 ? 'border-b border-border' : ''}`}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-text truncate">{item.nome}</p>
-                        <p className="text-xs text-text-3">{fmtBRL(item.precoUnitario)} / {item.unidade}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <button
-                          onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
-                          disabled={carrinhoTravado}
-                          className="w-7 h-7 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
-                          {item.quantidade > 1 ? <Minus size={11}/> : <Trash2 size={11}/>}
-                        </button>
-                        <span className="w-7 text-center text-sm font-bold text-text">{item.quantidade}</span>
-                        <button
-                          onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1))}
-                          disabled={item.quantidade >= item.estoqueAtual || carrinhoTravado}
-                          className="w-7 h-7 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
-                          <Plus size={11}/>
+                      className={`py-2.5 ${idx < cart.length - 1 ? 'border-b border-border' : ''}`}>
+                      {/* Nome em até 2 linhas; preço/un e quantidade na linha de baixo (padrão do dono, 2026-12). */}
+                      <div className="flex items-start gap-2">
+                        <p className="flex-1 min-w-0 text-sm font-semibold text-text leading-snug line-clamp-2 break-words">{item.nome}</p>
+                        <button type="button" onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))}
+                          disabled={carrinhoTravado} aria-label={`Remover ${item.nome}`}
+                          className="w-7 h-7 -mt-0.5 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition disabled:opacity-30 flex-shrink-0">
+                          <X size={13}/>
                         </button>
                       </div>
-                      <p className="text-sm font-bold text-text w-16 text-right flex-shrink-0">
-                        {fmtBRL(item.precoUnitario * item.quantidade)}
-                      </p>
-                      <button onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))}
-                        disabled={carrinhoTravado}
-                        className="w-6 h-6 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition disabled:opacity-30">
-                        <X size={12}/>
-                      </button>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <p className="flex-1 min-w-0 text-xs text-text-3 truncate">{fmtBRL(item.precoUnitario)} / {item.unidade}</p>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button type="button"
+                            onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
+                            disabled={carrinhoTravado} aria-label="Diminuir quantidade"
+                            className="w-8 h-8 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
+                            {item.quantidade > 1 ? <Minus size={12}/> : <Trash2 size={12}/>}
+                          </button>
+                          <span className="w-7 text-center text-sm font-bold text-text tabular-nums">{item.quantidade}</span>
+                          <button type="button"
+                            onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1))}
+                            disabled={item.quantidade >= item.estoqueAtual || carrinhoTravado} aria-label="Aumentar quantidade"
+                            className="w-8 h-8 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
+                            <Plus size={12}/>
+                          </button>
+                        </div>
+                        <p className="text-sm font-bold text-text text-right whitespace-nowrap tabular-nums min-w-[72px]">
+                          {fmtBRL(item.precoUnitario * item.quantidade)}
+                        </p>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -894,6 +890,7 @@ export default function VendasPage() {
                 </p>
                 <ExportButton
                   disabled={loadingVendas || !!erroVendas}
+                  variant="icone"
                   definicao={definicaoVendas()}
                   getLinhas={() => linhasVendas(vendas, m => METODOS_PAG.find(x => x.id === m)?.label ?? m)}
                 />

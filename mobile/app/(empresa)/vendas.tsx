@@ -43,6 +43,7 @@ import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import SuccessCheck from '@/components/SuccessCheck';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { definicaoVendas, linhasVendas } from '@shared/exportacao/vendas';
 import PagamentosEditor, { METODOS_PAGAMENTO, type SplitEditavel } from '@/components/comanda/PagamentosEditor';
 import { calcularDesconto, resumoComanda, parseValorBR, type ModoDesconto } from '@shared/comanda-fechamento';
@@ -471,14 +472,14 @@ function VendasScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
         <BarraDeStatus />
-        {/* Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
-          <TouchableOpacity onPress={() => router.back()} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-            <ChevronLeft size={20} color={C.text3} />
+        {/* Header padrão (com voltar, pois Vendas abre por cima do menu) */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingTop: 12 }}>
+          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar"
+            style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+            <ChevronLeft size={20} color={C.text2} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonte('700'), fontSize: 10.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2 }}>Ponto de venda</Text>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 22, color: C.text }}>Vendas</Text>
+            <CabecalhoTela rotulo="Ponto de venda" titulo="Vendas" marginBottom={12} />
           </View>
         </View>
         <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>

@@ -25,8 +25,8 @@ describe('app Comissões = web Comissões', () => {
     expect(tela).toContain('useComissoesGestor(periodo, deslocamento, podeVer)');
     expect(hook).toContain('enabled: !!empresaId && habilitado');
     expect(hook).toContain('Promise.all([query.refetch()');
-    expect(tela).toContain('podeAvancar && setDeslocamento');
-    expect(tela).toContain('disabled={!podeAvancar}');
+    // Seletor de período padrão: sem seta "próximo" no período atual.
+    expect(tela).toContain('onSeguinte={podeAvancar ? () => setDeslocamento((d) => d + 1) : null}');
     expect(tela).toContain('refreshing={isFetching}');
     expect(tela).toContain('x.profissionalId === pagandoId');
     expect(tela).toContain("Alert.alert('Comissões pagas'");

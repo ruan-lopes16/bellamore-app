@@ -58,7 +58,7 @@ describe('paridade da agenda: mesma função de shared nas duas plataformas', ()
     { regra: 'status permitidos', nome: 'statusPermitidos', arquivos: [PAGE, BOTOES] },
     { regra: 'confirmar mudança de status', nome: 'precisaConfirmarStatus', arquivos: [PAGE, DET_EMP, DET_PROF] },
     { regra: 'contatos da cliente', nome: 'contatosCliente', arquivos: [DETALHE_WEB, DET_EMP, DET_PROF] },
-    { regra: 'resumo do dia', nome: 'resumoDoDia', arquivos: [PAGE, AGENDA_EMP] },
+    // Resumo do dia (4 cards) saiu das duas agendas — decisão do dono, 2026-12: fica só a faixa "Clientes agendadas".
     { regra: 'colunas com extras', nome: 'colunasComExtras', arquivos: [PAGE, AGENDA_EMP] },
     { regra: 'bloqueios da profissional', nome: 'bloqueiosDaProfissional', arquivos: [PAGE, AGENDA_EMP] },
     { regra: 'filtro inicial', nome: 'filtroInicialAgenda', arquivos: [PAGE, AGENDA_EMP] },

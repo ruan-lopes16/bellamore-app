@@ -162,8 +162,11 @@ describe('telas e hooks da agenda do app', () => {
   it('erro na carga do dia aparece na tela: sem horário vazio nem zeros', () => {
     for (const s of [empresa, prof]) {
       expect(s).toContain('Não foi possível carregar a agenda do dia');
-      expect(s).toMatch(/erroDia \? '—'/);
     }
+    // A agenda da profissional mostra números do dia: "—" com erro. A da dona não tem mais os
+    // 4 cartões de resumo (padrão do dono, 2026-12), então não há número para zerar.
+    expect(prof).toMatch(/erroDia \? '—'/);
+    expect(empresa).not.toContain('resumoDoDia(');
     // a grade não é desenhada com a carga do dia falhando
     expect(empresa).toMatch(/visao === 'dia' && \(erroDia \?/);
     expect(prof).toMatch(/visao === 'dia' && \(erroDia \?/);
