@@ -12,8 +12,8 @@ const telas = {
 
 describe('Clientes: lista igual no web e no app', () => {
   for (const [nome, src] of Object.entries(telas)) {
-    it(`${nome}: filtros, cartões, tags e textos vêm de shared`, () => {
-      for (const f of ['FILTROS_CLIENTES', 'CARTOES_CLIENTES', 'tagsDaLinha', 'textoUltimaVisita', 'textoListaVazia']) {
+    it(`${nome}: filtros com contagem, tags e textos vêm de shared`, () => {
+      for (const f of ['FILTROS_CLIENTES', 'contarFiltros', 'tagsDaLinha', 'textoUltimaVisita', 'textoListaVazia']) {
         expect(src).toContain(f);
       }
       // sem lista local de filtros nem de tags
@@ -23,8 +23,10 @@ describe('Clientes: lista igual no web e no app', () => {
     });
   }
 
-  it('app: contagem da lista em "—" enquanto carrega ou com erro (nunca 0)', () => {
-    expect(telas.app).toMatch(/isError \|\| !base \? '—'/);
+  it('contagem dos filtros em "—" enquanto carrega ou com erro (nunca 0)', () => {
+    expect(telas.app).toContain('n: contagem && !isError ? contagem[f] : null');
+    expect(telas.web).toContain('n: contagem ? contagem[f] : null');
+    for (const src of Object.values(telas)) expect(src).toContain("n ?? '—'");
   });
 });
 

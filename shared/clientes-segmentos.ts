@@ -40,19 +40,6 @@ export const FILTROS_CLIENTES: FiltroClientes[] = [
   'todas', 'novas', 'aniversariantes', 'retornos', 'vip', 'recorrente', 'em_risco', 'sumida', 'nunca_atendida', 'arquivadas',
 ];
 
-/** Chave de `contarSegmentos` mostrada em cada cartão. */
-export type ChaveCartaoClientes = 'total' | 'novasMes' | 'vip' | 'em_risco' | 'sumida' | 'nunca_atendida';
-
-/** Os 6 cartões de KPI das duas listas; cada um aplica o filtro. */
-export const CARTOES_CLIENTES: { rotulo: string; filtro: FiltroClientes; chave: ChaveCartaoClientes }[] = [
-  { rotulo: 'Total',           filtro: 'todas',          chave: 'total' },
-  { rotulo: 'Novas no mês',    filtro: 'novas',          chave: 'novasMes' },
-  { rotulo: 'VIP',             filtro: 'vip',            chave: 'vip' },
-  { rotulo: 'Em risco',        filtro: 'em_risco',       chave: 'em_risco' },
-  { rotulo: 'Sumidas',         filtro: 'sumida',         chave: 'sumida' },
-  { rotulo: 'Nunca atendidas', filtro: 'nunca_atendida', chave: 'nunca_atendida' },
-];
-
 /** Segmentos que viram tag na linha, nesta ordem ("Nunca atendida" é só filtro/cartão). */
 export const TAGS_LINHA: Segmento[] = ['vip', 'recorrente', 'em_risco', 'sumida', 'nova'];
 
@@ -203,6 +190,23 @@ export function tagsDaLinha(c: ClienteBase, a: Agregado | undefined, hojeChave: 
   if (c.ativo === false) return ['Arquivada'];
   const segs = segmentosDaCliente(c, a, hojeChave);
   return TAGS_LINHA.filter(s => segs.has(s)).map(s => ROTULO_SEGMENTO[s]);
+}
+
+/**
+ * Quantas clientes cada filtro mostra (sem busca), para a linha de filtros com contagem
+ * (redesign Fichário, 2026-12: os 6 cartões de segmento viraram esses filtros).
+ */
+export function contarFiltros(clientes: ClienteBase[], ag: Map<string, Agregado>, hojeChave: string): Record<FiltroClientes, number> {
+  const r = {} as Record<FiltroClientes, number>;
+  for (const f of FILTROS_CLIENTES) r[f] = filtrarClientes(clientes, ag, f, '', hojeChave).length;
+  return r;
+}
+
+/** Data curta da última visita ("21/11/26", Brasília) ou "—" sem atendimento. */
+export function dataUltimaVisita(ultimaVisita: string | null | undefined): string {
+  if (!ultimaVisita) return '—';
+  const [a, m, d] = chaveDiaBRT(ultimaVisita).split('-');
+  return `${d}/${m}/${a.slice(2)}`;
 }
 
 /** "Última visita dd/mm/aa" (Brasília) ou "Sem atendimento". */

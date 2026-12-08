@@ -165,11 +165,18 @@ describe('textos únicos da lista (web e app)', () => {
     );
     expect([ROTULO_SEGMENTO.recorrente, ROTULO_SEGMENTO.sumida, ROTULO_SEGMENTO.nunca_atendida]).toEqual(['Recorrente', 'Sumida', 'Nunca atendida']);
   });
-  it('cartões: os 6 da spec, cada um com o filtro', async () => {
-    const { CARTOES_CLIENTES } = await import('@shared/clientes-segmentos');
-    expect(CARTOES_CLIENTES.map(c => [c.rotulo, c.filtro])).toEqual([
-      ['Total', 'todas'], ['Novas no mês', 'novas'], ['VIP', 'vip'], ['Em risco', 'em_risco'], ['Sumidas', 'sumida'], ['Nunca atendidas', 'nunca_atendida'],
-    ]);
+  it('contagem de cada filtro = tamanho da lista filtrada sem busca; data curta da última visita', async () => {
+    const { contarFiltros, filtrarClientes, FILTROS_CLIENTES, dataUltimaVisita } = await import('@shared/clientes-segmentos');
+    const clientes = [
+      { id: 'a', nome: 'Ana', telefone: null, email: null, data_nascimento: null, ativo: true, created_at: '2026-01-01T12:00:00Z' },
+      { id: 'b', nome: 'Bia', telefone: null, email: null, data_nascimento: null, ativo: false, created_at: '2026-01-01T12:00:00Z' },
+    ];
+    const ag = new Map();
+    const n = contarFiltros(clientes, ag, '2026-12-08');
+    for (const f of FILTROS_CLIENTES) expect(n[f]).toBe(filtrarClientes(clientes, ag, f, '', '2026-12-08').length);
+    expect([n.todas, n.arquivadas]).toEqual([1, 1]);
+    expect(dataUltimaVisita('2026-11-21T13:00:00Z')).toBe('21/11/26');
+    expect(dataUltimaVisita(null)).toBe('—');
   });
   it('tags da linha: segmentos na ordem fixa, sem "Nunca atendida"; arquivada só "Arquivada"', async () => {
     const { tagsDaLinha } = await import('@shared/clientes-segmentos');

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  CARTOES_CLIENTES, FILTROS_CLIENTES, ROTULO_FILTRO, ROTULO_SEGMENTO, TAGS_LINHA,
+  FILTROS_CLIENTES, ROTULO_FILTRO, ROTULO_SEGMENTO, TAGS_LINHA,
   VIP_GASTO, VIP_ATENDIMENTOS, RECORRENTE_ATENDIMENTOS, DIAS_EM_RISCO, DIAS_SUMIDA, DIAS_RETORNO, DIAS_NUNCA_ATENDIDA,
   AVISO_CLIENTE_ARQUIVADA, kpisPerfilCliente,
 } from '@shared/clientes-segmentos';
@@ -51,10 +51,10 @@ describe('Paridade Clientes: listas e perfis usam a fonte única de shared', () 
 
   it('as duas listas: base, agregado, contagem, filtro e tags pelas mesmas funções', () => {
     for (const src of [lado('web lista'), lado('app lista')]) {
-      for (const f of ['carregarBaseClientes(', 'agregarClientes(', 'contarSegmentos(', 'filtrarClientes(', 'tagsDaLinha(', 'textoUltimaVisita(', 'textoListaVazia(']) {
+      for (const f of ['carregarBaseClientes(', 'agregarClientes(', 'contarFiltros(', 'filtrarClientes(', 'tagsDaLinha(', 'textoUltimaVisita(', 'textoListaVazia(']) {
         expect(src).toContain(f);
       }
-      for (const c of ['FILTROS_CLIENTES', 'ROTULO_FILTRO', 'CARTOES_CLIENTES']) expect(src).toContain(c);
+      for (const c of ['FILTROS_CLIENTES', 'ROTULO_FILTRO']) expect(src).toContain(c);
     }
   });
 
@@ -128,11 +128,9 @@ describe('Paridade Clientes: mesmos textos nas duas plataformas', () => {
     expect(FILTROS_CLIENTES.map(f => ROTULO_FILTRO[f])).toEqual([
       'Todas', 'Novas', 'Aniversariantes', 'Retornos', 'VIP', 'Recorrentes', 'Em risco', 'Sumidas', 'Nunca atendidas', 'Arquivadas',
     ]);
-    expect(CARTOES_CLIENTES.map(c => c.rotulo)).toEqual(['Total', 'Novas no mês', 'VIP', 'Em risco', 'Sumidas', 'Nunca atendidas']);
     expect(TAGS_LINHA.map(s => ROTULO_SEGMENTO[s])).toEqual(['VIP', 'Recorrente', 'Em risco', 'Sumida', 'Nova']);
     for (const src of [ler(WEB_LISTA), ler(APP_LISTA)]) {
       expect(src).toMatch(/FILTROS_CLIENTES\.map\(\s*\(?\s*\w+\s*\)?\s*=>\s*\(\{\s*key[^}]*ROTULO_FILTRO\[/);
-      expect(src).toMatch(/CARTOES_CLIENTES\.map\(/);
     }
   });
 
