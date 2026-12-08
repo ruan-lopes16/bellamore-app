@@ -5,7 +5,7 @@
  * Módulo de Vendas Avulsas — PDV para produtos fora de agendamentos.
  *
  * ## Abas
- * - PDV       : carrinho + checkout (produtos → pagamento → finalizar)
+ * - Vender    : catálogo em grade (estoque visível) + carrinho com pagamento e total no rodapé (produtos → pagamento → finalizar)
  * - Histórico : vendas do dia escolhido (em Brasília), com itens, formas de pagamento e exportação
  *               — o mesmo conteúdo do app (mobile/app/(empresa)/vendas.tsx)
  * - Pós-venda : tela de sucesso com itens/pagamentos, aviso de estoque e recibo por WhatsApp
@@ -25,8 +25,8 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  ShoppingCart, Search, Plus, Minus, X, Trash2,
-  Banknote, Zap, CreditCard, Gift, Package, Tag,
+  Search, Plus, Minus, X, Trash2,
+  Banknote, Zap, CreditCard, Gift, Package,
   AlertCircle, Check, History, ChevronLeft, ChevronRight, Share2,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
@@ -38,7 +38,7 @@ import { Sk } from '@/components/Skeleton';
 import { Secret } from '@/components/privacy';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { SearchSelect } from '@/components/SearchSelect';
-import { SmoothTabs } from '@/components/SmoothTabs';
+import { statusEstoque, rotuloCategoriaProduto, formatarQuantidadeBR } from '@shared/estoque';
 import {
   fmtTaxa, valorLiquido, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas,
   nomeBandeira, parcelasDisponiveis, type ConfigCartoes,
@@ -65,6 +65,7 @@ type Produto = {
   categoria: string | null;
   preco_venda: number;
   estoque_atual: number;
+  estoque_minimo: number | null;
   unidade: string;
 };
 
@@ -105,9 +106,6 @@ const METODOS_PAG = [
 
 // ── Helpers ───────────────────────────────────────────────────
 
-const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelCls = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
-
 /** Rótulo de um pagamento no histórico: método + bandeira cadastrada + parcelas. */
 function rotuloPagamento(config: ConfigCartoes, p: VendaHistorico['pagamentos_venda'][number]): string {
   const metodo = METODOS_PAG.find(m => m.id === p.metodo)?.label ?? p.metodo;
@@ -136,6 +134,11 @@ export default function VendasPage() {
   const [clientes,  setClientes]  = useState<Cliente[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [busca,     setBusca]     = useState('');
+  const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null);
+  // Desconto recolhido no rodapé do carrinho até "Adicionar" (igual ao protótipo).
+  const [descontoAberto, setDescontoAberto] = useState(false);
+  // Celular: "Ver carrinho" rola até o painel do carrinho.
+  const carrinhoRef = useRef<HTMLElement>(null);
 
   // Carrinho
   const [cart,       setCart]       = useState<ItemVenda[]>([]);
@@ -200,7 +203,7 @@ export default function VendasPage() {
     setLoading(true);
     const [rProdutos, rClientes] = await Promise.all([
       supabase.from('produtos')
-        .select('id, nome, categoria, preco_venda, estoque_atual, unidade')
+        .select('id, nome, categoria, preco_venda, estoque_atual, estoque_minimo, unidade')
         .eq('empresa_id', empId).eq('ativo', true).eq('tipo', 'venda').order('nome'),
       // Paginada: acima de 1000 clientes o PostgREST cortaria a lista em silêncio.
       buscarTodasOuLancar<Cliente>((de, ate) => supabase.from('clientes')
@@ -249,14 +252,21 @@ export default function VendasPage() {
   }, [aba, empresaId, diaHist, carregarVendas]);
 
   // ── Filtro de produtos (local)
+  const categorias = useMemo(
+    () => [...new Set(produtos.map(p => p.categoria).filter((c): c is string => !!c))]
+      .sort((a, b) => rotuloCategoriaProduto(a).localeCompare(rotuloCategoriaProduto(b), 'pt-BR')),
+    [produtos],
+  );
   const produtosFiltrados = useMemo(() => {
-    if (!busca.trim()) return produtos;
+    const porCategoria = categoriaFiltro ? produtos.filter(p => p.categoria === categoriaFiltro) : produtos;
+    if (!busca.trim()) return porCategoria;
     const q = busca.toLowerCase();
-    return produtos.filter(p =>
+    return porCategoria.filter(p =>
       p.nome.toLowerCase().includes(q) ||
-      (p.categoria ?? '').toLowerCase().includes(q)
+      (p.categoria ?? '').toLowerCase().includes(q) ||
+      rotuloCategoriaProduto(p.categoria ?? '').toLowerCase().includes(q)
     );
-  }, [produtos, busca]);
+  }, [produtos, busca, categoriaFiltro]);
 
   // ── Totais (mesma regra da comanda)
   const subtotal = subtotalVenda(cart);
@@ -302,7 +312,7 @@ export default function VendasPage() {
   }
 
   function limparVenda() {
-    setCart([]); setClienteId(''); setDescontoEntrada(''); setSplits([]);
+    setCart([]); setClienteId(''); setDescontoEntrada(''); setDescontoAberto(false); setSplits([]);
     setVendaIncompleta(null); setPendente(null); setErro('');
   }
 
@@ -386,56 +396,65 @@ export default function VendasPage() {
   }
 
   // ── Render ────────────────────────────────────────────────────
+  const qtdItens = cart.reduce((acc, i) => acc + i.quantidade, 0);
+  const rotuloItens = `${qtdItens} ${qtdItens === 1 ? 'item' : 'itens'}`;
+  const panel = 'rounded-[10px] border border-border bg-surface';
+
   return (
     <div className="bm-page">
-      {/* Header (padrão do dono, 2026-12): olho no canto; abas PDV / Histórico embaixo. */}
-      <CabecalhoTela titulo="Vendas">
-        <SmoothTabs
-          variant="underline"
-          tabs={[{ key: 'pdv', label: 'PDV' }, { key: 'historico', label: 'Histórico' }]}
-          active={aba}
-          onChange={key => setAba(key as 'pdv' | 'historico')}
-        />
-      </CabecalhoTela>
+      {/* Cabeçalho: a tela já abre vendendo; o histórico fica no seletor ao lado do título. */}
+      <CabecalhoTela
+        titulo="Vendas"
+        apoio={aba === 'pdv' ? 'Venda de produtos fora do atendimento' : undefined}
+        acoesTopo={
+          <div role="tablist" aria-label="Vendas" className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface">
+            {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
+              <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
+                className={`px-3 rounded-md text-[13px] font-medium transition ${aba === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
+                style={aba === k ? { background: 'var(--color-primary)' } : undefined}>
+                {rot}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {/* ══════════ PÓS-VENDA (igual ao app) ══════════ */}
       {aba === 'pdv' && sucesso && (
-        <div className="max-w-md mx-auto flex flex-col items-center gap-4 py-6">
-          <div className="w-16 h-16 rounded-full bg-green/10 flex items-center justify-center">
-            <Check size={30} className="text-green" strokeWidth={3}/>
+        <div className={`max-w-md mx-auto ${panel} p-6 flex flex-col items-center gap-4`}>
+          <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--color-green-soft)' }}>
+            <Check size={24} className="text-green" strokeWidth={2.6}/>
           </div>
           <div className="text-center">
-            <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: 'var(--color-ink)' }}>Venda finalizada</p>
-            <p className="text-sm font-bold text-green mt-1"><Secret>{fmtBRL(sucesso.total)}</Secret></p>
-            <p className="text-xs text-text-3 mt-0.5">{sucesso.cliente ? sucesso.cliente.nome : 'Venda avulsa'} · {rotuloDataHoraBRT(sucesso.dataIso)}</p>
+            <p className="text-[18px] font-semibold text-text">Venda finalizada</p>
+            <p className="text-[22px] font-semibold text-text mt-1 whitespace-nowrap"><Secret>{fmtBRL(sucesso.total)}</Secret></p>
+            <p className="text-[12.5px] text-text-3 mt-0.5">{sucesso.cliente ? sucesso.cliente.nome : 'Venda avulsa'} · {rotuloDataHoraBRT(sucesso.dataIso)}</p>
           </div>
 
-          <div className="w-full bg-bg border border-border rounded-2xl p-4 flex flex-col gap-1.5">
-            <p className="text-[11px] font-bold text-text-3 uppercase tracking-wide">Itens</p>
+          <div className="w-full rounded-lg border border-border divide-y divide-[var(--color-border-soft)]">
             {sucesso.itens.map((i, idx) => (
-              <div key={idx} className="flex items-center justify-between gap-2 text-sm">
+              <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 text-[13.5px]">
                 <span className="text-text truncate">{i.descricao} × {i.quantidade}</span>
-                <span className="font-semibold text-text flex-shrink-0">{fmtBRL(i.valor * i.quantidade)}</span>
+                <span className="font-medium text-text flex-shrink-0 whitespace-nowrap">{fmtBRL(i.valor * i.quantidade)}</span>
               </div>
             ))}
             {sucesso.desconto > 0 && (
-              <div className="flex items-center justify-between text-sm text-green font-semibold">
-                <span>(−) Desconto</span><span>− {fmtBRL(sucesso.desconto)}</span>
+              <div className="flex items-center justify-between px-3 py-2 text-[13.5px] text-green font-medium">
+                <span>Desconto</span><span className="whitespace-nowrap">− {fmtBRL(sucesso.desconto)}</span>
               </div>
             )}
-            <p className="text-[11px] font-bold text-text-3 uppercase tracking-wide mt-2">Pagamento</p>
             {sucesso.splits.map((sp, idx) => (
-              <div key={idx} className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-text-2">{rotuloPagamento(config, { metodo: sp.metodo, valor: 0, bandeira: sp.bandeira ?? null, parcelas: sp.parcelas ?? null })}</span>
-                <span className="text-text-3">{fmtBRL(parseValorBR(sp.valor))}</span>
+              <div key={`p${idx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                <span className="text-text-2">{rotuloPagamento(config, { metodo: sp.metodo, valor: 0, bandeira: sp.bandeira ?? null, parcelas: sp.parcelas ?? null })}</span>
+                <span className="text-text-3 whitespace-nowrap">{fmtBRL(parseValorBR(sp.valor))}</span>
               </div>
             ))}
           </div>
 
           {sucesso.avisoEstoque && (
-            <div className="w-full flex items-start gap-2 bg-amber/10 border border-amber/20 rounded-xl px-3 py-2.5">
+            <div className="w-full flex items-start gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-amber-soft)' }}>
               <AlertCircle size={14} className="text-amber flex-shrink-0 mt-0.5"/>
-              <p className="text-xs font-semibold text-amber">{sucesso.avisoEstoque}</p>
+              <p className="text-[12.5px] font-medium text-amber">{sucesso.avisoEstoque}</p>
             </div>
           )}
 
@@ -452,140 +471,154 @@ export default function VendasPage() {
                   });
                   window.open(linkWhatsAppRecibo(sucesso.cliente!.telefone!, texto), '_blank');
                 }}
-                className="w-full h-12 rounded-2xl text-white text-sm font-bold flex items-center justify-center gap-2 hover:opacity-90 transition"
-                style={{ background: 'var(--color-green)' }}>
-                <Share2 size={16}/> Enviar recibo por WhatsApp
+                className="w-full h-11 rounded-lg border border-border bg-surface text-[13.5px] font-medium text-text-2 flex items-center justify-center gap-2 hover:border-[var(--color-ink4)] transition">
+                <Share2 size={15}/> Enviar recibo por WhatsApp
               </button>
             )}
             <button onClick={() => { setSucesso(null); setAviso(''); }}
-              className="w-full h-12 rounded-2xl text-sm font-bold border border-border text-text-2 hover:bg-bg transition">
+              className="press w-full h-11 rounded-lg text-white text-[14px] font-semibold"
+              style={{ background: 'var(--color-primary)' }}>
               Nova venda
             </button>
           </div>
         </div>
       )}
 
-      {/* ══════════ TAB: PDV ══════════ */}
+      {/* ══════════ VENDER ══════════ */}
       {aba === 'pdv' && !sucesso && (
-        <div className="flex flex-col lg:flex-row gap-6 lg:h-[calc(100dvh-170px)]">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
 
-          {/* ── Coluna esquerda: produtos ── */}
-          <div className="w-full lg:w-[300px] lg:flex-shrink-0 flex flex-col gap-3 max-h-[50dvh] lg:max-h-none overflow-y-auto lg:overflow-visible">
-            {/* Busca */}
-            <div className="relative">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none"/>
-              <input
-                value={busca}
-                onChange={e => setBusca(e.target.value)}
-                placeholder="Buscar produto..."
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-
-            {/* Lista de produtos */}
-            <div className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1 min-h-0">
-              {loading ? (
-                [1,2,3,4,5].map(i => <Sk key={i} className="h-16 rounded-xl flex-shrink-0"/>)
-              ) : produtosFiltrados.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package size={28} className="mx-auto mb-2 text-text-4"/>
-                  <p className="text-sm text-text-4">
-                    {busca ? 'Nenhum produto encontrado' : 'Nenhum produto cadastrado'}
-                  </p>
+          {/* ── Produtos ── */}
+          <section className="flex flex-col gap-3 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className="relative flex-1">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none"/>
+                <input
+                  value={busca}
+                  onChange={e => setBusca(e.target.value)}
+                  placeholder="Buscar produto"
+                  className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-border bg-surface text-text text-[16px] sm:text-sm placeholder:text-text-4 focus:outline-none focus:border-[var(--color-primary)] transition"
+                />
+              </div>
+              {categorias.length > 1 && (
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  {[null, ...categorias].map(c => (
+                    <button key={c ?? 'todos'} type="button" onClick={() => setCategoriaFiltro(c)}
+                      className={`h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap border transition ${
+                        categoriaFiltro === c ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+                      }`}
+                      style={categoriaFiltro === c ? { background: 'var(--color-primary)' } : undefined}>
+                      {c ? rotuloCategoriaProduto(c) : 'Todos'}
+                    </button>
+                  ))}
                 </div>
-              ) : produtosFiltrados.map(p => {
-                const noCart = cart.find(i => i.produtoId === p.id);
-                const semEstoque = p.estoque_atual <= 0;
-                return (
-                  <button key={p.id} onClick={() => setCart(prev => adicionarAoCarrinho(prev, p))}
-                    disabled={semEstoque || carrinhoTravado}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl border text-left transition flex-shrink-0 ${
-                      semEstoque
-                        ? 'border-border bg-bg opacity-50 cursor-not-allowed'
-                        : noCart
-                          ? 'border-accent bg-accent/5'
-                          : 'border-border bg-surface hover:border-accent/50 hover:bg-accent/5 active:scale-[0.98]'
-                    }`}>
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <Package size={15} className="text-primary"/>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-text truncate">{p.nome}</p>
-                      <p className="text-xs text-text-4">
-                        {semEstoque ? 'Sem estoque' : `${p.estoque_atual} ${p.unidade}`}
-                        {noCart && ` · ${noCart.quantidade} no carrinho`}
-                      </p>
-                    </div>
-                    <p className="text-sm font-bold text-text flex-shrink-0">{fmtBRL(p.preco_venda)}</p>
-                  </button>
-                );
-              })}
+              )}
             </div>
-          </div>
 
-          {/* ── Coluna direita: carrinho + checkout ── */}
-          {/* Só o carrinho encolhe e rola por dentro; cliente, pagamento, total e Finalizar ficam sempre à vista. */}
-          <div className="flex-1 flex flex-col gap-4 lg:overflow-y-auto min-w-0 min-h-0">
+            {erroCarga && (
+              <div role="alert" className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-red-soft)' }}>
+                <AlertCircle size={14} className="text-red flex-shrink-0"/>
+                <p className="text-[13px] text-red flex-1">{erroCarga}</p>
+              </div>
+            )}
 
-            {/* Carrinho */}
-            <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-3 lg:flex-1 lg:min-h-[140px] min-h-0">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-text flex items-center gap-2">
-                  <ShoppingCart size={15}/>
-                  Carrinho
-                  {cart.length > 0 && (
-                    <span className="text-xs font-bold bg-primary text-white px-2 py-0.5 rounded-full">
-                      {cart.length}
-                    </span>
-                  )}
-                </h3>
+            {loading ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {[1,2,3,4,5,6,7,8].map(i => <Sk key={i} className="h-[104px] rounded-[10px]"/>)}
+              </div>
+            ) : produtosFiltrados.length === 0 ? (
+              <div className={`${panel} text-center py-12`}>
+                <Package size={24} className="mx-auto mb-2 text-text-4"/>
+                <p className="text-[13.5px] text-text-3">
+                  {busca || categoriaFiltro ? 'Nenhum produto encontrado' : 'Nenhum produto de venda cadastrado'}
+                </p>
+              </div>
+            ) : (
+              <div className={`${panel} divide-y divide-[var(--color-border-soft)] sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 sm:gap-2.5`}>
+                {produtosFiltrados.map(p => {
+                  const noCart = cart.find(i => i.produtoId === p.id);
+                  const status = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0);
+                  const semEstoque = p.estoque_atual <= 0;
+                  const acabando = status !== 'ok';
+                  return (
+                    <button key={p.id} type="button" onClick={() => setCart(prev => adicionarAoCarrinho(prev, p))}
+                      disabled={semEstoque || carrinhoTravado}
+                      className={`w-full text-left transition flex items-center gap-3 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5 sm:min-h-[104px] sm:rounded-[10px] sm:border sm:bg-surface ${
+                        semEstoque ? 'opacity-50 cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
+                      } ${noCart ? 'sm:border-[var(--color-primary)] sm:shadow-[inset_0_0_0_1px_var(--color-primary)]' : 'sm:border-border'}`}>
+                      <div className="flex-1 min-w-0 sm:flex-none sm:w-full">
+                        <p className="text-[13.5px] font-semibold text-text truncate sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
+                        <p className={`text-[12px] ${acabando ? 'font-medium' : 'text-text-3'}`} style={acabando ? { color: 'var(--color-rose)' } : undefined}>
+                          {semEstoque ? 'Sem estoque' : `${acabando ? 'Acabando: ' : ''}${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
+                        </p>
+                      </div>
+                      <p className="text-[14px] font-semibold text-text whitespace-nowrap sm:mt-auto sm:pt-2">{fmtBRL(p.preco_venda)}</p>
+                      {noCart && (
+                        <span className="sm:hidden w-7 h-7 rounded-lg flex items-center justify-center text-[12.5px] font-semibold text-white flex-shrink-0"
+                          style={{ background: 'var(--color-primary)' }}>{noCart.quantidade}</span>
+                      )}
+                      {noCart && (
+                        <span className="hidden sm:block text-[11.5px] font-medium text-primary">{noCart.quantidade} no carrinho</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* ── Carrinho: itens, cliente, pagamento e total num painel só (igual à comanda) ── */}
+          <section ref={carrinhoRef} className={`${panel} flex flex-col lg:sticky lg:top-6 lg:max-h-[calc(100dvh-48px)] min-w-0 scroll-mt-4`}>
+            <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
+              <h2 className="text-[14.5px] font-semibold text-text">Carrinho</h2>
+              <div className="flex items-center gap-3">
+                <span className="text-[12.5px] text-text-3">{rotuloItens}</span>
                 {cart.length > 0 && !carrinhoTravado && (
-                  <button onClick={() => setCart([])}
-                    className="text-xs text-text-4 hover:text-red transition">
-                    Limpar
-                  </button>
+                  <button onClick={() => setCart([])} className="text-[12.5px] text-text-3 hover:text-red transition">Limpar</button>
                 )}
               </div>
+            </div>
+
+            <div className="lg:overflow-y-auto lg:min-h-0 flex-1">
+              {/* Cliente (opcional), travado com o carrinho */}
+              <fieldset disabled={carrinhoTravado} className={`min-w-0 m-0 px-4 pb-3 border-0 ${carrinhoTravado ? 'opacity-60' : ''}`}>
+                <label className="block text-[12px] text-text-3 mb-1">Cliente (opcional)</label>
+                <SearchSelect
+                  options={clientes.map(c => ({ value: c.id, label: c.nome }))}
+                  value={clienteId} onChange={setClienteId}
+                  placeholder="Sem cliente"
+                />
+              </fieldset>
 
               {cart.length === 0 ? (
-                <div className="py-6 text-center">
-                  <ShoppingCart size={24} className="mx-auto mb-2 text-text-4"/>
-                  <p className="text-sm text-text-4">Clique nos produtos à esquerda para adicionar</p>
-                </div>
+                <p className="px-4 py-6 text-center text-[13px] text-text-4 border-t border-[var(--color-border-soft)]">
+                  Toque nos produtos para adicionar
+                </p>
               ) : (
-                <div className="flex flex-col lg:overflow-y-auto lg:flex-1 min-h-0 pr-1">
-                  {cart.map((item, idx) => (
-                    <div key={item.produtoId}
-                      className={`py-2.5 ${idx < cart.length - 1 ? 'border-b border-border' : ''}`}>
-                      {/* Nome em até 2 linhas; preço/un e quantidade na linha de baixo (padrão do dono, 2026-12). */}
+                <div className="border-t border-[var(--color-border-soft)] divide-y divide-[var(--color-border-soft)]">
+                  {cart.map(item => (
+                    <div key={item.produtoId} className="px-4 py-2.5">
                       <div className="flex items-start gap-2">
-                        <p className="flex-1 min-w-0 text-sm font-semibold text-text leading-snug line-clamp-2 break-words">{item.nome}</p>
-                        <button type="button" onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))}
-                          disabled={carrinhoTravado} aria-label={`Remover ${item.nome}`}
-                          className="w-7 h-7 -mt-0.5 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition disabled:opacity-30 flex-shrink-0">
-                          <X size={13}/>
-                        </button>
+                        <p className="flex-1 min-w-0 text-[13.5px] font-medium text-text leading-snug line-clamp-2 break-words">{item.nome}</p>
+                        <p className="text-[13.5px] font-semibold text-text whitespace-nowrap">{fmtBRL(item.precoUnitario * item.quantidade)}</p>
                       </div>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <p className="flex-1 min-w-0 text-xs text-text-3 truncate">{fmtBRL(item.precoUnitario)} / {item.unidade}</p>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="flex-1 min-w-0 text-[12px] text-text-3 truncate">{item.quantidade} × {fmtBRL(item.precoUnitario)}</p>
+                        <div className="flex items-center gap-1 flex-shrink-0">
                           <button type="button"
                             onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
-                            disabled={carrinhoTravado} aria-label="Diminuir quantidade"
-                            className="w-8 h-8 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
+                            disabled={carrinhoTravado} aria-label={item.quantidade > 1 ? 'Diminuir quantidade' : `Remover ${item.nome}`}
+                            className="w-7 h-7 rounded-md border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
                             {item.quantidade > 1 ? <Minus size={12}/> : <Trash2 size={12}/>}
                           </button>
-                          <span className="w-7 text-center text-sm font-bold text-text tabular-nums">{item.quantidade}</span>
+                          <span className="w-6 text-center text-[13px] font-semibold text-text tabular-nums">{item.quantidade}</span>
                           <button type="button"
                             onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1))}
                             disabled={item.quantidade >= item.estoqueAtual || carrinhoTravado} aria-label="Aumentar quantidade"
-                            className="w-8 h-8 rounded-lg border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
+                            className="w-7 h-7 rounded-md border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
                             <Plus size={12}/>
                           </button>
                         </div>
-                        <p className="text-sm font-bold text-text text-right whitespace-nowrap tabular-nums min-w-[72px]">
-                          {fmtBRL(item.precoUnitario * item.quantidade)}
-                        </p>
                       </div>
                     </div>
                   ))}
@@ -593,300 +626,288 @@ export default function VendasPage() {
               )}
             </div>
 
-            {/* Cliente + Desconto (desconto só com comanda.desconto, igual à comanda). Travados com o carrinho. */}
-            <fieldset disabled={carrinhoTravado} className={`min-w-0 m-0 p-0 border-0 ${carrinhoTravado ? 'opacity-60' : ''}`}>
-            <div className="bg-surface border border-border rounded-2xl p-4">
-              <div className={`grid grid-cols-1 gap-3 ${podeDesconto ? 'sm:grid-cols-2' : ''}`}>
-                <div>
-                  <label className={labelCls}>Cliente (opcional)</label>
-                  <SearchSelect
-                    options={clientes.map(c => ({ value: c.id, label: c.nome }))}
-                    value={clienteId} onChange={setClienteId}
-                    placeholder="Sem cliente"
-                  />
+            {/* Rodapé: pagamento, desconto, total e Finalizar (travado com o carrinho) */}
+            <div className="border-t border-border px-4 py-3 flex flex-col gap-2.5 rounded-b-[10px]" style={{ background: 'var(--color-bg)' }}>
+              <fieldset disabled={carrinhoTravado} className="min-w-0 m-0 p-0 border-0 flex flex-col gap-2.5">
+                {/* Cada toque adiciona um pagamento (pode repetir). Cortesia só com comanda.desconto. */}
+                <div className="flex gap-1.5 flex-wrap">
+                  {METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia').map(({ id, label }) => (
+                    <button key={id} type="button" onClick={() => adicionarSplit(id)}
+                      disabled={carrinhoTravado}
+                      className="h-8 px-3 rounded-full text-[12.5px] font-medium border transition bg-surface border-border text-text-2 hover:border-[var(--color-ink4)] disabled:opacity-40">
+                      {label}
+                    </button>
+                  ))}
                 </div>
-                {podeDesconto && (
-                <div>
-                  <label className={labelCls}>Desconto</label>
-                  <div className="flex items-center gap-2">
-                    <Tag size={15} className="text-text-3 flex-shrink-0"/>
-                    {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
-                    <div className="flex rounded-lg border border-border overflow-hidden flex-shrink-0">
-                      {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
-                        <button key={modo} type="button"
-                          onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                          aria-pressed={descontoModo === modo}
-                          className={`h-10 px-3 text-xs font-bold transition ${descontoModo === modo ? 'bg-primary text-white' : 'bg-surface text-text-3 hover:text-text'}`}>
-                          {rotulo}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="relative flex-1">
-                      <input value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)}
-                        inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
-                        className={`${inputCls} pr-9 ${erroDesconto ? '!border-red' : ''}`}/>
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">{descontoModo === 'percentual' ? '%' : 'R$'}</span>
-                    </div>
-                  </div>
-                  {erroDesconto && (
-                    <p className="text-xs text-red font-semibold mt-2">{erroDesconto}</p>
-                  )}
-                </div>
-                )}
-              </div>
-            </div>
-            </fieldset>
 
-            {/* Pagamento (travado com o carrinho: chips, valores, maquininha, bandeira, parcelas, remover) */}
-            <fieldset disabled={carrinhoTravado} className="min-w-0 m-0 p-0 border-0">
-            <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-4">
-              <h3 className="font-semibold text-text">Pagamento</h3>
-
-              {/* Chips de método — cada clique adiciona um pagamento (pode repetir). Cortesia só com comanda.desconto. */}
-              <div className="flex gap-2 flex-wrap">
-                {METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia').map(({ id, label, icon: Icon }) => (
-                  <button key={id} onClick={() => adicionarSplit(id)}
-                    disabled={carrinhoTravado}
-                    className="flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-semibold border transition bg-surface border-border text-text-2 hover:border-accent/60 disabled:opacity-40">
-                    <Icon size={12}/> {label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Inputs de valor por pagamento */}
-              {splits.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {splits.map((sp, i) => {
-                    const m      = METODOS_PAG.find(x => x.id === sp.metodo) ?? METODOS_PAG[0];
-                    const Icon   = m.icon;
-                    const isCard = sp.metodo === 'credito' || sp.metodo === 'debito';
-                    return (
-                      <div key={i} className="flex flex-col gap-2 rounded-xl px-3 py-2.5 border border-border bg-bg">
-                        <div className="flex items-center gap-2">
-                          <Icon size={13} className="text-text-3 flex-shrink-0"/>
-                          <span className="text-xs font-semibold text-text-2 flex-1">{m.label}</span>
-                          <span className="text-xs text-text-3">R$</span>
-                          <input
-                            value={sp.valor}
-                            onChange={e => atualizarSplit(i, e.target.value)}
-                            inputMode="decimal" placeholder="0,00"
-                            className="w-24 h-8 px-2 text-sm text-right rounded-lg border border-border bg-surface text-text focus:outline-none focus:border-accent transition font-semibold"
-                          />
-                          <button onClick={() => removerSplit(i)}
-                            className="w-6 h-6 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
-                            <X size={12}/>
-                          </button>
-                        </div>
-                        {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica && (
-                          <span className="text-xs text-text-3">{opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica}</span>
-                        )}
-                        {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).mostrarSeletor && (
+                {splits.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    {splits.map((sp, i) => {
+                      const m      = METODOS_PAG.find(x => x.id === sp.metodo) ?? METODOS_PAG[0];
+                      const isCard = sp.metodo === 'credito' || sp.metodo === 'debito';
+                      return (
+                        <div key={i} className="flex flex-col gap-2 rounded-lg px-3 py-2 border border-border bg-surface">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs text-text-3 flex-shrink-0">Maquininha:</span>
-                            <select
-                              value={maquininhaDoSplit(sp)?.id ?? ''}
-                              onChange={e => atualizarSplitMaquininha(i, e.target.value)}
-                              className="h-7 px-2 rounded-lg border border-border/60 bg-surface text-xs font-semibold text-text-2 focus:outline-none focus:border-accent transition">
-                              {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
-                            </select>
+                            <span className="text-[13px] font-medium text-text flex-1">{m.label}</span>
+                            <span className="text-[12px] text-text-3">R$</span>
+                            <input
+                              value={sp.valor}
+                              onChange={e => atualizarSplit(i, e.target.value)}
+                              inputMode="decimal" placeholder="0,00"
+                              className="w-24 h-8 px-2 text-[16px] sm:text-sm text-right rounded-md border border-border bg-surface text-text focus:outline-none focus:border-[var(--color-primary)] transition font-medium"
+                            />
+                            <button type="button" onClick={() => removerSplit(i)} aria-label={`Remover ${m.label}`}
+                              className="w-6 h-6 rounded-md flex items-center justify-center text-text-4 hover:text-red transition flex-shrink-0">
+                              <X size={12}/>
+                            </button>
                           </div>
-                        )}
-                        {isCard && (
-                          <div className="flex gap-1.5 flex-wrap">
-                            {bandeirasAtivas(config).map(b => (
-                              <button key={b.chave} type="button" onClick={() => atualizarSplitBandeira(i, b.chave)}
-                                className={`px-2 py-0.5 rounded-lg text-xs font-semibold border transition ${
-                                  sp.bandeira === b.chave
-                                    ? 'bg-accent/10 border-accent text-accent'
-                                    : 'border-border/60 text-text-3 hover:border-accent/50 hover:text-text-2'
-                                }`}>
-                                {b.nome}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {sp.metodo === 'credito' && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-text-3 flex-shrink-0">Parcelas:</span>
-                            <select
-                              value={sp.parcelas ?? 1}
-                              onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}
-                              className="h-7 px-2 rounded-lg border border-border/60 bg-surface text-xs font-semibold text-text-2 focus:outline-none focus:border-accent transition">
-                              {(() => {
-                                const maq = maquininhaDoSplit(sp);
-                                return (maq ? parcelasDisponiveis(maq) : [1]).map(n => (
-                                  <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ''}</option>
-                                ));
-                              })()}
-                            </select>
-                          </div>
-                        )}
-                        {isCard && (() => {
-                          const valorN = parseValorBR(sp.valor);
-                          const taxa   = taxaDoSplit(sp, config);
-                          if (taxa === null) {
-                            // Taxa nunca inventada: a venda fecha normalmente, gravando o pagamento sem taxa.
+                          {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica && (
+                            <span className="text-[12px] text-text-3">{opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica}</span>
+                          )}
+                          {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).mostrarSeletor && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-[12px] text-text-3 flex-shrink-0">Maquininha:</span>
+                              <select
+                                value={maquininhaDoSplit(sp)?.id ?? ''}
+                                onChange={e => atualizarSplitMaquininha(i, e.target.value)}
+                                className="h-7 px-2 rounded-md border border-border bg-surface text-[12px] font-medium text-text-2 focus:outline-none">
+                                {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
+                              </select>
+                            </div>
+                          )}
+                          {isCard && (
+                            <div className="flex gap-1.5 flex-wrap">
+                              {bandeirasAtivas(config).map(b => (
+                                <button key={b.chave} type="button" onClick={() => atualizarSplitBandeira(i, b.chave)}
+                                  className={`px-2 py-0.5 rounded-[5px] text-[11.5px] font-medium border transition ${
+                                    sp.bandeira === b.chave
+                                      ? 'border-[var(--color-primary)] text-primary bg-[var(--color-primary-soft)]'
+                                      : 'border-border text-text-3 hover:text-text-2'
+                                  }`}>
+                                  {b.nome}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {sp.metodo === 'credito' && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-[12px] text-text-3 flex-shrink-0">Parcelas:</span>
+                              <select
+                                value={sp.parcelas ?? 1}
+                                onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}
+                                className="h-7 px-2 rounded-md border border-border bg-surface text-[12px] font-medium text-text-2 focus:outline-none">
+                                {(() => {
+                                  const maq = maquininhaDoSplit(sp);
+                                  return (maq ? parcelasDisponiveis(maq) : [1]).map(n => (
+                                    <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ''}</option>
+                                  ));
+                                })()}
+                              </select>
+                            </div>
+                          )}
+                          {isCard && (() => {
+                            const valorN = parseValorBR(sp.valor);
+                            const taxa   = taxaDoSplit(sp, config);
+                            if (taxa === null) {
+                              // Taxa nunca inventada: a venda fecha normalmente, gravando o pagamento sem taxa.
+                              return (
+                                <div className="flex items-center gap-1.5 text-[12px] font-medium text-amber">
+                                  <AlertCircle size={12}/>
+                                  <span>Taxa não cadastrada para esta combinação</span>
+                                </div>
+                              );
+                            }
+                            if (!valorN) return null;
                             return (
-                              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber">
-                                <AlertCircle size={12}/>
-                                <span>Taxa não cadastrada para esta combinação</span>
+                              <div className="flex items-center justify-between text-[12px] text-text-3">
+                                <span>Taxa {fmtTaxa(taxa)}</span>
+                                <span>Líquido {fmtBRL(valorLiquido(valorN, taxa))}</span>
                               </div>
                             );
-                          }
-                          if (!valorN) return null;
-                          return (
-                            <div className="flex items-center justify-between text-xs text-text-3">
-                              <span>Taxa {fmtTaxa(taxa)}</span>
-                              <span>Líquido {fmtBRL(valorLiquido(valorN, taxa))}</span>
-                            </div>
-                          );
-                        })()}
+                          })()}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Desconto (só com comanda.desconto, igual à comanda): fica recolhido até "Adicionar". */}
+                {podeDesconto && (
+                  descontoAberto || descontoEntrada ? (
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[13px] text-text-2 flex-1">Desconto</span>
+                        {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
+                        <div className="flex rounded-md border border-border overflow-hidden flex-shrink-0">
+                          {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
+                            <button key={modo} type="button"
+                              onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
+                              aria-pressed={descontoModo === modo}
+                              className={`h-8 px-2.5 text-[12px] font-semibold transition ${descontoModo === modo ? 'text-white' : 'bg-surface text-text-3 hover:text-text'}`}
+                              style={descontoModo === modo ? { background: 'var(--color-primary)' } : undefined}>
+                              {rotulo}
+                            </button>
+                          ))}
+                        </div>
+                        <input value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)}
+                          inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} aria-label="Desconto"
+                          className={`w-20 h-8 px-2 text-[16px] sm:text-sm text-right rounded-md border bg-surface text-text focus:outline-none focus:border-[var(--color-primary)] transition ${erroDesconto ? 'border-red' : 'border-border'}`}/>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      {erroDesconto && <p className="text-[12px] text-red font-medium mt-1.5">{erroDesconto}</p>}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[13px] text-text-2">Desconto</span>
+                      <button type="button" onClick={() => setDescontoAberto(true)} className="text-[13px] font-medium text-primary hover:underline">Adicionar</button>
+                    </div>
+                  )
+                )}
+              </fieldset>
 
               {/* Totais */}
-              <div className="border-t border-border pt-3 flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1">
                 {descontoN > 0 && (
                   <>
-                    <div className="flex items-center justify-between text-xs text-text-3">
-                      <span>Subtotal</span><span><Secret>{fmtBRL(subtotal)}</Secret></span>
+                    <div className="flex items-center justify-between text-[12.5px] text-text-3">
+                      <span>Subtotal</span><span className="whitespace-nowrap"><Secret>{fmtBRL(subtotal)}</Secret></span>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-green font-semibold">
-                      <span>(−) Desconto{descontoModo === 'percentual' && <> (<Secret>{String(descontoEntradaN).replace('.', ',')}%</Secret>)</>}</span>
-                      <span>− <Secret>{fmtBRL(descontoN)}</Secret></span>
+                    <div className="flex items-center justify-between text-[12.5px] text-green font-medium">
+                      <span>Desconto{descontoModo === 'percentual' && <> (<Secret>{String(descontoEntradaN).replace('.', ',')}%</Secret>)</>}</span>
+                      <span className="whitespace-nowrap">− <Secret>{fmtBRL(descontoN)}</Secret></span>
                     </div>
                   </>
                 )}
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-text">Total</span>
-                  <span className="font-bold text-2xl text-text"><Secret>{fmtBRL(total)}</Secret></span>
+                  <span className="text-[14px] font-semibold text-text">Total</span>
+                  <span className="text-[22px] font-semibold text-text whitespace-nowrap" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></span>
                 </div>
                 {splits.length > 0 && (
                   <>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-text-2">Recebido</span>
-                      <span className="font-bold text-text"><Secret>{fmtBRL(recebido)}</Secret></span>
+                    <div className="flex items-center justify-between text-[12.5px] text-text-2">
+                      <span>Recebido</span><span className="whitespace-nowrap"><Secret>{fmtBRL(recebido)}</Secret></span>
                     </div>
                     {falta > 0.01 && (
-                      <div className="flex items-center justify-between text-sm font-bold text-amber">
-                        <span>Falta</span><span><Secret>{fmtBRL(falta)}</Secret></span>
+                      <div className="flex items-center justify-between text-[12.5px] font-medium text-amber">
+                        <span>Falta</span><span className="whitespace-nowrap"><Secret>{fmtBRL(falta)}</Secret></span>
                       </div>
                     )}
                     {troco > 0.01 && (
-                      <div className="flex items-center justify-between text-sm font-bold text-primary">
-                        <span>Troco</span><span><Secret>{fmtBRL(troco)}</Secret></span>
+                      <div className="flex items-center justify-between text-[12.5px] font-medium text-primary">
+                        <span>Troco</span><span className="whitespace-nowrap"><Secret>{fmtBRL(troco)}</Secret></span>
                       </div>
                     )}
                     {falta <= 0.01 && troco <= 0.01 && (
-                      <div className="flex items-center justify-center gap-1.5">
-                        <Check size={14} className="text-green" strokeWidth={3}/>
-                        <span className="text-green text-sm font-bold">Valor quitado</span>
-                      </div>
+                      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-green">
+                        <Check size={13} strokeWidth={2.6}/> Valor quitado
+                      </p>
                     )}
                   </>
                 )}
               </div>
-            </div>
-            </fieldset>
 
-            {erroCarga && (
-              <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
-                <AlertCircle size={14} className="text-red flex-shrink-0"/>
-                <p className="text-sm text-red flex-1">{erroCarga}</p>
-              </div>
-            )}
-
-            {/* Erro */}
-            {erro && (
-              <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
-                <AlertCircle size={14} className="text-red flex-shrink-0"/>
-                <p className="text-sm text-red flex-1">{erro}</p>
-              </div>
-            )}
-
-            {/* Venda já registrada (conferida no "Recarregar"/"Nova venda") */}
-            {aviso && (
-              <div className="flex items-center gap-2 bg-green/10 rounded-xl px-3 py-2.5 border border-green/30">
-                <Check size={14} className="text-green flex-shrink-0"/>
-                <p className="text-sm text-green flex-1">{aviso} Confira no Histórico.</p>
-              </div>
-            )}
-
-            {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade */}
-            {carrinhoTravado && (
-              <div className="flex items-center gap-3 flex-wrap bg-amber/10 rounded-xl px-3 py-2.5 border border-amber/30">
-                <p className="text-sm text-amber flex-1 min-w-[12rem]">
-                  {pendente
-                    ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
-                    : 'Esta venda já foi registrada. Confira em Financeiro.'}
+              {erro && (
+                <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-red">
+                  <AlertCircle size={13} className="flex-shrink-0 mt-0.5"/>{erro}
                 </p>
-                {pendente && (
-                  <button onClick={() => conferirPendente(false)} disabled={conferindo}
-                    className="text-xs font-bold text-primary underline flex-shrink-0 disabled:opacity-50">
-                    {conferindo ? 'Conferindo...' : 'Recarregar'}
-                  </button>
-                )}
-                <button onClick={novaVenda} disabled={conferindo}
-                  className="text-xs font-bold text-primary underline flex-shrink-0 disabled:opacity-50">
-                  Nova venda
-                </button>
-              </div>
-            )}
+              )}
 
-            {/* Botão finalizar — preso ao rodapé da coluna se a tela for baixa demais */}
-            <div className="flex-shrink-0 lg:sticky lg:bottom-0 lg:pb-1" style={{ background: 'var(--color-bg)' }}>
+              {/* Venda já registrada (conferida no "Recarregar"/"Nova venda") */}
+              {aviso && (
+                <p className="flex items-start gap-1.5 text-[12.5px] text-green">
+                  <Check size={13} className="flex-shrink-0 mt-0.5"/>{aviso} Confira no Histórico.
+                </p>
+              )}
+
+              {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade */}
+              {carrinhoTravado && (
+                <div className="flex flex-col gap-1.5 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-amber-soft)' }}>
+                  <p className="text-[12.5px] text-amber">
+                    {pendente
+                      ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
+                      : 'Esta venda já foi registrada. Confira em Financeiro.'}
+                  </p>
+                  <div className="flex gap-3">
+                    {pendente && (
+                      <button onClick={() => conferirPendente(false)} disabled={conferindo}
+                        className="text-[12.5px] font-semibold text-primary underline disabled:opacity-50">
+                        {conferindo ? 'Conferindo...' : 'Recarregar'}
+                      </button>
+                    )}
+                    <button onClick={novaVenda} disabled={conferindo}
+                      className="text-[12.5px] font-semibold text-primary underline disabled:opacity-50">
+                      Nova venda
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={finalizar}
                 disabled={finalizando || !configPronta || cart.length === 0 || !empresaId || !resumo.podeFechar || !!vendaIncompleta}
-                className="w-full h-12 rounded-2xl bg-primary text-white font-bold text-base hover:opacity-90 transition disabled:opacity-40 flex items-center justify-center gap-2">
-                {finalizando ? 'Finalizando...' : (
-                  <><Check size={18} strokeWidth={2.5}/> Finalizar venda · {fmtBRL(total)}</>
-                )}
+                className="press w-full h-11 rounded-lg text-white text-[14px] font-semibold disabled:opacity-40 whitespace-nowrap"
+                style={{ background: 'var(--color-primary)' }}>
+                {finalizando ? 'Finalizando...' : <>Finalizar venda · <Secret>{fmtBRL(total)}</Secret></>}
               </button>
               {cart.length > 0 && !configPronta && (
-                <p className="text-xs text-center mt-2 font-semibold text-text-3">Carregando as taxas dos cartões…</p>
+                <p className="text-[12px] text-center text-text-3">Carregando as taxas dos cartões…</p>
               )}
               {cart.length > 0 && !vendaIncompleta && resumo.motivo && (
-                <p className={`text-xs text-center mt-2 font-semibold ${erroDesconto ? 'text-red' : 'text-amber'}`}>
+                <p className={`text-[12px] text-center font-medium ${erroDesconto ? 'text-red' : 'text-amber'}`}>
                   {resumo.motivo}
                 </p>
               )}
               {cart.length > 0 && !vendaIncompleta && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
-                <p className="text-xs text-text-4 text-center mt-2">
+                <p className="text-[12px] text-text-4 text-center">
                   Total R$ 0 — será registrado como Cortesia
                 </p>
               )}
             </div>
-          </div>
+          </section>
+
+          {/* Celular: barra fixa acima do menu com itens, total e "Ver carrinho" */}
+          {cart.length > 0 && (
+            <>
+              <div className="lg:hidden h-16" aria-hidden/>
+              <div className="lg:hidden fixed inset-x-0 z-30 px-4 pb-2" style={{ bottom: 'var(--bm-mobile-nav-space)' }}>
+                <div className="flex items-center gap-3 rounded-[12px] border border-border bg-surface px-4 py-2.5 shadow-[0_6px_24px_rgba(44,23,80,0.12)]">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] text-text-3">{rotuloItens}</p>
+                    <p className="text-[18px] font-semibold text-text whitespace-nowrap leading-tight"><Secret>{fmtBRL(total)}</Secret></p>
+                  </div>
+                  <button type="button" onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="press h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold"
+                    style={{ background: 'var(--color-primary)' }}>
+                    Ver carrinho
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
-      {/* ══════════ TAB: HISTÓRICO ══════════ */}
+      {/* ══════════ HISTÓRICO ══════════ */}
       {aba === 'historico' && (
-        <div>
+        <div className="flex flex-col gap-3">
           {/* Seletor de dia (Brasília), igual ao app */}
-          <div className="flex flex-wrap items-center gap-2 mb-4">
-            <div className="flex items-center flex-1 sm:flex-none sm:w-80 bg-surface border border-border rounded-2xl p-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center h-10 rounded-lg border border-border bg-surface">
               <button onClick={() => setDiaHist(d => somarDias(d, -1))} aria-label="Dia anterior"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-text-2 hover:bg-bg transition">
-                <ChevronLeft size={18}/>
+                className="w-10 h-full flex items-center justify-center text-text-2 hover:text-text transition">
+                <ChevronLeft size={16}/>
               </button>
-              <div className="flex-1 text-center">
-                <p className="text-sm font-bold text-text">{diaHist === hojeBRT() ? 'Hoje' : rotuloDiaExtenso(diaHist)}</p>
-                {diaHist === hojeBRT() && <p className="text-[11px] text-text-3">{rotuloDiaExtenso(diaHist)}</p>}
-              </div>
+              <p className="w-[210px] text-center text-[13.5px] font-medium text-text">
+                {diaHist === hojeBRT() ? `Hoje, ${rotuloDiaExtenso(diaHist)}` : rotuloDiaExtenso(diaHist)}
+              </p>
               <button onClick={() => setDiaHist(d => somarDias(d, 1))} disabled={diaHist >= hojeBRT()} aria-label="Próximo dia"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-text-2 hover:bg-bg transition disabled:opacity-30">
-                <ChevronRight size={18}/>
+                className="w-10 h-full flex items-center justify-center text-text-2 hover:text-text transition disabled:opacity-30">
+                <ChevronRight size={16}/>
               </button>
             </div>
             {!loadingVendas && !erroVendas && vendas.length > 0 && (
               <div className="flex items-center gap-3 ml-auto">
-                <p className="text-xs font-semibold text-text-3">
-                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · <Secret>{fmtBRL(vendas.reduce((acc, v) => acc + Math.round(Number(v.valor_final) * 100), 0) / 100)}</Secret>
+                <p className="text-[13px] text-text-3">
+                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · <span className="font-semibold text-text whitespace-nowrap"><Secret>{fmtBRL(vendas.reduce((acc, v) => acc + Math.round(Number(v.valor_final) * 100), 0) / 100)}</Secret></span>
                 </p>
                 <ExportButton
                   disabled={loadingVendas || !!erroVendas}
@@ -898,65 +919,48 @@ export default function VendasPage() {
             )}
           </div>
           {loadingVendas ? (
-            <div className="flex flex-col gap-3">
-              {[1,2,3,4].map(i => <Sk key={i} className="h-20 rounded-2xl"/>)}
+            <div className={`${panel} p-4 flex flex-col gap-3`}>
+              {[1,2,3,4].map(i => <Sk key={i} className="h-10"/>)}
             </div>
           ) : erroVendas ? (
-            <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
+            <div role="alert" className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-red-soft)' }}>
               <AlertCircle size={14} className="text-red flex-shrink-0"/>
-              <p className="text-sm text-red flex-1">{erroVendas}</p>
+              <p className="text-[13px] text-red flex-1">{erroVendas}</p>
               <button onClick={() => { if (empresaId) carregarVendas(empresaId, diaHist); }}
-                className="text-xs font-bold text-primary underline flex-shrink-0">
+                className="text-[12.5px] font-semibold text-primary underline flex-shrink-0">
                 Tentar de novo
               </button>
             </div>
           ) : vendas.length === 0 ? (
-            <div className="text-center py-16">
-              <History size={36} className="mx-auto mb-3 text-text-4"/>
-              <p className="text-text-3 text-sm">Nenhuma venda neste dia.</p>
+            <div className={`${panel} text-center py-14`}>
+              <History size={24} className="mx-auto mb-2 text-text-4"/>
+              <p className="text-[13.5px] text-text-3">Nenhuma venda neste dia.</p>
               <button onClick={() => setAba('pdv')}
-                className="mt-4 px-5 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:opacity-90 transition">
-                Ir para o PDV
+                className="press mt-4 h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold"
+                style={{ background: 'var(--color-primary)' }}>
+                Nova venda
               </button>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className={`${panel} divide-y divide-[var(--color-border-soft)]`}>
               {vendas.map(v => (
-                <div key={v.id} className="bg-surface border border-border rounded-2xl p-4 flex items-start gap-4 hover:border-border/70 transition">
+                <div key={v.id} className="px-4 py-3 flex items-start gap-4">
+                  <p className="text-[13px] font-medium text-text-2 w-12 flex-shrink-0 pt-px">{rotuloDataHoraBRT(v.created_at).slice(-5)}</p>
                   <div className="flex-1 min-w-0">
-                    {/* Cliente + data */}
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <p className="text-sm font-bold text-text">
-                        {v.cliente ? v.cliente.nome : 'Venda avulsa'}
-                      </p>
-                      <span className="text-text-4">·</span>
-                      <p className="text-xs text-text-4">
-                        {rotuloDataHoraBRT(v.created_at)}
-                      </p>
-                    </div>
-
-                    {/* Itens */}
-                    <p className="text-xs text-text-3 truncate mb-2">
-                      {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join('  ·  ')}
+                    <p className="text-[13.5px] font-semibold text-text truncate">{v.cliente ? v.cliente.nome : 'Venda avulsa'}</p>
+                    <p className="text-[12.5px] text-text-3 truncate">
+                      {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(' · ')}
                     </p>
-
                     {/* Formas de pagamento (métodos podem se repetir) */}
-                    <div className="flex gap-1.5 flex-wrap">
-                      {v.pagamentos_venda.map((p, i) => (
-                        <span key={i}
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-bg border border-border text-text-3">
-                          {rotuloPagamento(config, p)} {fmtBRL(p.valor)}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-[12px] text-text-3 mt-0.5">
+                      {v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${fmtBRL(p.valor)}`).join(' · ')}
+                    </p>
                   </div>
-
-                  {/* Valor */}
                   <div className="text-right flex-shrink-0">
+                    <p className="text-[14px] font-semibold text-text whitespace-nowrap"><Secret>{fmtBRL(v.valor_final)}</Secret></p>
                     {v.desconto > 0 && (
-                      <p className="text-xs text-text-4 line-through"><Secret>{fmtBRL(v.valor_total)}</Secret></p>
+                      <p className="text-[12px] text-text-4 line-through whitespace-nowrap"><Secret>{fmtBRL(v.valor_total)}</Secret></p>
                     )}
-                    <p className="text-xl font-bold text-text"><Secret>{fmtBRL(v.valor_final)}</Secret></p>
                   </div>
                 </div>
               ))}
