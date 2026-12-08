@@ -24,6 +24,7 @@ import { avancarComEnter } from '@/lib/formNav';
 import { ExportButton } from '@/components/ExportButton';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
+import { COR_TAG_CLIENTE, COR_TAG_CLIENTE_PADRAO } from './corTagCliente';
 import { usePermissoes } from '@/components/PermissoesProvider';
 
 const supabase = createClient();
@@ -197,16 +198,6 @@ function NovoClienteModal({ empresaId, onClose }: {
 
 // ── Lista ─────────────────────────────────────────────────────
 
-/** Cor de cada tag (pelo rótulo de `tagsDaLinha`). */
-const COR_TAG: Record<string, { cor: string; bg: string }> = {
-  [ROTULO_SEGMENTO.vip]:        { cor: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-  [ROTULO_SEGMENTO.recorrente]: { cor: 'var(--color-green)',   bg: 'var(--color-green-soft)' },
-  [ROTULO_SEGMENTO.em_risco]:   { cor: 'var(--color-amber)',   bg: 'var(--color-amber-soft)' },
-  [ROTULO_SEGMENTO.sumida]:     { cor: 'var(--color-rose)',    bg: 'var(--color-rose-soft)' },
-  [ROTULO_SEGMENTO.nova]:       { cor: 'var(--color-ink2)',    bg: 'var(--color-bg2)' },
-};
-const COR_TAG_PADRAO = { cor: 'var(--color-ink3)', bg: 'var(--color-bg2)' };
-
 /** Quantas linhas a lista mostra de cada vez ("Carregar mais"). */
 const PASSO_LISTA = 50;
 
@@ -217,7 +208,7 @@ function Tags({ cliente, agregado, hojeChave, max, vazio = true }: { cliente: Cl
   return (
     <>
       {tags.map(t => {
-        const { cor, bg } = COR_TAG[t] ?? COR_TAG_PADRAO;
+        const { cor, bg } = COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO;
         return (
           <span key={t} className="flex-shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap" style={{ color: cor, background: bg }}>
             {t}

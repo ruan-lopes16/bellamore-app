@@ -25,22 +25,13 @@ import { formatarMoeda } from '@shared/moeda';
 import { hojeBRT } from '@shared/periodos';
 import {
   contarFiltros, filtrarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
-  ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES,
+  ROTULO_FILTRO, FILTROS_CLIENTES,
   type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
-import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
+import { corTagCliente, corTagClientePadrao } from '@/lib/corTagCliente';
 
 // ── Constantes ───────────────────────────────────────────────
-
-/** Cor de cada tag (pelo rótulo de `tagsDaLinha`; "Arquivada" usa a padrão). Mesmas cores do web. */
-const corTag = (C: Paleta): Record<string, { bg: string; color: string }> => ({
-  [ROTULO_SEGMENTO.vip]:        { bg: C.primarySoft, color: C.primaryTexto },
-  [ROTULO_SEGMENTO.recorrente]: { bg: C.greenSoft,   color: C.greenTexto },
-  [ROTULO_SEGMENTO.em_risco]:   { bg: C.amberSoft,   color: C.amberTexto },
-  [ROTULO_SEGMENTO.sumida]:     { bg: C.roseSoft,    color: C.rose },
-  [ROTULO_SEGMENTO.nova]:       { bg: C.bg,          color: C.text2 },
-});
-const corTagPadrao = (C: Paleta) => ({ bg: C.bg, color: C.text3 });
 
 function iniciaisNome(nome: string) {
   return nome.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
@@ -54,7 +45,7 @@ function ClienteItem({ item, agregado, hoje, primeira, ultima }: {
   const { C } = useTema();
   // No celular só cabe a situação principal (igual ao web).
   const tag = tagsDaLinha(item, agregado, hoje)[0];
-  const cfg = tag ? (corTag(C)[tag] ?? corTagPadrao(C)) : null;
+  const cfg = tag ? (corTagCliente(C)[tag] ?? corTagClientePadrao(C)) : null;
 
   return (
     <TouchableOpacity

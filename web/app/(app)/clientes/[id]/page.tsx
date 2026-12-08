@@ -3,7 +3,8 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, Phone, Calendar, Edit3, Trash2, ShieldCheck, MapPin, X, AlertCircle, MessageCircle, Archive, RotateCcw } from 'lucide-react';
+import { Phone, Calendar, Edit3, Trash2, ShieldCheck, MapPin, X, AlertCircle, MessageCircle, Archive, RotateCcw, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import type { Cliente } from '@/types';
@@ -12,7 +13,7 @@ import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
 import { ptBR } from 'date-fns/locale';
 import { Sk } from '@/components/Skeleton';
-import { Secret } from '@/components/privacy';
+import { Secret, PrivacyToggle } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
@@ -30,8 +31,10 @@ import { novoUuid } from '@shared/uuid';
 import { podeArquivarCliente, podeEditarAnamnese, opcoesRemoverCliente } from '@shared/permissoes';
 import {
   aniversarioParaGravar, nomeClienteValido, parseEndereco, serializarEndereco,
-  partesAniversario, diasNoMes, idadeCliente, erroTelefoneCliente, erroEmailCliente, contatosCliente,
+  partesAniversario, diasNoMes, idadeCliente, erroTelefoneCliente, erroEmailCliente, contatosCliente, textoAniversarioCliente,
 } from '@shared/clientes';
+import { calcularPacotesAtivosCliente, type PacoteClienteOpt } from '@shared/pacotes';
+import { carregarCandidatosVinculo } from '@shared/pacotes-consultas';
 import {
   ANAMNESE_VAZIA, normalizarAnamnese, anamnesePreenchida, restricoesAnamnese, ehRestricao,
   PERGUNTAS_SIM_NAO, PERGUNTAS_OPCOES, TEXTO_DECLARACAO, type AnamneseRespostas,
@@ -47,6 +50,7 @@ import {
   kpisPerfilCliente, tagsPerfilCliente, AVISO_CLIENTE_ARQUIVADA, type Agregado,
 } from '@shared/clientes-segmentos';
 import { HistoricoCliente, type AberturaDetalhe } from './HistoricoCliente';
+import { COR_TAG_CLIENTE, COR_TAG_CLIENTE_PADRAO } from '../corTagCliente';
 
 const supabase = createClient();
 
@@ -508,8 +512,9 @@ export default function ClientePerfilPage() {
   const [cliente,  setCliente]  = useState<Cliente | null>(null);
   const [loading,  setLoading]  = useState(true);
   const [erroCarga, setErroCarga] = useState('');
+  // Histórico abre primeiro (redesign Fichário); ?aba=anamnese continua levando direto à ficha.
   const [abaAtiva, setAbaAtiva] = useState<'info' | 'historico' | 'anamnese'>(
-    searchParams.get('aba') === 'anamnese' && pode('anamnese.ver') ? 'anamnese' : 'info'
+    searchParams.get('aba') === 'anamnese' && pode('anamnese.ver') ? 'anamnese' : 'historico'
   );
 
   // ── Info edit ──────────────────────────────────────────────
@@ -536,6 +541,10 @@ export default function ClientePerfilPage() {
   const [agregado,    setAgregado]    = useState<Agregado | null>(null);
   const [loadingHist, setLoadingHist] = useState(true);
   const [erroHist,    setErroHist]    = useState('');
+
+  // Pacotes ativos da cliente (quadro ao lado do histórico). null = carregando.
+  const [pacotesAtivos,   setPacotesAtivos]   = useState<(PacoteClienteOpt & { validade: string | null })[] | null>(null);
+  const [erroPacotes,     setErroPacotes]     = useState('');
 
   const [empresaId,       setEmpresaId]       = useState<string | null>(null);
   const [modalAg,         setModalAg]         = useState(false);
@@ -581,8 +590,16 @@ export default function ClientePerfilPage() {
       setLoading(false);
 
       // A empresa do histórico é a da própria cliente (nunca a 1ª empresa do usuário).
-      if (clienteData) void carregarHistorico((clienteData as Cliente).empresa_id);
-      else setLoadingHist(false);
+      if (clienteData) {
+        const empresaDaCliente = (clienteData as Cliente).empresa_id;
+        void carregarHistorico(empresaDaCliente);
+        carregarCandidatosVinculo(supabase, empresaDaCliente, id)
+          .then(rows => {
+            const validade = new Map(rows.map(r => [r.id, r.data_validade]));
+            setPacotesAtivos(calcularPacotesAtivosCliente(rows, hojeBRT()).map(p => ({ ...p, validade: validade.get(p.id) ?? null })));
+          })
+          .catch(e => { setPacotesAtivos([]); setErroPacotes(mensagemErroBanco(e as { message?: string }, 'carregar os pacotes')); });
+      } else setLoadingHist(false);
 
       if (!user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
@@ -720,75 +737,24 @@ export default function ClientePerfilPage() {
 
   if (loading) return (
     <div className="bm-page">
-      <Sk className="h-4 w-20 mb-4" />
-      {/* Hero gradient (avatar + nome + ações + 3 KPIs) */}
-      <div className="rounded-2xl p-5 mb-6"
-        style={{ background: 'linear-gradient(135deg, #2C1750 0%, #4A2A86 100%)' }}>
-        <div className="flex items-start gap-4 mb-5">
-          <div className="w-14 h-14 rounded-2xl flex-shrink-0 bg-white/10" />
-          <div className="flex-1 min-w-0 flex flex-col gap-2 pt-1">
-            <div className="h-6 w-3/4 max-w-[200px] rounded bg-white/15" />
-            <div className="h-3.5 w-1/2 max-w-[140px] rounded bg-white/10" />
-          </div>
-          <div className="w-8 h-8 rounded-[10px] bg-white/10 flex-shrink-0" />
+      <Sk className="h-3.5 w-40 mb-2" />
+      <div className="flex items-start justify-between gap-3 mb-5">
+        <div className="flex items-center gap-3">
+          <Sk className="w-11 h-11 rounded-full" />
+          <div className="flex flex-col gap-2"><Sk className="h-6 w-48" /><Sk className="h-3.5 w-64" /></div>
         </div>
-        {/* Action buttons */}
-        <div className="flex gap-2 mb-5">
-          <div className="flex-1 h-10 rounded-xl bg-white/90" />
-          <div className="flex-1 h-10 rounded-xl bg-white/10" />
-          <div className="flex-1 h-10 rounded-xl bg-white/10" />
-        </div>
-        {/* KPIs hero */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-          {[1,2,3,4].map(i => (
-            <div key={i} className="rounded-[14px] p-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
-              <div className="h-5 w-12 rounded bg-white/15 mb-1.5" />
-              <div className="h-3 w-3/4 rounded bg-white/10" />
-            </div>
-          ))}
-        </div>
+        <Sk className="h-10 w-28 rounded-lg" />
       </div>
-
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* coluna principal */}
-        <div className="flex-1 min-w-0 w-full">
-          {/* Tabs */}
-          <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 mb-5 w-fit">
-            {[80, 90, 80].map((w, i) => (
-              <Sk key={i} className="h-8 rounded-lg" style={{ width: `${w}px` }} />
-            ))}
-          </div>
-          {/* Bloco info */}
-          <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-4 border-b border-border">
-              <Sk className="h-4 w-32" />
-              <Sk className="h-4 w-12" />
-            </div>
-            {[1,2,3,4].map(i => (
-              <div key={i}>
-                <Sk className="h-3 w-16 mb-2" />
-                <Sk className="h-4 w-full max-w-xs" />
-              </div>
-            ))}
-          </div>
+      <div className="rounded-[10px] border border-border bg-surface grid grid-cols-2 md:grid-cols-4 mb-5">
+        {[1,2,3,4].map(i => <div key={i} className="p-4"><Sk className="h-3 w-20 mb-2" /><Sk className="h-6 w-24" /></div>)}
+      </div>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-4">
+        <div className="rounded-[10px] border border-border bg-surface p-4 flex flex-col gap-3">
+          <Sk className="h-8 w-72" />
+          {[1,2,3,4].map(i => <Sk key={i} className="h-10 w-full" />)}
         </div>
-        {/* Sidebar */}
-        <div className="w-full lg:w-72 lg:flex-shrink-0 flex flex-col gap-4">
-          {/* Ações rápidas */}
-          <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm">
-            <Sk className="h-3 w-24 mb-3" />
-            <Sk className="h-9 w-full rounded-xl" />
-          </div>
-          {/* Informações */}
-          <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex flex-col gap-3">
-            <Sk className="h-3 w-24 mb-1" />
-            {[1,2,3].map(i => (
-              <div key={i}>
-                <Sk className="h-3 w-14 mb-1.5" />
-                <Sk className="h-4 w-28" />
-              </div>
-            ))}
-          </div>
+        <div className="rounded-[10px] border border-border bg-surface p-4 flex flex-col gap-2">
+          <Sk className="h-4 w-20" /><Sk className="h-8 w-full" />
         </div>
       </div>
     </div>
@@ -803,6 +769,7 @@ export default function ClientePerfilPage() {
   );
 
   const idade = idadeCliente(cliente.data_nascimento);
+  const aniversario = textoAniversarioCliente(cliente.data_nascimento, hojeBRT());
 
   const enderecoAtual = parseEndereco(cliente.endereco);
   const temEndereco   = Object.values(enderecoAtual).some(Boolean);
@@ -820,131 +787,191 @@ export default function ClientePerfilPage() {
 
   return (
     <div className="bm-page">
-      {/* Hero plum */}
-      {(() => {
-        let hue = 0;
-        for (let i = 0; i < cliente.nome.length; i++) hue = (hue * 31 + cliente.nome.charCodeAt(i)) % 360;
-        return (
-          <div style={{ background: 'linear-gradient(135deg, #2C1750 0%, #4A2A86 100%)', borderRadius: 24, padding: '28px 28px 20px', marginBottom: 20, position: 'relative', overflow: 'hidden' }}>
-            <button onClick={() => router.push('/clientes')}
-              className="press flex items-center gap-1.5 mb-5"
-              style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-sans)' }}>
-              <ChevronLeft size={15} strokeWidth={2}/> Clientes
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-              <div style={{ width: 64, height: 64, borderRadius: 64 * 0.32, flexShrink: 0, background: `linear-gradient(140deg, oklch(0.55 0.16 ${hue}), oklch(0.42 0.17 ${hue}))`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 22, boxShadow: '0 0 0 3px rgba(255,255,255,0.15), 0 0 0 7px rgba(139,92,240,0.2)' }}>
-                {iniciais(cliente.nome)}
+      {/* Cabeçalho: migalha, nome, situação e contatos; ações à direita (Agendar por último) */}
+      <div className="flex flex-col gap-3 mb-5">
+        <p className="text-[12.5px] font-medium" style={{ color: 'var(--color-ink3)' }}>
+          Atendimento<span style={{ color: 'var(--color-ink4)' }}> · </span>
+          <Link href="/clientes" className="hover:underline">Clientes</Link>
+          <span style={{ color: 'var(--color-ink4)' }}> · </span>Perfil
+        </p>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-full flex items-center justify-center text-[14px] font-semibold flex-shrink-0"
+              style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
+              {iniciais(cliente.nome)}
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-[22px] lg:text-[26px] truncate" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
+                {cliente.nome}
+              </h1>
+              <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                {tags.map(t => (
+                  <span key={t} className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px]"
+                    style={{ background: (COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO).bg, color: (COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO).cor }}>
+                    {t}
+                  </span>
+                ))}
+                <span className="text-[12.5px] text-text-3">
+                  {[cliente.telefone, cliente.email, aniversario, idade !== null ? `${idade} anos` : null].filter(Boolean).join(' · ')
+                    || `Cliente desde ${format(new Date(cliente.created_at), "MMMM 'de' yyyy", { locale: ptBR })}`}
+                </span>
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(20px, 5vw, 26px)', fontWeight: 600, color: '#fff', lineHeight: 1.1 }}>{cliente.nome}</h1>
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
-                  Cliente desde {format(new Date(cliente.created_at), "MMMM 'de' yyyy", { locale: ptBR })}
-                  {idade !== null && ` · ${idade} anos`}
-                </p>
-                {cliente.telefone && (
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12.5, color: 'rgba(255,255,255,0.7)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Phone size={12} strokeWidth={2}/>{cliente.telefone}
-                  </p>
-                )}
-                {tags.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
-                    {tags.map(t => (
-                      <span key={t} style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: '#fff', background: t === 'Arquivada' ? 'rgba(245,158,11,0.35)' : 'rgba(255,255,255,0.14)', borderRadius: 8, padding: '2px 8px' }}>
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {remover.algum && (
-                <button onClick={desativar}
-                  className="press"
-                  style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', border: 'none', flexShrink: 0 }}>
-                  <Trash2 size={14} strokeWidth={2}/>
-                </button>
-              )}
-            </div>
-
-            {/* Arquivada: aviso e Reativar (mesma permissão de arquivar) */}
-            {arquivada && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.35)', borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
-                <Archive size={14} strokeWidth={2} style={{ color: '#FCD34D', flexShrink: 0 }}/>
-                <p style={{ flex: 1, fontFamily: 'var(--font-sans)', fontSize: 12.5, color: 'rgba(255,255,255,0.85)' }}>
-                  {AVISO_CLIENTE_ARQUIVADA}
-                </p>
-                {podeArquivarCliente(pode) && (
-                  <button onClick={reativar} disabled={reativando} className="press"
-                    style={{ height: 32, padding: '0 12px', borderRadius: 10, background: '#fff', color: 'var(--color-primary)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, border: 'none', flexShrink: 0, opacity: reativando ? 0.6 : 1 }}>
-                    <RotateCcw size={13} strokeWidth={2.5}/>{reativando ? 'Reativando...' : 'Reativar'}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Action buttons */}
-            <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-              <button onClick={() => setModalAg(true)} className="press"
-                style={{ flex: 1, height: 38, borderRadius: 12, background: '#fff', color: 'var(--color-primary)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: 'none' }}>
-                <Calendar size={14} strokeWidth={2.5}/>Agendar
-              </button>
-              {contatos && (
-                <a href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" className="press"
-                  style={{ flex: 1, height: 38, borderRadius: 12, background: 'rgba(255,255,255,0.12)', color: '#fff', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid rgba(255,255,255,0.1)', textDecoration: 'none' }}>
-                  <MessageCircle size={14} strokeWidth={2.5}/>WhatsApp
-                </a>
-              )}
-              {contatos && (
-                <a href={contatos.ligar} className="press"
-                  style={{ flex: 1, height: 38, borderRadius: 12, background: 'rgba(255,255,255,0.12)', color: '#fff', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid rgba(255,255,255,0.1)', textDecoration: 'none' }}>
-                  <Phone size={14} strokeWidth={2.5}/>Ligar
-                </a>
-              )}
-            </div>
-
-            {erroHist && (
-              <p role="alert" style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: '#FCA5A5', marginBottom: 8 }}>
-                Não foi possível carregar o histórico. Os números aparecem como —.
-              </p>
-            )}
-
-            {/* KPIs — mesmo agregado da lista (shared/clientes-segmentos) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-              {kpis.map((kpi, i) => (
-                <div key={kpi.rotulo} className="bm-stagger"
-                  style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: '10px 12px', '--bm-i': i, '--bm-step': '55ms' } as React.CSSProperties}>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 16, fontWeight: 800, color: '#fff', lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{kpi.secreto ? <Secret>{kpi.valor}</Secret> : kpi.valor}</p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4, fontWeight: 600 }}>{kpi.rotulo}</p>
-                </div>
-              ))}
             </div>
           </div>
-        );
-      })()}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {contatos && (
+              <a href={contatos.ligar} title="Ligar"
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 hover:border-[var(--color-ink4)] transition">
+                <Phone size={14} strokeWidth={2}/><span className="hidden sm:inline">Ligar</span>
+              </a>
+            )}
+            {contatos && (
+              <a href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" title="WhatsApp"
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 hover:border-[var(--color-ink4)] transition">
+                <MessageCircle size={14} strokeWidth={2}/><span className="hidden sm:inline">WhatsApp</span>
+              </a>
+            )}
+            {pode('clientes.editar') && (
+              <button type="button" title="Editar" onClick={() => { setAbaAtiva('info'); setEditInfo(true); }}
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 hover:border-[var(--color-ink4)] transition">
+                <Edit3 size={14} strokeWidth={2}/><span className="hidden sm:inline">Editar</span>
+              </button>
+            )}
+            {remover.algum && (
+              <button type="button" onClick={desativar} title="Arquivar ou excluir"
+                className="inline-flex items-center justify-center h-10 w-10 rounded-lg border border-border bg-surface text-text-3 hover:text-rose hover:border-[var(--color-ink4)] transition">
+                <Trash2 size={14} strokeWidth={2}/>
+              </button>
+            )}
+            <PrivacyToggle />
+            <button type="button" onClick={() => setModalAg(true)}
+              className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
+              style={{ background: 'var(--color-primary)' }}>
+              <Plus size={16} strokeWidth={2.4}/>Agendar
+            </button>
+          </div>
+        </div>
+      </div>
 
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      {/* Arquivada: aviso e Reativar (mesma permissão de arquivar) */}
+      {arquivada && (
+        <div className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4 border border-border" style={{ background: 'var(--color-amber-soft)' }}>
+          <Archive size={15} strokeWidth={2} className="text-amber flex-shrink-0"/>
+          <p className="flex-1 text-[13px] text-text-2">{AVISO_CLIENTE_ARQUIVADA}</p>
+          {podeArquivarCliente(pode) && (
+            <button onClick={reativar} disabled={reativando}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-surface border border-border text-[12.5px] font-semibold text-primary disabled:opacity-60">
+              <RotateCcw size={13} strokeWidth={2.5}/>{reativando ? 'Reativando...' : 'Reativar'}
+            </button>
+          )}
+        </div>
+      )}
 
-        {/* ── Coluna esquerda ── */}
-        <div className="flex-1 min-w-0 w-full">
+      {erroHist && (
+        <p role="alert" className="text-[13px] text-rose mb-3">
+          Não foi possível carregar o histórico. Os números aparecem como —.
+        </p>
+      )}
 
-          {/* Abas */}
-          <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 mb-5 w-fit">
+      {/* Os 4 números da cliente numa faixa — mesmo agregado da lista (shared/clientes-segmentos) */}
+      <div className="rounded-[10px] border border-border bg-surface grid grid-cols-2 md:grid-cols-4 mb-5 overflow-hidden">
+        {kpis.map((kpi, i) => (
+          <div key={kpi.rotulo} className={`px-4 py-3.5 min-w-0 ${i % 2 === 1 ? 'border-l border-border' : ''} ${i >= 2 ? 'border-t md:border-t-0 border-border' : ''} ${i === 2 ? 'md:border-l' : ''}`}>
+            <p className="text-[12px] text-text-3">{kpi.rotulo}</p>
+            <p className={`mt-1 font-semibold text-text truncate ${kpi.rotulo === 'Serviço favorito' ? 'text-[15px] leading-7' : 'text-[20px]'}`} style={{ letterSpacing: '-0.01em' }}>
+              {kpi.secreto ? <Secret>{kpi.valor}</Secret> : kpi.valor}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+
+        {/* ── Lateral (no celular vem antes do histórico): Atenção e Pacotes ativos ── */}
+        <aside className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
+          <section className="rounded-[10px] border border-border bg-surface">
+            <div className="px-4 pt-3.5 pb-2"><h2 className="text-[14.5px] font-semibold text-text">Atenção</h2></div>
+            <div className="px-4 pb-4 flex flex-col gap-2">
+              {pode('anamnese.ver') && restricoesAnamnese(anamnese).map(r => (
+                <div key={r} className="flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium"
+                  style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+                  <AlertCircle size={14} strokeWidth={2} className="flex-shrink-0 mt-0.5"/>{r}
+                </div>
+              ))}
+              {cliente.observacoes && (
+                <p className="text-[13.5px] text-text-2 leading-relaxed whitespace-pre-line">{cliente.observacoes}</p>
+              )}
+              {pode('anamnese.ver') && (
+                erroCargaAn ? (
+                  <p className="text-[12.5px] text-rose">Não foi possível carregar a ficha de anamnese.</p>
+                ) : anamnesePreenchida(anamnese) ? (
+                  <p className="text-[12.5px] text-text-3 flex items-center gap-1.5">
+                    <ShieldCheck size={13} strokeWidth={2} className="text-green"/>
+                    Anamnese preenchida em {format(new Date(anamnese.salvo_em!), 'dd/MM/yyyy')}
+                  </p>
+                ) : (
+                  <p className="text-[12.5px] text-text-3">
+                    Ficha de anamnese não preenchida.
+                    {podeEditarAnamnese(pode) && (
+                      <button onClick={() => { setAbaAtiva('anamnese'); setRascunho({ ...anamnese }); setEditAn(true); }}
+                        className="ml-1 font-semibold text-primary hover:underline">Preencher</button>
+                    )}
+                  </p>
+                )
+              )}
+              {!cliente.observacoes && !(pode('anamnese.ver')) && (
+                <p className="text-[12.5px] text-text-4">Nenhuma observação.</p>
+              )}
+            </div>
+          </section>
+
+          {/* Sem pacote, o quadro só aparece no computador (no celular empurraria o histórico para baixo). */}
+          <section className={`rounded-[10px] border border-border bg-surface ${pacotesAtivos && pacotesAtivos.length === 0 && !erroPacotes ? 'hidden lg:block' : ''}`}>
+            <div className="px-4 pt-3.5 pb-2"><h2 className="text-[14.5px] font-semibold text-text">Pacotes ativos</h2></div>
+            {pacotesAtivos === null ? (
+              <div className="px-4 pb-4"><Sk className="h-10 w-full"/></div>
+            ) : erroPacotes ? (
+              <p role="alert" className="px-4 pb-4 text-[12.5px] text-rose">{erroPacotes}</p>
+            ) : pacotesAtivos.length === 0 ? (
+              <p className="px-4 pb-4 text-[13px] text-text-4">Nenhum pacote ativo.</p>
+            ) : (
+              <div className="divide-y divide-[var(--color-border-soft)] border-t border-[var(--color-border-soft)]">
+                {pacotesAtivos.map(p => (
+                  <div key={p.id} className="px-4 py-2.5">
+                    <p className="text-[13.5px] font-semibold text-text">{p.nome}</p>
+                    <p className="text-[12px] text-text-3">
+                      {p.saldoTexto}{p.validade ? ` · válido até ${p.validade.slice(8, 10)}/${p.validade.slice(5, 7)}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </aside>
+
+        {/* ── Principal: abas ── */}
+        <section className="rounded-[10px] border border-border bg-surface overflow-hidden min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="flex gap-5 px-4 border-b border-border overflow-x-auto no-scrollbar">
             {([
-              { key: 'info',      label: 'Informações' },
-              { key: 'historico', label: 'Histórico'   },
-              { key: 'anamnese',  label: 'Anamnese'    },
+              { key: 'historico', label: 'Histórico'        },
+              { key: 'info',      label: 'Dados cadastrais' },
+              { key: 'anamnese',  label: 'Anamnese'         },
             ] as const).filter(({ key }) => key !== 'anamnese' || pode('anamnese.ver')).map(({ key, label }) => (
               <button key={key} onClick={() => setAbaAtiva(key)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition ${
-                  abaAtiva === key ? 'bg-primary text-white' : 'text-text-3 hover:text-text-2'
-                }`}>{label}</button>
+                className={`relative h-11 text-[13.5px] font-medium whitespace-nowrap transition ${
+                  abaAtiva === key ? 'text-text' : 'text-text-3 hover:text-text-2'
+                }`}>
+                {label}
+                {abaAtiva === key && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full" style={{ background: 'var(--color-primary)' }}/>}
+              </button>
             ))}
           </div>
 
           {/* Aba: Informações */}
           {abaAtiva === 'info' && (
-            <div className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-                <p className="font-semibold text-text text-sm">Dados cadastrais</p>
+            <div>
+              <div className="flex items-center justify-between px-5 pt-4">
+                <p className="text-[12.5px] text-text-3">Cliente desde {format(new Date(cliente.created_at), 'dd/MM/yyyy')}</p>
                 {!editInfo && pode('clientes.editar') && (
                   <button onClick={() => setEditInfo(true)}
                     className="flex items-center gap-1.5 text-xs text-accent font-semibold hover:underline">
@@ -1098,6 +1125,7 @@ export default function ClientePerfilPage() {
           {/* Aba: Histórico — lista única (shared/clientes-consultas) */}
           {abaAtiva === 'historico' && (
             <HistoricoCliente
+              embutido
               itens={itensHist}
               carregando={loadingHist}
               erro={erroHist}
@@ -1107,8 +1135,8 @@ export default function ClientePerfilPage() {
 
           {/* Aba: Anamnese */}
           {abaAtiva === 'anamnese' && pode('anamnese.ver') && (
-            <div className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+            <div>
+              <div className="flex items-center justify-between px-5 pt-4">
                 <div>
                   <p className="font-semibold text-text text-sm">Ficha de anamnese</p>
                   {anamnesePreenchida(anamnese) && (
@@ -1296,102 +1324,9 @@ export default function ClientePerfilPage() {
             </div>
           )}
 
-        </div>{/* fim col esquerda */}
+        </section>{/* fim principal */}
 
-        {/* ── Coluna direita ── */}
-        <div className="w-full lg:w-72 lg:flex-shrink-0 flex flex-col gap-4">
-
-          {/* Ações rápidas */}
-          <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-semibold text-text-3 uppercase tracking-wide mb-3">Ações rápidas</p>
-            <button
-              onClick={() => setModalAg(true)}
-              className="w-full h-9 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary-dark transition flex items-center justify-center gap-2">
-              <Calendar size={14} strokeWidth={2}/> Novo agendamento
-            </button>
-          </div>
-
-          {/* Resumo */}
-          <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-semibold text-text-3 uppercase tracking-wide mb-3">Informações</p>
-            <div className="flex flex-col gap-3">
-              <div>
-                <p className="text-xs text-text-4 mb-0.5">Cadastrado em</p>
-                <p className="text-sm font-medium text-text-2">{format(new Date(cliente.created_at), 'dd/MM/yyyy')}</p>
-              </div>
-              {cliente.data_nascimento && (
-                <div>
-                  <p className="text-xs text-text-4 mb-0.5">Nascimento</p>
-                  <p className="text-sm font-medium text-text-2">
-                    {format(new Date(cliente.data_nascimento + 'T00:00:00'), 'dd/MM')}
-                    {idade !== null && <span className="text-text-4 ml-1">({idade} anos)</span>}
-                  </p>
-                </div>
-              )}
-              {cliente.telefone && (
-                <div>
-                  <p className="text-xs text-text-4 mb-0.5">Telefone</p>
-                  {contatos
-                    ? <a href={contatos.ligar} className="text-sm font-medium text-primary hover:underline">{cliente.telefone}</a>
-                    : <p className="text-sm font-medium text-text-2">{cliente.telefone}</p>}
-                </div>
-              )}
-              {cliente.email && (
-                <div>
-                  <p className="text-xs text-text-4 mb-0.5">E-mail</p>
-                  <a href={`mailto:${cliente.email}`} className="text-sm font-medium text-primary hover:underline truncate block">{cliente.email}</a>
-                </div>
-              )}
-              {temEndereco && (
-                <div>
-                  <p className="text-xs text-text-4 mb-0.5">Endereço</p>
-                  <p className="text-sm font-medium text-text-2 leading-snug">
-                    {[enderecoAtual.logradouro, enderecoAtual.numero].filter(Boolean).join(', ')}
-                    {enderecoAtual.bairro && (
-                      <><br/><span className="text-text-3">{enderecoAtual.bairro}</span></>
-                    )}
-                    {enderecoAtual.complemento && (
-                      <><br/><span className="text-text-3">{enderecoAtual.complemento}</span></>
-                    )}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Status anamnese */}
-          {pode('anamnese.ver') && (
-          <div className={`border rounded-2xl p-4 shadow-sm ${anamnesePreenchida(anamnese) ? 'bg-green-soft border-green/20' : 'bg-amber-soft border-amber/20'}`}>
-            <div className="flex items-center gap-2 mb-1">
-              <ShieldCheck size={14} className={anamnesePreenchida(anamnese) ? 'text-green' : 'text-amber'} strokeWidth={2}/>
-              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: anamnesePreenchida(anamnese) ? '#0D7E5F' : '#B45309' }}>
-                Anamnese
-              </p>
-            </div>
-            <p className="text-xs" style={{ color: anamnesePreenchida(anamnese) ? '#065F46' : '#92400E' }}>
-              {anamnesePreenchida(anamnese)
-                ? `Preenchida em ${format(new Date(anamnese.salvo_em!), 'dd/MM/yyyy')}`
-                : 'Ficha ainda não preenchida'}
-            </p>
-            {restricoesAnamnese(anamnese).length > 0 && (
-              <ul className="mt-2 flex flex-col gap-0.5">
-                {restricoesAnamnese(anamnese).map(r => (
-                  <li key={r} className="text-xs font-semibold text-red">⚠ {r}</li>
-                ))}
-              </ul>
-            )}
-            {!anamnesePreenchida(anamnese) && !erroCargaAn && podeEditarAnamnese(pode) && (
-              <button onClick={() => { setAbaAtiva('anamnese'); setRascunho({ ...anamnese }); setEditAn(true); }}
-                className="text-xs font-semibold text-amber mt-2 hover:underline">
-                Preencher agora →
-              </button>
-            )}
-          </div>
-          )}
-
-        </div>{/* fim col direita */}
-
-      </div>{/* fim flex */}
+      </div>
 
       {/* Modal novo agendamento */}
       {modalAg && empresaId && cliente && (
@@ -1445,7 +1380,7 @@ export default function ClientePerfilPage() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalRemover(false)} />
           <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm border border-border">
             <div className="flex items-center justify-between p-5 border-b border-border">
-              <h3 className="font-serif text-lg text-text">Remover cliente</h3>
+              <h3 className="text-[16px] font-semibold text-text">Remover cliente</h3>
               <button onClick={() => setModalRemover(false)}
                 className="w-7 h-7 rounded-lg hover:bg-bg flex items-center justify-center text-text-4 transition">
                 <X size={15}/>

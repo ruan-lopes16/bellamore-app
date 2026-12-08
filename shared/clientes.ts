@@ -66,6 +66,17 @@ export function partesAniversario(data?: string | null): { mes: string; dia: str
   return { mes, dia: dia.slice(0, 2) };
 }
 
+/**
+ * Aniversário para o cabeçalho do perfil (web e app): "aniversário hoje" no dia (hojeChave em
+ * Brasília, yyyy-MM-dd) ou "aniversário 08/12"; null sem data.
+ */
+export function textoAniversarioCliente(data: string | null | undefined, hojeChave: string): string | null {
+  const { mes, dia } = partesAniversario(data);
+  if (!mes || !dia) return null;
+  const [, mesHoje, diaHoje] = hojeChave.split('-');
+  return mes === mesHoje && dia === diaHoje ? 'aniversário hoje' : `aniversário ${dia}/${mes}`;
+}
+
 /** Idade em anos; `null` quando o ano é o placeholder 1900 (≤ 1905) ou não há data. */
 export function idadeCliente(data?: string | null, hoje: Date = new Date()): number | null {
   if (!data) return null;
