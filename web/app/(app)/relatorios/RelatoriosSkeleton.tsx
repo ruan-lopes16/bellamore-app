@@ -10,15 +10,13 @@ import { Sk } from '@/components/Skeleton';
  * divergência entre os dois skeletons.
  */
 
-/** Um card de KPI (ícone + duas linhas de texto) — igual ao branch `loading` de `KpiCard`. */
+/** Um card de KPI — mesmas faixas do `KpiCard` (rótulo, valor, 2 linhas de complemento). */
 export function KpiCardSkeleton() {
   return (
-    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3 min-w-0">
-      <Sk className="w-9 h-9 rounded-xl flex-shrink-0" />
-      <div className="flex-1 min-w-0 flex flex-col gap-2 w-full">
-        <Sk className="h-5 w-1/2 max-w-[60px]" />
-        <Sk className="h-3 w-2/3 max-w-[100px]" />
-      </div>
+    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col min-w-0 h-full">
+      <div className="min-h-[28px]"><Sk className="h-3 w-2/3 max-w-[120px]" /></div>
+      <Sk className="mt-1.5 h-6 w-1/2 max-w-[100px]" />
+      <div className="mt-1 min-h-[28px] sm:min-h-[32px]"><Sk className="h-3 w-1/3 max-w-[80px]" /></div>
     </div>
   );
 }

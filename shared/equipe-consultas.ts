@@ -1,5 +1,5 @@
 /** Acesso ao banco da Equipe (web e app). Toda consulta lança erro em vez de devolver lista vazia. */
-import { buscarComDescontoRateado, carregarComissoesPendentes, carregarServicosExtras, type ClienteDb } from './kpis-financeiros-consultas';
+import { buscarComDescontoRateado, carregarComissoesDoPeriodo, carregarComissoesPendentes, carregarServicosExtras, type ClienteDb } from './kpis-financeiros-consultas';
 import { receitaExtrasPorProfissional } from './kpis-financeiros';
 import { pendentesPorProfissional } from './comissoes';
 import { limitesMes } from './periodos';
@@ -11,6 +11,8 @@ export type MembroEquipe = {
   tipo_contrato: TipoContrato | null; ativo: boolean; created_at: string;
   user: { id: string; nome: string; telefone: string | null; email: string | null; foto_url: string | null };
   total_mes: number; atendimentos_mes: number;
+  /** Comissões geradas no mês (pendentes + pagas). */
+  comissao_mes: number;
   comissao_pendente: number; comissao_pendente_anterior: number; ids_pendentes_mes: string[];
 };
 
@@ -37,11 +39,14 @@ export async function carregarEquipe(db: ClienteDb, empresaId: string, mesChave:
           .order('id').range(de, ate)),
       carregarServicosExtras(db, empresaId, mes),
       carregarComissoesPendentes(db, empresaId),
+      carregarComissoesDoPeriodo(db, empresaId, mes),
     ]);
   } catch (e) {
     throw new Error(mensagemErroBanco({ message: e instanceof Error ? e.message : String(e) }, 'carregar a equipe'));
   }
-  const [rMembros, ags, extras, pendentes] = resultado;
+  const [rMembros, ags, extras, pendentes, doMes] = resultado;
+  const comMes: Record<string, number> = {};
+  for (const c of doMes) comMes[c.profissional_id] = Math.round(((comMes[c.profissional_id] ?? 0) + Number(c.valor_comissao ?? 0)) * 100) / 100;
   if (rMembros.error) throw new Error(mensagemErroBanco(rMembros.error, 'carregar a equipe'));
   const stats = estatisticasDoMes(ags, receitaExtrasPorProfissional(extras));
   const pend = pendentesPorProfissional(pendentes, mes);
@@ -53,6 +58,7 @@ export async function carregarEquipe(db: ClienteDb, empresaId: string, mesChave:
       tipo_contrato: (m.tipo_contrato === 'pj' || m.tipo_contrato === 'clt') ? m.tipo_contrato : null,
       total_mes: stats[uid]?.total ?? 0,
       atendimentos_mes: stats[uid]?.atendimentos ?? 0,
+      comissao_mes: comMes[uid] ?? 0,
       comissao_pendente: pend[uid]?.valorDoPeriodo ?? 0,
       comissao_pendente_anterior: pend[uid]?.valorAnterior ?? 0,
       ids_pendentes_mes: pend[uid]?.idsDoPeriodo ?? [],

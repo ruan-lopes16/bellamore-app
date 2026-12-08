@@ -12,9 +12,15 @@ const inicio = readFileSync(join(raiz, 'mobile/app/(profissional)/inicio.tsx'), 
 describe('dinheiro da profissional igual nas duas plataformas', () => {
   it('web e mobile usam os mesmos resumos de shared', () => {
     for (const src of [web, hook]) {
-      expect(src).toContain('resumoComissoesProfissional(');
       expect(src).toContain('faturamentoPrevistoDia(');
     }
+    expect(hook).toContain('resumoComissoesProfissional(');
+    // Números do mês do Início (padrão 2026-12): uma função de shared para web e app.
+    const inicioShared = readFileSync(join(raiz, 'shared/inicio-profissional.ts'), 'utf8');
+    expect(inicioShared).toContain('resumoComissoesProfissional(');
+    expect(web).toContain('carregarInicioProfissional(');
+    expect(hook).toContain('carregarInicioProfissional(');
+    expect(inicio).toContain('useInicioProfissional(');
   });
   it('comissão do dia vem da tabela comissoes, não do percentual atual', () => {
     expect(hook).not.toContain('percentual_comissao');

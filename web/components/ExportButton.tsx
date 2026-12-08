@@ -12,6 +12,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import type { DefinicaoExportacao } from '@shared/exportacao/tipos';
 import { exportToXLSX, exportToPDF } from '@/lib/export';
@@ -22,7 +23,7 @@ interface ExportButtonProps<T> {
   /** Linhas padrão no momento do clique (mesmo array exibido na tela). */
   getLinhas: () => T[];
   /** Ajusta a aparencia do botao quando ele ocupa o canto do cabecalho mobile. */
-  variant?: 'default' | 'mobileHeader';
+  variant?: 'default' | 'mobileHeader' | 'icone';
   /** Classes aplicadas ao contêiner, úteis para o posicionamento responsivo. */
   className?: string;
   /** Desliga o botão enquanto a carga dos dados exportados está com erro ou carregando. */
@@ -39,16 +40,42 @@ export function ExportButton<T>({
   const [open,      setOpen]      = useState(false);
   const [loading,   setLoading]   = useState<'xlsx' | 'pdf' | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef      = useRef<HTMLDivElement>(null);
+  // Posição do menu na tela (fixed): o menu vai para um portal no <body>, em camada própria,
+  // para nunca ficar atrás de textos ou cards da página (padrão do dono, 2026-12).
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
 
-  // Fecha ao clicar fora
+  function medir() {
+    const r = containerRef.current?.getBoundingClientRect();
+    return r ? { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : null;
+  }
+
+  // Menu aberto acompanha rolagem e redimensionamento (posição fixed).
+  useEffect(() => {
+    if (!open) return;
+    const posicionar = () => setPos(medir());
+    window.addEventListener('resize', posicionar);
+    window.addEventListener('scroll', posicionar, true);
+    return () => {
+      window.removeEventListener('resize', posicionar);
+      window.removeEventListener('scroll', posicionar, true);
+    };
+  }, [open]);
+
+  // Fecha ao clicar fora (do botão e do menu) ou com Esc
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const alvo = e.target as Node;
+      if (containerRef.current?.contains(alvo) || menuRef.current?.contains(alvo)) return;
+      setOpen(false);
     }
+    function handleKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false); }
     document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, []);
 
   async function handleExport(tipo: 'xlsx' | 'pdf') {
@@ -69,7 +96,9 @@ export function ExportButton<T>({
     }
   }
 
-  const btnCls = `flex items-center gap-2 h-10 px-4 rounded-xl border border-border bg-surface text-text-2 text-sm font-semibold hover:border-accent hover:text-accent transition disabled:opacity-50 disabled:cursor-not-allowed ${
+  const btnCls = variant === 'icone'
+    ? 'flex items-center justify-center w-10 h-10 rounded-full border border-border bg-surface text-text-2 hover:border-accent hover:text-accent transition disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0'
+    : `flex items-center gap-2 h-10 px-4 rounded-xl border border-border bg-surface text-text-2 text-sm font-semibold hover:border-accent hover:text-accent transition disabled:opacity-50 disabled:cursor-not-allowed ${
     variant === 'mobileHeader' ? 'bm-mobile-header-export-button' : ''
   }`;
 
@@ -78,7 +107,11 @@ export function ExportButton<T>({
   return (
     <div ref={containerRef} className={`relative ${className ?? ''}`}>
       <button
-        onClick={() => setOpen(v => !v)}
+        type="button"
+        onClick={() => { if (!open) setPos(medir()); setOpen(v => !v); }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Exportar"
         disabled={!!loading || disabled}
         className={btnCls}
       >
@@ -87,16 +120,18 @@ export function ExportButton<T>({
         ) : (
           <Download size={iconSize}/>
         )}
-        {loading ? 'Exportando...' : 'Exportar'}
-        {!loading && (
+        <span className={variant === 'icone' ? 'sr-only' : ''}>{loading ? 'Exportando...' : 'Exportar'}</span>
+        {!loading && variant !== 'icone' && (
           <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-50">
             <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
           </svg>
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-44 bg-surface border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+      {open && pos && createPortal(
+        <div ref={menuRef} role="menu"
+          className="fixed w-48 bg-surface border border-border rounded-xl overflow-hidden"
+          style={{ top: pos.top, right: pos.right, zIndex: 1000, boxShadow: '0 12px 32px rgba(44,23,80,0.18)' }}>
           <button
             onClick={() => handleExport('xlsx')}
             className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-text-2 hover:bg-bg hover:text-text transition text-left"
@@ -112,7 +147,8 @@ export function ExportButton<T>({
             <FileText size={15} className="text-red flex-shrink-0"/>
             PDF (.pdf)
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

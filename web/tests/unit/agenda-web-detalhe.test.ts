@@ -127,10 +127,10 @@ describe('web: detalhe do atendimento, contatos, resumo do dia e status (varredu
   it('concluído com comanda mostra MSG_CONCLUIDO_COM_COMANDA no lugar do seletor', () => {
     expect(page).toMatch(/opcoesStatus\.length === 0[\s\S]{0,400}MSG_CONCLUIDO_COM_COMANDA/);
   });
-  it('resumo do dia pela função de shared, no topo do dia', () => {
-    expect(page).toContain('resumoDoDia(');
-    expect(det).toContain('Receita prevista');
-    expect(det).toContain('Pendentes');
+  it('sem os 4 cards do dia; fica só a faixa compacta de clientes agendadas (decisão do dono, 2026-12)', () => {
+    expect(page).not.toContain('ResumoDoDiaCards');
+    expect(det).not.toContain('Receita prevista');
+    expect(page).toContain('<ClientesAgendadasFaixa');
   });
   it('detalhe com comanda e pagamentos (consulta só ao abrir) e botões Ligar/WhatsApp/Perfil', () => {
     expect(det).toContain('carregarDetalheAtendimento(');
@@ -155,8 +155,10 @@ describe('app: resumo do dia pela mesma função', () => {
   it('agenda do app usa resumoDoDia e o hook antigo sumiu', () => {
     const tela = ler('mobile/app/(empresa)/agenda.tsx');
     const hook = ler('mobile/hooks/useAgenda.ts');
-    expect(tela).toContain('resumoDoDia(');
-    expect(tela).toContain('resumo.receitaPrevista');
+    // Padrão 2026-12: os 4 cartões do resumo do dia saíram da agenda (web e app); fica a faixa
+    // de clientes agendadas. O hook antigo continua proibido.
+    expect(tela).not.toContain('resumoDoDia(');
+    expect(tela).toContain('<ClientesAgendadasFaixa');
     expect(tela).not.toContain('useResumoDia');
     expect(hook).not.toContain('useResumoDia');
   });

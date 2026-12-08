@@ -49,8 +49,9 @@ import {
   somaDevolucoesPorRetirada, saldoEmprestimo, statusParcela, montarDevolucaoInsert,
   type RetiradaSociaRow, type MetodoPagamentoRetirada,
 } from '@shared/retiradas-socia';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import type { OcorrenciaHistorico } from '@shared/despesas';
 import { formatarMoeda } from '@shared/moeda';
@@ -1550,42 +1551,21 @@ function Financeiro() {
           <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />
         }
       >
-        {/* ── Header ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: -8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380 }}
-          style={{
-            paddingTop: insets.top + 12,
-            paddingHorizontal: 24, paddingBottom: 16,
-            flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-          }}
-        >
-          <View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-              Visão Geral
-            </Text>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text }}>
-              Financeiro
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <PrivacyToggle color={C.text} />
-          <View style={{
-            width: 38, height: 38, borderRadius: 12,
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            alignItems: 'center', justifyContent: 'center',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            marginTop: 4,
-          }}>
+        {/* ── Header padrão ── */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Visão geral" titulo="Financeiro" marginBottom={14}>
+            <Espacador />
             <BotaoExportar
+              redondo
               definicao={isLoading || isError ? null : definicaoDespesas(format(mesRef, 'yyyy-MM'))}
               getLinhas={() => despesas.map((d) => ({ descricao: d.descricao, categoria: d.categoria ?? null, valor: d.valor, vencimento: d.data_vencimento ?? null, pagamento: d.data_pagamento ?? null, pago: d.status === 'pago', recorrente: !!d.recorrente }))}
               cor={C.text2}
             />
-          </View>
-          </View>
-        </MotiView>
+            {podeDespesas && (
+              <BotaoCriar rotulo="Nova despesa" onPress={() => router.push('/(empresa)/nova-despesa' as any)} />
+            )}
+          </CabecalhoTela>
+        </View>
 
         {/* ── Seletor de mês + calendário (mesma grade do web) ── */}
         <CalendarioMesFinanceiro

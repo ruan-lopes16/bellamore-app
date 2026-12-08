@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StatusBar, Alert, RefreshControl, Linking,
+  Alert, RefreshControl, Linking,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Phone, Edit3, Plus, RotateCcw, Percent, PowerOff, UserCog, CheckCircle2,
+  Phone, Edit3, RotateCcw, Percent, PowerOff, UserCog, CheckCircle2,
 } from 'lucide-react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -31,8 +31,9 @@ import { MENSAGEM_PAGAMENTO_PARCIAL } from '@shared/comissoes';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes, podeAtribuirRole } from '@/lib/permissions';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
 import { definicaoEquipe } from '@shared/exportacao/equipe';
 import { supabase } from '@/lib/supabase';
 import { configVazia, contarExcecoes, rotulosExcecoes, podeGerenciarMembro } from '@shared/permissoes';
@@ -40,7 +41,7 @@ import { carregarConfigPermissoes } from '@shared/permissoes-consultas';
 import { formatarMoeda } from '@shared/moeda';
 import { toWhatsApp } from '@shared/mascaras';
 import { ConvitesPendentesSecao, HistoricoEquipeSecao } from '@/components/EquipeConvites';
-import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 
@@ -184,10 +185,17 @@ function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar,
         </View>
 
         {podeGerenciar && (
-          <TouchableOpacity onPress={onEditar} hitSlop={10}>
+          <TouchableOpacity onPress={onEditar} hitSlop={10} accessibilityLabel="Editar informações">
             <Edit3 size={16} color={C.text4} strokeWidth={2} />
           </TouchableOpacity>
         )}
+        {/* WhatsApp direto, sem rolar o cartão */}
+        {membro.user.telefone ? (
+          <TouchableOpacity onPress={whatsapp} accessibilityLabel={`Abrir WhatsApp de ${membro.user.nome.split(' ')[0]}`}
+            style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons name="whatsapp" size={20} color={C.greenTexto} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Stats do mês */}
@@ -195,7 +203,8 @@ function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar,
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {[
             { value: visiveis.producao ? String(membro.atendimentos_mes) : '—', label: 'Atendimentos', color: C.primaryTexto },
-            { value: visiveis.producao ? formatarMoeda(membro.total_mes) : '—',  label: 'Faturado no mês', color: C.greenTexto },
+            { value: visiveis.producao ? formatarMoeda(membro.total_mes) : '—',  label: 'Bruto no mês', color: C.greenTexto },
+            { value: visiveis.comissao ? formatarMoeda(membro.comissao_mes) : '—', label: 'Comissão', color: C.text },
           ].map((s) => (
             <View key={s.label} style={{
               flex: 1, backgroundColor: C.bg, borderRadius: 10, padding: 10, alignItems: 'center',
@@ -325,7 +334,6 @@ function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar,
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: podeGerenciar ? 8 : 0 }}>
               {[
                 { icon: <Phone size={13} color={C.text2} strokeWidth={2} />, label: 'Ligar', onPress: ligar },
-                { icon: <MaterialCommunityIcons name="whatsapp" size={15} color={C.greenTexto} />, label: 'WhatsApp', onPress: whatsapp },
               ].map((a) => (
                 <TouchableOpacity
                   key={a.label}
@@ -509,31 +517,19 @@ function Equipe() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {/* cabeçalho roxo fixo nos dois temas: ícones claros */}
-      <StatusBar barStyle="light-content" />
+      <BarraDeStatus comFundo />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={onRefresh} tintColor="#fff" />}
+        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        {/* ── Header ── */}
-        <LinearGradient
-          colors={['#2C1654', '#3D1F72']}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 20 }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                {empresaAtiva?.nome}
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
-                Equipe
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <PrivacyToggle />
+        {/* ── Header padrão ── */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={mesNome} marginBottom={4}>
+            <Espacador />
             <BotaoExportar
+              redondo
               disabled={carregando || isError}
               definicao={definicaoEquipe(mesChave)}
               getLinhas={() => membros.map((m) => {
@@ -541,24 +537,13 @@ function Equipe() {
                 return { nome: m.user.nome, telefone: m.user.telefone ?? null, percentual: m.percentual_comissao,
                   atendimentosMes: v.producao ? m.atendimentos_mes : null, totalMes: v.producao ? m.total_mes : null, ativo: m.ativo };
               })}
-              cor="#fff"
+              cor={C.text2}
             />
             {!carregando && (
-            <TouchableOpacity
-              onPress={() => router.push('/(empresa)/convidar-profissional' as any)}
-              style={{
-                width: 38, height: 38,
-                backgroundColor: 'rgba(255,255,255,0.15)',
-                borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-                borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-              }}
-            >
-              <Plus size={18} color="#fff" strokeWidth={2.5} />
-            </TouchableOpacity>
+              <BotaoCriar rotulo="Nova profissional" onPress={() => router.push('/(empresa)/convidar-profissional' as any)} />
             )}
-            </View>
-          </View>
-        </LinearGradient>
+          </CabecalhoTela>
+        </View>
 
         {/* ── Erro de carga ── */}
         {erroCarga ? (

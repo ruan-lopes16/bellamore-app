@@ -1,13 +1,12 @@
 import { useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StatusBar, Alert, Switch, RefreshControl,
+  Alert, Switch, RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
-import { Plus, Clock, Edit3, Tags } from 'lucide-react-native';
+import { Plus, Clock, Edit3, Pencil } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useFonts,
@@ -24,19 +23,20 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
-import { CategoriasManagerModal } from '@/components/CategoriasManagerModal';
+import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
 import {
   resolverCategoriaServico, bgDaCor,
   type CategoriaCustom, type CategoriaServico,
 } from '@shared/categorias';
 import type { Servico } from '@/types';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
 import { definicaoServicos } from '@shared/exportacao/servicos';
 import { formatarDuracao } from '@shared/dominio';
 import { formatarMoeda } from '@shared/moeda';
 import { mensagemErroBanco } from '@shared/erros';
 import { definirAtivoServico } from '@/components/servicos/servicos-gravacao';
-import { useTema, comTemaDoUsuario } from '@/lib/tema';
+import { useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
 
@@ -166,13 +166,14 @@ function Servicos() {
   const { C } = useTema();
   const insets = useSafeAreaInsets();
   const { empresaAtiva } = useAuthStore();
+  const empresaId = empresaAtiva?.id;
   const { pode } = usePermissoes();
   const qc = useQueryClient();
 
   const { data, isLoading, isError, error, refetch } = useServicos();
   const servicos = data?.servicos ?? [];
   const categorias = data?.categorias ?? [];
-  const [gerenciar, setGerenciar] = useState(false);
+  const [categoriaEditor, setCategoriaEditor] = useState<{ categoria: CategoriaCustom | null } | null>(null);
   const [busca, setBusca] = useState('');
   const podeGerenciar = pode('servicos.gerenciar');
 
@@ -211,63 +212,29 @@ function Servicos() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
+      <BarraDeStatus comFundo />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor="#fff" />}
+        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        {/* ── Header ── */}
-        <LinearGradient
-          colors={['#2C1654', '#3D1F72']}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 20 }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                {empresaAtiva?.nome}
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
-                Serviços
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        {/* ── Header padrão ── */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <CabecalhoTela rotulo="Catálogo" titulo="Serviços" apoio={empresaAtiva?.nome} marginBottom={4}>
+            <Espacador />
             <BotaoExportar
+              redondo
               disabled={isLoading || isError}
               definicao={definicaoServicos()}
               getLinhas={() => servicos.map((s) => ({ nome: s.nome, categoria: resolverCategoriaServico(s.categoria, s.categoria_id, categorias).label, duracao: formatarDuracao(s.duracao_minutos), preco: s.preco, custo: s.custo, ativo: s.ativo }))}
-              cor="#fff"
+              cor={C.text2}
             />
             {podeGerenciar && (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => setGerenciar(true)}
-                  style={{
-                    width: 38, height: 38,
-                    backgroundColor: 'rgba(255,255,255,0.15)',
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-                    borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <Tags size={17} color="#fff" strokeWidth={2.2} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => router.push('/(empresa)/novo-servico' as any)}
-                  style={{
-                    width: 38, height: 38,
-                    backgroundColor: 'rgba(255,255,255,0.15)',
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-                    borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <Plus size={18} color="#fff" strokeWidth={2.5} />
-                </TouchableOpacity>
-              </View>
+              <BotaoCriar rotulo="Novo serviço" onPress={() => router.push('/(empresa)/novo-servico' as any)} />
             )}
-            </View>
-          </View>
-        </LinearGradient>
+          </CabecalhoTela>
+        </View>
 
         {/* ── Stats ── */}
         <MotiView
@@ -339,6 +306,15 @@ function Servicos() {
                 <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3, marginLeft: 'auto' as any }}>
                   {items.length} {items.length === 1 ? 'serviço' : 'serviços'}
                 </Text>
+                {podeGerenciar && categorias.some((c) => c.id === chave) && (
+                  <TouchableOpacity
+                    onPress={() => setCategoriaEditor({ categoria: categorias.find((c) => c.id === chave) ?? null })}
+                    accessibilityLabel={`Editar categoria ${info.label}`}
+                    style={{ width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Pencil size={14} color={cor} strokeWidth={2.2} />
+                  </TouchableOpacity>
+                )}
                 {podeGerenciar && (
                   <TouchableOpacity
                     onPress={() => router.push({
@@ -369,6 +345,14 @@ function Servicos() {
             </MotiView>
           );
         })}
+        {podeGerenciar && !busca.trim() && !isLoading && !isError && (
+          <TouchableOpacity
+            onPress={() => setCategoriaEditor({ categoria: null })}
+            style={{ marginHorizontal: 24, marginBottom: 20, height: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.text4, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text2 }}>+ Nova categoria</Text>
+          </TouchableOpacity>
+        )}
 
         {isError && (
           <View style={{ marginHorizontal: 24, marginBottom: 16, backgroundColor: C.redSoft, borderWidth: 1, borderColor: `${C.redTexto}40`, borderRadius: 16, padding: 16, alignItems: 'center', gap: 10 }}>
@@ -400,34 +384,24 @@ function Servicos() {
         )}
       </ScrollView>
 
-      {/* FAB */}
-      {podeGerenciar && (
-        <TouchableOpacity
-          onPress={() => router.push('/(empresa)/novo-servico' as any)}
-          style={{
-            position: 'absolute', bottom: insets.bottom + 24, right: 24,
-            width: 52, height: 52, borderRadius: 16,
-            backgroundColor: C.primary,
-            alignItems: 'center', justifyContent: 'center',
-            shadowColor: C.primary, shadowOpacity: 0.35,
-            shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+      {categoriaEditor && empresaId && (
+        <CategoriaEditorModal
+          empresaId={empresaId}
+          categoria={categoriaEditor.categoria}
+          customs={categorias}
+          usos={categoriaEditor.categoria ? servicos.filter((s) => s.categoria_id === categoriaEditor.categoria!.id).length : 0}
+          onClose={() => setCategoriaEditor(null)}
+          onSalva={() => {
+            setCategoriaEditor(null);
+            qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
           }}
-        >
-          <Plus size={22} color="#fff" strokeWidth={2.5} />
-        </TouchableOpacity>
+          onExcluida={() => {
+            setCategoriaEditor(null);
+            qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
+            qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
+          }}
+        />
       )}
-
-      <CategoriasManagerModal
-        visible={gerenciar}
-        customs={categorias}
-        contarUso={(cid) => servicos.filter((s) => s.categoria_id === cid).length}
-        onClose={() => setGerenciar(false)}
-        onAtualizada={() => qc.invalidateQueries({ queryKey: ['servicos-gestao'] })}
-        onExcluida={() => {
-          qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
-          qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
-        }}
-      />
     </View>
   );
 }

@@ -53,7 +53,7 @@ export function Secret({ children }: { children: React.ReactNode }) {
 }
 
 /** Botão de olho para o cabeçalho de cada tela. */
-export function PrivacyToggle({ className = '', size = 16 }: { className?: string; size?: number }) {
+export function PrivacyToggle({ className = '', size = 18 }: { className?: string; size?: number }) {
   const { hidden, toggle } = usePrivacy();
   return (
     <button
@@ -61,8 +61,9 @@ export function PrivacyToggle({ className = '', size = 16 }: { className?: strin
       onClick={toggle}
       aria-pressed={hidden}
       title={hidden ? 'Mostrar valores' : 'Ocultar valores'}
-      className={`inline-flex items-center justify-center rounded-xl border border-border text-text-3 hover:text-text hover:bg-bg transition ${className}`}
-      style={{ width: 34, height: 34 }}
+      aria-label={hidden ? 'Mostrar valores' : 'Ocultar valores'}
+      className={`inline-flex items-center justify-center rounded-xl border border-border bg-surface text-text-2 hover:text-text hover:bg-bg transition flex-shrink-0 ${className}`}
+      style={{ width: 40, height: 40 }}
     >
       {hidden ? <EyeOff size={size} strokeWidth={2} /> : <Eye size={size} strokeWidth={2} />}
     </button>

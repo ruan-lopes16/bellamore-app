@@ -612,6 +612,18 @@ export default function ComandaPage() {
     () => agDia.filter(ag => ag.status === 'concluido').reduce((s, ag) => s + valorCobradoAtendimento(ag), 0),
     [agDia],
   );
+  /**
+   * Total do dia da profissional escolhida no filtro (padrão do dono, 2026-12): o número grande segue o
+   * filtro e o total do salão fica ao lado. Com "Todas", só o total do salão. Mesma regra de valor.
+   */
+  const totalDiaProf = useMemo(
+    () => filtroAtivo
+      ? agDia.filter(ag => ag.status === 'concluido' && ag.profissional?.id === filtroAtivo)
+          .reduce((s, ag) => s + valorCobradoAtendimento(ag), 0)
+      : null,
+    [agDia, filtroAtivo],
+  );
+  const nomeProfFiltro = filtroAtivo ? (membros.find(m => m.id === filtroAtivo)?.nome ?? '').split(' ')[0] : '';
 
   /**
    * Atendimento de outra profissional sem `agenda.gerenciar_outras`: o banco recusaria o UPDATE
@@ -1564,30 +1576,25 @@ export default function ComandaPage() {
       <div className={`${clienteSel ? 'hidden lg:flex' : 'flex'} lg:w-[26rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
         {/* Header — título + toggle + week strip */}
         <div className="px-3 pt-3 pb-2 border-b border-border flex-shrink-0">
-          {/* Linha 1: título + toggle Semana/Mês */}
-          <div className="flex items-start gap-3 mb-2">
+          {/* Linha 1: título + olho no canto (padrão do dono, 2026-12) */}
+          <div className="flex items-start justify-between gap-3 mb-2">
             <div className="min-w-0">
               <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em' }} className="capitalize">
                 {format(dataComanda, 'MMMM yyyy', { locale: ptBR })}
               </p>
-              <div className="flex items-center gap-3"><h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Comanda</h1><PrivacyToggle /></div>
-              <p style={{
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, marginTop: 2, minHeight: 16,
-                color: totalDia > 0 ? 'var(--color-green)' : 'var(--color-ink4)',
-                visibility: loading ? 'hidden' : 'visible',
-              }}>
-                Total do dia: <Secret>{fmtBRL(totalDia)}</Secret>
-              </p>
+              <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Comanda</h1>
             </div>
-            <div className="bm-comanda-view-toggle ml-auto flex-shrink-0">
-              <SmoothTabs
-                variant="pill"
-                tabs={[{ key: 'semana', label: 'Semana' }, { key: 'mes', label: 'Mês' }]}
-                fundo="neutro"
-                active={view}
-                onChange={key => setView(key as 'semana' | 'mes')}
-              />
-            </div>
+            <PrivacyToggle />
+          </div>
+          {/* Linha 2: Semana/Mês no seletor segmentado padrão */}
+          <div className="bm-comanda-view-toggle mb-2">
+            <SmoothTabs
+              variant="pill"
+              tabs={[{ key: 'semana', label: 'Semana' }, { key: 'mes', label: 'Mês' }]}
+              fundo="neutro"
+              active={view}
+              onChange={key => setView(key as 'semana' | 'mes')}
+            />
           </div>
 
           {/* Week strip — só visível no modo Semana */}
@@ -1628,6 +1635,30 @@ export default function ComandaPage() {
                 placeholder="Profissional: Todas"
                 variante="filtro"
               />
+            </div>
+          )}
+          {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
+          {!loading && (
+            <div className="mt-2 rounded-2xl bg-surface border border-border px-3.5 py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-[10.5px] font-bold text-text-3 uppercase tracking-wide truncate">
+                  Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
+                </p>
+                <p className="text-lg font-extrabold tabular-nums whitespace-nowrap" style={{ color: (totalDiaProf ?? totalDia) > 0 ? 'var(--color-green)' : 'var(--color-ink4)', letterSpacing: '-0.02em' }}>
+                  <Secret>{fmtBRL(totalDiaProf ?? totalDia)}</Secret>
+                </p>
+              </div>
+              {totalDiaProf !== null && (
+                <>
+                  <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: 'var(--color-bg2)' }}>
+                    <div className="h-full rounded-full" style={{ width: `${totalDia > 0 ? Math.min(100, Math.round((totalDiaProf / totalDia) * 100)) : 0}%`, background: 'var(--color-green)' }}/>
+                  </div>
+                  <p className="text-[11.5px] text-text-3 mt-1.5">
+                    <Secret>{totalDia > 0 ? Math.round((totalDiaProf / totalDia) * 100) : 0}% do dia</Secret> · Total do salão{' '}
+                    <strong className="text-text"><Secret>{fmtBRL(totalDia)}</Secret></strong>
+                  </p>
+                </>
+              )}
             </div>
           )}
           {view !== 'mes' && (

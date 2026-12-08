@@ -7,10 +7,14 @@ import { buscarTodasOuLancar, type ClienteDb } from './kpis-financeiros-consulta
 import type { Limites } from './periodos';
 import type { AvaliacaoRow, MovEstoqueRow } from './relatorios';
 
+/**
+ * Insumos consumidos: só saídas de produtos do tipo `material`. Produto de venda (ex.: bebida
+ * vendida na comanda ou no PDV) também baixa estoque, mas é venda, não consumo de insumo.
+ */
 export async function carregarSaidasEstoque(db: ClienteDb, empresaId: string, l: Limites): Promise<MovEstoqueRow[]> {
   return buscarTodasOuLancar<MovEstoqueRow>((de, ate) => db.from('estoque_movimentos')
-    .select('produto_id, quantidade, produto:produtos(nome, preco_custo)')
-    .eq('empresa_id', empresaId).eq('tipo', 'saida')
+    .select('produto_id, quantidade, produto:produtos!inner(nome, preco_custo, tipo)')
+    .eq('empresa_id', empresaId).eq('tipo', 'saida').eq('produto.tipo', 'material')
     .gte('created_at', l.startIso).lte('created_at', l.endIso)
     .order('created_at').order('id')
     .range(de, ate));

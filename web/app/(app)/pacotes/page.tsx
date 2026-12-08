@@ -20,7 +20,8 @@
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Plus, X, Trash2, Edit3, Check, Gift, Users, AlertCircle, Tag } from 'lucide-react';
+import { X, Trash2, Edit3, Check, Gift, AlertCircle, Tag } from 'lucide-react';
+import { Secret } from '@/components/privacy';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
 import { usePermissoes } from '@/components/PermissoesProvider';
@@ -49,7 +50,10 @@ import {
 import { acoesPacoteVendido } from '@shared/permissoes';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
-import { hojeBRT } from '@shared/periodos';
+import { hojeBRT, somarMeses, somarDias, rotuloMesAno } from '@shared/periodos';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
+import { formatarMoeda } from '@shared/moeda';
 
 const supabase = createClient();
 
@@ -208,6 +212,17 @@ export default function PacotesPage() {
   const totalAtivos   = pacotes ? pacotes.filter(p => p.ativo).length : null;
   const totalVendidos = vendidos ? vendidos.length : null;
   const emAndamento   = vendidos ? vendidos.filter(v => v.statusExibido === 'ativo').length : null;
+  // Mês dos números de venda (padrão do dono, 2026-12): vendas realizadas no mês + total vendido.
+  // A venda conta no mês do início do pacote (data da venda). "Vencem em 15 dias": em andamento com
+  // validade entre hoje e hoje + 15 (Brasília).
+  const [mesPac, setMesPac] = useState(() => hojeBRT().slice(0, 7));
+  const vendasDoMes = vendidos ? vendidos.filter(v => (v.data_inicio ?? '').slice(0, 7) === mesPac) : null;
+  const valorVendasMes = vendasDoMes ? vendasDoMes.reduce((s, v) => s + Math.round(Number(v.valor_pago ?? 0) * 100), 0) / 100 : null;
+  const vencem15 = useMemo(() => {
+    if (!vendidos) return null;
+    const hoje = hojeBRT(); const limite = somarDias(hoje, 15);
+    return vendidos.filter(v => v.statusExibido === 'ativo' && v.data_validade && v.data_validade >= hoje && v.data_validade <= limite).length;
+  }, [vendidos]);
   const sessoesRestantes = vendidos
     ? vendidos.filter(v => v.statusExibido === 'ativo' && v.total != null).reduce((s, v) => s + Math.max(0, (v.total ?? 0) - v.usadas), 0)
     : null;
@@ -315,18 +330,14 @@ export default function PacotesPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Fidelização</p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Pacotes</h1>
-        </div>
-        <div className="flex items-center gap-2 bm-mobile-page-actions">
+      {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula à esquerda, Exportar e "+ Novo pacote" por último. */}
+      <CabecalhoTela titulo="Pacotes">
+        <SeletorMes rotulo={rotuloMesAno(mesPac)} onAnterior={() => setMesPac(m => somarMeses(m, -1))} onSeguinte={() => setMesPac(m => somarMeses(m, 1))}/>
+        <div className="flex items-center gap-2 ml-auto">
           {aba === 'catalogo' && pacotes && (
             <ExportButton
               disabled={loading || !!erroCarga}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoPacotesCatalogo()}
               getLinhas={() => pacotes.map(p => ({ nome: p.nome, preco: p.preco, validadeDias: p.validade_dias, servicos: p.servicos.map(s => ({ nome: s.nome, quantidade: s.quantidade })), ativo: p.ativo }))}
             />
@@ -334,8 +345,7 @@ export default function PacotesPage() {
           {aba === 'vendidos' && vendidos && (
             <ExportButton
               disabled={loading || !!erroCarga}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoPacotesVendidos()}
               getLinhas={() => vendidosFiltrados.map(v => ({ cliente: v.cliente.nome, pacote: v.pacote.nome, usadas: v.usadas, totalSessoes: v.total, valorPago: v.valor_pago, inicio: v.data_inicio, validade: v.data_validade, status: rotuloStatusVendido(v) }))}
             />
@@ -343,20 +353,14 @@ export default function PacotesPage() {
           {aba === 'relatorio' && relatorio && (
             <ExportButton
               disabled={relLoading || !!relErro || !!erroCarga}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoPacotesUtilizacao()}
               getLinhas={() => relatorio?.porPacote ?? []}
             />
           )}
-          {podeGerenciarCatalogo && (
-            <button onClick={() => setModalPacote('novo')}
-              className="flex items-center gap-2 h-10 px-4 rounded-xl bg-primary text-white text-sm font-semibold hover:opacity-90 transition shadow-sm">
-              <Plus size={16}/> Novo pacote
-            </button>
-          )}
+          {podeGerenciarCatalogo && <BotaoCriar rotulo="Novo pacote" onClick={() => setModalPacote('novo')}/>}
         </div>
-      </div>
+      </CabecalhoTela>
 
       {erroCarga && (
         <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20 mb-4">
@@ -366,28 +370,27 @@ export default function PacotesPage() {
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        {loading ? [1,2,3].map(i => (
-          <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex items-center gap-3">
-            <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/><div className="flex flex-col gap-2 flex-1"><Sk className="h-5 w-12"/><Sk className="h-3 w-24"/></div>
+      {/* Números: vendas do mês em destaque + catálogo, em andamento e vencendo em 15 dias */}
+      <div className="rounded-2xl p-4 mb-6 max-w-xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
+        <p className="text-[10.5px] font-bold uppercase tracking-wide text-text-3">Vendas realizadas no mês</p>
+        {loading ? <Sk className="h-7 w-40 mt-1.5"/> : (
+          <div className="flex items-baseline gap-2.5 mt-1">
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 26, fontWeight: 800, color: 'var(--color-primary)', letterSpacing: '-0.03em' }}>{stat(vendasDoMes ? vendasDoMes.length : null)}</p>
+            <p className="text-sm font-bold text-text-2"><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></p>
           </div>
-        )) : [
-          { icon: Gift,  label: 'Pacotes ativos',    v: stat(totalAtivos),   color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-          { icon: Users, label: 'Vendas realizadas', v: stat(totalVendidos), color: 'var(--color-green)',   bg: 'var(--color-green-soft)'   },
-          { icon: Check, label: 'Em andamento',      v: stat(emAndamento),   color: 'var(--color-accent)',  bg: 'var(--color-accent-soft)'  },
-        ].map(({ icon: Icon, label, v, color, bg }, idx) => (
-          <div key={label} className="bm-stagger"
-            style={{ '--bm-i': idx, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: 12 } as React.CSSProperties}>
-            <div style={{ width: 36, height: 36, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Icon size={16} style={{ color }} strokeWidth={2}/>
+        )}
+        <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3.5 border-t border-border">
+          {[
+            { label: 'pacotes ativos no catálogo', v: stat(totalAtivos), color: 'var(--color-ink)'    },
+            { label: 'em andamento',               v: stat(emAndamento), color: 'var(--color-accent)' },
+            { label: 'vencem em 15 dias',          v: stat(vencem15),    color: 'var(--color-amber)'  },
+          ].map(({ label, v, color }) => (
+            <div key={label} className="min-w-0">
+              {loading ? <Sk className="h-5 w-8 mb-1"/> : <p style={{ fontSize: 16, fontWeight: 700, color, fontFamily: 'var(--font-sans)' }}>{v}</p>}
+              <p className="text-[10.5px] leading-tight text-text-3">{label}</p>
             </div>
-            <div>
-              <p style={{ fontSize: 20, fontWeight: 700, lineHeight: 1, color: 'var(--color-ink)', fontFamily: 'var(--font-sans)' }}>{v}</p>
-              <p style={{ fontSize: 11.5, color: 'var(--color-ink3)', marginTop: 2, fontWeight: 500 }}>{label}</p>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* Abas */}

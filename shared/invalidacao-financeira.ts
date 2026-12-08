@@ -32,6 +32,7 @@ export const CHAVES_FINANCEIRO = [
   'dash-reconquista',
   'prof-comissoes',
   'prof-kpis-dia',
+  'prof-inicio-mes',
   'equipe',
   // Sino e badges dos menus: comissões, comandas e despesas mudam com as ações de dinheiro.
   'notificacoes',

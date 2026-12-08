@@ -268,6 +268,16 @@ export async function carregarComissoesPendentes(db: ClienteDb, empresaId: strin
     .range(de, ate));
 }
 
+/** Comissões geradas no período (qualquer status), por `created_at` — "Comissão" do mês na Equipe. */
+export async function carregarComissoesDoPeriodo(db: ClienteDb, empresaId: string, l: Limites): Promise<ComissaoPendenteRow[]> {
+  return buscarTodasOuLancar<ComissaoPendenteRow>((de, ate) => db.from('comissoes')
+    .select('id, profissional_id, valor_comissao, created_at')
+    .eq('empresa_id', empresaId)
+    .gte('created_at', l.startIso).lte('created_at', l.endIso)
+    .order('created_at').order('id')
+    .range(de, ate));
+}
+
 const LOTE_IDS = 150; // mantém a URL do PostgREST curta (~6 KB por lote)
 
 /** Das `clienteIds`, quais já tinham atendimento concluído antes de `antesIso`. */

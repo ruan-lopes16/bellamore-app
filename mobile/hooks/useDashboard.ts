@@ -212,6 +212,10 @@ export function useDashboard(
     receitaMes: kpisMes.bruto,
     variacaoReceitaMes: financeiro.data ? variacaoPercentual(kpisMes.bruto, kpisAnt.bruto) : null,
     sparkline: financeiro.data ? receitaAcumuladaPorDia(dados, limMesDados, navDados.isMesAtual ? hoje : limMesDados.endDate) : [],
+    /** Acumulado por dia do mês anterior (linha tracejada da Linha de desempenho). */
+    sparklineAnterior: financeiro.data ? receitaAcumuladaPorDia(dados, limAntDados, limAntDados.endDate) : [],
+    /** Dias do mês exibido (eixo X da Linha de desempenho). */
+    diasDoMes: Number(limMesDados.endDate.slice(8, 10)),
     meta: progressoMetaEmpresa(kpisMes.bruto, meta.data ?? 0),
     metaValor: meta.data ?? 0,
     metaPronta: meta.isSuccess && financeiro.isSuccess,

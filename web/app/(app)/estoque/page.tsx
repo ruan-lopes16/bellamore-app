@@ -30,7 +30,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Package2, AlertTriangle, DollarSign, Wallet,
   Search, Edit3, X, ArrowUp, ArrowDown, RefreshCw, Minus,
-  ChevronLeft, ChevronRight, List, CalendarDays, Check, Trash2, Ruler,
+  List, CalendarDays, Check, Trash2, Ruler,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoEstoqueProdutos, definicaoEstoqueMovimentacoes } from '@shared/exportacao/estoque';
@@ -38,7 +38,9 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { Sk } from '@/components/Skeleton';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import { SearchSelect } from '@/components/SearchSelect';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { mensagemErroBanco } from '@shared/erros';
@@ -805,21 +807,12 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* Header Bellamore */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Insumos & produtos</p>
-          <div className="flex items-center gap-3">
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Estoque</h1>
-            <PrivacyToggle />
-          </div>
-        </div>
-        <div className="flex gap-2 pt-1 bm-mobile-page-actions bm-mobile-stock-actions">
+      <CabecalhoTela rotulo="Insumos & produtos" titulo="Estoque">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 bm-mobile-stock-actions">
           {aba === 'produtos' && (
             <ExportButton
               disabled={loading || !!erroCarga}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoEstoqueProdutos()}
               getLinhas={() => filtrados.map(p => ({ nome: p.nome, categoria: rotuloCategoriaProduto(p.categoria), unidade: p.unidade, estoqueAtual: p.estoque_atual, estoqueMinimo: p.estoque_minimo, precoCusto: p.preco_custo, status: rotuloStatusEstoque(getStatus(p)) }))}
             />
@@ -827,34 +820,28 @@ export default function EstoquePage() {
           {aba === 'movimentacoes' && (
             <ExportButton
               disabled={loadingMov || !!erroMov}
-              variant="mobileHeader"
-              className="bm-mobile-header-export"
+              variant="icone"
               definicao={definicaoEstoqueMovimentacoes(mesMov)}
               getLinhas={() => movFiltrados.map(m => ({ criadoEm: m.created_at, produto: m.produto?.nome ?? '—', tipo: m.tipo, quantidade: m.quantidade, unidade: m.produto?.unidade ?? '', motivo: m.motivo }))}
             />
           )}
           {aba === 'produtos' && (
-            <button onClick={() => { setFiltroProdId(''); abrirAbaMovimentacoes(); }}
-              className="press flex items-center gap-2 px-4 h-10 rounded-2xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition"
-              style={{ fontFamily: 'var(--font-sans)' }}>
+            <button type="button" onClick={() => { setFiltroProdId(''); abrirAbaMovimentacoes(); }}
+              className="press hidden sm:flex items-center gap-2 px-4 h-10 rounded-full border border-border bg-surface text-text-2 text-sm font-semibold hover:bg-bg transition">
               <CalendarDays size={15} strokeWidth={2}/> Histórico geral
             </button>
           )}
           {aba === 'produtos' && pode('estoque.acessar') && unidadesDisponivel && (
-            <button onClick={() => setModalUnidades(true)}
-              className="press flex items-center gap-2 px-4 h-10 rounded-2xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition"
-              style={{ fontFamily: 'var(--font-sans)' }}>
-              <Ruler size={15} strokeWidth={2}/> Unidades
+            <button type="button" onClick={() => setModalUnidades(true)} aria-label="Unidades de medida"
+              className="press flex items-center gap-2 px-3 sm:px-4 h-10 rounded-full border border-border bg-surface text-text-2 text-sm font-semibold hover:bg-bg transition">
+              <Ruler size={15} strokeWidth={2}/><span className="hidden sm:inline">Unidades</span>
             </button>
           )}
           {aba === 'produtos' && !erroCarga && (
-            <button onClick={() => setModalProd({ modo: 'criar' })} className="press flex items-center gap-2 px-4 h-10 rounded-2xl text-white text-sm font-bold"
-              style={{ background: 'var(--color-primary)', boxShadow: '0 6px 20px rgba(44,23,80,0.18)', fontFamily: 'var(--font-sans)' }}>
-              <Plus size={15} strokeWidth={2.5}/> Novo produto
-            </button>
+            <BotaoCriar rotulo="Novo produto" onClick={() => setModalProd({ modo: 'criar' })} />
           )}
         </div>
-      </div>
+      </CabecalhoTela>
 
       {/* Erro ao carregar o estoque */}
       {erroCarga && (
@@ -1070,42 +1057,36 @@ export default function EstoquePage() {
             const cfg    = STATUS_CFG[status];
             const cat    = CAT_MAP[p.categoria] ?? CAT_MAP['outros'];
             return (
-              <div key={p.id} className="bg-surface border border-border rounded-2xl p-3 shadow-sm flex flex-col gap-2.5">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: cat.bg }}>
-                    <Package2 size={15} style={{ color: cat.cor }} strokeWidth={2}/>
-                  </div>
+              <div key={p.id} className="bg-surface border border-border rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5">
+                <div className="flex items-start gap-2 min-w-0">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-text truncate">{p.nome}</p>
-                    <p className="text-xs text-text-4">
-                      {cat.label} · mín. {p.estoque_minimo > 0 ? `${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : '—'}
+                    <p className="text-sm font-bold text-text leading-snug">{p.nome}</p>
+                    <p className="text-xs text-text-3 mt-0.5">
+                      Estoque <strong className={status === 'critico' ? 'text-red' : status === 'baixo' ? 'text-amber-600' : 'text-text'}>{formatarQuantidadeBR(Number(p.estoque_atual))} {p.unidade}</strong>
+                      {' · '}mínimo {p.estoque_minimo > 0 ? formatarQuantidadeBR(p.estoque_minimo) : '—'}
+                      {' · '}{cat.label}{p.tipo === 'venda' ? ' · PDV' : ''}
                     </p>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className={`text-sm font-bold ${status === 'critico' ? 'text-red' : status === 'baixo' ? 'text-amber-600' : 'text-text'}`}>
-                      {formatarQuantidadeBR(Number(p.estoque_atual))} <span className="text-xs font-normal text-text-4">{p.unidade}</span>
-                    </p>
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${cfg.bgClass} ${cfg.textClass}`}>{cfg.label}</span>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => setModalMov({ produto: p, tipo: 'saida' })} aria-label={`Registrar saída de ${p.nome}`}
-                    className="flex-1 h-10 rounded-xl border flex items-center justify-center gap-1 text-sm font-bold"
-                    style={{ background: 'var(--color-red-soft)', color: 'var(--color-red)', borderColor: 'color-mix(in srgb, var(--color-red) 25%, transparent)' }}>
-                    <Minus size={15} strokeWidth={2.5}/> Saída
-                  </button>
-                  <button onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} aria-label={`Registrar entrada de ${p.nome}`}
-                    className="flex-1 h-10 rounded-xl border flex items-center justify-center gap-1 text-sm font-bold"
-                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)', borderColor: 'color-mix(in srgb, var(--color-green) 25%, transparent)' }}>
-                    <Plus size={15} strokeWidth={2.5}/> Entrada
-                  </button>
-                  <button onClick={() => abrirHistoricoProduto(p)} aria-label={`Histórico de ${p.nome}`}
-                    className="w-10 h-10 rounded-xl border border-border flex items-center justify-center text-text-3">
-                    <CalendarDays size={15} strokeWidth={2}/>
-                  </button>
-                  <button onClick={() => setModalProd({ modo: 'editar', produto: p })} aria-label={`Editar ${p.nome}`}
-                    className="w-10 h-10 rounded-xl border border-border flex items-center justify-center text-text-3">
+                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${cfg.bgClass} ${cfg.textClass}`}>{cfg.label}</span>
+                  <button type="button" onClick={() => setModalProd({ modo: 'editar', produto: p })} aria-label={`Editar ${p.nome}`}
+                    className="w-8 h-8 -mt-1 -mr-1 rounded-lg flex items-center justify-center text-text-4 flex-shrink-0">
                     <Edit3 size={15} strokeWidth={2}/>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} aria-label={`Registrar entrada de ${p.nome}`}
+                    className="press h-10 rounded-xl flex items-center justify-center gap-1 text-xs font-bold"
+                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)' }}>
+                    <ArrowUp size={14} strokeWidth={2.5}/> Entrada
+                  </button>
+                  <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'saida' })} aria-label={`Registrar saída de ${p.nome}`}
+                    className="press h-10 rounded-xl flex items-center justify-center gap-1 text-xs font-bold"
+                    style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+                    <ArrowDown size={14} strokeWidth={2.5}/> Saída
+                  </button>
+                  <button type="button" onClick={() => abrirHistoricoProduto(p)} aria-label={`Histórico de ${p.nome}`}
+                    className="press h-10 rounded-xl border border-border bg-surface flex items-center justify-center gap-1 text-xs font-semibold text-text-2">
+                    Histórico
                   </button>
                 </div>
               </div>
@@ -1219,20 +1200,10 @@ export default function EstoquePage() {
       {aba === 'movimentacoes' && (
         <div>
           {/* Navegação de mês */}
-          <div className="flex items-center justify-center mb-5">
-            <div className="bg-surface border border-border rounded-[20px] flex items-center gap-2 px-3 py-2">
-              <button onClick={() => navMes(-1)}
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition">
-                <ChevronLeft size={16}/>
-              </button>
-              <span className="text-sm font-semibold text-center" style={{ minWidth: 160, color: 'var(--color-ink)' }}>
-                {rotuloMesAno(mesMov)}
-              </span>
-              <button onClick={() => navMes(1)} disabled={mesMov >= chaveMesBRT(new Date())} aria-label="Próximo mês"
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition disabled:opacity-30 disabled:cursor-not-allowed">
-                <ChevronRight size={16}/>
-              </button>
-            </div>
+          <div className="flex items-center mb-5">
+            <SeletorMes rotulo={rotuloMesAno(mesMov)}
+              onAnterior={() => navMes(-1)}
+              onSeguinte={mesMov >= chaveMesBRT(new Date()) ? null : () => navMes(1)}/>
           </div>
 
           {/* Indicador de filtro por produto — deixa claro que os KPIs abaixo são só desse produto */}
@@ -1292,9 +1263,9 @@ export default function EstoquePage() {
           )}
 
           {/* Filtros */}
-          <div className="flex items-center gap-3 mb-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
             {/* Toggle tipo */}
-            <div className="flex rounded-xl border border-border overflow-hidden bg-surface text-sm flex-shrink-0">
+            <div className="flex rounded-xl border border-border overflow-hidden bg-surface text-sm flex-shrink-0 self-start">
               {([
                 { key: 'todos',   label: 'Todos'    },
                 { key: 'entrada', label: '↑ Entradas' },
@@ -1313,8 +1284,8 @@ export default function EstoquePage() {
               ))}
             </div>
 
-            {/* Filtro por produto */}
-            <div className="flex-1">
+            {/* Filtro por produto (largura toda no celular) */}
+            <div className="w-full sm:flex-1 min-w-0">
               <SearchSelect
                 options={[
                   { value: '', label: 'Todos os produtos' },
@@ -1361,8 +1332,34 @@ export default function EstoquePage() {
                 </button>
               )}
             </div>
-          ) : (
-            <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
+          ) : (<>
+            {/* Celular/PWA: lista (nada cortado) */}
+            <div className="md:hidden bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
+              {movFiltrados.map((m, idx) => {
+                const isEntrada = m.tipo === 'entrada';
+                const isAjuste  = m.tipo === 'ajuste';
+                const cor = isEntrada ? 'var(--color-green)' : isAjuste ? 'var(--color-primary)' : 'var(--color-rose)';
+                const bg  = isEntrada ? 'var(--color-green-soft)' : isAjuste ? 'var(--color-primary-soft)' : 'var(--color-rose-soft)';
+                return (
+                  <div key={m.id} className={`flex items-center gap-3 px-3.5 py-3 ${idx < movFiltrados.length - 1 ? 'border-b border-border' : ''}`}>
+                    <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: bg, color: cor }}>
+                      {isEntrada ? <ArrowUp size={15} strokeWidth={2.5}/> : isAjuste ? <RefreshCw size={14} strokeWidth={2}/> : <ArrowDown size={15} strokeWidth={2.5}/>}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-text leading-snug">{m.produto?.nome ?? '—'}</p>
+                      <p className="text-xs text-text-4 mt-0.5">
+                        {rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}
+                      </p>
+                    </div>
+                    <p className="text-sm font-bold flex-shrink-0 whitespace-nowrap" style={{ color: cor }}>
+                      {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(Number(m.quantidade))}
+                      <span className="text-xs font-normal text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
               {/* Cabeçalho */}
               <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg text-xs font-semibold text-text-3 uppercase tracking-wide">
                 <div className="col-span-2">Data</div>
@@ -1433,7 +1430,7 @@ export default function EstoquePage() {
                 );
               })}
             </div>
-          )}
+          </>)}
         </div>
       )}
 

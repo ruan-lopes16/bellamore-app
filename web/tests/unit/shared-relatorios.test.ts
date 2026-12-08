@@ -82,6 +82,7 @@ describe('consultas das abas sob demanda', () => {
     await carregarSaidasEstoque(db, 'emp', SET);
     const [ops] = opsDe(chamadas, 'estoque_movimentos');
     expect(ops).toContainEqual(['eq', ['tipo', 'saida']]);
+    expect(ops).toContainEqual(['eq', ['produto.tipo', 'material']]);
     expect(ops).toContainEqual(['gte', ['created_at', SET.startIso]]);
     expect(ops).toContainEqual(['order', ['id']]);
   });

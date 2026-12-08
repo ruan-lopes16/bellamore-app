@@ -1,14 +1,14 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, StatusBar, TextInput, useWindowDimensions, Alert,
+  RefreshControl, TextInput, useWindowDimensions, Alert,
 } from 'react-native';
 import Svg, { Rect, G, Text as SvgText } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import {
-  TrendingUp, TrendingDown, ChevronLeft, ChevronRight, ChevronDown, Star,
+  TrendingUp, TrendingDown, ChevronDown, Star,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -33,12 +33,14 @@ import {
 } from '@shared/relatorios';
 import { textoConfirmarPagamento, type ComissoesDaProfissional } from '@shared/comissoes';
 import { notaAvulsasNoFechamento, variacaoPercentual } from '@shared/kpis-financeiros';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { SecretText } from '@/components/Secret';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, Espacador } from '@/components/CabecalhoTela';
+import { SeletorMes } from '@/components/SeletorMes';
 import { definicaoRelatorio } from '@shared/exportacao/relatorios';
 import { formatarMoeda } from '@shared/moeda';
-import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { comTemaDoUsuario, useTema, BarraDeStatus } from '@/lib/tema';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -318,47 +320,21 @@ function Relatorios() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
+      <BarraDeStatus comFundo />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        {/* ── Hero ── */}
-        <LinearGradient
-          colors={['#2C1654', '#3D1F72']}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}
-        >
+        {/* ── Cabeçalho padrão ── */}
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
           <MotiView
             from={{ opacity: 0, translateY: -6 }}
             animate={{ opacity: 1, translateY: 0 }}
             transition={{ type: 'timing', duration: 350 }}
           >
-            {/* Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-              <View>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                  Análise
-                </Text>
-                <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
-                  Relatórios
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-              <PrivacyToggle />
-              {definicaoExp && (
-              <View style={{
-                width: 38, height: 38,
-                backgroundColor: 'rgba(255,255,255,0.12)',
-                borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
-                borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-              }}>
-                <BotaoExportar definicao={definicaoExp} getLinhas={linhasExportacao} cor="rgba(255,255,255,0.7)" />
-              </View>
-              )}
-              </View>
-            </View>
+            <CabecalhoTela rotulo="Análise" titulo="Relatórios" marginBottom={14} />
 
             {/* Seletor de período */}
             <SmoothTabs
@@ -370,94 +346,59 @@ function Relatorios() {
                 if (key === 'semana') setSemanaOffset(0);
                 if (key === 'ano') setAnoOffset(0);
               }}
-              activeColor="#fff"
-              activeTextColor={C.primary}
-              inactiveTextColor="rgba(255,255,255,0.5)"
-              trackBg="rgba(255,255,255,0.1)"
-              trackBorder="rgba(255,255,255,0.1)"
-              style={{ marginBottom: periodo === 'semana' || periodo === 'custom' || periodo === 'ano' ? 12 : 20 }}
+              style={{ marginBottom: 12 }}
             />
 
-            {/* Datas personalizadas — só no período "Personalizado" */}
-            {periodo === 'custom' && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20 }}>
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 10, paddingHorizontal: 10, height: 34, justifyContent: 'center' }}>
-                  <TextInput
-                    value={customIniStr}
-                    onChangeText={v => setCustomIniStr(mascaraData(v))}
-                    placeholder="DD/MM/AAAA"
-                    placeholderTextColor="rgba(255,255,255,0.35)"
-                    keyboardType="numeric"
-                    maxLength={10}
-                    style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: '#fff', width: 82 }}
-                  />
+            {/* Linha 2: período à esquerda, exportar à direita */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              {periodo === 'custom' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                  <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, height: 38, justifyContent: 'center' }}>
+                    <TextInput
+                      value={customIniStr}
+                      onChangeText={v => setCustomIniStr(mascaraData(v))}
+                      placeholder="DD/MM/AAAA"
+                      placeholderTextColor={C.text4}
+                      keyboardType="numeric"
+                      maxLength={10}
+                      style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, width: 82 }}
+                    />
+                  </View>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>até</Text>
+                  <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, height: 38, justifyContent: 'center' }}>
+                    <TextInput
+                      value={customFimStr}
+                      onChangeText={v => setCustomFimStr(mascaraData(v))}
+                      placeholder="DD/MM/AAAA"
+                      placeholderTextColor={C.text4}
+                      keyboardType="numeric"
+                      maxLength={10}
+                      style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, width: 82 }}
+                    />
+                  </View>
                 </View>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>até</Text>
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 10, paddingHorizontal: 10, height: 34, justifyContent: 'center' }}>
-                  <TextInput
-                    value={customFimStr}
-                    onChangeText={v => setCustomFimStr(mascaraData(v))}
-                    placeholder="DD/MM/AAAA"
-                    placeholderTextColor="rgba(255,255,255,0.35)"
-                    keyboardType="numeric"
-                    maxLength={10}
-                    style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: '#fff', width: 82 }}
-                  />
+              ) : periodo === 'semana' ? (
+                <SeletorMes rotulo={rotuloAtual} onAnterior={() => setSemanaOffset(o => o - 1)} onSeguinte={semanaOffset < 0 ? () => setSemanaOffset(o => o + 1) : null} />
+              ) : periodo === 'ano' ? (
+                <SeletorMes rotulo={rotuloAtual} onAnterior={() => setAnoOffset(o => o - 1)} onSeguinte={anoOffset < 0 ? () => setAnoOffset(o => o + 1) : null} />
+              ) : (
+                <View style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, justifyContent: 'center' }}>
+                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>{rotuloAtual}</Text>
                 </View>
-              </View>
-            )}
+              )}
+              <Espacador />
+              {definicaoExp && (
+                <BotaoExportar redondo definicao={definicaoExp} getLinhas={linhasExportacao} cor={C.text2} />
+              )}
+            </View>
             {dataCustomInvalida && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.rose, textAlign: 'center', marginTop: -12, marginBottom: 14 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.rose, marginTop: -6, marginBottom: 12 }}>
                 Data inválida. Use uma data que exista (DD/MM/AAAA).
               </Text>
             )}
 
-            {/* Navegação entre semanas — só no período "Semana" */}
-            {periodo === 'semana' && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 20 }}>
-                <TouchableOpacity
-                  onPress={() => setSemanaOffset(o => o - 1)}
-                  style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
-                  <ChevronLeft size={14} color="rgba(255,255,255,0.75)" />
-                </TouchableOpacity>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
-                  {rotuloAtual}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => semanaOffset < 0 && setSemanaOffset(o => o + 1)}
-                  disabled={semanaOffset >= 0}
-                  style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', opacity: semanaOffset >= 0 ? 0.3 : 1 }}>
-                  <ChevronRight size={14} color="rgba(255,255,255,0.75)" />
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* Navegação entre anos — só no período "Ano" */}
-            {periodo === 'ano' && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 20 }}>
-                <TouchableOpacity
-                  onPress={() => setAnoOffset(o => o - 1)}
-                  style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
-                  <ChevronLeft size={14} color="rgba(255,255,255,0.75)" />
-                </TouchableOpacity>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
-                  {rotuloAtual}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => anoOffset < 0 && setAnoOffset(o => o + 1)}
-                  disabled={anoOffset >= 0}
-                  style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', opacity: anoOffset >= 0 ? 0.3 : 1 }}>
-                  <ChevronRight size={14} color="rgba(255,255,255,0.75)" />
-                </TouchableOpacity>
-              </View>
-            )}
-
             {/* Faturamento */}
-            <View style={{
-              backgroundColor: 'rgba(255,255,255,0.08)',
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-              borderRadius: 16, padding: 18,
-            }}>
+            <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ borderRadius: 20, padding: 18 }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>
                 Faturamento no período
               </Text>
@@ -482,9 +423,9 @@ function Relatorios() {
                   {ROTULO_COMPARACAO[periodo]}
                 </Text>
               </View>
-            </View>
+            </LinearGradient>
           </MotiView>
-        </LinearGradient>
+        </View>
 
         {isError && (
           <View style={{ marginHorizontal: 24, marginTop: 16, backgroundColor: C.redSoft, borderWidth: 1, borderColor: C.redTexto, borderRadius: 14, padding: 14 }}>
@@ -575,7 +516,7 @@ function Relatorios() {
 
             <Secao titulo="Despesas por categoria">
               {r.despesasPorCategoria.length === 0
-                ? <Vazio texto="Sem despesas no período" />
+                ? <Vazio texto="Nenhuma despesa paga no período" />
                 : r.despesasPorCategoria.slice(0, 6).map((d, i, arr) => (
                   <LinhaRanking key={`${d.nome}-${i}`} pos={i + 1} nome={d.nome} valor={formatarMoeda(d.valor)} detalhe=""
                     pct={d.pct} cor={C.redTexto} ultimo={i === arr.length - 1} />
@@ -660,7 +601,7 @@ function Relatorios() {
             : !r.insumosPronto || !r.kpis
               ? <Vazio texto="Carregando…" />
               : r.insumos.ranking.length === 0
-                ? <Vazio texto="Sem saídas de estoque registradas no período" />
+                ? <Vazio texto="Nenhum material consumido no período" />
                 : (
                   <Secao titulo="Insumos consumidos"
                     extra={<SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>Custo total: {formatarMoeda(r.insumos.custoTotal)}</SecretText>}>

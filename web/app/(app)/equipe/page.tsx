@@ -6,8 +6,8 @@ import { useState, useEffect, useRef } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 import {
-  Plus, X, Phone, Edit3, PowerOff, Power, Percent, UserCog, ChevronDown, CheckCircle2,
-  Eye, EyeOff, Copy, Check, Sparkles, Shield,
+  X, Phone, Edit3, PowerOff, Power, Percent, UserCog, ChevronDown, CheckCircle2,
+  Eye, EyeOff, Copy, Check, Sparkles, Shield, MessageCircle,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoEquipe } from '@shared/exportacao/equipe';
@@ -33,7 +33,9 @@ import {
 import {
   descreverHistoricoEquipe, quandoHistoricoEquipe, rotuloPapelEquipe, type LinhaHistoricoEquipe,
 } from '@shared/equipe';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { contatosCliente } from '@shared/clientes';
 import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
@@ -140,7 +142,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
 
     const membro: Profissional = {
       ...json.membro,
-      total_mes: 0, atendimentos_mes: 0,
+      total_mes: 0, atendimentos_mes: 0, comissao_mes: 0,
       comissao_pendente: 0, comissao_pendente_anterior: 0, ids_pendentes_mes: [],
     };
 
@@ -570,6 +572,16 @@ function ProfCard({ prof, excecoes, excecoesTitulo, visiveis, podeAlterarRole, p
           </div>
         </div>
 
+        {/* WhatsApp direto (sem expandir o cartão) */}
+        {contatosCliente(prof.user.telefone) && (
+          <a href={contatosCliente(prof.user.telefone)!.whatsapp} target="_blank" rel="noopener noreferrer"
+            onClick={e => e.stopPropagation()} aria-label={`Abrir WhatsApp de ${prof.user.nome.split(' ')[0]}`}
+            className="press"
+            style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--color-green-soft)', color: 'var(--color-green)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <MessageCircle size={18} strokeWidth={2}/>
+          </a>
+        )}
+
         {/* Chevron */}
         <ChevronDown size={16} strokeWidth={2}
           style={{ color: 'var(--color-ink4)', flexShrink: 0, transition: 'transform 0.2s', transform: expandido ? 'rotate(180deg)' : 'rotate(0deg)' }}/>
@@ -581,14 +593,18 @@ function ProfCard({ prof, excecoes, excecoesTitulo, visiveis, podeAlterarRole, p
 
           {/* Stats do mês */}
           {prof.ativo && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14, marginTop: 16 }}>
-              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 12px', textAlign: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 14, marginTop: 16 }}>
+              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
                 <p style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-primary)', lineHeight: 1, fontFamily: 'var(--font-sans)' }}>{visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—'}</p>
                 <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Atendimentos</p>
               </div>
-              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 12px', textAlign: 'center' }}>
-                <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-green)', lineHeight: 1, fontFamily: 'var(--font-sans)' }}>{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</p>
-                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Faturado no mês</p>
+              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
+                <p className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-green)', lineHeight: 1.3, fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</p>
+                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 3 }}>Bruto no mês</p>
+              </div>
+              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
+                <p className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-ink)', lineHeight: 1.3, fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>{visiveis.comissao ? <Secret>{fmtBRL(prof.comissao_mes)}</Secret> : '—'}</p>
+                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 3 }}>Comissão</p>
               </div>
             </div>
           )}
@@ -954,7 +970,7 @@ export default function EquipePage() {
       if (!existe) return [...prev, nova];
       return prev.map(p => p.id === nova.id ? {
         ...nova,
-        total_mes: existe.total_mes, atendimentos_mes: existe.atendimentos_mes,
+        total_mes: existe.total_mes, atendimentos_mes: existe.atendimentos_mes, comissao_mes: existe.comissao_mes,
         comissao_pendente: existe.comissao_pendente, comissao_pendente_anterior: existe.comissao_pendente_anterior,
         ids_pendentes_mes: existe.ids_pendentes_mes,
       } : p);
@@ -991,20 +1007,11 @@ export default function EquipePage() {
         </div>
       )}
 
-      {/* Header Bellamore */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 bm-mobile-page-header">
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Gestão</p>
-          <div className="flex items-center gap-3">
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Equipe</h1>
-            <PrivacyToggle />
-          </div>
-        </div>
-        <div className="flex gap-2 pt-1 bm-mobile-page-actions">
+      <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={mes}>
+        <div className="ml-auto flex items-center gap-2">
           <ExportButton
             disabled={loading || !!erroCarga}
-            variant="mobileHeader"
-            className="bm-mobile-header-export"
+            variant="icone"
             definicao={definicaoEquipe(mesChave)}
             getLinhas={() => profs.map(p => {
               const v = numerosVisiveis(meuUserId, p.user_id, pode);
@@ -1012,12 +1019,9 @@ export default function EquipePage() {
                 atendimentosMes: v.producao ? p.atendimentos_mes : null, totalMes: v.producao ? p.total_mes : null, ativo: p.ativo };
             })}
           />
-          <button onClick={() => setModal(true)} className="press flex items-center gap-2 px-4 h-10 rounded-2xl text-white text-sm font-bold"
-            style={{ background: 'var(--color-primary)', boxShadow: '0 6px 20px rgba(44,23,80,0.18)', fontFamily: 'var(--font-sans)' }}>
-            <Plus size={15} strokeWidth={2.5}/> Nova profissional
-          </button>
+          <BotaoCriar rotulo="Nova profissional" onClick={() => setModal(true)} />
         </div>
-      </div>
+      </CabecalhoTela>
 
       {veHistorico && (
         <SmoothTabs variant="underline" className="mb-5" active={aba} onChange={k => setAba(k as 'equipe' | 'historico')}

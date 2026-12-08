@@ -4,6 +4,8 @@
  * chamam essas funções pra classificar/calcular.
  */
 
+import { chaveDiaBRT, somarDias, type Limites } from './periodos';
+
 export type VisitaClienteProfissional = {
   clienteId: string;
   nome: string;
@@ -73,4 +75,29 @@ export function progressoMetaPessoal(
   const percentual = Math.min(100, Math.round((faturamentoBrutoMes / metaMensalPessoal) * 100));
   const restante = Math.max(0, metaMensalPessoal - faturamentoBrutoMes);
   return { temMeta: true, percentual, restante };
+}
+
+/**
+ * Faturamento bruto acumulado dia a dia da profissional (padrão do dono, 2026-12): soma o
+ * `valor_servico` das comissões dela pelo dia de `created_at` em Brasília, do início de `l` até
+ * `ateDia` (inclusive). É a série da linha de desempenho do card roxo do Início (web e app).
+ */
+export function brutoAcumuladoPorDia(
+  rows: { created_at: string; valor_servico: number | string | null }[],
+  l: Limites,
+  ateDia: string,
+): number[] {
+  const porDia = new Map<string, number>();
+  for (const r of rows) {
+    const dia = chaveDiaBRT(r.created_at);
+    porDia.set(dia, (porDia.get(dia) ?? 0) + Math.round(Number(r.valor_servico ?? 0) * 100));
+  }
+  const fim = ateDia < l.endDate ? ateDia : l.endDate;
+  const out: number[] = [];
+  let acumulado = 0;
+  for (let dia = l.startDate; dia <= fim; dia = somarDias(dia, 1)) {
+    acumulado += porDia.get(dia) ?? 0;
+    out.push(acumulado / 100);
+  }
+  return out;
 }

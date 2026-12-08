@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import {
-  Plus, Search, Ban, X,
+  Plus, Ban, X,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -32,7 +32,9 @@ import { usePreferenciaAgenda } from '@/hooks/usePreferenciaAgenda';
 import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
 import { motivoBloqueioLabel } from '@shared/bloqueios';
-import { janelaDoDia, resumoDoDia } from '@shared/agenda';
+import { janelaDoDia } from '@shared/agenda';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { rotuloMesAno } from '@shared/periodos';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
 import { BarraBusca } from '@/components/BarraBusca';
@@ -274,7 +276,6 @@ function Agenda() {
   const aprovar = useAprovarBloqueio();
   const recusar = useRecusarBloqueio();
   // Mesmos 4 números do web (sem cancelados; receita prevista sem faltas e sessões de pacote).
-  const resumo = resumoDoDia(agendamentos);
   // Recarrega a faixa de clientes agendadas quando a lista do dia muda (status, novo, exclusão).
   const [versaoRefresh, setVersaoRefresh] = useState(0);
   const versaoAgenda = `${agendamentos.map((a) => `${a.id}:${a.status}`).join(',')}|${versaoRefresh}`;
@@ -420,70 +421,34 @@ function Agenda() {
       >
         {/* ── Header sticky ── */}
         <View style={{ backgroundColor: C.bg }}>
-          {/* Título */}
-          <MotiView
-            from={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ type: 'timing', duration: 350 }}
-            style={{
-              paddingTop: insets.top + 12,
-              paddingHorizontal: 24, paddingBottom: 12,
-              flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-            }}
-          >
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                {empresaAtiva?.nome}
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text }}>
-                Agenda
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
-              <BotaoExportar
-                disabled={isLoading || erroAgendamentos}
-                definicao={definicaoAgenda(dia)}
-                getLinhas={() => agendamentos.map((a) => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: statusConfig(C)[a.status]?.label ?? a.status }))}
-                cor={C.text2}
-              />
-              <TouchableOpacity style={{
-                width: 38, height: 38, borderRadius: 12,
-                backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-                alignItems: 'center', justifyContent: 'center',
-                shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-              }}>
-                <Search size={16} color={C.text2} strokeWidth={1.8} />
+          {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
+          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+            <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
+              acoesTopo={
+                <BotaoExportar
+                  redondo
+                  disabled={isLoading || erroAgendamentos}
+                  definicao={definicaoAgenda(dia)}
+                  getLinhas={() => agendamentos.map((a) => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: statusConfig(C)[a.status]?.label ?? a.status }))}
+                  cor={C.text2}
+                />
+              }>
+              <TouchableOpacity onPress={() => setModalBloqueio(true)}
+                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>Bloquear</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => router.push('/(empresa)/novo-agendamento' as any)}
-                style={{
-                  width: 38, height: 38, borderRadius: 12,
-                  backgroundColor: C.primary,
-                  alignItems: 'center', justifyContent: 'center',
-                  shadowColor: C.primary, shadowOpacity: 0.3,
-                  shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
-                }}
-              >
-                <Plus size={18} color="#fff" strokeWidth={2.5} />
-              </TouchableOpacity>
-            </View>
-          </MotiView>
-
-          {/* Ações de bloqueio */}
-          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 24, marginBottom: 12, alignItems: 'center' }}>
-            <TouchableOpacity onPress={() => setModalBloqueio(true)}
-              style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>Bloquear</Text>
-            </TouchableOpacity>
-            {pendentes.length > 0 && (
-              <TouchableOpacity onPress={() => setSheetPendentes(true)}
-                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.amberSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.amberTexto }}>Pendentes ({pendentes.length})</Text>
-              </TouchableOpacity>
-            )}
+              {pendentes.length > 0 && (
+                <TouchableOpacity onPress={() => setSheetPendentes(true)}
+                  style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.amberSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.amberTexto }}>Pendentes ({pendentes.length})</Text>
+                </TouchableOpacity>
+              )}
+              <Espacador />
+              <BotaoCriar rotulo="Novo" onPress={() => router.push('/(empresa)/novo-agendamento' as any)} />
+            </CabecalhoTela>
             {pendentesErro && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.redTexto }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.redTexto, marginTop: -6, marginBottom: 10 }}>
                 Erro ao carregar pendentes
               </Text>
             )}
@@ -515,34 +480,6 @@ function Agenda() {
             profissionalId={filtro === TODAS ? null : filtro} versao={versaoAgenda} />
 
           {visao === 'dia' && (<>
-          {/* Resumo do dia */}
-          <View style={{
-            marginHorizontal: 24, marginBottom: 14,
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 14, padding: 12, paddingHorizontal: 16,
-            flexDirection: 'row', alignItems: 'center',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-          }}>
-            {[
-              { value: erroDia ? '—' : String(resumo.total),           label: 'Agendamentos', color: C.text },
-              { value: erroDia ? '—' : formatarMoeda(resumo.receitaPrevista),  label: 'Receita prev.',  color: C.greenTexto },
-              { value: erroDia ? '—' : String(resumo.profissionais),   label: 'Profissionais',  color: C.text },
-              { value: erroDia ? '—' : String(resumo.pendentes),       label: 'Pendentes',      color: !erroDia && resumo.pendentes > 0 ? C.amberTexto : C.text },
-            ].map((s, i, arr) => (
-              <View key={s.label} style={{ flex: 1, alignItems: 'center' }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: s.color, letterSpacing: -0.5 }}>
-                  {s.value}
-                </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 8, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 2 }}>
-                  {s.label}
-                </Text>
-                {i < arr.length - 1 && (
-                  <View style={{ position: 'absolute', right: 0, top: '10%', bottom: '10%', width: 1, backgroundColor: C.border }} />
-                )}
-              </View>
-            ))}
-          </View>
-
           {/* Legenda categorias */}
           <ScrollView
             horizontal showsHorizontalScrollIndicator={false}

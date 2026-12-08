@@ -31,8 +31,15 @@ describe('mobile layout regressions', () => {
 
   it('keeps dense mobile controls reachable without overlapping', () => {
     expect(read('app/globals.css')).toContain('.bm-mobile-actions');
-    expect(read('app/(app)/agenda/page.tsx')).toContain('bm-mobile-actions');
-    expect(read('app/(app)/comissoes/ComissoesGestorView.tsx')).toContain('flex-col gap-3 p-4 sm:flex-row');
+    // Padrão 2026-12: a linha 2 do cabeçalho (CabecalhoTela) quebra linha sozinha; na Agenda o
+    // Exportar vai para o topo, ao lado do olho, para caber no celular.
+    const agenda = read('app/(app)/agenda/page.tsx');
+    expect(agenda).toContain('<CabecalhoTela');
+    expect(agenda).toContain('acoesTopo=');
+    // Comissões: números empilhados e "Pagar R$ X" largo, abaixo do nome (nada espremido na linha).
+    const com = read('app/(app)/comissoes/ComissoesGestorView.tsx');
+    expect(com).toContain('p-4 flex flex-col gap-3');
+    expect(com).toContain('h-11 w-full');
   });
 
   it('provides reusable mobile header and stock action layout hooks', () => {

@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
+import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
 import { SecretText } from '@/components/Secret';
 import { useClientes } from '@/hooks/useClientes';
@@ -233,58 +234,22 @@ function Clientes() {
         // tecla da busca, fechando o teclado e repetindo as animações de entrada.
         ListHeaderComponent={(
           <>
-            {/* Header */}
-            <MotiView
-              from={{ opacity: 0, translateY: -8 }}
-              animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 380 }}
-              style={{
-                paddingTop: insets.top + 12,
-                paddingHorizontal: 24,
-                paddingBottom: 16,
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-              }}
-            >
-              <View>
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_500Medium',
-                  fontSize: 11, color: C.text3,
-                  letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4,
-                }}>
-                  {empresaAtiva?.nome}
-                </Text>
-                <Text style={{
-                  fontFamily: 'Fraunces_600SemiBold',
-                  fontSize: 26, color: C.text,
-                }}>
-                  Clientes
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
+            {/* Header padrão */}
+            <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+              <CabecalhoTela rotulo="Base de clientes" titulo="Clientes" marginBottom={14}>
+                <Espacador />
                 <BotaoExportar
+                  redondo
                   disabled={isLoading || isError || !base}
                   definicao={definicaoClientes()}
                   getLinhas={() => clientes.map((c) => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
                   cor={C.text2}
                 />
                 {pode('clientes.cadastrar') && (
-                <TouchableOpacity
-                  onPress={() => router.push('/(empresa)/novo-cliente' as any)}
-                  style={{
-                    width: 38, height: 38, borderRadius: 12,
-                    backgroundColor: C.primary,
-                    alignItems: 'center', justifyContent: 'center',
-                    shadowColor: C.primary, shadowOpacity: 0.3,
-                    shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
-                  }}
-                >
-                  <Plus size={18} color="#fff" strokeWidth={2.5} />
-                </TouchableOpacity>
+                  <BotaoCriar rotulo="Novo cliente" onPress={() => router.push('/(empresa)/novo-cliente' as any)} />
                 )}
-              </View>
-            </MotiView>
+              </CabecalhoTela>
+            </View>
 
             {/* Busca */}
             <MotiView
@@ -363,7 +328,8 @@ function Clientes() {
               }}
             >
               {CARTOES_CLIENTES.map((k) => {
-                const ativo = filtro === k.filtro;
+                // "Todas" é o estado inicial: nenhum cartão aparece marcado ao abrir a tela.
+                const ativo = filtro !== 'todas' && filtro === k.filtro;
                 return (
                   <Pressable
                     key={k.rotulo}

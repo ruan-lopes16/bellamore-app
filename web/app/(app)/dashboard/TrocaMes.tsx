@@ -12,7 +12,8 @@
  */
 import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { SeletorMes } from '@/components/SeletorMes';
 import { navegacaoMesDashboard, estadoTrocaMesDashboard, type EstadoTrocaMes } from '@shared/dashboard';
 import { rotuloMesAno } from '@shared/periodos';
 
@@ -51,38 +52,28 @@ export function TrocaMesProvider({ mes, hoje, children }: { mes: string; hoje: s
   return <TrocaMesCtx.Provider value={{ mesPedido, hoje, estado, irPara }}>{children}</TrocaMesCtx.Provider>;
 }
 
-/** Setas + rótulo do mês (muda no clique) + indicador discreto enquanto atualiza. */
+/** Seletor de mês em pílula (padrão único) + "Hoje" + indicador discreto enquanto atualiza. */
 export function NavegacaoMes() {
   const { mesPedido, hoje, estado, irPara } = useTrocaMes();
   const nav = navegacaoMesDashboard(mesPedido, hoje);
-  const botao = 'flex items-center justify-center rounded-md transition-colors hover:bg-[var(--color-bg2)] active:scale-90';
   return (
-    <div className="flex items-center gap-1 mb-1 flex-wrap">
-      <button type="button" onClick={() => irPara(nav.anterior)} aria-label="Mês anterior" className={botao}
-        style={{ width: 22, height: 22, color: 'var(--color-ink4)' }}>
-        <ChevronLeft size={12} strokeWidth={2.4} />
-      </button>
-      <p aria-live="polite" style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-        {rotuloMesAno(nav.chave)}
-      </p>
-      {nav.seguinte ? (
-        <button type="button" onClick={() => irPara(nav.seguinte)} aria-label="Próximo mês" className={botao}
-          style={{ width: 22, height: 22, color: 'var(--color-ink4)' }}>
-          <ChevronRight size={12} strokeWidth={2.4} />
-        </button>
-      ) : (
-        <span style={{ width: 22, height: 22 }} />
-      )}
+    <div className="flex items-center gap-2 flex-wrap">
+      <SeletorMes
+        rotulo={rotuloMesAno(nav.chave)}
+        onAnterior={() => irPara(nav.anterior)}
+        onSeguinte={nav.seguinte ? () => irPara(nav.seguinte) : null}
+        ocupado={estado.atualizando}
+      />
       {!nav.isMesAtual && (
         <button type="button" onClick={() => irPara(null)}
-          style={{ fontFamily: 'var(--font-sans)', fontSize: 9.5, fontWeight: 700, color: 'var(--color-accent)', background: 'var(--color-accent-soft)', borderRadius: 999, padding: '2px 8px', marginLeft: 2 }}>
+          style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-accent)', background: 'var(--color-accent-soft)', borderRadius: 999, padding: '8px 12px' }}>
           Hoje
         </button>
       )}
       {estado.aviso && (
         <span role="status" className="inline-flex items-center gap-1"
-          style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 600, color: 'var(--color-ink4)', marginLeft: 6 }}>
-          <Loader2 size={11} className="animate-spin" />
+          style={{ fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 600, color: 'var(--color-ink4)' }}>
+          <Loader2 size={12} className="animate-spin" />
           {estado.aviso}
         </span>
       )}
