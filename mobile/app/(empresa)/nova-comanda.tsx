@@ -51,6 +51,7 @@ import {
   marcarAgendamentosFechados, agruparValoresPorAgendamento, cartoesComandaDoDia, linhasConferemComValor,
   descricaoLinhasAgrupadas, type ComandaSoExtras,
 } from '@shared/comanda';
+import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
 import {
   calcularDesconto, resumoComanda, montarPagamentos, parseValorBR, diffItensComanda,
   type ItemComandaOriginal, type ModoDesconto,
@@ -1930,8 +1931,8 @@ function NovaComandaScreen() {
             <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: C.text }} numberOfLines={1}>
               {clienteSel?.nome}
             </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
-              {itens.length} ite{itens.length !== 1 ? 'ns' : 'm'}{emEdicao ? ' · editando comanda fechada' : ''}
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }} numberOfLines={1}>
+              {clienteSel ? resumoCabecalhoComanda(clienteSel.agendamentos) : ''}{emEdicao ? ' · editando' : ''}
             </Text>
           </View>
         </View>
@@ -2330,26 +2331,36 @@ function NovaComandaScreen() {
               Total R$ 0 — será registrado como Cortesia
             </Text>
           )}
-          <TouchableOpacity
-            onPress={fecharComanda}
-            disabled={botaoDesabilitado}
-            activeOpacity={0.8}
-            style={{
-              height: 50, borderRadius: 12, backgroundColor: C.primary,
-              alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8,
-              opacity: botaoDesabilitado ? 0.5 : 1,
-            }}>
-            {fechando ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Check size={18} color="#fff" strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
-                  {emEdicao ? 'Salvar alterações' : 'Fechar comanda'} · {formatarMoeda(total)}
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
+          {/* Total ao lado do botão (o resumo completo fica acima, na rolagem) */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flexShrink: 0, maxWidth: '42%' }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>Total</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
+                style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 19, color: C.text, letterSpacing: -0.2 }}>
+                {formatarMoeda(total)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={fecharComanda}
+              disabled={botaoDesabilitado}
+              activeOpacity={0.8}
+              style={{
+                flex: 1, height: 50, borderRadius: 12, backgroundColor: C.primary,
+                alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8,
+                opacity: botaoDesabilitado ? 0.5 : 1,
+              }}>
+              {fechando ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Check size={18} color="#fff" strokeWidth={2.5} />
+                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
+                    {emEdicao ? 'Salvar alterações' : 'Fechar comanda'}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </KeyboardAvoidingView>

@@ -71,6 +71,7 @@ import {
   agruparValoresPorAgendamento, marcarAgendamentosFechados, cartoesComandaDoDia, completarLinhasTiradas,
   linhasConferemComValor, descricaoLinhasAgrupadas, type ComandaSoExtras,
 } from '@shared/comanda';
+import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
@@ -1938,11 +1939,8 @@ export default function ComandaPage() {
                 </div>
                 <div>
                   <h2 className="text-[16px] font-semibold text-text">{clienteSel.nome}</h2>
-                  <p className="text-xs text-text-3">
-                    {clienteSel.agendamentos.length === 0
-                      ? 'Só produtos/serviços extras'
-                      : <>{clienteSel.agendamentos.length} serviço{clienteSel.agendamentos.length !== 1 ? 's' : ''} agendado{clienteSel.agendamentos.length !== 1 ? 's' : ''}</>}
-                    {clienteSel.telefone && ` · ${clienteSel.telefone}`}
+                  <p className="text-xs text-text-3 truncate">
+                    {resumoCabecalhoComanda(clienteSel.agendamentos)}
                   </p>
                 </div>
               </div>
@@ -2367,7 +2365,7 @@ export default function ComandaPage() {
             <aside className="flex-shrink-0 xl:w-[300px] border-t xl:border-t-0 xl:border-l border-border flex flex-col" style={{ background: 'var(--color-surface2)' }}>
 
               {/* Resumo de valores */}
-              <section className="px-5 pt-4 xl:pt-5 flex flex-col gap-1.5 text-[13.5px]">
+              <section className="hidden xl:flex px-5 pt-5 flex-col gap-1.5 text-[13.5px]">
                 <div className={`items-center justify-between ${descontoN > 0 || descontoReservaAplicado > 0 ? 'flex' : 'hidden xl:flex'}`}>
                   <span className="text-text-3">Subtotal</span>
                   <span className="tabular-nums text-text"><Secret>{fmtBRL(subtotal)}</Secret></span>
@@ -2395,13 +2393,19 @@ export default function ComandaPage() {
                   </div>
                 )}
               </section>
-            <div className="px-5 py-4 xl:mt-auto">
+            <div className="px-4 xl:px-5 py-3 xl:py-4 xl:mt-auto">
               <div>
+                <div className="flex items-center gap-3">
+                {/* Celular: só o total ao lado do botão (o resumo completo fica na lateral do desktop) */}
+                <div className="xl:hidden flex-shrink-0 leading-tight">
+                  <p className="text-[11px] text-text-3">Total{descontoN > 0 ? ` · −${fmtBRL(descontoN)}` : ''}</p>
+                  <p className="text-[18px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></p>
+                </div>
                 <button
                   onClick={fecharComanda}
                   disabled={fechando || cargaFalhou || !!bloqueioTaxaReserva || !!bloqueioPacoteParcial || !configPronta || itens.length === 0 || !empresaId || !resumo.podeFechar || (!comandaExistenteId && !podeFechar) || (!comandaExistenteId && !!clienteSel && !!comandasParciais[clienteSel.id])}
                   title={!comandaExistenteId && !podeFechar ? 'Sem permissão para fechar comanda' : undefined}
-                  className="w-full h-11 rounded-lg text-white font-semibold text-[14.5px] hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 xl:w-full h-11 rounded-lg text-white font-semibold text-[14.5px] hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
                   style={{ background: 'var(--color-primary)' }}
                 >
                   {fechando ? (
@@ -2409,10 +2413,12 @@ export default function ComandaPage() {
                   ) : (
                     <>
                       {comandaExistenteId ? <Pencil size={16} strokeWidth={2.5}/> : <Check size={18} strokeWidth={2.5}/>}
-                      {comandaExistenteId ? `Salvar edição · ${fmtBRL(total)}` : `Fechar comanda · ${fmtBRL(total)}`}
+                      <span className="xl:hidden">{comandaExistenteId ? 'Salvar edição' : 'Fechar comanda'}</span>
+                      <span className="hidden xl:inline">{comandaExistenteId ? `Salvar edição · ${fmtBRL(total)}` : `Fechar comanda · ${fmtBRL(total)}`}</span>
                     </>
                   )}
                 </button>
+                </div>
                 {bloqueioPacoteParcial && (
                   <div className="mt-2 text-center">
                     <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
