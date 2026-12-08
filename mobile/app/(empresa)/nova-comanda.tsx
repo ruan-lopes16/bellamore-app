@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   ActivityIndicator, Alert, KeyboardAvoidingView,
@@ -1836,7 +1836,7 @@ function NovaComandaScreen() {
                 <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erroSoExtras}</Text>
               </View>
             )}
-            {clientesVisiveis.map((cliente, idx) => {
+            {[...clientesVisiveis.filter(c => c.comandaId === null), ...clientesVisiveis.filter(c => c.comandaId !== null)].map((cliente, idx, lista) => {
               // Um cartão por comanda fechada (cartoesComandaDoDia). Concluído sem
               // comanda_id (status mudado direto, sem nunca fechar) continua no
               // cartão aberto — senão não existiria outro jeito de cobrá-lo.
@@ -1846,8 +1846,21 @@ function NovaComandaScreen() {
               const travado = deOutra || (jaFeita && !podeEditarFechada);
               // Comanda só com extras não tem atendimento nenhum.
               const ag1 = cliente.agendamentos[0];
+              // Abertas primeiro, como cartões em destaque; fechadas depois, em cinza (igual ao web).
+              const nAbertas = lista.filter(c => c.comandaId === null).length;
+              const rotuloGrupo = idx === 0 && !jaFeita
+                ? `A fechar · ${nAbertas}`
+                : jaFeita && (idx === 0 || lista[idx - 1].comandaId === null)
+                ? `Fechadas · ${lista.length - nAbertas}`
+                : null;
               return (
-                <MotiView key={cliente.chave}
+                <Fragment key={cliente.chave}>
+                {rotuloGrupo && (
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3, marginTop: idx > 0 ? 10 : 0, marginLeft: 2 }}>
+                    {rotuloGrupo}
+                  </Text>
+                )}
+                <MotiView
                   from={{ opacity: 0, translateY: 12 }}
                   animate={{ opacity: 1, translateY: 0 }}
                   transition={{ type: 'timing', duration: 300, delay: idx * 60 }}>
@@ -1855,21 +1868,25 @@ function NovaComandaScreen() {
                     onPress={() => { if (travado) return; if (jaFeita) abrirComandaFechada(cliente); else abrirComanda(cliente); }}
                     disabled={travado}
                     activeOpacity={0.7}
-                    style={{
-                      backgroundColor: jaFeita ? C.bg : C.surface, borderRadius: 12, padding: 12,
+                    style={jaFeita ? {
+                      backgroundColor: 'transparent', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8,
+                      opacity: travado ? 0.6 : 1,
+                    } : {
+                      backgroundColor: C.surface, borderRadius: 12, padding: 12,
                       borderWidth: 1, borderColor: C.border,
-                      opacity: travado ? 0.5 : jaFeita ? 0.8 : 1,
+                      shadowColor: '#14101A', shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1,
+                      opacity: travado ? 0.5 : 1,
                     }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <View
-                        style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: C.text2, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 }}>{iniciais(cliente.nome)}</Text>
+                        style={{ width: jaFeita ? 28 : 36, height: jaFeita ? 28 : 36, borderRadius: 18, backgroundColor: jaFeita ? C.bg : C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: jaFeita ? C.text4 : C.primaryTexto, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 11 : 12 }}>{iniciais(cliente.nome)}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }} numberOfLines={1}>
+                        <Text style={{ fontFamily: jaFeita ? 'PlusJakartaSans_500Medium' : 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 13 : 14.5, color: jaFeita ? C.text3 : C.text }} numberOfLines={1}>
                           {cliente.nome}
                         </Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }} numberOfLines={1}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: jaFeita ? C.text4 : C.text2 }} numberOfLines={1}>
                           {!ag1 ? 'Só produtos/serviços extras' : `${fmtHora(ag1.data_hora_inicio)} · ${
                             (ag1.agendamento_servicos ?? []).length > 0
                               ? [...(ag1.agendamento_servicos ?? [])].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ')
@@ -1884,13 +1901,13 @@ function NovaComandaScreen() {
                       </View>
                       {jaFeita ? (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <Check size={16} color={C.greenTexto} strokeWidth={2.5} />
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text4 }}>
-                            {travado ? 'Comanda fechada' : 'Editar'}
+                          <Check size={13} color={C.text4} strokeWidth={2.5} />
+                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text4 }}>
+                            Fechada
                           </Text>
                         </View>
                       ) : (
-                        <ChevronRight size={16} color={C.text4} />
+                        <ChevronRight size={17} color={C.primaryTexto} />
                       )}
                     </View>
                     {cliente.agendamentos.length > 1 && (
@@ -1907,6 +1924,7 @@ function NovaComandaScreen() {
                     )}
                   </TouchableOpacity>
                 </MotiView>
+                </Fragment>
               );
             })}
           </ScrollView>

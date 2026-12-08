@@ -39,7 +39,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
   Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
@@ -1721,35 +1721,48 @@ export default function ComandaPage() {
               </p>
             </div>
           ) : (
-            <div className="p-2 flex flex-col gap-0.5">
-              {clientesVisiveis.map(cliente => {
+            <div className="p-2.5 flex flex-col gap-1.5">
+              {[...clientesVisiveis.filter(c => c.comandaId === null), ...clientesVisiveis.filter(c => c.comandaId !== null)].map((cliente, idx, lista) => {
                 const ativo  = clienteSel?.chave === cliente.chave;
                 const jaFeita = cliente.comandaId !== null;
                 // Comanda já fechada só reabre para quem pode editá-la; senão o card fica sem ação.
                 const deOutra = temAtendimentoDeOutra(cliente);
                 const semAcao = deOutra || (jaFeita ? !podeEditarFechada : !podeFechar);
                 const primeiroAg = cliente.agendamentos[0];
+                // Abertas primeiro, como cartões; fechadas depois, em cinza, sob um rótulo próprio.
+                const nAbertas = lista.filter(c => c.comandaId === null).length;
+                const rotuloGrupo = idx === 0 && !jaFeita
+                  ? `A fechar · ${nAbertas}`
+                  : jaFeita && (idx === 0 || lista[idx - 1].comandaId === null)
+                  ? `Fechadas · ${lista.length - nAbertas}`
+                  : null;
                 return (
+                  <Fragment key={cliente.chave}>
+                  {rotuloGrupo && (
+                    <p className={`px-1 text-[11.5px] font-semibold text-text-3 ${idx > 0 ? 'mt-3' : ''} mb-0.5`}>{rotuloGrupo}</p>
+                  )}
                   <button
-                    key={cliente.chave}
                     onClick={() => jaFeita ? abrirComandaFechada(cliente) : abrirComanda(cliente)}
                     disabled={semAcao}
                     title={semAcao ? (deOutra ? 'Atendimento de outra profissional' : jaFeita ? 'Comanda fechada' : 'Sem permissão para fechar comanda') : undefined}
-                    className={`w-full text-left rounded-lg px-2.5 py-2 transition-colors ${
-                      ativo
-                        ? 'bg-surface ring-1 ring-[var(--color-border)]'
-                        : jaFeita
-                        ? 'opacity-60 hover:opacity-100 hover:bg-surface'
-                        : 'hover:bg-surface'
+                    className={`w-full text-left transition-colors ${
+                      jaFeita
+                        ? `rounded-lg px-2.5 py-1.5 ${ativo ? 'bg-surface ring-1 ring-[var(--color-border)]' : 'hover:bg-surface'}`
+                        : `rounded-[10px] px-3 py-2.5 bg-surface border shadow-[0_1px_2px_rgba(20,16,26,0.04)] ${
+                            ativo ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-primary)]'
+                          }`
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
+                      <div className={`${jaFeita ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs'} rounded-full flex items-center justify-center font-semibold flex-shrink-0`}
+                        style={jaFeita
+                          ? { background: 'var(--color-bg2)', color: 'var(--color-text-4)' }
+                          : { background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
                         {iniciais(cliente.nome)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[13.5px] font-semibold text-text truncate">{cliente.nome}</p>
-                        <p className="text-[12px] text-text-3 truncate">
+                        <p className={`truncate ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
+                        <p className={`text-[12px] truncate ${jaFeita ? 'text-text-4' : 'text-text-2'}`}>
                           {!primeiroAg ? 'Só produtos/serviços extras' : <>
                             {fmtHora(primeiroAg.data_hora_inicio)} · {
                               (primeiroAg.agendamento_servicos ?? []).length > 0
@@ -1760,14 +1773,12 @@ export default function ComandaPage() {
                         </p>
                       </div>
                       {jaFeita ? (
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <Check size={12} className="text-green" strokeWidth={2.5}/>
-                          {podeEditarFechada
-                            ? <Pencil size={11} className="text-text-4" strokeWidth={2}/>
-                            : <span className="text-[10px] font-semibold text-text-4">Comanda fechada</span>}
+                        <div className="flex items-center gap-1 flex-shrink-0 text-text-4">
+                          <Check size={12} strokeWidth={2.5}/>
+                          <span className="text-[11px] font-medium">Fechada</span>
                         </div>
                       ) : (
-                        <ChevronRight size={14} className="text-text-4 flex-shrink-0"/>
+                        <ChevronRight size={15} className="text-primary flex-shrink-0"/>
                       )}
                     </div>
                     {/* Badges de agendamentos */}
@@ -1782,6 +1793,7 @@ export default function ComandaPage() {
                       </div>
                     )}
                   </button>
+                  </Fragment>
                 );
               })}
             </div>
