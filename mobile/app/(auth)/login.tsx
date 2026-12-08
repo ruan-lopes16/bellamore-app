@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView, Platform, Alert,
   ActivityIndicator, StatusBar, ScrollView,
 } from 'react-native';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
@@ -200,16 +200,7 @@ function Login() {
             }
           />
 
-          <TouchableOpacity
-            onPress={() => router.push('/(auth)/esqueci-senha')}
-            style={{ alignSelf: 'flex-end', marginBottom: 24, marginTop: -4 }}
-          >
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.accent,
-            }}>
-              Esqueci a senha
-            </Text>
-          </TouchableOpacity>
+          <View style={{ height: 20 }} />
 
           <TouchableOpacity onPress={entrar} disabled={loading} activeOpacity={0.85} style={{ marginBottom: 16 }}>
             <LinearGradient

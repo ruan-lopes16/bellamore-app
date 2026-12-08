@@ -33,7 +33,7 @@ export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, meto
       <label className="flex items-center gap-2 cursor-pointer">
         <input type="checkbox" checked={ligado} onChange={e => onLigado(e.target.checked)}
           className="w-4 h-4 rounded border-border accent-primary"/>
-        <span className="text-xs font-semibold text-text-2 uppercase tracking-wide">Cliente pagou adiantado?</span>
+        <span className="text-[13px] font-medium text-text-2">Cliente pagou adiantado?</span>
       </label>
       {ligado && (
         <div className="mt-2">

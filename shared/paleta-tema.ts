@@ -25,13 +25,13 @@ export type Paleta = { [K in keyof typeof PALETA_CLARA]: string };
 
 /** Paleta escura, com as mesmas chaves. Valores confirmados por `contraste.test.ts`. */
 export const PALETA_ESCURA: Paleta = {
-  bg: '#121017', surface: '#1C1824', border: '#2E2838',
+  bg: '#0E0D10', surface: '#1A191D', border: '#2C2A31',
   primary: '#6A45C8', primaryTexto: '#B497F5', primarySoft: '#2A2140',
   accent: '#B497F5', accentSoft: 'rgba(180,151,245,0.10)',
   green: '#17795A', greenTexto: '#3CC995', greenSoft: '#12302A',
   amber: '#A8570F', amberTexto: '#E9A23B', amberSoft: '#33260F',
   rose: '#E07AA0', roseSoft: '#3A1E2C',
   red: '#C23B30', redTexto: '#F07A70', redSoft: '#3A1A1A',
-  text: '#F2EEF8', text2: '#CFC6DE', text3: '#A094B8', text4: '#6E6482',
-  linha: '#3A3346',
+  text: '#EDEAF2', text2: '#C4BECE', text3: '#9C96A8', text4: '#6A6573',
+  linha: '#34323A',
 };

@@ -807,7 +807,7 @@ export default function EstoquePage() {
         </div>
       )}
 
-      <CabecalhoTela rotulo="Insumos & produtos" titulo="Estoque">
+      <CabecalhoTela titulo="Estoque">
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 bm-mobile-stock-actions">
           {aba === 'produtos' && (
             <ExportButton

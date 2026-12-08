@@ -1,21 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
+import { Schibsted_Grotesk } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 import { Providers } from './providers';
-import { ClickSpark } from '@/components/ClickSpark';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';
 
-const fraunces = Fraunces({
-  variable: '--font-fraunces',
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  display: 'swap',
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  variable: '--font-jakarta',
+/** Fonte única do sistema (redesign Fichário, 2026-12-07): títulos, rótulos e números. */
+const ui = Schibsted_Grotesk({
+  variable: '--font-ui',
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   display: 'swap',
@@ -49,13 +42,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${fraunces.variable} ${jakarta.variable} h-full`}>
+    <html lang="pt-BR" className={`${ui.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRIVACY_NOFLASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
-        <ClickSpark />
         <Analytics />
         <SpeedInsights />
       </body>

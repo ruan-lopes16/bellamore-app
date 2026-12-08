@@ -1007,7 +1007,7 @@ export default function EquipePage() {
         </div>
       )}
 
-      <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={mes}>
+      <CabecalhoTela titulo="Equipe" apoio={mes}>
         <div className="ml-auto flex items-center gap-2">
           <ExportButton
             disabled={loading || !!erroCarga}

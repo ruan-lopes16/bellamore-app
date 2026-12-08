@@ -192,7 +192,7 @@ export default function ComissoesGestorView() {
         </div>
       )}
 
-      <CabecalhoTela rotulo="Equipe" titulo="Comissões" className="!mb-3" />
+      <CabecalhoTela titulo="Comissões" className="!mb-3" />
 
       {/* Tabs de período */}
       <div className="flex gap-1.5 mb-3 overflow-x-auto -mr-4 pr-4 sm:mr-0 sm:pr-0" style={{ scrollbarWidth: 'none' }}>

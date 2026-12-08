@@ -42,7 +42,7 @@ export function ConteudoComanda({ detalhe, carregando, erro }: {
   return (
     <>
       <section className="flex flex-col gap-2">
-        <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">O que foi feito</p>
+        <p className="text-[12.5px] font-medium text-text-3">O que foi feito</p>
         {detalhe.itens.map(item => (
           <div key={`${item.origem}-${item.id}`}
             className={`flex items-start justify-between gap-3 text-sm ${item.esteAtendimento ? 'font-semibold text-text' : 'text-text-2'}`}>
@@ -58,7 +58,7 @@ export function ConteudoComanda({ detalhe, carregando, erro }: {
       </section>
 
       <section className="flex flex-col gap-1.5 border-t border-border pt-4">
-        <p className="text-xs font-semibold text-text-3 uppercase tracking-widest mb-1">Fechamento</p>
+        <p className="text-[12.5px] font-medium text-text-3 mb-1">Fechamento</p>
         <div className="flex justify-between text-sm text-text-2">
           <span>Subtotal</span><span><Secret>{fmtBRL(detalhe.subtotal)}</Secret></span>
         </div>
@@ -78,7 +78,7 @@ export function ConteudoComanda({ detalhe, carregando, erro }: {
       </section>
 
       <section className="flex flex-col gap-1.5 border-t border-border pt-4">
-        <p className="text-xs font-semibold text-text-3 uppercase tracking-widest mb-1">Como foi pago</p>
+        <p className="text-[12.5px] font-medium text-text-3 mb-1">Como foi pago</p>
         {detalhe.pagamentos.length === 0 ? (
           <p className="text-sm text-text-4">Nenhum pagamento registrado.</p>
         ) : detalhe.pagamentos.map(p => (

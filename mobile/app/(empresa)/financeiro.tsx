@@ -11,7 +11,7 @@ import { router } from 'expo-router';
 import Svg, { Rect, Line, Text as SvgText, G } from 'react-native-svg';
 import {
   ChevronLeft, ChevronRight,
-  TrendingUp, TrendingDown, Plus,
+  Plus,
   Layers, CreditCard, Banknote, Smartphone, Gift,
   AlertTriangle, CheckCircle2, Ban, X, Pencil, Trash2, RefreshCw,
 } from 'lucide-react-native';
@@ -38,6 +38,7 @@ import { variacaoPercentual } from '@shared/kpis-financeiros';
 import { textoLancamentoRecorrentes, textoRecorrentesPendentes, planejarExclusaoRecorrencia, chaveDespesa } from '@shared/despesas';
 import { carregarSerieRecorrente, excluirRecorrencia } from '@shared/despesas-consultas';
 import { CalendarioMesFinanceiro } from '@/components/CalendarioMesFinanceiro';
+import { SmoothTabs } from '@/components/SmoothTabs';
 
 import { useFinanceiro, type MetodoPagamento, type DespesaItem } from '@/hooks/useFinanceiro';
 import { supabase } from '@/lib/supabase';
@@ -1424,6 +1425,7 @@ function Financeiro() {
   const ehDona = pode('dona');
   const [mesRef, setMesRef] = useState(new Date());
   const [calendarioAberto, setCalendarioAberto] = useState(false);
+  const [aba, setAba] = useState<'resumo' | 'despesas' | 'retiradas' | 'taxas'>('resumo');
   const isHoje = isSameMonth(mesRef, new Date());
   const [despesaSelecionada, setDespesaSelecionada] = useState<DespesaItem | null>(null);
   const [despesaParaEditar,  setDespesaParaEditar]  = useState<DespesaItem | null>(null);
@@ -1439,7 +1441,7 @@ function Financeiro() {
   const [temColunaCobrar, setTemColunaCobrar] = useState(false);
   useEffect(() => { colunaCobrarTaxaExiste(supabase).then(setTemColunaCobrar).catch(() => setTemColunaCobrar(false)); }, []);
   const {
-    resumo, metodos, topServicos, despesas, despesasHistorico, taxasCancelamento, taxasReserva, evolucao, isLoading, isError, erroKpis, refetch,
+    resumo, metodos, despesas, despesasHistorico, taxasCancelamento, taxasReserva, evolucao, isLoading, isError, erroKpis, refetch,
     recorrentesParaLancar, lancarRecorrentes, lancandoRecorrentes, descartarRecorrente, descartandoRecorrente,
     retiradas, retiradasDevs, aDonaDeve, retiradasPeriodo,
   } = useFinanceiro(mesRef);
@@ -1534,8 +1536,6 @@ function Financeiro() {
   if (!fontsLoaded) return null;
 
   const deltaReceita   = resumo ? variacaoPercentual(resumo.receita,   resumo.receitaAnterior)   : null;
-  const deltaGastos    = resumo ? variacaoPercentual(resumo.gastos,    resumo.gastosAnterior)    : null;
-  const deltaComissoes = resumo ? variacaoPercentual(resumo.comissoes, resumo.comissoesAnterior) : null;
 
   // Barra proporcional de métodos
   const totalMetodos = metodos.reduce((s, m) => s + m.valor, 0);
@@ -1576,6 +1576,21 @@ function Financeiro() {
           onMesAnterior={() => setMesRef(m => subMonths(m, 1))}
           onProximoMes={() => setMesRef(m => addMonths(m, 1))}
         />
+
+        {/* ── Abas (mesmas do web): Resumo · Despesas · Retiradas · Taxas ── */}
+        <View style={{ marginHorizontal: 24, marginBottom: 14 }}>
+          <SmoothTabs
+            variant="segmented"
+            tabs={[
+              { key: 'resumo', label: 'Resumo' },
+              { key: 'despesas', label: despesasPendentes.length > 0 ? `Despesas ${despesasPendentes.length}` : 'Despesas' },
+              ...(ehDona ? [{ key: 'retiradas', label: 'Retiradas' }] : []),
+              { key: 'taxas', label: 'Taxas' },
+            ]}
+            active={aba}
+            onChange={k => setAba(k as typeof aba)}
+          />
+        </View>
 
         {/* ── Erro ao carregar: nunca mostrar zeros no lugar dos números ── */}
         {isError && (
@@ -1638,116 +1653,96 @@ function Financeiro() {
           </View>
         )}
 
-        {/* ── Resumo ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 6 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 100 }}
-          style={{ marginHorizontal: 24, marginBottom: 12, flexDirection: 'row', gap: 8 }}
-        >
-          {[
-            {
-              label: 'Receita',
-              value: resumo ? formatarMoeda(resumo.receita) : '—',
-              delta: deltaReceita,
-              color: C.greenTexto,
-              bg: C.greenSoft,
-              sub: null as string | null,
-            },
-            {
-              label: 'Gastos',
-              value: resumo ? formatarMoeda(resumo.gastos) : '—',
-              delta: deltaGastos,
-              color: C.redTexto,
-              bg: C.redSoft,
-              invertDelta: true,
-              sub: null as string | null,
-            },
-            {
-              label: 'Lucro',
-              value: resumo ? formatarMoeda(resumo.lucro) : '—',
-              delta: null,
-              color: C.primaryTexto,
-              bg: C.primarySoft,
-              sub: resumo && ehDona && retiradasPeriodo > 0 ? `Após retiradas ${formatarMoeda(resumo?.aposRetiradas ?? 0)}` : null,
-            },
-          ].map((s) => (
-            <View key={s.label} style={{
-              flex: 1, backgroundColor: C.surface,
-              borderWidth: 1, borderColor: C.border,
-              borderRadius: 16, padding: 14,
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>
-                {s.label}
+        {aba === 'resumo' && (<>
+        {/* ── De onde veio e para onde foi (demonstrativo, mesmos números do web) ── */}
+        {(() => {
+          const linhas = resumo ? [
+            { label: 'Faturamento bruto',  valor: resumo.receita,          tipo: 'linha' },
+            ...resumo.receitasAvulsas.map(c => ({ label: `inclui ${c.rotulo.toLowerCase()}`, valor: c.valor, tipo: 'detalhe' })),
+            { label: 'Taxas de cartão',    valor: -resumo.taxasCartao,     tipo: 'linha' },
+            { label: 'Líquido após taxas', valor: resumo.liquidoAposTaxas, tipo: 'subtotal' },
+            { label: 'Comissões',          valor: -resumo.comissoes,       tipo: 'linha' },
+            { label: 'Despesas pagas',     valor: -resumo.gastos,          tipo: 'linha' },
+            { label: 'Lucro do mês',       valor: resumo.lucro,            tipo: 'total' },
+            ...(ehDona && retiradasPeriodo > 0 ? [
+              { label: 'Retiradas da dona', valor: -retiradasPeriodo,                tipo: 'linha' },
+              { label: 'Após retiradas',    valor: resumo?.aposRetiradas ?? 0,      tipo: 'subtotal' },
+            ] : []),
+          ] : [];
+          return (
+            <View style={{ marginHorizontal: 24, marginBottom: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
+                De onde veio e para onde foi
               </Text>
-              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: s.color, letterSpacing: -0.5, lineHeight: 20, marginBottom: 5 }}>
-                {s.value}
-              </SecretText>
-              {s.sub && (
-                <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, marginBottom: 3 }}>{s.sub}</SecretText>
-              )}
-              {s.delta !== null && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                  {(s.invertDelta ? (s.delta ?? 0) < 0 : (s.delta ?? 0) >= 0)
-                    ? <TrendingUp size={10} color={C.greenTexto} strokeWidth={2.5} />
-                    : <TrendingDown size={10} color={C.redTexto} strokeWidth={2.5} />
-                  }
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9,
-                    color: (s.invertDelta ? (s.delta ?? 0) < 0 : (s.delta ?? 0) >= 0) ? C.greenTexto : C.redTexto,
-                  }}>
-                    {(s.delta ?? 0) >= 0 ? '+' : ''}{s.delta}%
-                  </Text>
-                </View>
-              )}
-            </View>
-          ))}
-        </MotiView>
-
-        {/* ── Taxa de cartão, líquido e comissões (mesmos números do web) ── */}
-        {resumo && (
-        <View style={{ marginHorizontal: 24, marginBottom: 12, flexDirection: 'row', gap: 8 }}>
-          {[
-            { label: 'Taxas de cartão',    value: resumo?.taxasCartao ?? 0,      delta: null as number | null, color: C.redTexto,     invertDelta: false },
-            { label: 'Líquido após taxas', value: resumo?.liquidoAposTaxas ?? 0, delta: null as number | null, color: C.primaryTexto, invertDelta: false },
-            { label: 'Comissões',          value: resumo?.comissoes ?? 0,        delta: deltaComissoes,        color: C.amberTexto,   invertDelta: true },
-          ].map((s) => (
-            <View key={s.label} style={{
-              flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-              borderRadius: 16, padding: 14,
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>
-                {s.label}
-              </Text>
-              <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: s.color, letterSpacing: -0.5, lineHeight: 20, marginBottom: 5 }}>
-                {formatarMoeda(s.value)}
-              </SecretText>
-              {s.delta !== null && (
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9,
-                  color: (s.invertDelta ? s.delta < 0 : s.delta >= 0) ? C.greenTexto : C.redTexto,
+              {!resumo ? (
+                <Text style={{ paddingHorizontal: 16, paddingBottom: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>—</Text>
+              ) : linhas.map(l => (
+                <View key={l.label} style={{
+                  flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12,
+                  paddingHorizontal: 16, paddingLeft: l.tipo === 'detalhe' ? 28 : 16,
+                  paddingVertical: l.tipo === 'detalhe' ? 4 : l.tipo === 'total' ? 12 : 8,
+                  borderTopWidth: l.tipo === 'total' || l.tipo === 'subtotal' ? 1 : 0, borderTopColor: C.border,
+                  marginTop: l.tipo === 'total' ? 4 : 0,
                 }}>
-                  {s.delta >= 0 ? '+' : ''}{s.delta}%
+                  <Text numberOfLines={1} style={{
+                    flex: 1,
+                    fontFamily: l.tipo === 'linha' || l.tipo === 'detalhe' ? 'PlusJakartaSans_500Medium' : 'PlusJakartaSans_700Bold',
+                    fontSize: l.tipo === 'detalhe' ? 12 : l.tipo === 'total' ? 15 : 13.5,
+                    color: l.tipo === 'detalhe' ? C.text3 : l.tipo === 'linha' ? C.text2 : C.text,
+                  }}>{l.label}</Text>
+                  <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{
+                    fontFamily: l.tipo === 'total' ? 'PlusJakartaSans_700Bold' : l.tipo === 'subtotal' ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium',
+                    fontSize: l.tipo === 'total' ? 19 : l.tipo === 'detalhe' ? 12 : 13.5,
+                    color: l.tipo === 'total' && l.valor < 0 ? C.redTexto : l.tipo === 'detalhe' ? C.text3 : C.text,
+                  }}>
+                    {l.valor < 0 && l.tipo === 'linha' ? `− ${formatarMoeda(-l.valor)}` : formatarMoeda(l.valor)}
+                  </SecretText>
+                </View>
+              ))}
+              {resumo && deltaReceita !== null && (
+                <Text style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.bg, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>
+                  Bruto <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', color: deltaReceita >= 0 ? C.greenTexto : C.redTexto }}>{deltaReceita >= 0 ? '+' : ''}{deltaReceita}%</Text> em relação a {format(subMonths(mesRef, 1), 'MMMM', { locale: ptBR })}.
                 </Text>
               )}
             </View>
-          ))}
-        </View>
-        )}
-        {(resumo?.receitasAvulsas.length ?? 0) > 0 && (
-          <View style={{ marginHorizontal: 24, marginBottom: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {/* Serviços extras e taxas (já incluídos no faturamento bruto) — mesma lista do web. */}
-            {(resumo?.receitasAvulsas ?? []).map(c => ({ label: c.rotulo, value: c.valor, sub: c.sub })).map(t => (
-              <View key={t.label} style={{ flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>{t.label}</Text>
-                <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.accent }}>{formatarMoeda(t.value)}</SecretText>
-                {t.sub && <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 4 }}>{t.sub}</Text>}
-              </View>
-            ))}
+          );
+        })()}
+
+        {/* ── Vencendo (próximas despesas pendentes, com pagar direto) ── */}
+        {despesasPendentes.length > 0 && (
+          <View style={{ marginHorizontal: 24, marginBottom: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text }}>Próximos vencimentos</Text>
+              <TouchableOpacity onPress={() => setAba('despesas')}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3 }}>Ver despesas</Text>
+              </TouchableOpacity>
+            </View>
+            {[...despesasPendentes]
+              .sort((a, b) => (a.data_vencimento ?? '9999').localeCompare(b.data_vencimento ?? '9999'))
+              .slice(0, 4)
+              .map((d, i, arr) => {
+                const dias = d.data_vencimento ? diasParaVencimento(d.data_vencimento, hojeIso) : null;
+                const quando = dias === null ? 'sem data' : dias < 0 ? 'Atrasada' : dias === 0 ? 'Vence hoje' : dias <= 3 ? `Vence em ${dias} dia${dias === 1 ? '' : 's'}` : format(new Date(d.data_vencimento + 'T12:00'), 'EEE, dd/MM', { locale: ptBR });
+                const alerta = dias !== null && dias <= 3;
+                return (
+                  <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: i < arr.length - 1 ? 1 : 0, borderBottomColor: C.border }}>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{d.descricao}</Text>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: alerta ? (dias! < 0 ? C.redTexto : C.amberTexto) : C.text3, marginTop: 1 }}>{quando}</Text>
+                    </View>
+                    <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13.5, color: C.text }}>{formatarMoeda(Number(d.valor))}</SecretText>
+                    {podeDespesas && (
+                      <TouchableOpacity onPress={() => setDespesaSelecionada(d)}
+                        style={{ height: 32, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text }}>Pagar</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
           </View>
         )}
+
         {resumo?.notaFechamento && (
           <Text style={{ marginHorizontal: 24, marginBottom: 12, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
             {resumo.notaFechamento}
@@ -1766,13 +1761,12 @@ function Financeiro() {
           transition={{ type: 'timing', duration: 380, delay: 140 }}
           style={{ marginHorizontal: 24, marginBottom: 20 }}
         >
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text, marginBottom: 12 }}>
-            Evolução Mensal
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
+            Últimos meses
           </Text>
           <View style={{
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 18, padding: 18,
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
+            borderRadius: 12, padding: 16,
           }}>
             {/* Legenda */}
             <View style={{ flexDirection: 'row', gap: 14, marginBottom: 14 }}>
@@ -1802,13 +1796,12 @@ function Financeiro() {
           transition={{ type: 'timing', duration: 380, delay: 180 }}
           style={{ marginHorizontal: 24, marginBottom: 20 }}
         >
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text, marginBottom: 12 }}>
-            Formas de Pagamento
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
+            Formas de pagamento
           </Text>
           <View style={{
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 18, overflow: 'hidden',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
+            borderRadius: 12, overflow: 'hidden',
           }}>
             {metodos.length === 0 ? (
               <View style={{ padding: 20, alignItems: 'center' }}>
@@ -1839,81 +1832,10 @@ function Financeiro() {
           </View>
         </MotiView>
 
-        {/* ── Top serviços ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 6 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 220 }}
-          style={{ marginHorizontal: 24, marginBottom: 20 }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>
-              Top Serviços
-            </Text>
-            <TouchableOpacity onPress={() => router.push('/(empresa)/servicos' as any)}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.accent }}>
-                Ver todos
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={{
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 18, overflow: 'hidden',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-          }}>
-            {topServicos.length === 0 ? (
-              <View style={{ padding: 20, alignItems: 'center' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
-                  Sem atendimentos registrados
-                </Text>
-              </View>
-            ) : (
-              topServicos.map((s, i) => (
-                <View
-                  key={s.servico_id}
-                  style={{
-                    paddingVertical: 12, paddingHorizontal: 16,
-                    flexDirection: 'row', alignItems: 'center', gap: 12,
-                    borderBottomWidth: i < topServicos.length - 1 ? 1 : 0,
-                    borderBottomColor: C.border,
-                  }}
-                >
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 20, color: i < 2 ? C.primaryTexto : C.text4,
-                    minWidth: 20,
-                  }}>
-                    {i + 1}
-                  </Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 5 }}>
-                      {s.nome}
-                    </Text>
-                    <View style={{ height: 3, backgroundColor: C.border, borderRadius: 2 }}>
-                      <View style={{
-                        height: 3, borderRadius: 2,
-                        backgroundColor: C.accent,
-                        width: `${s.percentual}%`,
-                        opacity: 0.5 + (s.percentual / 200),
-                      }} />
-                    </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>
-                      {formatarMoeda(s.receita)}
-                    </SecretText>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 1 }}>
-                      {s.quantidade} atend.
-                    </Text>
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-        </MotiView>
+        </>)}
 
         {/* ── Despesas ── */}
+        {aba === 'despesas' && (
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
@@ -1922,7 +1844,7 @@ function Financeiro() {
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <View>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text }}>
                 Despesas
               </Text>
               {despesasPendentes.length > 0 && (
@@ -1946,8 +1868,7 @@ function Financeiro() {
 
           <View style={{
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 18, overflow: 'hidden',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
+            borderRadius: 12, overflow: 'hidden',
           }}>
             {despesas.length === 0 ? (
               <View style={{ padding: 20, alignItems: 'center' }}>
@@ -1978,9 +1899,16 @@ function Financeiro() {
             </>)}
           </View>
         </MotiView>
+        )}
+
+        {aba === 'taxas' && (taxasCancelamento ?? []).length === 0 && (taxasReserva ?? []).length === 0 && (
+          <Text style={{ marginHorizontal: 24, padding: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+            Nenhuma taxa de reserva ou cancelamento neste mês.
+          </Text>
+        )}
 
         {/* ── Taxas de cancelamento ── */}
-        {(taxasCancelamento ?? []).length > 0 && (
+        {aba === 'taxas' && (taxasCancelamento ?? []).length > 0 && (
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
@@ -1990,11 +1918,10 @@ function Financeiro() {
             <View style={{
               backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16,
               overflow: 'hidden',
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            }}>
+              }}>
               <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
-                <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 15, color: C.text }}>
-                  Taxas de Cancelamento
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text }}>
+                  Taxas de cancelamento
                 </Text>
               </View>
               {(taxasCancelamento ?? []).map((item, i, arr) => (
@@ -2012,7 +1939,7 @@ function Financeiro() {
         )}
 
         {/* ── Taxas de reserva ── */}
-        {(taxasReserva ?? []).length > 0 && (
+        {aba === 'taxas' && (taxasReserva ?? []).length > 0 && (
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
@@ -2022,11 +1949,10 @@ function Financeiro() {
             <View style={{
               backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16,
               overflow: 'hidden',
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            }}>
+              }}>
               <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
-                <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 15, color: C.text }}>
-                  Taxas de Reserva
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text }}>
+                  Taxas de reserva
                 </Text>
               </View>
               {(taxasReserva ?? []).map((item, i, arr) => (
@@ -2043,7 +1969,7 @@ function Financeiro() {
         )}
 
         {/* ── Retiradas da dona (owner-only) ── */}
-        {ehDona && (
+        {aba === 'retiradas' && ehDona && (
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
@@ -2053,11 +1979,10 @@ function Financeiro() {
             <View style={{
               backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16,
               overflow: 'hidden',
-              shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-            }}>
+              }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 15, color: C.text }}>Retiradas da dona</Text>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text }}>Retiradas da dona</Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
                     {aDonaDeve > 0 ? <>A dona deve: <SecretText>{formatarMoeda(aDonaDeve)}</SecretText></> : 'Nenhum empréstimo em aberto'}
                     {retiradasPeriodo > 0 ? <> · Retiradas no mês: <SecretText>{formatarMoeda(retiradasPeriodo)}</SecretText></> : ''}

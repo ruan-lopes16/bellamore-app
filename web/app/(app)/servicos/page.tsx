@@ -736,7 +736,7 @@ export default function ServicosPage() {
 
       {/* Header (padrão do dono, 2026-12): olho no canto; Exportar e "+ Novo serviço" por último. O botão
           "Categorias" saiu: cada categoria tem lápis e "+" na própria lista, e "+ Nova categoria" fica no fim. */}
-      <CabecalhoTela rotulo="Catálogo" titulo="Serviços">
+      <CabecalhoTela titulo="Serviços">
         <div className="flex items-center gap-2 ml-auto">
           <ExportButton
             disabled={loading || !!erroCarga}

@@ -2,25 +2,26 @@
 
 /* ── Design tokens Bellamore ───────────────────────────────── */
 @theme {
-  /* Superfícies — modo claro */
-  --color-bg:           #F4F0EA;
-  --color-bg2:          #ECE5DC;
-  --color-surface:      #FFFFFF;
-  --color-surface2:     #FBF8F4;
-  --color-border:       #E6DFD6;
-  --color-border-soft:  #F0EAE2;
+  /* Superfícies — modo claro (redesign Fichário, 2026-12-07):
+     fundo cinza-lilás frio; painéis em off-white (pedido do dono), nunca branco puro. */
+  --color-bg:           #EFEDF3;
+  --color-bg2:          #E6E3EC;
+  --color-surface:      #FBFAF8;
+  --color-surface2:     #F5F3F6;
+  --color-border:       #E0DCE7;
+  --color-border-soft:  #EAE7EF;
 
   /* Tinta */
-  --color-ink:    #221A30;
-  --color-ink2:   #544A63;
-  --color-ink3:   #857A95;
-  --color-ink4:   #B3A9C1;
+  --color-ink:    #1F1830;
+  --color-ink2:   #4C4260;
+  --color-ink3:   #6E6380;
+  --color-ink4:   #9C92AA;
 
   /* Aliases de compatibilidade (componentes antigos) */
-  --color-text:    #221A30;
-  --color-text-2:  #544A63;
-  --color-text-3:  #857A95;
-  --color-text-4:  #B3A9C1;
+  --color-text:    #1F1830;
+  --color-text-2:  #4C4260;
+  --color-text-3:  #6E6380;
+  --color-text-4:  #9C92AA;
 
   /* Marca — plum */
   --color-primary:       #2C1750;
@@ -45,9 +46,10 @@
   --color-red:          #C9527F;
   --color-red-soft:     #FBECF2;
 
-  /* Fontes */
-  --font-serif: var(--font-fraunces), "Georgia", serif;
-  --font-sans:  var(--font-jakarta), system-ui, sans-serif;
+  /* Fontes — uma família só (redesign Fichário). --font-serif fica como alias
+     para as telas que ainda chamam var(--font-serif) nos títulos. */
+  --font-serif: var(--font-ui), system-ui, sans-serif;
+  --font-sans:  var(--font-ui), system-ui, sans-serif;
 
   /* ── Escala tipográfica — mobile first (≤ 767px) ──────────
      Pesos semânticos:
@@ -67,14 +69,22 @@
   --text-4xl:  1.875rem;   /* 30px */
 
   /* Border-radius como utilitários */
-  --radius-sm:   12px;
-  --radius-md:   16px;
-  --radius-lg:   20px;
-  --radius-xl:   26px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   10px;
+  --radius-xl:   10px;
+  --radius-2xl:  12px;
+  --radius-3xl:  16px;
   --radius-pill: 9999px;
 
   /* Bottom nav mobile — translúcido com blur */
-  --color-nav-bg:     rgba(251,248,244,0.92);
+  --color-nav-bg:     rgba(251,250,248,0.96);
+
+  /* Lateral (capa do fichário) — plum sólido nos dois temas */
+  --color-rail:        #2C1750;
+  --color-rail-ink:    #DCD2EE;
+  --color-rail-muted:  #9C89C0;
+  --color-rail-line:   rgba(255,255,255,0.10);
   --color-nav-border: var(--color-border-soft);
 }
 
@@ -91,22 +101,22 @@
 
 /* ── Modo escuro ───────────────────────────────────────────── */
 .dark {
-  --color-bg:          #130E1F;
-  --color-bg2:         #1C1630;
-  --color-surface:     #231C38;
-  --color-surface2:    #2C2445;
-  --color-border:      rgba(255,255,255,0.08);
-  --color-border-soft: rgba(255,255,255,0.04);
+  --color-bg:          #0E0D10;
+  --color-bg2:         #17161A;
+  --color-surface:     #1A191D;
+  --color-surface2:    #232127;
+  --color-border:      #2C2A31;
+  --color-border-soft: #222026;
 
-  --color-ink:    #F0EAF8;
-  --color-ink2:   #C8BADA;
-  --color-ink3:   #8A7EA0;
-  --color-ink4:   #584F6A;
+  --color-ink:    #EDEAF2;
+  --color-ink2:   #BEB8C8;
+  --color-ink3:   #8C8697;
+  --color-ink4:   #5E5967;
 
-  --color-text:    #F0EAF8;
-  --color-text-2:  #C8BADA;
-  --color-text-3:  #8A7EA0;
-  --color-text-4:  #584F6A;
+  --color-text:    #EDEAF2;
+  --color-text-2:  #BEB8C8;
+  --color-text-3:  #8C8697;
+  --color-text-4:  #5E5967;
 
   --color-primary:       #9B7CF8;
   --color-primary-700:   #B89CFF;
@@ -125,8 +135,12 @@
   --color-red:       #E8729A;
   --color-red-soft:  rgba(232,114,154,0.15);
 
+  --color-rail:       #1B1426;
+  --color-rail-ink:   #D6CCE8;
+  --color-rail-muted: #8D7BAE;
+
   /* Bottom nav mobile no escuro */
-  --color-nav-bg:     rgba(19,14,31,0.85);
+  --color-nav-bg:     rgba(14,13,16,0.88);
   --color-nav-border: rgba(255,255,255,0.06);
 }
 
@@ -146,11 +160,14 @@ html, body {
    definida abaixo e desloca a página inteira 5px ao abrir qualquer modal. */
 html { scrollbar-gutter: stable; }
 
-/* Garante que Fraunces carregue via next/font — a classe Tailwind
-   font-serif não resolve a CSS var corretamente em todos os contextos */
+/* .font-serif virou alias da fonte única (redesign Fichário). */
 .font-serif {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--font-ui), system-ui, sans-serif;
 }
+
+/* Números de tabela/valor sempre alinhados */
+.tabular-nums, .num { font-variant-numeric: tabular-nums; }
+::selection { background: #D9C9F5; color: #1E0E3D; }
 
 /* Scrollbar discreta */
 ::-webkit-scrollbar { width: 5px; }
@@ -322,3 +339,10 @@ html:has(.bm-modal) { overflow: hidden; }
 @media (max-width: 1023px) {
   html:has(.bm-modal-mobile) { overflow: hidden; }
 }
+
+/* Menu lateral (capa do fichário): hover discreto nos itens não ativos */
+.bm-rail-item { transition: background-color 120ms ease, color 120ms ease; }
+.bm-rail-item:not(.is-active):hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
+.bm-rail-item:focus-visible { outline: 2px solid #C9B3FF; outline-offset: -2px; }
+.bm-linha-pendencia { transition: background-color 120ms ease; }
+.bm-linha-pendencia:hover { background: var(--color-surface2); }

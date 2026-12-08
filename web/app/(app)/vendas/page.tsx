@@ -389,7 +389,7 @@ export default function VendasPage() {
   return (
     <div className="bm-page">
       {/* Header (padrão do dono, 2026-12): olho no canto; abas PDV / Histórico embaixo. */}
-      <CabecalhoTela rotulo="Ponto de venda" titulo="Vendas">
+      <CabecalhoTela titulo="Vendas">
         <SmoothTabs
           variant="underline"
           tabs={[{ key: 'pdv', label: 'PDV' }, { key: 'historico', label: 'Histórico' }]}

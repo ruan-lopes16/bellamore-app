@@ -29,9 +29,9 @@ describe('Dashboard — KPI "Fat. Bruto" removido (redundante com o card Receita
 
 describe('Dashboard — loading.tsx casado com o layout real', () => {
   const sk = read('app/(app)/dashboard/loading.tsx');
-  it('4 KPIs do mês no grid real (lg:grid-cols-4, não sm:grid-cols-4)', () => {
-    // grade real dos KPIs do mês em page.tsx
-    expect(sk).toContain('grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-4');
+  it('faixa de números do mês no grid real (lg:grid-cols-4, não sm:grid-cols-4)', () => {
+    // redesign Fichário (2026-12): os números do mês viram uma faixa única com divisórias
+    expect(sk).toContain('grid grid-cols-2 lg:grid-cols-4 gap-px');
     // a grade antiga (KPIs em sm:grid-cols-4) não pode sobrar
     expect(sk).not.toContain('grid grid-cols-2 sm:grid-cols-4 gap-2');
   });
@@ -153,8 +153,11 @@ describe('CountUp — casas decimais e truncamento', () => {
     expect(src).toContain('Math.floor(n * factor');
     expect(src).not.toContain('Math.round(from + (value - from)');
   });
-  it('o card Receita do Dashboard mostra os centavos', () => {
-    // Mês futuro mostra a receita prevista no mesmo card (2026-11-30).
-    expect(read('app/(app)/dashboard/page.tsx')).toContain('<CountUp value={receitaPrevista ?? bruto} decimals={2} />');
+  it('o painel Receita do Início mostra os centavos (moeda completa, sem animação)', () => {
+    // Mês futuro mostra a receita prevista no mesmo painel (2026-11-30). Redesign Fichário (2026-12):
+    // número estático em formatarMoeda, sem CountUp.
+    const page = read('app/(app)/dashboard/page.tsx');
+    expect(page).toContain('const valorReceita    = receitaPrevista ?? bruto;');
+    expect(page).toContain('<Secret>{fmt(valorReceita)}</Secret>');
   });
 });

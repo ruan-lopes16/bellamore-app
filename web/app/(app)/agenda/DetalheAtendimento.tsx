@@ -55,7 +55,7 @@ export function useDetalheComanda(ag: AgDoDetalhe | null): EstadoComanda {
   return estado;
 }
 
-const botao = 'press flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl border border-border bg-surface text-xs font-semibold text-text-2 hover:bg-bg transition';
+const botao = 'press flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-text-2 hover:bg-bg transition';
 
 /**
  * Contatos e comanda abaixo do card do atendimento. Os botões de telefone somem sem telefone e
@@ -92,8 +92,8 @@ export function DetalheAtendimento({ ag, comanda, empresaId, podeAlterar }: { ag
       )}
 
       {temComanda && (
-        <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-4">
-          <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Comanda</p>
+        <div className="border-t border-border-soft pt-4 flex flex-col gap-3">
+          <p className="text-[13.5px] font-semibold text-text">Comanda</p>
           <ConteudoComanda detalhe={comanda.detalhe} carregando={comanda.carregando} erro={comanda.erro}/>
         </div>
       )}
@@ -149,8 +149,8 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
   }
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-3">
-      <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Avaliação</p>
+    <div className="border-t border-border-soft pt-4 flex flex-col gap-2.5">
+      <p className="text-[13.5px] font-semibold text-text">Avaliação</p>
       {carregando ? (
         <p className="text-xs text-text-3">Carregando…</p>
       ) : erroCarga ? (
@@ -167,7 +167,7 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
               <button key={i} type="button" aria-label={`${i} estrela${i > 1 ? 's' : ''}`}
                 onClick={() => { setNota(i); setSalvo(false); }}
                 className="transition-transform hover:scale-110 active:scale-95">
-                <Star size={26} strokeWidth={1.5}
+                <Star size={22} strokeWidth={1.5}
                   fill={i <= nota ? 'var(--color-amber)' : 'none'}
                   style={{ color: i <= nota ? 'var(--color-amber)' : 'var(--color-border)' }}/>
               </button>
@@ -179,13 +179,12 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
             placeholder="Comentário"
             aria-label="Comentário"
             rows={2}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"
+            className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"
           />
           {erro && <p className="text-xs font-semibold text-red">{erro}</p>}
           {salvo && <p className="text-xs font-semibold text-green">Avaliação salva</p>}
           <button type="button" onClick={salvar} disabled={nota === 0 || salvando}
-            className="h-9 rounded-xl text-white text-xs font-bold transition disabled:opacity-40"
-            style={{ background: 'var(--color-amber)' }}>
+            className="h-9 rounded-lg text-[13px] font-semibold border border-border bg-surface text-text transition hover:bg-bg disabled:opacity-40">
             {salvando ? 'Salvando...' : 'Salvar avaliação'}
           </button>
         </>
@@ -212,18 +211,17 @@ export function ClientesAgendadasFaixa({ resumo, carregando, erro, rotuloSemana,
     { valor: resumo?.semana.clientes, texto: rotuloSemana },
     { valor: resumo?.mes.clientes, texto: rotuloMes },
   ];
+  // Redesign Fichário (2026-12): uma linha de texto, sem painel nem rótulo em caixa alta.
   return (
-    <div className="bg-surface border border-border rounded-2xl px-3.5 py-2.5 mb-5 flex items-center gap-3">
-      <p className="flex-1 min-w-0 text-[10.5px] font-bold text-text-3 uppercase tracking-wide leading-tight">Clientes agendadas</p>
+    <div className="mb-3 px-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-3">
+      <span className="font-medium text-text-2">Clientes agendadas</span>
       {itens.map(i => (
-        <div key={i.texto} className="text-center flex-shrink-0">
-          {carregando ? <Sk className="h-5 w-8 mx-auto"/> : (
-            <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-sans)' }}>
-              {erro || i.valor === undefined ? '—' : i.valor}
-            </p>
+        <span key={i.texto} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+          {carregando ? <Sk className="h-3.5 w-6 inline-block"/> : (
+            <b className="font-semibold tabular-nums text-text">{erro || i.valor === undefined ? '—' : i.valor}</b>
           )}
-          <p className="text-[10px] text-text-3 whitespace-nowrap">{i.texto}</p>
-        </div>
+          <span>{i.texto}</span>
+        </span>
       ))}
     </div>
   );

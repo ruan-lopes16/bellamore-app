@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bellamore: redesign das telas</title>
+<meta name="claude:search" content="Protótipo navegável do redesign de um sistema de gestão de estúdio de estética, com todas as telas internas: início, agenda, comanda, vendas, clientes, financeiro, comissões, relatórios, equipe, serviços, estoque e configurações. Cada tela aparece em versão de computador e de celular, com menu lateral roxo dividido por setores e notas do que mudou. Parece um painel administrativo de salão de beleza.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de apresentação de um protótipo; a moldura some, as telas falam.
+   IDEA: o fichário do estúdio: capa plum, divisórias por setor, uma pergunta por tela.
+   PICTURE: cada tela do Bellamore em tamanho real, de computador ou de celular.
+   COLOUR and TYPE: plum #2C1750 na lateral, cinza-lilás frio no conteúdo, rosa só em alerta; Schibsted Grotesk.
+   LAYOUT: índice de telas à esquerda, tela no centro, notas do que mudou embaixo. */
+:root{color-scheme:light dark;--bg:light-dark(#E9E6EF,#15121B);--ink:light-dark(#1D1726,#EDE9F3);--mut:light-dark(#5E566B,#A79FB4);--line:light-dark(#D4CFDC,#322C3C);--chip:light-dark(#fff,#211C2A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+::selection{background:#D9C9F5;color:#1E0E3D}
+.wrap{max-width:1480px;margin:0 auto;padding:24px max(3vw,16px) 56px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px}
+.idx{position:sticky;top:16px;align-self:start}
+.idx h1{font-size:22px;line-height:1.15;margin:0 0 4px;letter-spacing:-.02em}
+.idx>p{font-size:14px;color:var(--mut);margin:0 0 16px}
+.idx .g{font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 4px}
+.idx a{display:flex;align-items:center;min-height:38px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+.idx a:hover{background:var(--chip)}
+.idx a[aria-current=true]{background:#2C1750;color:#fff;font-weight:600}
+.idx a:focus-visible,.dv button:focus-visible{outline:2px solid #8B5CF0;outline-offset:2px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{margin:0;font-size:clamp(24px,2.4vw,32px);letter-spacing:-.02em;line-height:1.1}
+.dv{margin-left:auto;display:inline-flex;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:3px}
+.dv button{font:600 14px/1 inherit;font-family:inherit;border:0;background:transparent;color:var(--ink);padding:10px 14px;min-height:40px;border-radius:8px;cursor:pointer}
+.dv button[aria-pressed=true]{background:#2C1750;color:#fff}
+.vp{width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);box-shadow:0 22px 50px -24px rgba(30,14,61,.5);background:#F2F0F6}
+.fr{width:1280px;height:800px;transform-origin:0 0;overflow:hidden}
+.phone{width:390px;height:844px;margin:0 auto;border-radius:38px;border:10px solid #1B1424;overflow:hidden;box-shadow:0 30px 60px -28px rgba(30,14,61,.6);background:#F2F0F6;position:relative}
+.cap{font-size:13px;color:var(--mut);margin:10px 0 0}
+.chg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 36px;margin-top:22px}
+.chg h3{font-size:16px;margin:0 0 6px}
+.chg ul{margin:0;padding-left:18px;color:var(--mut);font-size:15px}.chg li{margin:3px 0}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.idx{position:static}.idx nav{display:flex;flex-wrap:wrap;gap:4px}.idx .g{width:100%}}
+
+/* ═════════ Mundo: Fichário do estúdio ═════════ */
+.ap{font-family:"Schibsted Grotesk",sans-serif;color:#1F1830;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.ap .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ap svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ap .dk{display:grid;grid-template-columns:232px 1fr;height:800px;background:#F2F0F6}
+.ap .side{background:#2C1750;color:#E7DFF5;display:flex;flex-direction:column;padding:18px 12px}
+.ap .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.ap .logo{width:34px;height:34px;border-radius:8px;background:#F2EAFB;color:#2C1750;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.ap .brand b{display:block;font-size:14px;color:#fff}.ap .brand span{font-size:12px;color:#B9A9D6}
+.ap .grp{margin-top:14px}.ap .grp>p{margin:0 0 3px;padding:0 10px;font-size:12px;font-weight:600;color:#9C89C0}
+.ap .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;font-size:14px;color:#DCD2EE}
+.ap .it.on{background:#F2F0F6;color:#2C1750;font-weight:600;border-radius:7px 0 0 7px;margin-right:-12px}
+.ap .bd{margin-left:auto;font-size:11.5px;font-weight:700;background:#C9527F;color:#fff;border-radius:999px;padding:1px 7px;line-height:1.5}
+.ap .it.on .bd{background:#C9527F}
+.ap .sfoot{margin-top:auto;border-top:1px solid rgba(255,255,255,.1);padding-top:10px}
+.ap main{padding:20px 26px;display:flex;flex-direction:column;gap:14px;overflow:hidden;height:800px}
+.ap .hd{display:flex;align-items:flex-end;gap:12px}
+.ap .crumb{font-size:13px;color:#6E6380}
+.ap .hd h2{margin:1px 0 0;font-size:24px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.ap .hd .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.ap .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:8px;font-size:13.5px;font-weight:600;border:1px solid #D9D3E4;background:#fff;color:#2C1750;white-space:nowrap}
+.ap .btn.p{background:#2C1750;color:#fff;border-color:#2C1750}
+.ap .btn.ic{width:36px;padding:0;justify-content:center}
+.ap .btn.sm{height:30px;font-size:13px;padding:0 10px}
+.ap .btn.rose{background:#C9527F;border-color:#C9527F;color:#fff}
+.ap .tabs{display:flex;gap:2px;border-bottom:1px solid #DEDAE6}
+.ap .tabs span{padding:8px 12px;font-size:14px;color:#6E6380;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.ap .tabs span.on{color:#2C1750;font-weight:600;border-color:#2C1750}
+.ap .tabs span em{font-style:normal;color:#9A90A8;margin-left:4px;font-weight:500}
+.ap .seg{display:inline-flex;background:#E6E2EE;border-radius:8px;padding:3px}
+.ap .seg span{padding:5px 11px;border-radius:6px;font-size:13px;color:#5E5470;font-weight:500}
+.ap .seg span.on{background:#fff;color:#2C1750;font-weight:600;box-shadow:0 1px 2px rgba(44,23,80,.12)}
+.ap .chips{display:flex;gap:6px;flex-wrap:wrap}
+.ap .chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;font-size:13px;background:#fff;border:1px solid #DEDAE6;color:#4C4260;white-space:nowrap}
+.ap .chip.on{background:#2C1750;border-color:#2C1750;color:#fff}
+.ap .chip em{font-style:normal;opacity:.7}
+.ap .srch{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;border:1px solid #D9D3E4;background:#fff;color:#8A7F99;font-size:13.5px;min-width:240px}
+.ap .strip{display:grid;background:#fff;border:1px solid #E2DDEA;border-radius:10px}
+.ap .strip>div{padding:13px 18px;border-left:1px solid #EEEAF3}.ap .strip>div:first-child{border-left:0}
+.ap .lb{font-size:13px;color:#6E6380}
+.ap .vl{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:1px}
+.ap .sb{font-size:12.5px;color:#6E6380;margin-top:1px}
+.ap .up{color:#157A5B;font-weight:600}.ap .dn{color:#B4416D;font-weight:600}
+.ap .pan{background:#fff;border:1px solid #E2DDEA;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.ap .ph{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #EEEAF3;min-height:48px}
+.ap .ph h3{margin:0;font-size:15px;font-weight:700}.ap .ph .m{font-size:13px;color:#6E6380}.ap .ph .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.ap .lk{font-size:13px;color:#4A2A86;font-weight:600}
+.ap table{width:100%;border-collapse:collapse;font-size:13.5px}
+.ap th{text-align:left;font-weight:600;color:#6E6380;font-size:12.5px;padding:9px 16px;border-bottom:1px solid #EEEAF3;white-space:nowrap;background:#FBFAFD}
+.ap td{padding:9px 16px;border-bottom:1px solid #F1EEF5;white-space:nowrap}
+.ap td.r,.ap th.r{text-align:right}
+.ap tr.sel td{background:#F6F2FC}
+.ap .sub{display:block;font-size:12.5px;color:#6E6380}
+.ap .pro{display:inline-flex;align-items:center;gap:6px}.ap .dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.ap .st{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.ap .s-ok{background:#E6F4EE;color:#0F6A4E}.ap .s-now{background:#EDE6F8;color:#4A2A86}.ap .s-cf{background:#EAF0F8;color:#2F4D78}.ap .s-ag{background:#F2F0F5;color:#6E6380}.ap .s-al{background:#FBECF2;color:#A63D66}.ap .s-at{background:#FAEFE0;color:#8A4A14}
+.ap .tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:5px;background:#F2EEF8;color:#4A2A86}
+.ap .pi{display:flex;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid #F1EEF5}
+.ap .pi b{display:block;font-weight:600}.ap .pi .sub{margin-top:1px}
+.ap .pi .ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none}
+.ap .pi .go{margin-left:auto;font-weight:600;color:#4A2A86;font-size:13px;white-space:nowrap}
+.ap .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.ap .meta{height:6px;border-radius:3px;background:#EEEAF3;margin-top:8px;overflow:hidden}.ap .meta i{display:block;height:100%;background:#2C1750}
+.ap .fl{display:flex;gap:10px;align-items:center}
+.ap .note{display:flex;gap:10px;align-items:center;padding:9px 14px;border-radius:8px;font-size:13.5px}
+.ap .note.al{background:#FBECF2;color:#8E2F55}.ap .note.in{background:#EDE6F8;color:#3B2270}
+.ap .note .go{margin-left:auto;font-weight:600}
+.ap .fld{display:flex;flex-direction:column;gap:4px}.ap .fld label{font-size:12.5px;color:#6E6380;font-weight:500}
+.ap .inp{height:38px;border:1px solid #D9D3E4;border-radius:8px;background:#fff;padding:0 11px;display:flex;align-items:center;font-size:14px;color:#1F1830}
+.ap .dre td{padding:8px 16px}.ap table.cmp th,.ap table.cmp td{padding-left:12px;padding-right:12px}.ap .dre tr.tot td{font-weight:700;background:#FBFAFD;border-top:1px solid #E2DDEA}
+.ap .dre tr.neg td:first-child{color:#6E6380}
+.ap .barrow{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;padding:7px 16px;font-size:13.5px}
+.ap .barrow .b{height:10px;border-radius:3px;background:#EEEAF3;overflow:hidden}.ap .barrow .b i{display:block;height:100%;background:#4A2A86}
+/* celular */
+.ap .mb{height:824px;display:flex;flex-direction:column;background:#F2F0F6}
+.ap .mtop{background:#2C1750;color:#fff;padding:44px 18px 14px}
+.ap .mtop .row{display:flex;align-items:center;gap:10px}
+.ap .mtop .crumb{color:#B9A9D6;font-size:12.5px}
+.ap .mtop h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em;color:#fff}
+.ap .mtop .ib{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.1);display:grid;place-items:center;color:#fff}
+.ap .mtop .tabs{border-color:rgba(255,255,255,.14);margin:12px -18px -14px;padding:0 10px}
+.ap .mtop .tabs span{color:#C9BBE2}.ap .mtop .tabs span.on{color:#fff;border-color:#fff}
+.ap .mtop .seg{background:rgba(255,255,255,.12)}.ap .mtop .seg span{color:#D6CBEA}.ap .mtop .seg span.on{background:#fff;color:#2C1750}
+.ap .mc{flex:1;overflow:hidden;padding:14px 14px 0;display:flex;flex-direction:column;gap:12px}
+.ap .mc .pan{flex:none}
+.ap .mnav{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #E2DDEA;padding:8px 4px 22px}
+.ap .mnav div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:#7A7088;position:relative}
+.ap .mnav div.on{color:#2C1750;font-weight:700}
+.ap .mnav div.on svg{background:#EDE6F8;border-radius:8px;width:44px;height:28px;padding:5px 13px;box-sizing:border-box}
+.ap .mnav svg.i{width:20px;height:20px;height:28px;padding:4px 0;box-sizing:border-box}
+.ap .mnav .bd{position:absolute;top:-2px;right:14px;margin:0}
+.ap .mfab{position:absolute;right:16px;bottom:96px;height:48px;padding:0 18px;border-radius:14px;background:#2C1750;color:#fff;display:flex;align-items:center;gap:8px;font-weight:600;box-shadow:0 10px 24px -8px rgba(44,23,80,.6)}
+.ap .mbar{margin:0 -14px;background:#fff;border-top:1px solid #E2DDEA;padding:12px 16px;display:flex;align-items:center;gap:12px;margin-top:auto}
+.ap .mbar .btn.p{height:44px;flex:1;justify-content:center;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <aside class="idx">
+  <h1>Bellamore, redesign</h1>
+  <p>Direção "Fichário do estúdio". Dados de exemplo.</p>
+  <nav id="idx"></nav>
+ </aside>
+ <section>
+  <div class="bar"><h2 id="ttl"></h2>
+   <div class="dv" role="group" aria-label="Aparelho"><button data-d="pc" aria-pressed="true">Computador</button><button data-d="cel" aria-pressed="false">Celular</button></div></div>
+  <div id="stage"></div>
+  <p class="cap" id="cap"></p>
+  <div class="chg" id="chg"></div>
+ </section>
+</div>
+
+<script>
+{
+/* ───── ícones ───── */
+const I={home:'<path d="M3 10.5 12 3l9 7.5V21H3z"/>',cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+rec:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6"/>',
+money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6 6 0 0 0-4-5.6"/>',
+tag:'<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+team:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',gift:'<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/>',
+eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',chev:'<path d="m9 6 6 6-6 6"/>',chl:'<path d="m15 6-6 6 6 6"/>',
+pct:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',wa:'<path d="M4 20l1.5-4A8 8 0 1 1 9 19.5z"/>',
+phone:'<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',dl:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',out:'<path d="M15 4h4v16h-4M10 17l5-5-5-5M15 12H3"/>',
+up:'<path d="M12 19V5M5 12l7-7 7 7"/>',dn2:'<path d="M12 5v14M5 12l7 7 7-7"/>',edit:'<path d="M4 20h4L20 8l-4-4L4 16z"/>',
+};
+const ic=(n,c)=>`<svg class="i" viewBox="0 0 24 24"${c?` style="color:${c}"`:''}>${I[n]}</svg>`;
+const PRO={Bia:'#7C4DDB',Lu:'#1F8A6A',Mel:'#C2668E'};
+const pro=p=>`<span class="pro"><span class="dot" style="background:${PRO[p]}"></span>${p}</span>`;
+const STN={ok:'Concluído',now:'Em atendimento',cf:'Confirmado',ag:'Agendado'};
+const st=k=>`<span class="st s-${k}">${STN[k]}</span>`;
+const ini=n=>n.split(' ').slice(0,2).map(x=>x[0]).join('');
+const AG=[['09:00','10:00','Ana Souza','Limpeza de pele','Bia','ok','R$ 180,00'],['10:00','11:15','Carla Mendes','Alongamento em gel','Lu','ok','R$ 150,00'],['10:30','11:00','Juliana Rocha','Design de sobrancelha','Mel','now','R$ 60,00'],['11:30','12:30','Patrícia Lima','Drenagem linfática','Bia','cf','R$ 140,00'],['13:30','15:00','Rita Prado','Extensão de cílios','Mel','cf','R$ 220,00'],['14:30','15:30','Fernanda Alves','Manicure e pedicure','Lu','ag','R$ 70,00'],['16:00','17:00','Beatriz Nunes','Peeling químico','Bia','ag','R$ 250,00']];
+const PEN=[['rec','#C9527F','#FBECF2','2 comandas não fechadas','A mais antiga é de sex, 05/12'],['money','#4A2A86','#EDE6F8','Comissões a pagar','R$ 1.284,00 pendentes'],['box','#A65A1B','#FAEFE0','Esfoliante facial','2 un · mínimo 5'],['alert','#A65A1B','#FAEFE0','Aluguel vence qui, 10/12','R$ 2.400,00']];
+
+/* ───── casca: computador ───── */
+const NAV=[[null,[['inicio','home','Início']]],['Atendimento',[['agenda','cal','Agenda'],['comanda','rec','Comanda',2],['clientes','users','Clientes']]],['Caixa',[['vendas','cart','Vendas'],['financeiro','money','Financeiro'],['comissoes','pct','Comissões'],['relatorios','chart','Relatórios']]],['Gestão',[['equipe','team','Equipe'],['servicos','tag','Serviços e pacotes'],['estoque','box','Estoque']]]];
+const SETOR={};NAV.forEach(([g,its])=>its.forEach(([id])=>SETOR[id]=g||'Início'));SETOR.cliente='Atendimento';SETOR.config='Ajustes';SETOR.mais='';
+const NAVSEL={cliente:'clientes',mais:'inicio'};
+const side=act=>`<aside class="side"><div class="brand"><div class="logo">SL</div><div><b>Studio Lumière</b><span>Estética</span></div></div>
+${NAV.map(([g,its])=>`<div class="grp">${g?`<p>${g}</p>`:''}${its.map(([id,n,l,b])=>`<div class="it ${id===act?'on':''}">${ic(n)}${l}${b?`<span class="bd">${b}</span>`:''}</div>`).join('')}</div>`).join('')}
+<div class="sfoot"><div class="it">${ic('bell')}Notificações<span class="bd">4</span></div><div class="it ${act==='config'?'on':''}">${ic('gear')}Configurações</div><div class="it" style="color:#B9A9D6">${ic('out')}Sair</div></div></aside>`;
+const hd=(crumb,title,right)=>`<div class="hd"><div><div class="crumb">${crumb}</div><h2>${title}</h2></div><div class="r">${right||''}</div></div>`;
+const EYE=`<span class="btn ic" title="Ocultar valores">${ic('eye')}</span>`;
+const desk=(id,body)=>`<div class="dk">${side(NAVSEL[id]||id)}<main>${body}</main></div>`;
+
+/* ───── casca: celular ───── */
+const MNAV=[['inicio','home','Início'],['agenda','cal','Agenda'],['comanda','rec','Comanda',2],['clientes','users','Clientes'],['mais','more','Mais']];
+const MSEL={cliente:'clientes',vendas:'mais',financeiro:'mais',comissoes:'mais',relatorios:'mais',equipe:'mais',servicos:'mais',estoque:'mais',config:'mais'};
+const mob=(id,top,body,extra)=>`<div class="mb"><div class="mtop">${top}</div><div class="mc">${body}</div>${extra||''}
+<div class="mnav">${MNAV.map(([k,n,l,b])=>`<div class="${(MSEL[id]||id)===k?'on':''}">${ic(n)}${l}${b?`<span class="bd">${b}</span>`:''}</div>`).join('')}</div></div>`;
+const mt=(crumb,title,right,below)=>`<div class="row"><div style="flex:1"><div class="crumb">${crumb}</div><h2>${title}</h2></div>${right||''}</div>${below||''}`;
+const MEYE=`<span class="ib">${ic('eye')}</span>`;
+
+/* ═════════ TELAS ═════════ */
+const S={};
+
+S.inicio={t:'Início',
+pc:()=>desk('inicio',`${hd('Início · terça, 8 de dezembro','Bom dia, Camila',`${EYE}<span class="btn">${ic('chl')}Dezembro${ic('chev')}</span><span class="btn p">${ic('plus')}Agendar</span>`)}
+<div class="strip" style="grid-template-columns:1.4fr 1fr 1fr 1fr">
+ <div><div class="lb">Receita de dezembro</div><div class="vl num">R$ 3.412,50</div><div class="sb"><span class="up">+8%</span> vs. novembro até o dia 8 · meta R$ 12.000,00</div><div class="meta"><i style="width:28%"></i></div></div>
+ <div><div class="lb">Lucro</div><div class="vl num">R$ 1.390,20</div><div class="sb">depois de cartão, comissões e despesas</div></div>
+ <div><div class="lb">Ticket médio</div><div class="vl num">R$ 96,40</div><div class="sb"><span class="up">+4%</span> vs. novembro</div></div>
+ <div><div class="lb">Atendimentos</div><div class="vl num">35</div><div class="sb">28 clientes diferentes</div></div></div>
+<div style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px;flex:1;overflow:hidden">
+ <section class="pan"><div class="ph"><h3>Agenda de hoje</h3><span class="m">7 atendimentos · R$ 330,00 recebidos de R$ 1.070,00</span><span class="r lk">Abrir agenda</span></div>
+ <table>${AG.map(([t,,c,s,p,k,v])=>`<tr><td class="num" style="font-weight:700;width:60px">${t}</td><td><b style="font-weight:600">${c}</b><span class="sub">${s}</span></td><td>${pro(p)}</td><td>${st(k)}</td><td class="r num">${v}</td></tr>`).join('')}</table></section>
+ <section class="pan"><div class="ph"><h3>Pendências</h3><span class="m">4</span></div>
+ ${PEN.map(([n,c,bg,t,s])=>`<div class="pi"><div class="ico" style="background:${bg}">${ic(n,c)}</div><div><b>${t}</b><span class="sub">${s}</span></div><span class="go">Ver</span></div>`).join('')}
+ <div class="ph" style="border-top:1px solid #EEEAF3"><h3>Contatar esta semana</h3><span class="m">3</span></div>
+ <div class="pi"><div class="ico" style="background:#EDE6F8">${ic('gift','#4A2A86')}</div><div><b>Marina Costa</b><span class="sub">Aniversário hoje</span></div><span class="go">WhatsApp</span></div>
+ <div class="pi"><div class="ico" style="background:#F2F0F5">${ic('users','#6E6380')}</div><div><b>Sônia Ribeiro</b><span class="sub">Sem visita há 52 dias</span></div><span class="go">WhatsApp</span></div></section></div>`),
+cel:()=>mob('inicio',mt('Terça, 8 de dezembro','Bom dia, Camila',MEYE),`
+ <div class="pan" style="padding:14px 16px"><div class="lb">Receita de dezembro</div><div class="fl"><div class="vl num" style="font-size:26px">R$ 3.412,50</div><span class="up" style="margin-left:auto;font-size:13px">+8%</span></div><div class="meta"><i style="width:28%"></i></div><div class="sb" style="margin-top:6px">28% da meta · lucro <b class="num" style="color:#1F1830">R$ 1.390,20</b></div></div>
+ <div class="pan"><div class="ph"><h3>Hoje</h3><span class="m">7 atendimentos</span><span class="r lk">Agenda</span></div>
+ ${AG.slice(2,6).map(([t,,c,s,p,k])=>`<div class="pi"><b class="num" style="width:44px">${t}</b><span class="dot" style="background:${PRO[p]}"></span><div><b>${c}</b><span class="sub">${s}</span></div><span style="margin-left:auto">${st(k)}</span></div>`).join('')}</div>
+ <div class="pan"><div class="ph"><h3>Pendências</h3><span class="m">4</span></div>
+ ${PEN.slice(0,3).map(([n,c,bg,t,s])=>`<div class="pi"><div class="ico" style="background:${bg}">${ic(n,c)}</div><div><b>${t}</b><span class="sub">${s}</span></div><span class="go">${ic('chev')}</span></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Agendar</div>`),
+saiu:['Cartão roxo com degradê que inclinava com o mouse, e números que "contavam" ao abrir','4 botões de ações rápidas, que repetiam o menu','Indicadores do dia separados dos do mês (8 cartões viraram 4)'],
+juntou:['Alertas, comandas abertas, comissões, estoque e contas viram uma lista só de "Pendências"','Reconquistar e Aniversariantes viram "Contatar esta semana", com WhatsApp direto','Os números do dia passam para o título da agenda'],
+novo:['Meta do mês embutida no indicador de receita','Cor fixa por profissional, igual em todas as telas']};
+
+/* ── Agenda ── */
+S.agenda={t:'Agenda',
+pc:()=>{const H=[8,9,10,11,12,13,14,15,16,17],ph=56,ps=['Bia','Lu','Mel'];
+ const col=p=>`<div style="position:relative;border-left:1px solid #EEEAF3">${H.map(()=>`<div style="height:${ph}px;border-top:1px solid #F3F0F7"></div>`).join('')}
+ ${AG.filter(a=>a[4]===p).map(([a,b,c,s,_,k])=>{const f=x=>{const[h,m]=x.split(':').map(Number);return h+m/60};const top=(f(a)-8)*ph+2,h=(f(b)-f(a))*ph-4,cc=PRO[p],sel=c==='Juliana Rocha';
+ return `<div style="position:absolute;left:5px;right:5px;top:${top}px;height:${h}px;border-radius:7px;padding:5px 9px;overflow:hidden;font-size:12.5px;line-height:1.3;background:${k==='ag'?'#fff':cc+'1f'};border:1px ${k==='ag'?'dashed':'solid'} ${cc}${k==='ag'?'99':'33'};${sel?`outline:2px solid ${cc};outline-offset:1px`:''}"><b style="display:block;font-size:13px">${c}</b><span style="color:#5E5470">${a} · ${s}</span></div>`}).join('')}
+ ${p==='Lu'?`<div style="position:absolute;left:5px;right:5px;top:${4*ph+2}px;height:${ph-4}px;border-radius:7px;background:repeating-linear-gradient(135deg,#F4F1F8 0 6px,#ECE7F3 6px 12px);font-size:12.5px;color:#6E6380;padding:6px 9px">Almoço · bloqueado</div>`:''}</div>`;
+ return desk('agenda',`${hd('Atendimento · Agenda','Terça, 8 de dezembro',`<span class="seg"><span class="on">Dia</span><span>Semana</span><span>Mês</span></span><span class="btn ic">${ic('chl')}</span><span class="btn sm">Hoje</span><span class="btn ic">${ic('chev')}</span><span class="btn">${ic('lock')}Bloquear</span><span class="btn p">${ic('plus')}Agendar</span>`)}
+ <div class="note in">${ic('lock')}1 pedido de bloqueio aguardando aprovação: Mel, sexta 11/12, 14:00–16:00<span class="go">Revisar</span></div>
+ <div style="display:grid;grid-template-columns:1fr 300px;gap:14px;flex:1;overflow:hidden">
+ <section class="pan" style="overflow:hidden"><div style="display:grid;grid-template-columns:52px repeat(3,1fr);border-bottom:1px solid #EEEAF3">${['',...ps].map(p=>p?`<div style="padding:10px 12px;font-weight:600;display:flex;gap:8px;align-items:center;border-left:1px solid #EEEAF3;border-bottom:2px solid ${PRO[p]}"><span class="dot" style="background:${PRO[p]}"></span>${p}<span class="sub" style="margin-left:auto;display:inline">${AG.filter(a=>a[4]===p).length} atend.</span></div>`:'<div></div>').join('')}</div>
+ <div style="display:grid;grid-template-columns:52px repeat(3,1fr);position:relative"><div>${H.map(h=>`<div style="height:${ph}px;font-size:12px;color:#8A7F99;padding:2px 8px;border-top:1px solid #F3F0F7" class="num">${String(h).padStart(2,'0')}:00</div>`).join('')}</div>${ps.map(col).join('')}
+ <div style="position:absolute;left:52px;right:0;top:${2.75*ph}px;height:2px;background:#C9527F"><span style="position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#C9527F"></span></div></div></section>
+ <section class="pan"><div class="ph"><h3>Juliana Rocha</h3><span class="r">${st('now')}</span></div>
+ <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+  <div><div class="lb">Serviço</div><b>Design de sobrancelha</b><span class="sub">10:30 – 11:00 · ${pro('Mel')}</span></div>
+  <div class="fl" style="justify-content:space-between"><div><div class="lb">Valor</div><b class="num">R$ 60,00</b></div><div><div class="lb">Reserva</div><b class="num" style="color:#157A5B">R$ 20,00 paga</b></div></div>
+  <div class="note al" style="padding:8px 10px">${ic('alert')}Anamnese: alergia a henna</div>
+  <div><div class="lb">Última visita</div>3 de novembro · 9 atendimentos</div>
+  <span class="btn p" style="justify-content:center;height:40px">${ic('rec')}Abrir comanda</span>
+  <div class="fl"><span class="btn" style="flex:1;justify-content:center">${ic('wa')}WhatsApp</span><span class="btn" style="flex:1;justify-content:center">${ic('edit')}Editar</span></div>
+  <div class="lb">Mudar status</div><div class="chips"><span class="chip">Confirmado</span><span class="chip on">Em atendimento</span><span class="chip">Faltou</span><span class="chip">Cancelado</span></div>
+ </div></section></div>`)},
+cel:()=>mob('agenda',mt('Atendimento','Agenda',MEYE,`<div class="row" style="margin-top:12px;gap:6px"><span class="seg"><span class="on">Dia</span><span>Semana</span><span>Mês</span></span><span style="margin-left:auto;font-weight:600">Ter, 8 dez</span></div>`),`
+ <div class="chips" style="flex-wrap:nowrap;overflow:hidden"><span class="chip on">Todas</span>${Object.keys(PRO).map(p=>`<span class="chip"><span class="dot" style="background:${PRO[p]}"></span>${p}</span>`).join('')}</div>
+ <div class="pan">${AG.map(([a,b,c,s,p,k],i)=>`${i===3?`<div style="display:flex;align-items:center;gap:8px;padding:0 14px;color:#C9527F;font-size:12px;font-weight:600"><span style="flex:1;height:2px;background:#C9527F"></span>agora 10:45</div>`:''}<div class="pi" style="gap:10px"><div style="width:44px"><b class="num">${a}</b><span class="sub num">${b}</span></div><span style="width:3px;align-self:stretch;border-radius:2px;background:${PRO[p]}"></span><div><b>${c}</b><span class="sub">${s} · ${p}</span></div><span style="margin-left:auto">${st(k)}</span></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Agendar</div>`),
+saiu:['Botões e textos repetidos em cada bloco da grade','Visão "Timeline" como aba separada: virou a visão Dia, com uma coluna por profissional'],
+juntou:['Detalhes do atendimento ficam num painel ao lado da grade, sem abrir janela por cima','Pedidos de bloqueio pendentes viram um aviso de uma linha'],
+novo:['Linha do "agora" atravessando o dia','Agendado ainda não confirmado aparece tracejado; bloqueio aparece hachurado','Aviso de anamnese (alergias) direto no atendimento']};
+
+/* ── Comanda ── */
+S.comanda={t:'Comanda',
+pc:()=>desk('comanda',`${hd('Atendimento · Comanda','Comandas de hoje',`<span class="btn ic">${ic('chl')}</span><span class="btn sm">Ter, 8 dez</span><span class="btn ic">${ic('chev')}</span><span class="btn p">${ic('plus')}Comanda avulsa</span>`)}
+ <div class="note al">${ic('alert')}2 comandas de dias anteriores não foram fechadas. A mais antiga é de sex, 05/12.<span class="go">Ver</span></div>
+ <div style="display:grid;grid-template-columns:280px 1fr;gap:14px;flex:1;overflow:hidden">
+ <section class="pan"><div class="tabs" style="padding:0 10px"><span class="on">Abertas<em>3</em></span><span>Fechadas<em>2</em></span></div>
+ ${[['10:00','Carla Mendes','Alongamento em gel','Lu','R$ 213,00',1],['10:30','Juliana Rocha','Design de sobrancelha','Mel','R$ 60,00'],['11:30','Patrícia Lima','Drenagem linfática · pacote','Bia','R$ 0,00']].map(([t,c,s,p,v,on])=>`<div class="pi" style="${on?'background:#F6F2FC':''}"><span class="av" style="background:${PRO[p]}1f;color:${PRO[p]}">${ini(c)}</span><div><b>${c}</b><span class="sub">${t} · ${s}</span></div><b class="num" style="margin-left:auto">${v}</b></div>`).join('')}</section>
+ <section class="pan" style="overflow:hidden"><div class="ph"><span class="av" style="background:#1F8A6A1f;color:#1F8A6A">CM</span><div><h3>Carla Mendes</h3><span class="sub">10:00 · Alongamento em gel</span></div><span class="r"><span class="btn sm">${ic('wa')}Recibo</span></span></div>
+ <div style="display:grid;grid-template-columns:1fr 270px;flex:1;overflow:hidden">
+ <div style="padding:6px 0;border-right:1px solid #EEEAF3">
+  <table class="cmp"><tr><th>Item</th><th>Profissional</th><th class="r">Qtd</th><th class="r">Valor</th></tr>
+  <tr><td><b style="font-weight:600">Alongamento em gel</b><span class="sub">Serviço agendado</span></td><td>${pro('Lu')}</td><td class="r">1</td><td class="r num">R$ 150,00</td></tr>
+  <tr><td><b style="font-weight:600">Esmaltação em gel</b><span class="sub">Serviço extra</span></td><td>${pro('Lu')}</td><td class="r">1</td><td class="r num">R$ 35,00</td></tr>
+  <tr><td><b style="font-weight:600">Óleo de cutícula</b><span class="sub">Produto · estoque 12</span></td><td class="sub">—</td><td class="r">1</td><td class="r num">R$ 28,00</td></tr></table>
+  <div class="fl" style="padding:12px 16px"><span class="btn sm">${ic('plus')}Serviço</span><span class="btn sm">${ic('plus')}Produto</span><span class="btn sm">${ic('gift')}Usar pacote</span></div>
+  <div style="padding:6px 16px"><div class="lb" style="margin-bottom:6px">Pagamento</div><div class="chips"><span class="chip on">Pix</span><span class="chip">Dinheiro</span><span class="chip">Crédito</span><span class="chip">Débito</span><span class="chip">Cortesia</span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><div class="fld"><label>Valor no Pix</label><div class="inp num">R$ 170,00</div></div><div class="fld"><label>Desconto</label><div class="inp"><span class="seg" style="padding:2px;margin-right:8px"><span class="on" style="padding:2px 7px">R$</span><span style="padding:2px 7px">%</span></span>13,00</div></div></div>
+  <span class="lk" style="display:inline-block;margin-top:10px">+ Dividir em outra forma de pagamento</span></div>
+ </div>
+ <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:#FBFAFD">
+  ${[['Subtotal','R$ 213,00'],['Desconto','− R$ 13,00'],['Taxa de reserva já paga','− R$ 30,00']].map(([a,b])=>`<div class="fl" style="justify-content:space-between"><span style="color:#6E6380">${a}</span><span class="num">${b}</span></div>`).join('')}
+  <div class="fl" style="justify-content:space-between;border-top:1px solid #E2DDEA;padding-top:10px;margin-top:4px"><b>Total</b><b class="num" style="font-size:22px">R$ 170,00</b></div>
+  <div class="fl" style="justify-content:space-between"><span style="color:#6E6380">Recebido</span><span class="num up">R$ 170,00</span></div>
+  <span class="btn p" style="margin-top:auto;height:44px;justify-content:center;font-size:14.5px">Fechar comanda · R$ 170,00</span>
+ </div></div></section></div>`),
+cel:()=>mob('comanda',mt('Atendimento · Comanda','Carla Mendes',`<span class="ib">${ic('wa')}</span>`,`<div class="crumb" style="margin-top:4px">10:00 · Alongamento em gel · Lu</div>`),`
+ <div class="pan">${[['Alongamento em gel','Lu','R$ 150,00'],['Esmaltação em gel','Lu · extra','R$ 35,00'],['Óleo de cutícula','Produto','R$ 28,00']].map(([a,b,c])=>`<div class="pi"><div><b>${a}</b><span class="sub">${b}</span></div><b class="num" style="margin-left:auto">${c}</b></div>`).join('')}
+ <div class="fl" style="padding:10px 14px;gap:6px"><span class="btn sm">${ic('plus')}Serviço</span><span class="btn sm">${ic('plus')}Produto</span><span class="btn sm">Pacote</span></div></div>
+ <div class="pan" style="padding:12px 14px"><div class="lb" style="margin-bottom:6px">Pagamento</div><div class="chips"><span class="chip on">Pix</span><span class="chip">Dinheiro</span><span class="chip">Crédito</span><span class="chip">Débito</span></div>
+ <div class="fl" style="justify-content:space-between;margin-top:12px"><span style="color:#6E6380">Desconto</span><span class="num">− R$ 13,00</span></div>
+ <div class="fl" style="justify-content:space-between;margin-top:4px"><span style="color:#6E6380">Reserva já paga</span><span class="num">− R$ 30,00</span></div></div>
+ <div class="mbar"><div><span class="sub">Total</span><b class="num" style="font-size:20px">R$ 170,00</b></div><span class="btn p">Fechar comanda</span></div>`),
+saiu:['Tela de sucesso de página inteira ao fechar: vira um aviso curto e a próxima comanda aberta','Blocos separados de "Seção serviços", "Seção desconto" e "Seção resumo"'],
+juntou:['Serviços, extras e produtos numa tabela só, com profissional por linha','Resumo de valores e botão de fechar fixos à direita, sempre visíveis'],
+novo:['Lista de comandas do dia ao lado, para trocar de cliente sem voltar','O botão de fechar mostra o valor final']};
+
+/* ── Clientes ── */
+const CLI=[['Marina Costa','(11) 98712-4410','Hoje','26','R$ 3.240,00','VIP'],['Ana Souza','(11) 99654-0021','8 dez','14','R$ 1.890,00','Recorrente'],['Sônia Ribeiro','(11) 97333-1288','17 out','9','R$ 1.120,00','Em risco'],['Cláudia Torres','(11) 98100-5567','8 out','5','R$ 640,00','Sumida'],['Rita Prado','(11) 99210-7788','22 nov','11','R$ 2.410,00','VIP'],['Larissa Moura','(11) 98877-1032','—','0','R$ 0,00','Nunca atendida'],['Fernanda Alves','(11) 97654-2209','1 dez','3','R$ 210,00','Nova']];
+const segc={'VIP':'#4A2A86','Recorrente':'#0F6A4E','Em risco':'#8A4A14','Sumida':'#A63D66','Nunca atendida':'#6E6380','Nova':'#2F4D78'};
+S.clientes={t:'Clientes',
+pc:()=>desk('clientes',`${hd('Atendimento · Clientes','Clientes',`${EYE}<span class="btn">${ic('dl')}Exportar</span><span class="btn p">${ic('plus')}Nova cliente</span>`)}
+ <div class="fl"><span class="srch">${ic('search')}Buscar por nome, telefone ou e-mail</span><div class="chips">${[['Todas','248',1],['Novas no mês','9'],['VIP','21'],['Em risco','14'],['Sumidas','37'],['Nunca atendidas','6'],['Aniversariantes do mês','18'],['Arquivadas','12']].map(([a,b,on])=>`<span class="chip ${on?'on':''}">${a} <em>${b}</em></span>`).join('')}</div></div>
+ <section class="pan" style="flex:1"><table><tr><th>Cliente</th><th>Última visita</th><th class="r">Atendimentos</th><th class="r">Total gasto</th><th>Situação</th><th></th></tr>
+ ${CLI.map(([n,t,u,a,g,s])=>`<tr><td><div class="fl"><span class="av" style="background:#EDE6F8;color:#4A2A86">${ini(n)}</span><div><b style="font-weight:600">${n}</b><span class="sub num">${t}</span></div></div></td><td>${u}</td><td class="r num">${a}</td><td class="r num">${g}</td><td><span class="tag" style="color:${segc[s]};background:${segc[s]}14">${s}</span></td><td class="r" style="color:#8A7F99">${ic('chev')}</td></tr>`).join('')}</table>
+ <div class="ph" style="border:0;border-top:1px solid #EEEAF3"><span class="m">Mostrando 7 de 248</span><span class="r lk">Carregar mais</span></div></section>`),
+cel:()=>mob('clientes',mt('Atendimento','Clientes',MEYE,`<div class="srch" style="margin-top:12px;border:0;min-width:0">${ic('search')}Buscar cliente</div>`),`
+ <div class="chips" style="flex-wrap:nowrap;overflow:hidden"><span class="chip on">Todas <em>248</em></span><span class="chip">VIP <em>21</em></span><span class="chip">Em risco <em>14</em></span><span class="chip">Sumidas <em>37</em></span></div>
+ <div class="pan">${CLI.slice(0,6).map(([n,,u,,g,s])=>`<div class="pi"><span class="av" style="background:#EDE6F8;color:#4A2A86">${ini(n)}</span><div><b>${n}</b><span class="sub">Última visita: ${u}</span></div><div style="margin-left:auto;text-align:right"><b class="num" style="font-size:13px">${g}</b><span class="tag" style="color:${segc[s]};background:${segc[s]}14">${s}</span></div></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Nova cliente</div>`),
+saiu:['6 cartões grandes de segmento no topo da tela','Visualização em grade (fica só a lista)'],
+juntou:['Segmentos viram filtros com contagem, numa linha só, ao lado da busca','Aniversariantes do mês e Arquivadas entram na mesma linha de filtros'],
+novo:['Total gasto e situação na própria linha, para decidir quem chamar sem abrir o perfil']};
+
+S.cliente={t:'Perfil da cliente',
+pc:()=>desk('cliente',`${hd('Atendimento · Clientes · Perfil','Marina Costa',`<span class="btn">${ic('phone')}Ligar</span><span class="btn">${ic('wa')}WhatsApp</span><span class="btn">${ic('edit')}Editar</span><span class="btn p">${ic('plus')}Agendar</span>`)}
+ <div class="fl" style="margin-top:-6px"><span class="tag">VIP</span><span class="sub" style="display:inline">(11) 98712-4410 · marina.costa@email.com · aniversário hoje, 8/12</span></div>
+ <div class="strip" style="grid-template-columns:repeat(4,1fr)"><div><div class="lb">Total gasto</div><div class="vl num">R$ 3.240,00</div></div><div><div class="lb">Atendimentos</div><div class="vl num">26</div></div><div><div class="lb">Última visita</div><div class="vl">21 nov</div><div class="sb">há 17 dias</div></div><div><div class="lb">Serviço favorito</div><div class="vl" style="font-size:18px;margin-top:4px">Limpeza de pele</div></div></div>
+ <div style="display:grid;grid-template-columns:1fr 300px;gap:14px;flex:1;overflow:hidden">
+ <section class="pan"><div class="tabs" style="padding:0 10px"><span class="on">Histórico</span><span>Dados cadastrais</span><span>Anamnese</span></div>
+ <table><tr><th>Data</th><th>Item</th><th>Profissional</th><th>Pagamento</th><th class="r">Valor</th></tr>
+ ${[['21/11','Limpeza de pele','Bia','Pix','R$ 180,00'],['21/11','Sérum vitamina C · produto','—','Pix','R$ 89,00'],['02/11','Drenagem linfática · pacote 4/10','Bia','Pacote','—'],['19/10','Drenagem linfática · pacote 3/10','Bia','Pacote','—'],['05/10','Pacote Drenagem 10 sessões','—','Crédito 3x','R$ 1.100,00'],['14/09','Design de sobrancelha','Mel','Dinheiro','R$ 60,00']].map(([d,i,p,m,v])=>`<tr><td class="num">${d}</td><td>${i}</td><td>${p==='—'?'<span class="sub">—</span>':pro(p)}</td><td>${m}</td><td class="r num">${v}</td></tr>`).join('')}</table></section>
+ <div style="display:flex;flex-direction:column;gap:14px">
+ <section class="pan"><div class="ph"><h3>Atenção</h3></div><div style="padding:12px 16px;display:flex;flex-direction:column;gap:8px"><div class="note al" style="padding:8px 10px">${ic('alert')}Alergia a henna</div><div class="sub" style="font-size:13.5px">Pele sensível; evitar ácidos fortes. Prefere horários pela manhã.</div></div></section>
+ <section class="pan"><div class="ph"><h3>Pacotes ativos</h3></div><div class="pi"><div><b>Drenagem 10 sessões</b><span class="sub">6 restantes · válido até 30/03</span></div></div></section></div></div>`),
+cel:()=>mob('cliente',mt('Clientes','Marina Costa',`<span class="ib">${ic('wa')}</span>`,`<div class="row" style="margin-top:6px"><span class="tag" style="background:#fff">VIP</span><span class="crumb">Aniversário hoje</span></div><div class="tabs"><span class="on">Histórico</span><span>Dados</span><span>Anamnese</span></div>`),`
+ <div class="strip" style="grid-template-columns:1fr 1fr"><div><div class="lb">Total gasto</div><div class="vl num" style="font-size:19px">R$ 3.240</div></div><div><div class="lb">Atendimentos</div><div class="vl" style="font-size:19px">26</div></div></div>
+ <div class="note al">${ic('alert')}Alergia a henna</div>
+ <div class="pan">${[['21/11','Limpeza de pele','R$ 180,00'],['21/11','Sérum vitamina C','R$ 89,00'],['02/11','Drenagem · pacote 4/10','—'],['19/10','Drenagem · pacote 3/10','—']].map(([d,i,v])=>`<div class="pi"><b class="num" style="width:40px;font-size:13px">${d}</b><div>${i}</div><b class="num" style="margin-left:auto">${v}</b></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Agendar</div>`),
+saiu:['Aba de "Ações rápidas" repetindo os botões do topo','Endereço completo e dados cadastrais na tela principal (vão para a aba Dados cadastrais)'],
+juntou:['4 números da cliente numa faixa só','Alergias e observações viram um quadro "Atenção" sempre visível'],
+novo:['Pacotes ativos com sessões restantes ao lado do histórico']};
+
+/* ── Vendas ── */
+const PROD=[['Óleo de cutícula','R$ 28,00',12],['Sérum vitamina C','R$ 89,00',4],['Protetor solar FPS 50','R$ 72,00',9],['Máscara para cílios','R$ 45,00',6],['Esfoliante facial','R$ 54,00',2],['Hidratante labial','R$ 22,00',15],['Água micelar','R$ 39,00',8],['Base fortalecedora','R$ 31,00',11]];
+S.vendas={t:'Vendas',
+pc:()=>desk('vendas',`${hd('Caixa · Vendas','Nova venda',`<span class="seg"><span class="on">Vender</span><span>Histórico</span></span>`)}
+ <div style="display:grid;grid-template-columns:1fr 340px;gap:14px;flex:1;overflow:hidden">
+ <section style="display:flex;flex-direction:column;gap:12px"><div class="fl"><span class="srch" style="flex:1">${ic('search')}Buscar produto</span><div class="chips"><span class="chip on">Todos</span><span class="chip">Skincare</span><span class="chip">Unhas</span><span class="chip">Cílios</span></div></div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${PROD.map(([n,v,e],i)=>`<div class="pan" style="padding:14px 16px;gap:2px;min-height:118px;${[0,1].includes(i)?'border-color:#2C1750;box-shadow:inset 0 0 0 1px #2C1750':''}"><b style="font-weight:600">${n}</b><b class="num" style="font-size:16px;margin-top:6px">${v}</b><span class="sub num" style="${e<5?'color:#A63D66;font-weight:600':''}">${e<5?'Acabando: ':''}${e} em estoque</span></div>`).join('')}</div></section>
+ <section class="pan"><div class="ph"><h3>Carrinho</h3><span class="m">2 itens</span></div>
+ <div style="padding:12px 16px"><div class="fld"><label>Cliente (opcional)</label><div class="inp">Marina Costa</div></div></div>
+ ${[['Óleo de cutícula','R$ 28,00'],['Sérum vitamina C','R$ 89,00']].map(([n,v])=>`<div class="pi"><div><b>${n}</b><span class="sub">1 × ${v}</span></div><div class="fl" style="margin-left:auto;gap:6px"><span class="btn sm ic" style="width:30px">−</span><span class="btn sm ic" style="width:30px">+</span></div></div>`).join('')}
+ <div style="padding:12px 16px;display:flex;flex-direction:column;gap:8px;margin-top:auto;background:#FBFAFD;border-top:1px solid #EEEAF3">
+ <div class="chips"><span class="chip on">Pix</span><span class="chip">Dinheiro</span><span class="chip">Crédito</span><span class="chip">Débito</span></div>
+ <div class="fl" style="justify-content:space-between"><span style="color:#6E6380">Desconto</span><span class="lk">Adicionar</span></div>
+ <div class="fl" style="justify-content:space-between"><b>Total</b><b class="num" style="font-size:22px">R$ 117,00</b></div>
+ <span class="btn p" style="height:44px;justify-content:center">Finalizar venda · R$ 117,00</span></div></section></div>`),
+cel:()=>mob('vendas',mt('Caixa','Vendas','',`<div class="srch" style="margin-top:12px;border:0;min-width:0">${ic('search')}Buscar produto</div>`),`
+ <div class="pan">${PROD.slice(0,6).map(([n,v,e],i)=>`<div class="pi"><div><b>${n}</b><span class="sub" style="${e<5?'color:#A63D66':''}">${e} em estoque</span></div><b class="num" style="margin-left:auto">${v}</b><span class="btn sm ic" style="width:32px;${i<2?'background:#2C1750;color:#fff':''}">${i<2?'1':'+'}</span></div>`).join('')}</div>
+ <div class="mbar"><div><span class="sub">2 itens</span><b class="num" style="font-size:20px">R$ 117,00</b></div><span class="btn p">Ver carrinho</span></div>`),
+saiu:['Aba "PDV": a tela já abre vendendo; o histórico fica num seletor ao lado do título'],
+juntou:['Pagamento, desconto e total no rodapé do carrinho, igual à comanda'],
+novo:['Estoque visível em cada produto, em rosa quando está acabando','Mesmo padrão de pagamento da comanda: quem aprende uma, sabe a outra']};
+
+/* ── Financeiro ── */
+const chart=(w,h)=>{const nov=[0,320,610,980,1240,1610,1920,2140,2480,2810,3060,3390,3720,3980,4310,4700,5020,5310,5600,5990,6280,6600,6930,7310,7600,7950,8280,8610,8990,9300],dez=[0,410,880,1350,1720,2260,2850,3412.5];
+ const X=i=>40+i*(w-60)/29,Y=v=>h-28-v/10000*(h-48),p=a=>a.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+ return `<svg width="${w}" height="${h}" style="display:block"><g font-size="11" fill="#8A7F99">${[0,5000,10000].map(v=>`<line x1="40" x2="${w-16}" y1="${Y(v)}" y2="${Y(v)}" stroke="#F0EDF4"/><text x="34" y="${Y(v)+4}" text-anchor="end">${v/1000}k</text>`).join('')}${[1,10,20,30].map(d=>`<text x="${X(d-1)}" y="${h-8}" text-anchor="middle">${d}</text>`).join('')}</g>
+ <path d="${p(nov)}" fill="none" stroke="#A99BC0" stroke-width="2" stroke-dasharray="4 4"/><path d="${p(dez)}" fill="none" stroke="#2C1750" stroke-width="2.5"/><circle cx="${X(7)}" cy="${Y(3412.5)}" r="4" fill="#2C1750"/>
+ <text x="${X(7)+8}" y="${Y(3412.5)-6}" font-size="12" font-weight="700" fill="#2C1750">R$ 3.412</text><text x="${X(29)-4}" y="${Y(9300)-8}" font-size="11.5" fill="#8A7F99" text-anchor="end">novembro</text></svg>`};
+const DRE=[['Serviços','R$ 2.985,00'],['Serviços extras','R$ 140,00'],['Vendas avulsas','R$ 245,00'],['Taxas recebidas','R$ 42,50'],['Faturamento bruto','R$ 3.412,50','t'],['Taxas de cartão','− R$ 61,30','n'],['Comissões','− R$ 1.364,00','n'],['Despesas pagas','− R$ 597,00','n'],['Lucro','R$ 1.390,20','t'],['Retiradas da dona','− R$ 400,00','n'],['Resultado','R$ 990,20','t']];
+S.financeiro={t:'Financeiro',
+pc:()=>desk('financeiro',`${hd('Caixa · Financeiro','Financeiro',`${EYE}<span class="btn">${ic('chl')}Dezembro 2026${ic('chev')}</span><span class="btn">${ic('dl')}Exportar</span><span class="btn p">${ic('plus')}Nova despesa</span>`)}
+ <div class="tabs"><span class="on">Resumo</span><span>Despesas<em>14</em></span><span>Retiradas da dona</span><span>Taxas de reserva e cancelamento<em>3</em></span></div>
+ <div style="display:grid;grid-template-columns:420px 1fr;gap:14px;flex:1;overflow:hidden">
+ <section class="pan"><div class="ph"><h3>De onde veio e para onde foi</h3></div><table class="dre">${DRE.map(([a,b,k])=>`<tr class="${k==='t'?'tot':k==='n'?'neg':''}"><td>${a}</td><td class="r num">${b}</td></tr>`).join('')}</table>
+ <div class="sb" style="padding:10px 16px">Até 8 de dezembro. Comparado a novembro no mesmo dia: <span class="up">+8%</span> no bruto.</div></section>
+ <div style="display:flex;flex-direction:column;gap:14px;overflow:hidden">
+ <section class="pan"><div class="ph"><h3>Receita acumulada</h3><span class="m">dezembro contra novembro</span></div><div style="padding:8px 8px 0">${chart(540,200)}</div></section>
+ <section class="pan" style="flex:1"><div class="ph"><h3>Próximos vencimentos</h3><span class="r lk">Ver despesas</span></div>
+ <table class="cmp">${[['Aluguel','qui, 10/12','R$ 2.400,00','al'],['Energia elétrica','ter, 15/12','R$ 380,00',''],['Cadeira de estética · parcela 3/10','ter, 22/12','R$ 450,00',''],['Sistema de gestão','dom, 20/12','R$ 89,00','']].map(([a,d,v,k])=>`<tr><td><b style="font-weight:600">${a}</b></td><td>${k?`<span class="st s-al">Vence em 2 dias</span>`:`<span class="sub" style="display:inline">${d}</span>`}</td><td class="r num">${v}</td><td class="r"><span class="btn sm">Pagar</span></td></tr>`).join('')}</table></section></div></div>`),
+cel:()=>mob('financeiro',mt('Caixa','Financeiro',MEYE,`<div class="tabs"><span class="on">Resumo</span><span>Despesas</span><span>Retiradas</span><span>Taxas</span></div>`),`
+ <div class="fl" style="justify-content:center;gap:16px;font-weight:600">${ic('chl')}Dezembro 2026${ic('chev')}</div>
+ <div class="pan"><table class="dre">${DRE.filter((_,i)=>i>3).map(([a,b,k])=>`<tr class="${k==='t'?'tot':k==='n'?'neg':''}"><td>${a}</td><td class="r num">${b}</td></tr>`).join('')}</table></div>
+ <div class="pan"><div class="ph"><h3>Vencendo</h3></div><div class="pi"><div><b>Aluguel</b><span class="sub">qui, 10/12</span></div><b class="num" style="margin-left:auto">R$ 2.400,00</b></div><div class="pi"><div><b>Energia elétrica</b><span class="sub">ter, 15/12</span></div><b class="num" style="margin-left:auto">R$ 380,00</b></div></div>`,
+ `<div class="mfab">${ic('plus')}Despesa</div>`),
+saiu:['Fileira de cartões de indicadores que repetiam o Dashboard','Seletor Semanal/Mensal/Trimestral/Semestral/Anual (o período vai para Relatórios; aqui é sempre o mês)','Calendário do mês fixo na tela (vira opção dentro de Despesas)'],
+juntou:['Bruto, cartão, comissões, despesas, lucro e retiradas num demonstrativo só, de cima para baixo','Taxas de reserva e de cancelamento numa aba só'],
+novo:['"Próximos vencimentos" com botão de pagar direto','Gráfico que compara o mês com o anterior no mesmo dia']};
+
+/* ── Comissões ── */
+S.comissoes={t:'Comissões',
+pc:()=>desk('comissoes',`${hd('Caixa · Comissões','Comissões',`${EYE}<span class="seg"><span>Semana</span><span class="on">Mês</span></span><span class="btn">${ic('chl')}Dezembro${ic('chev')}</span><span class="btn">${ic('dl')}Exportar</span>`)}
+ <div class="strip" style="grid-template-columns:repeat(3,1fr)"><div><div class="lb">Comissões do mês</div><div class="vl num">R$ 1.364,00</div></div><div><div class="lb">Já pago</div><div class="vl num">R$ 80,00</div></div><div><div class="lb">A pagar</div><div class="vl num" style="color:#A63D66">R$ 1.284,00</div><div class="sb">+ R$ 210,00 de meses anteriores</div></div></div>
+ <section class="pan"><table><tr><th>Profissional</th><th class="r">Atendimentos</th><th class="r">Faturado</th><th class="r">Comissão</th><th class="r">Pago</th><th class="r">A pagar</th><th></th></tr>
+ ${[['Bia','Beatriz Alves','40%','14','R$ 1.690,00','R$ 676,00','R$ 80,00','R$ 596,00',1],['Lu','Luana Reis','35%','12','R$ 1.020,00','R$ 357,00','R$ 0,00','R$ 357,00'],['Mel','Melissa Prado','40%','9','R$ 828,00','R$ 331,00','R$ 0,00','R$ 331,00']].map(([p,n,pc,a,f,c,pg,ap,sel])=>`<tr class="${sel?'sel':''}"><td><div class="fl"><span class="dot" style="background:${PRO[p]}"></span><div><b style="font-weight:600">${n}</b><span class="sub">${pc} por atendimento</span></div></div></td><td class="r">${a}</td><td class="r num">${f}</td><td class="r num">${c}</td><td class="r num">${pg}</td><td class="r num"><b>${ap}</b></td><td class="r"><span class="btn sm p">Pagar</span></td></tr>`).join('')}</table></section>
+ <section class="pan" style="flex:1"><div class="ph"><span class="dot" style="background:#7C4DDB"></span><h3>Beatriz Alves</h3><span class="m">detalhe de dezembro</span></div>
+ <table><tr><th>Data</th><th>Atendimento</th><th>Cliente</th><th class="r">Valor</th><th class="r">Comissão</th><th>Situação</th></tr>
+ ${[['08/12','Limpeza de pele','Ana Souza','R$ 180,00','R$ 72,00','p'],['07/12','Peeling químico','Rita Prado','R$ 250,00','R$ 100,00','p'],['05/12','Drenagem linfática','Patrícia Lima','R$ 140,00','R$ 56,00','p'],['03/12','Limpeza de pele','Marina Costa','R$ 200,00','R$ 80,00','ok']].map(([d,a,c,v,co,s])=>`<tr><td class="num">${d}</td><td>${a}</td><td>${c}</td><td class="r num">${v}</td><td class="r num">${co}</td><td>${s==='ok'?'<span class="st s-ok">Pago</span>':'<span class="st s-at">Pendente</span>'}</td></tr>`).join('')}</table></section>`),
+cel:()=>mob('comissoes',mt('Caixa','Comissões',MEYE,`<div class="row" style="margin-top:12px"><span class="seg"><span>Semana</span><span class="on">Mês</span></span><span style="margin-left:auto;font-weight:600">Dezembro</span></div>`),`
+ <div class="pan" style="padding:12px 16px"><div class="lb">A pagar no mês</div><div class="vl num" style="color:#A63D66">R$ 1.284,00</div></div>
+ <div class="pan">${[['Bia','Beatriz Alves','R$ 596,00'],['Lu','Luana Reis','R$ 357,00'],['Mel','Melissa Prado','R$ 331,00']].map(([p,n,v])=>`<div class="pi"><span class="dot" style="background:${PRO[p]}"></span><div><b>${n}</b><span class="sub">a pagar ${v}</span></div><span class="btn sm p" style="margin-left:auto">Pagar</span></div>`).join('')}</div>`),
+saiu:['Comissões escondidas dentro de Relatórios e Equipe: agora têm tela própria no setor Caixa'],
+juntou:['Resumo por profissional e detalhe por atendimento na mesma tela'],
+novo:['"A pagar" de meses anteriores aparece junto, sem precisar trocar de mês']};
+
+/* ── Relatórios ── */
+S.relatorios={t:'Relatórios',
+pc:()=>{const m=[['jul',7.9],['ago',9.8],['set',9.5],['out',10.4],['nov',9.3],['dez',3.4]];
+ return desk('relatorios',`${hd('Caixa · Relatórios','Relatórios',`${EYE}<div class="chips"><span class="chip">Mês</span><span class="chip">Mês anterior</span><span class="chip">3 meses</span><span class="chip on">6 meses</span><span class="chip">Ano</span><span class="chip">Personalizado</span></div><span class="btn">${ic('dl')}Exportar</span>`)}
+ <div class="tabs"><span class="on">Visão geral</span><span>Equipe</span><span>Clientes</span><span>Serviços</span><span>Estoque</span><span>Avaliações</span></div>
+ <div class="strip" style="grid-template-columns:repeat(4,1fr)"><div><div class="lb">Faturamento bruto</div><div class="vl num">R$ 50.312,40</div><div class="sb"><span class="up">+12%</span> vs. 6 meses anteriores</div></div><div><div class="lb">Lucro real</div><div class="vl num">R$ 19.870,10</div><div class="sb"><span class="up">+6%</span></div></div><div><div class="lb">Ticket médio</div><div class="vl num">R$ 92,10</div><div class="sb"><span class="dn">−2%</span></div></div><div><div class="lb">Comparecimento</div><div class="vl num">94%</div><div class="sb">31 faltas em 546 atendimentos</div></div></div>
+ <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:14px;flex:1;overflow:hidden">
+ <section class="pan"><div class="ph"><h3>Faturamento por mês</h3><span class="m">dezembro até o dia 8</span></div>
+ <div style="display:flex;align-items:flex-end;gap:22px;padding:20px 28px 14px;height:100%">${m.map(([n,v],i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><b class="num" style="font-size:12.5px">${v.toLocaleString('pt-BR')}k</b><div style="width:100%;height:${v/11*100}%;background:${i===5?'repeating-linear-gradient(135deg,#B9A6DD 0 5px,#CFC1E8 5px 10px)':'#4A2A86'};border-radius:5px 5px 0 0"></div><span class="sub">${n}</span></div>`).join('')}</div></section>
+ <section class="pan"><div class="ph"><h3>Serviços que mais faturam</h3></div><div style="padding:6px 0">
+ ${[['Extensão de cílios',9840],['Limpeza de pele',8460],['Alongamento em gel',7120],['Drenagem linfática',5880],['Peeling químico',4500],['Design de sobrancelha',3240]].map(([n,v])=>`<div class="barrow"><span>${n}</span><span class="b"><i style="width:${v/9840*100}%"></i></span><span class="r num" style="text-align:right">R$ ${v.toLocaleString('pt-BR')}</span></div>`).join('')}</div></section></div>`)},
+cel:()=>mob('relatorios',mt('Caixa','Relatórios',MEYE,`<div class="tabs"><span class="on">Geral</span><span>Equipe</span><span>Clientes</span><span>Serviços</span></div>`),`
+ <div class="chips" style="flex-wrap:nowrap;overflow:hidden"><span class="chip">Mês</span><span class="chip">3 meses</span><span class="chip on">6 meses</span><span class="chip">Ano</span></div>
+ <div class="strip" style="grid-template-columns:1fr 1fr"><div><div class="lb">Bruto</div><div class="vl num" style="font-size:18px">R$ 50.312</div><div class="sb"><span class="up">+12%</span></div></div><div><div class="lb">Lucro real</div><div class="vl num" style="font-size:18px">R$ 19.870</div><div class="sb"><span class="up">+6%</span></div></div></div>
+ <div class="pan"><div class="ph"><h3>Serviços que mais faturam</h3></div>${[['Extensão de cílios',9840],['Limpeza de pele',8460],['Alongamento em gel',7120],['Drenagem',5880]].map(([n,v])=>`<div class="barrow" style="grid-template-columns:110px 1fr 70px;font-size:13px"><span>${n}</span><span class="b"><i style="width:${v/9840*100}%"></i></span><span class="num" style="text-align:right">${(v/1000).toLocaleString('pt-BR')}k</span></div>`).join('')}</div>`),
+saiu:['Aba Comissões (tem tela própria)','Indicadores duplicados entre abas: cada aba mostra só o seu assunto'],
+juntou:['Os 8 períodos viram uma linha de opções','Uma faixa de 4 números com a comparação embutida'],
+novo:['Barra do mês em curso hachurada, para não parecer queda']};
+
+/* ── Equipe ── */
+S.equipe={t:'Equipe',
+pc:()=>desk('equipe',`${hd('Gestão · Equipe','Equipe',`${EYE}<span class="seg"><span class="on">Profissionais</span><span>Histórico</span></span><span class="btn p">${ic('plus')}Convidar profissional</span>`)}
+ <div class="note in">${ic('users')}1 convite aguardando aceite: renata.lima@email.com, enviado em 2/12<span class="go">Reenviar</span></div>
+ <section class="pan"><table><tr><th>Profissional</th><th>Papel</th><th>Contrato</th><th class="r">Comissão</th><th class="r">Atendimentos no mês</th><th class="r">Faturado no mês</th><th>Situação</th><th></th></tr>
+ ${[['','Camila Andrade','Dona','—','—','—','—','ok','#2C1750'],['Bia','Beatriz Alves','Profissional','PJ / comissionada','40%','14','R$ 1.690,00','ok'],['Lu','Luana Reis','Profissional','PJ / comissionada','35%','12','R$ 1.020,00','ok'],['Mel','Melissa Prado','Gestora','CLT','40%','9','R$ 828,00','ok'],['','Joana Dias','Profissional','PJ / comissionada','35%','0','R$ 0,00','off','#B3A9C1']].map(([p,n,r,c,pc,a,f,s,cc])=>`<tr><td><div class="fl"><span class="av" style="background:${(cc||PRO[p])}22;color:${cc||PRO[p]}">${ini(n)}</span><b style="font-weight:600">${n}</b></div></td><td>${r}</td><td>${c}</td><td class="r">${pc}</td><td class="r">${a}</td><td class="r num">${f}</td><td>${s==='ok'?'<span class="st s-ok">Ativa</span>':'<span class="st s-ag">Desativada</span>'}</td><td class="r" style="color:#8A7F99">${ic('chev')}</td></tr>`).join('')}</table></section>`),
+cel:()=>mob('equipe',mt('Gestão','Equipe',MEYE),`
+ <div class="pan">${[['Bia','Beatriz Alves','Profissional · 40%','R$ 1.690,00'],['Lu','Luana Reis','Profissional · 35%','R$ 1.020,00'],['Mel','Melissa Prado','Gestora · 40%','R$ 828,00']].map(([p,n,s,v])=>`<div class="pi"><span class="av" style="background:${PRO[p]}22;color:${PRO[p]}">${ini(n)}</span><div><b>${n}</b><span class="sub">${s}</span></div><b class="num" style="margin-left:auto;font-size:13px">${v}</b></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Convidar</div>`),
+saiu:['Cartões que expandiam para mostrar os dados de cada profissional'],
+juntou:['Papel, contrato, comissão e números do mês numa tabela só; editar abre ao clicar na linha','Convites pendentes viram um aviso de uma linha'],
+novo:['Cor fixa de cada profissional mostrada no avatar']};
+
+/* ── Serviços e pacotes ── */
+const SV=[['Limpeza de pele','Pele','#1F8A6A','1h','R$ 180,00','R$ 22,40'],['Peeling químico','Pele','#1F8A6A','1h','R$ 250,00','R$ 38,00'],['Extensão de cílios','Cílios','#7C4DDB','1h30','R$ 220,00','R$ 31,50'],['Design de sobrancelha','Sobrancelhas','#A65A1B','30min','R$ 60,00','R$ 4,20'],['Alongamento em gel','Unhas','#C2668E','1h15','R$ 150,00','R$ 18,90'],['Manicure e pedicure','Unhas','#C2668E','1h','R$ 70,00','R$ 6,10'],['Drenagem linfática','Corporal','#2F4D78','1h','R$ 140,00','R$ 3,00']];
+S.servicos={t:'Serviços e pacotes',
+pc:()=>desk('servicos',`${hd('Gestão · Serviços e pacotes','Serviços e pacotes',`<span class="btn">Categorias</span><span class="btn p">${ic('plus')}Novo serviço</span>`)}
+ <div class="tabs"><span class="on">Serviços<em>34</em></span><span>Pacotes<em>6</em></span><span>Pacotes vendidos<em>18 ativos</em></span></div>
+ <div class="fl"><span class="srch">${ic('search')}Buscar serviço</span><div class="chips"><span class="chip on">Todos</span>${['Pele','Cílios','Sobrancelhas','Unhas','Corporal','Depilação'].map(c=>`<span class="chip">${c}</span>`).join('')}</div></div>
+ <section class="pan" style="flex:1"><table><tr><th>Serviço</th><th>Categoria</th><th class="r">Duração</th><th class="r">Preço</th><th class="r">Custo de insumos</th><th class="r">Margem</th><th></th></tr>
+ ${SV.map(([n,c,cc,d,p,i])=>{const pv=+p.replace(/\D/g,'')/100,iv=+i.replace(/\D/g,'')/100;return `<tr><td><b style="font-weight:600">${n}</b></td><td><span class="pro"><span class="dot" style="background:${cc}"></span>${c}</span></td><td class="r">${d}</td><td class="r num">${p}</td><td class="r num">${i}</td><td class="r num">${Math.round((1-iv/pv)*100)}%</td><td class="r" style="color:#8A7F99">${ic('chev')}</td></tr>`}).join('')}</table></section>`),
+cel:()=>mob('servicos',mt('Gestão','Serviços e pacotes','',`<div class="tabs"><span class="on">Serviços</span><span>Pacotes</span><span>Vendidos</span></div>`),`
+ <div class="chips" style="flex-wrap:nowrap;overflow:hidden"><span class="chip on">Todos</span><span class="chip">Pele</span><span class="chip">Cílios</span><span class="chip">Unhas</span></div>
+ <div class="pan">${SV.slice(0,6).map(([n,c,cc,d,p])=>`<div class="pi"><span class="dot" style="background:${cc}"></span><div><b>${n}</b><span class="sub">${c} · ${d}</span></div><b class="num" style="margin-left:auto">${p}</b></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Serviço</div>`),
+saiu:['Duas telas separadas para Serviços e Pacotes no menu'],
+juntou:['Serviços, pacotes do catálogo e pacotes vendidos em abas de uma tela só','Categorias viram filtros; a edição de categorias fica num botão'],
+novo:['Margem calculada a partir do custo de insumos, na própria lista']};
+
+/* ── Estoque ── */
+const EST=[['Esfoliante facial','Revenda','2','5','un','R$ 27,00','al'],['Gel UV builder','Uso em atendimento','3','5','frasco','R$ 46,00','al'],['Cola para cílios','Uso em atendimento','1','2','frasco','R$ 58,00','al'],['Sérum vitamina C','Revenda','4','3','un','R$ 41,00',''],['Algodão em disco','Uso em atendimento','12','4','pacote','R$ 9,90',''],['Luvas nitrílicas','Uso em atendimento','6','2','caixa','R$ 34,00',''],['Óleo de cutícula','Revenda','12','5','un','R$ 11,50','']];
+S.estoque={t:'Estoque',
+pc:()=>desk('estoque',`${hd('Gestão · Estoque','Estoque',`${EYE}<span class="btn">${ic('dl')}Exportar</span><span class="btn">Unidades</span><span class="btn p">${ic('plus')}Novo produto</span>`)}
+ <div class="tabs"><span class="on">Produtos<em>42</em></span><span>Movimentações</span></div>
+ <div class="fl"><span class="srch">${ic('search')}Buscar produto</span><div class="chips"><span class="chip on">Todos <em>42</em></span><span class="chip" style="color:#A63D66;border-color:#EDC3D4">Abaixo do mínimo <em>3</em></span><span class="chip">Uso em atendimento <em>29</em></span><span class="chip">Revenda <em>13</em></span></div><span class="sub" style="margin-left:auto;display:inline">Valor em estoque: <b class="num" style="color:#1F1830">R$ 4.870,00</b></span></div>
+ <section class="pan" style="flex:1"><table><tr><th>Produto</th><th>Tipo</th><th class="r">Em estoque</th><th class="r">Mínimo</th><th class="r">Custo unit.</th><th class="r">Movimentar</th></tr>
+ ${EST.map(([n,t,e,m,u,c,k])=>`<tr><td><b style="font-weight:600">${n}</b></td><td>${t}</td><td class="r num" style="${k?'color:#A63D66;font-weight:700':''}">${e} ${u}</td><td class="r num">${m}</td><td class="r num">${c}</td><td class="r"><span class="fl" style="justify-content:flex-end;gap:6px"><span class="btn sm">${ic('up')}Entrada</span><span class="btn sm">${ic('dn2')}Saída</span></span></td></tr>`).join('')}</table></section>`),
+cel:()=>mob('estoque',mt('Gestão','Estoque','',`<div class="tabs"><span class="on">Produtos</span><span>Movimentações</span></div>`),`
+ <div class="chips" style="flex-wrap:nowrap;overflow:hidden"><span class="chip on">Todos</span><span class="chip" style="color:#A63D66">Abaixo do mínimo <em>3</em></span><span class="chip">Revenda</span></div>
+ <div class="pan">${EST.slice(0,6).map(([n,t,e,m,u,,k])=>`<div class="pi"><div><b>${n}</b><span class="sub">${t} · mínimo ${m}</span></div><b class="num" style="margin-left:auto;${k?'color:#A63D66':''}">${e} ${u}</b></div>`).join('')}</div>`,
+ `<div class="mfab">${ic('plus')}Produto</div>`),
+saiu:['Cartões de resumo no topo (o valor total vira uma linha ao lado dos filtros)','Setas "↑ Entradas / ↓ Saídas" como filtros na aba de produtos'],
+juntou:['Entrada e saída direto na linha do produto, sem abrir outra tela','"Abaixo do mínimo" vira filtro em destaque'],
+novo:['Quantidade em rosa quando passa do mínimo, igual ao alerta do Início']};
+
+/* ── Configurações ── */
+S.config={t:'Configurações',
+pc:()=>desk('config',`${hd('Configurações','Cartões e taxas','')}
+ <div style="display:grid;grid-template-columns:220px 1fr;gap:14px;flex:1;overflow:hidden">
+ <section class="pan" style="padding:8px">${[['Estúdio',['Dados do estúdio','Horários de funcionamento','Meta do mês']],['Cobrança',['Cartões e taxas','Reserva e cancelamento']],['Pessoas',['Permissões']],['Você',['Meu perfil','Notificações','Aparência']]].map(([g,its])=>`<div class="lb" style="padding:10px 10px 4px;font-weight:600">${g}</div>${its.map(x=>`<div style="padding:8px 10px;border-radius:7px;${x==='Cartões e taxas'?'background:#EDE6F8;color:#2C1750;font-weight:600':''}">${x}</div>`).join('')}`).join('')}</section>
+ <div style="display:flex;flex-direction:column;gap:14px;overflow:hidden">
+ <section class="pan"><div class="ph">${ic('card')}<h3>Maquininha Stone</h3><span class="tag">Padrão</span><span class="r"><span class="btn sm">Editar</span></span></div>
+ <table><tr><th>Forma</th><th class="r">Taxa</th><th class="r">Máx. de parcelas</th></tr><tr><td>Débito</td><td class="r num">2,39%</td><td class="r">—</td></tr><tr><td>Crédito à vista</td><td class="r num">4,99%</td><td class="r">—</td></tr><tr><td>Crédito parcelado (2x a 12x)</td><td class="r num">5,59%</td><td class="r">12</td></tr></table>
+ <div class="ph" style="border:0;border-top:1px solid #EEEAF3"><span class="m">Exceções por bandeira: Elo e Amex no crédito à vista, 5,29%</span><span class="r lk">Ver exceções</span></div></section>
+ <section class="pan"><div class="ph"><h3>Bandeiras aceitas</h3><span class="r lk">Editar lista</span></div><div class="chips" style="padding:12px 16px">${['Visa','Mastercard','Elo','Amex','Hipercard'].map(b=>`<span class="chip">${b}</span>`).join('')}</div></section>
+ <div class="fl"><span class="btn">${ic('plus')}Adicionar maquininha</span></div></div></div>`),
+cel:()=>mob('config',mt('Ajustes','Configurações'),`
+ ${[['Estúdio',['Dados do estúdio','Horários de funcionamento','Meta do mês']],['Cobrança',['Cartões e taxas','Reserva e cancelamento']],['Você',['Meu perfil','Notificações','Aparência']]].map(([g,its])=>`<div><div class="lb" style="font-weight:600;margin:0 4px 6px">${g}</div><div class="pan">${its.map(x=>`<div class="pi">${x}<span class="go" style="color:#8A7F99">${ic('chev')}</span></div>`).join('')}</div></div>`).join('')}`),
+saiu:['Abas soltas no topo (Empresa / Permissões / Meu perfil) com muitos blocos empilhados em cada uma'],
+juntou:['Tudo em um índice lateral agrupado: Estúdio, Cobrança, Pessoas e Você','Cada assunto abre sozinho, sem rolar uma página longa'],
+novo:['"Aparência" (claro/escuro) com lugar próprio']};
+
+/* ── Mais (celular) ── */
+S.mais={t:'Menu "Mais" (celular)',
+pc:null,
+cel:()=>mob('mais',mt('Studio Lumière','Mais',`<span class="ib">${ic('bell')}</span>`),`
+ ${[['Caixa',[['cart','Vendas'],['money','Financeiro'],['pct','Comissões','3'],['chart','Relatórios']]],['Gestão',[['team','Equipe'],['tag','Serviços e pacotes'],['box','Estoque']]],['',[['bell','Notificações','4'],['gear','Configurações'],['out','Sair']]]].map(([g,its])=>`<div>${g?`<div class="lb" style="font-weight:600;margin:0 4px 6px">${g}</div>`:''}<div class="pan">${its.map(([n,l,b])=>`<div class="pi">${ic(n,'#4A2A86')}${l}${b?`<span class="bd" style="margin-left:auto">${b}</span>`:`<span class="go" style="color:#8A7F99">${ic('chev')}</span>`}</div>`).join('')}</div></div>`).join('')}`),
+saiu:['Lista corrida de 10 itens sem ordem'],
+juntou:['Os mesmos setores do menu do computador: Caixa e Gestão'],
+novo:['Contadores de pendência também aqui']};
+
+/* ═════════ moldura ═════════ */
+const ORDER=[['Início',['inicio']],['Atendimento',['agenda','comanda','clientes','cliente']],['Caixa',['vendas','financeiro','comissoes','relatorios']],['Gestão',['equipe','servicos','estoque']],['Ajustes',['config','mais']]];
+const idx=document.getElementById('idx'),stage=document.getElementById('stage'),ttl=document.getElementById('ttl'),cap=document.getElementById('cap'),chg=document.getElementById('chg');
+idx.innerHTML=ORDER.map(([g,ids])=>`<div class="g">${g}</div>${ids.map(id=>`<a href="#${id}" data-id="${id}">${S[id].t}</a>`).join('')}`).join('');
+let dev='pc',cur='inicio';
+try{dev=localStorage.getItem('bm-dev')||'pc'}catch(e){}
+const fit=()=>{const vp=stage.querySelector('.vp');if(!vp)return;const s=vp.clientWidth/1280;vp.firstElementChild.style.transform=`scale(${s})`;vp.style.height=800*s+'px'};
+const ro=new ResizeObserver(fit);ro.observe(stage);
+const render=()=>{const s=S[cur];let d=dev;if(!s.pc)d='cel';
+ ttl.textContent=s.t;
+ stage.innerHTML=d==='pc'?`<div class="vp"><div class="fr ap">${s.pc()}</div></div>`:`<div class="phone ap">${s.cel()}</div>`;
+ cap.textContent=d==='pc'?'Computador, 1280 × 800, reduzido para caber.':(s.pc?'Celular (PWA e app), 390 × 844.':'Só existe no celular.');
+ chg.innerHTML=[['Saiu',s.saiu],['Juntou',s.juntou],['Novo',s.novo]].map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+ document.querySelectorAll('.dv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));
+ idx.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',a.dataset.id===cur));fit()};
+const go=()=>{const h=location.hash.slice(1);cur=S[h]?h:'inicio';render()};
+document.querySelectorAll('.dv button').forEach(b=>b.addEventListener('click',()=>{dev=b.dataset.d;try{localStorage.setItem('bm-dev',dev)}catch(e){}render()}));
+addEventListener('hashchange',go);go();
+}
+</script>
+</body>
+</html>

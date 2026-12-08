@@ -292,7 +292,7 @@ export default function ClientesPage() {
   return (
     <div className="bm-page">
       {/* Header (padrão do dono, 2026-12): olho no canto; Exportar e "+ Novo cliente" por último. */}
-      <CabecalhoTela rotulo="Base de clientes" titulo="Clientes">
+      <CabecalhoTela titulo="Clientes">
         <div className="flex items-center gap-2 ml-auto">
           {/* Toggle lista/grade — visível apenas no desktop */}
           <div className="hidden sm:flex items-center rounded-xl border border-border overflow-hidden">

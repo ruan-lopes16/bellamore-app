@@ -533,7 +533,7 @@ export default function RelatoriosPage() {
         </div>
       )}
 
-      <CabecalhoTela rotulo="Análise" titulo="Relatórios" className="!mb-3">
+      <CabecalhoTela titulo="Relatórios" className="!mb-3">
         <div className="w-full flex items-center justify-between gap-2">
           {periodo === 'custom' ? (
               <div className="flex items-center gap-1.5 flex-wrap">

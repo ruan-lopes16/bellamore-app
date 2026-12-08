@@ -90,10 +90,7 @@ function LoginConteudo() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide">Senha</label>
-                <a href="/esqueci-senha" className="text-xs font-semibold text-accent hover:underline">Esqueci minha senha</a>
-              </div>
+              <label className="block mb-1.5 text-xs font-semibold text-text-2 uppercase tracking-wide">Senha</label>
               <div className="relative">
                 <input
                   type={verSenha ? 'text' : 'password'}

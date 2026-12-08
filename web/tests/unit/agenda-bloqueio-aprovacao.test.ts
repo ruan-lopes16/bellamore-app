@@ -105,9 +105,10 @@ describe('agenda: TimelineView desenha bloqueio pendente + trava do remover', ()
     expect(src).toMatch(/\{podeRemover && \([\s\S]*?onPedirRemoverBloqueio\(bl\)/);
   });
 
-  it('bloco pendente ganha hachura + pílula "aguardando aprovação"; aprovado fica sólido', () => {
+  it('bloqueio hachurado; pendente com contorno âmbar tracejado + "aguardando aprovação" (redesign Fichário, 2026-12)', () => {
     expect(src).toMatch(/const pendente\s+= bl\.situacao === 'pendente'/);
-    expect(src).toMatch(/background: pendente\s*\?\s*'repeating-linear-gradient\(45deg[\s\S]*?:\s*'var\(--color-rose-soft\)'/);
+    expect(src).toMatch(/background: 'repeating-linear-gradient\(135deg[^']*'/);
+    expect(src).toMatch(/border: pendente \? '1px dashed var\(--color-amber\)' : '1px solid var\(--color-border\)'/);
     expect(src).toMatch(/\{pendente && \([\s\S]*?aguardando aprovação/);
   });
 

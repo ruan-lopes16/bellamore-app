@@ -6,12 +6,13 @@
  */
 import type { ReactNode } from 'react';
 import { PrivacyToggle } from '@/components/privacy';
+import MigalhaSetor from '@/components/MigalhaSetor';
 
 export function CabecalhoTela({
   titulo, rotulo, apoio, acoesTopo, semOlho = false, children, className = '',
 }: {
   titulo: ReactNode;
-  /** Texto pequeno em caixa alta acima do título (ex.: "Catálogo"). */
+  /** Contexto curto ao lado do setor, acima do título (ex.: "Catálogo"). */
   rotulo?: ReactNode;
   /** Uma linha de apoio, no máximo. */
   apoio?: ReactNode;
@@ -26,16 +27,12 @@ export function CabecalhoTela({
     <div className={`flex flex-col gap-3 mb-5 ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {rotulo && (
-            <p className="capitalize" style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>
-              {rotulo}
-            </p>
-          )}
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
+          <MigalhaSetor rotulo={rotulo} />
+          <h1 className="text-[22px] lg:text-[26px]" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
             {titulo}
           </h1>
           {apoio && (
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink3)', marginTop: 6 }}>{apoio}</p>
+            <p style={{ fontSize: 13.5, color: 'var(--color-ink3)', marginTop: 4 }}>{apoio}</p>
           )}
         </div>
         {(acoesTopo || !semOlho) && (
@@ -50,12 +47,12 @@ export function CabecalhoTela({
   );
 }
 
-/** Botão "+ Criar" padrão (pílula roxa), sempre o último da linha de ações. */
+/** Botão "+ Criar" padrão (ação primária roxa), sempre o último da linha de ações. */
 export function BotaoCriar({ rotulo, onClick, disabled }: { rotulo: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-full text-white text-sm font-bold flex-shrink-0 disabled:opacity-50"
-      style={{ background: 'var(--color-primary)', boxShadow: '0 6px 20px rgba(44,23,80,0.18)', fontFamily: 'var(--font-sans)' }}>
+      className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold flex-shrink-0 disabled:opacity-50"
+      style={{ background: 'var(--color-primary)' }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14"/></svg>
       {rotulo}
     </button>

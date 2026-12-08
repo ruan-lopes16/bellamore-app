@@ -3,15 +3,10 @@ import { pode } from '@/lib/permissions';
 import DashboardProfissionalView from './DashboardProfissionalView';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
 import Link from 'next/link';
-import { CountUp } from '@/components/CountUp';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
-import Tilt from '@/components/Tilt';
 import {
-  CalendarDays, Users, Wallet,
-  AlertTriangle, ShoppingBag, Clock, ArrowUp, ArrowDown,
-  CalendarPlus, Receipt, UserPlus, BadgeDollarSign, ChevronRight, Target,
-  UserMinus, Cake, XCircle,
+  CalendarPlus, ArrowUp, ArrowDown, ChevronRight, Cake, MessageCircle,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -39,35 +34,54 @@ import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { resumoDoDia } from '@shared/agenda';
 
-const STATUS_MAP: Record<string, { label: string; tone: string }> = {
-  agendado:   { label: 'Agendado',   tone: 'accent'   },
-  confirmado: { label: 'Confirmado', tone: 'green'     },
-  concluido:  { label: 'Concluído',  tone: 'primary'   },
-  cancelado:  { label: 'Cancelado',  tone: 'rose'      },
-  faltou:     { label: 'Faltou',     tone: 'amber'     },
+const STATUS_MAP: Record<string, { label: string; color: string; bg: string }> = {
+  agendado:   { label: 'Agendado',   color: 'var(--color-ink2)',    bg: 'var(--color-bg2)'          },
+  confirmado: { label: 'Confirmado', color: 'var(--color-green)',   bg: 'var(--color-green-soft)'   },
+  concluido:  { label: 'Concluído',  color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
+  cancelado:  { label: 'Cancelado',  color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)'    },
+  faltou:     { label: 'Faltou',     color: 'var(--color-amber)',   bg: 'var(--color-amber-soft)'   },
 };
 
 function StatusChip({ status }: { status: string }) {
-  const s = STATUS_MAP[status] ?? { label: status, tone: 'neutral' };
-  const toneMap: Record<string, { color: string; bg: string }> = {
-    accent:  { color: 'var(--color-accent)',  bg: 'var(--color-accent-soft)' },
-    green:   { color: 'var(--color-green)',   bg: 'var(--color-green-soft)'  },
-    primary: { color: 'var(--color-primary)', bg: 'var(--color-primary-soft)'},
-    rose:    { color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)'   },
-    amber:   { color: 'var(--color-amber)',   bg: 'var(--color-amber-soft)'  },
-    neutral: { color: 'var(--color-ink3)',    bg: 'var(--color-bg2)'         },
-  };
-  const { color, bg } = toneMap[s.tone] ?? toneMap.neutral;
+  const s = STATUS_MAP[status] ?? { label: status, color: 'var(--color-ink3)', bg: 'var(--color-bg2)' };
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center',
-      fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, letterSpacing: 0.2,
-      padding: '4px 9px', borderRadius: 999,
-      color, background: bg, lineHeight: 1, whiteSpace: 'nowrap',
-    }}>
+    <span className="inline-flex items-center whitespace-nowrap"
+      style={{ fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 5, color: s.color, background: s.bg, lineHeight: 1.2 }}>
       {s.label}
     </span>
   );
+}
+
+/** Colunas da faixa de números do mês (classes literais para o Tailwind gerar). */
+const COLUNAS_FAIXA: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
+
+/** Painel padrão do fichário: off-white, borda fina, raio 10. */
+const PAINEL = 'rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)]';
+
+/** Título de seção dentro de um painel (sem caixa alta). */
+function TituloPainel({ children, acao }: { children: React.ReactNode; acao?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 px-4 lg:px-5 h-12" style={{ borderBottom: '1px solid var(--color-border-soft)' }}>
+      <h2 className="text-[14.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>{children}</h2>
+      {acao && <div className="ml-auto flex items-center">{acao}</div>}
+    </div>
+  );
+}
+
+function LinkVer({ href, children = 'Ver tudo' }: { href: string; children?: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-0.5 text-[13px] font-semibold hover:underline"
+      style={{ color: 'var(--color-primary)' }}>
+      {children}<ChevronRight size={14} strokeWidth={2.2} />
+    </Link>
+  );
+}
+
+/** Link do WhatsApp com só os dígitos do telefone (com DDI 55 quando faltar). */
+function linkWhatsApp(telefone: string | null | undefined): string | null {
+  const d = (telefone ?? '').replace(/\D/g, '');
+  if (d.length < 10) return null;
+  return `https://wa.me/${d.startsWith('55') ? d : `55${d}`}`;
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
@@ -152,15 +166,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   } catch (e) {
     return (
       <div className="bm-page max-w-5xl mx-auto w-full">
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', marginBottom: 16 }}>
-          Dashboard
+        <h1 className="text-[22px] lg:text-[26px] font-bold mb-4" style={{ color: 'var(--color-ink)' }}>
+          Início
         </h1>
-        <div className="rounded-2xl p-5" role="alert"
+        <div className="rounded-[10px] p-5" role="alert"
           style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border-soft)' }}>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 700, color: 'var(--color-rose)' }}>
-            Não foi possível carregar o Dashboard.
+          <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-rose)' }}>
+            Não foi possível carregar o Início.
           </p>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 4 }}>
+          <p style={{ fontSize: 13, color: 'var(--color-ink3)', marginTop: 4 }}>
             {(e as { message?: string })?.message || 'Erro desconhecido.'} Atualize a página para tentar de novo.
           </p>
         </div>
@@ -202,7 +216,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const comandas           = pode(permissoes, 'comanda.fechar')
     ? resumoComandasNaoFechadas(comandasRows)
     : { quantidade: 0, maisAntiga: null };
-  const totalAlertas       = estoqueBaixoItems.length + despPendentesItems.length + (totalComPendente > 0 ? 1 : 0)
+  const totalAlertas       = (estoqueBaixoItems.length > 0 ? 1 : 0) + despPendentesItems.length + (totalComPendente > 0 ? 1 : 0)
     + (comandas.quantidade > 0 ? 1 : 0);
 
   // Reconquista (inativos > 45 dias) e aniversariantes (7 dias): regras únicas de shared, em Brasília.
@@ -219,408 +233,320 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const nomeMes       = (chave: string) => format(new Date(`${chave}-01T12:00:00`), 'MMMM', { locale: ptBR });
 
 
+  const diaCapitalizado = diaLabel.charAt(0).toUpperCase() + diaLabel.slice(1);
+  const valorReceita    = receitaPrevista ?? bruto;
+  const temPendencias   = totalAlertas > 0;
+  const temContatos     = clientesInativos.length > 0 || aniversariantes.length > 0;
+
   return (
-    <div className="bm-page max-w-5xl mx-auto w-full">
+    <div className="bm-page max-w-6xl mx-auto w-full">
       <TrocaMesProvider mes={mesRefKey} hoje={hojeStr}>
 
-      {/* ── Header (padrão do dono, 2026-12): logo do estúdio + olho no canto; título com a
-           saudação embaixo; seletor de mês em pílula. ── */}
+      {/* ── Cabeçalho: saudação + dia; à direita o mês, o olho e "Agendar". Logo do estúdio só no
+           celular (no computador ela já está na capa do menu). ── */}
       <div className="mb-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url} />
+        <div className="flex items-center justify-between gap-3 lg:hidden">
+          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url} tamanho={36} />
           <PrivacyToggle />
         </div>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
-            Dashboard
-          </h1>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginTop: 6 }}>
-            {textoSaudacao}
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[12.5px] font-medium mb-1" style={{ color: 'var(--color-ink3)' }}>{diaCapitalizado}</p>
+            <h1 className="text-[22px] lg:text-[26px] font-bold" style={{ color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
+              {textoSaudacao}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Navegação de mês no cliente: rótulo troca no clique e mostra "Atualizando…". */}
+            <NavegacaoMes />
+            <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
+            <Link href="/agenda"
+              className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
+              style={{ background: 'var(--color-primary)' }}>
+              <CalendarPlus size={16} strokeWidth={2} />
+              Agendar
+            </Link>
+          </div>
         </div>
-        {/* Navegação de mês no cliente: rótulo troca no clique e mostra "Atualizando…". */}
-        <NavegacaoMes />
       </div>
 
       <ConteudoMes>
-      {/* ── Hero receita ── */}
-      <Tilt className="mb-4">
-      <div className="relative overflow-hidden"
-        style={{
-          background: 'linear-gradient(135deg, #2C1750 0%, #4A2A86 100%)',
-          borderRadius: 24,
-          padding: '22px 28px 24px',
-          boxShadow: '0 12px 36px rgba(44,23,80,0.20), 0 4px 10px rgba(44,23,80,0.12)',
-        }}>
+      {/* ── Receita do mês (com a evolução dia a dia) + Hoje ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <section className={`${PAINEL} lg:col-span-2 p-4 lg:p-5`} aria-label="Receita do mês">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium" style={{ color: 'var(--color-ink3)' }}>
+                {receitaPrevista !== null ? 'Receita prevista' : 'Receita'} de <span className="capitalize">{format(mesRef, 'MMMM', { locale: ptBR })}</span>
+              </p>
+              <p className="whitespace-nowrap mt-1" style={{ fontSize: 'clamp(28px, 6vw, 34px)', fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+                <Secret>{fmt(valorReceita)}</Secret>
+              </p>
+              {receitaPrevista !== null ? (
+                <p className="text-[12.5px] mt-1.5" style={{ color: 'var(--color-ink3)' }}>Soma do que já está agendado até agora.</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[13px]">
+                  {pctBruto !== null && (
+                    <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums"
+                      style={{ color: pctBruto >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
+                      {pctBruto >= 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                      <Secret>{Math.abs(pctBruto).toFixed(0)}%</Secret>
+                      <span className="font-normal ml-1" style={{ color: 'var(--color-ink3)' }}>vs <span className="capitalize">{nomeMes(paramAnterior)}</span></span>
+                    </span>
+                  )}
+                  <span style={{ color: 'var(--color-ink3)' }}>
+                    Lucro <span className="font-semibold tabular-nums" style={{ color: 'var(--color-ink2)' }}><Secret>{fmt(lucro)}</Secret></span>
+                  </span>
+                </div>
+              )}
+            </div>
 
-        <div className="relative" style={{ zIndex: 1 }}>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.48)', textTransform: 'uppercase', letterSpacing: '0.13em', marginBottom: 8 }}>
-            {receitaPrevista !== null ? 'Receita prevista' : 'Receita'} - {format(mesRef, 'MMMM yyyy', { locale: ptBR }).toUpperCase()}
-          </p>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'clamp(28px, 8vw, 38px)', fontWeight: 800, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1 }}>
-            <span style={{ fontSize: 16, fontWeight: 500, opacity: 0.6, marginRight: 4 }}>R$</span>
-            <Secret><CountUp value={receitaPrevista ?? bruto} decimals={2} /></Secret>
-          </p>
-          {receitaPrevista !== null ? (
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 10 }}>
-              Soma do que já está agendado até agora.
-            </p>
-          ) : (
-          <div className="flex items-center gap-3 mt-3">
-            {pctBruto !== null && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: pctBruto >= 0 ? 'rgba(52,201,146,0.20)' : 'rgba(232,114,154,0.20)', borderRadius: 999, padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, color: pctBruto >= 0 ? '#A8F0D4' : '#F4B8CE' }}>
-                {pctBruto >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
-                <Secret>{pctBruto >= 0 ? '+' : '-'}{Math.abs(pctBruto).toFixed(0)}%</Secret>
-              </span>
+            {/* ── Meta do mês ── */}
+            {meta.temMeta && (
+              <div className="w-full sm:w-64">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[13px] font-medium" style={{ color: 'var(--color-ink3)' }}>Meta do mês</p>
+                  <p className="text-[13px] font-semibold tabular-nums" style={{ color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink2)' }}>
+                    <Secret>{meta.percentual.toFixed(0)}%</Secret>
+                  </p>
+                </div>
+                <div className="relative h-1.5 rounded-full overflow-hidden mt-2" style={{ background: 'var(--color-bg2)' }}>
+                  <div className="absolute inset-y-0 left-0 rounded-full"
+                    style={{ width: `${meta.percentual}%`, background: meta.atingida ? 'var(--color-green)' : 'var(--color-primary)' }}/>
+                </div>
+                <p className="text-[12px] mt-1.5 tabular-nums" style={{ color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink3)', fontWeight: meta.atingida ? 600 : 400 }}>
+                  <Secret>{rotuloProgressoMeta(meta, fmt)}</Secret>
+                </p>
+              </div>
             )}
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'rgba(255,255,255,0.7)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Lucro <Secret>{fmt(lucro)}</Secret>
-            </span>
           </div>
-          )}
+
           {receitaPrevista === null && (
-            <LinhaDesempenho atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
+            <LinhaDesempenho tema="claro" altura={150} atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
               rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)} />
           )}
           {kpis.mesesComFechamento.length > 0 && (
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 10 }}>
-              Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.
+            <p className="text-[12px] mt-2" style={{ color: 'var(--color-ink3)' }}>
+              Mês com fechamento importado — o gráfico mostra só os lançamentos ao vivo.
             </p>
           )}
-        </div>
+        </section>
 
+        <section className={PAINEL} aria-label="Hoje">
+          <TituloPainel>Hoje</TituloPainel>
+          <dl className="px-4 lg:px-5">
+            {[
+              { rotulo: 'Na agenda',          valor: String(agsHoje.length),  sub: `${agsConcluidos.length} concluído(s)` },
+              { rotulo: 'Faturado hoje',      valor: fmt(fatHoje),            sub: 'Serviços, vendas e taxas' },
+              { rotulo: 'Clientes atendidas', valor: String(clientesAtendidosMes), sub: 'No mês' },
+              // Pessoas diferentes com horário no mês exibido (sem cancelados) — regra de @shared/clientes-agendadas.
+              { rotulo: 'Clientes agendadas', valor: String(resumoAgendadas.mes.clientes),
+                sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês' },
+            ].map(({ rotulo, valor, sub }, i) => (
+              <div key={rotulo} className="flex items-center justify-between gap-3 py-3"
+                style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
+                <div className="min-w-0">
+                  <dt className="text-[13.5px] font-medium" style={{ color: 'var(--color-ink)' }}>{rotulo}</dt>
+                  <p className="text-[12px]" style={{ color: 'var(--color-ink3)' }}><Secret>{sub}</Secret></p>
+                </div>
+                <dd className="text-[17px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink)' }}>
+                  <Secret>{valor}</Secret>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </div>
-      </Tilt>
 
-      {/* ── KPIs do mês ── */}
-      {/* "Fat. Bruto" saiu daqui: repete o valor do card hero (Receita) logo acima. */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-4">
+      {/* ── Números do mês: uma faixa só, divisórias finas ── */}
+      {/* "Fat. Bruto" saiu daqui: repete o valor da Receita logo acima. */}
+      <section className={`rounded-[10px] border border-[var(--color-border)] grid gap-px grid-cols-2 ${COLUNAS_FAIXA[Math.min(cartoesMes.length, 5)] ?? 'lg:grid-cols-4'} mb-4 overflow-hidden`}
+        style={{ background: 'var(--color-border-soft)' }} aria-label="Números do mês">
         {cartoesMes.map(({ id, rotulo, valor, sub, subDestaque, delta, tom }, i, arr) => {
-          const Icon = id === 'cancelamento' ? XCircle : id === 'comissoes' || id === 'donaDeve' ? BadgeDollarSign : Wallet;
-          const color = tom === 'negativo' ? 'var(--color-rose)' : tom === 'alerta' ? 'var(--color-amber)' : 'var(--color-primary)';
+          const color = tom === 'negativo' ? 'var(--color-rose)' : tom === 'alerta' ? 'var(--color-amber)' : 'var(--color-ink)';
           return (
-          <div key={id} className={`rounded-2xl p-3 md:p-5 bm-stagger min-w-0 ${
+          <div key={id} style={{ background: 'var(--color-surface)' }} className={`p-4 min-w-0 ${
             i === arr.length - 1 && arr.length % 2 === 1 ? 'col-span-2 lg:col-span-1' : ''
-          }`}
-            style={{ '--bm-i': i, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' } as React.CSSProperties}>
-            <div className="flex items-start justify-between mb-2 gap-1">
-              <p className="min-w-0 leading-tight sm:truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 9, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{rotulo}</p>
-              <Icon size={12} className="hidden sm:block" style={{ color, opacity: 0.7, flexShrink: 0 }} strokeWidth={2} />
+          }`}>
+            <p className="text-[12.5px] font-medium leading-tight" style={{ color: 'var(--color-ink3)' }}>{rotulo}</p>
+            <div className="flex items-baseline gap-2 mt-1.5">
+              <p className="text-[18px] font-semibold whitespace-nowrap tabular-nums" style={{ color, letterSpacing: '-0.01em', lineHeight: 1.15 }}><Secret>{valor}</Secret></p>
+              {delta !== null && (
+                <span className="inline-flex items-center text-[12px] font-semibold tabular-nums" style={{ color: delta >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
+                  {delta >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+                  <Secret>{Math.abs(delta).toFixed(0)}%</Secret>
+                </span>
+              )}
             </div>
-            <p className="whitespace-nowrap tabular-nums" style={{ fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: 700, color, letterSpacing: '-0.03em', lineHeight: 1 }}><Secret>{valor}</Secret></p>
-            {delta !== null && (
-              <span className="flex items-center gap-0.5 mt-1.5" style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 600, color: delta >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
-                {delta >= 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
-                <Secret>{Math.abs(delta).toFixed(0)}%</Secret>
-              </span>
-            )}
             {sub !== null && (
-              <p className="mt-1.5 leading-tight sm:truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: subDestaque ? 'var(--color-amber)' : 'var(--color-ink4)', fontWeight: subDestaque ? 600 : 400 }}><Secret>{sub}</Secret></p>
+              <p className="mt-1 text-[12px] leading-tight" style={{ color: subDestaque ? 'var(--color-amber)' : 'var(--color-ink3)', fontWeight: subDestaque ? 600 : 400 }}><Secret>{sub}</Secret></p>
             )}
           </div>
           );
         })}
-      </div>
+      </section>
 
-      {/* ── KPIs do dia ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-7">
-        {[
-          { label: 'Agenda hoje',    value: String(agsHoje.length), sub: `${agsConcluidos.length} concluído(s)`, icon: CalendarDays,  color: 'var(--color-accent)'   },
-          { label: 'Fat. hoje',       value: fmt(fatHoje),         sub: 'Serv. + vendas + taxas',                     icon: ShoppingBag,   color: 'var(--color-primary)' },
-          { label: 'Clientes atendidas', value: String(clientesAtendidosMes), sub: 'No mês',                icon: Users,         color: 'var(--color-amber)'    },
-          // Pessoas diferentes com horário no mês exibido (sem cancelados) — regra de @shared/clientes-agendadas.
-          { label: 'Clientes agendadas', value: String(resumoAgendadas.mes.clientes),
-            sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês',
-            icon: CalendarPlus, color: 'var(--color-primary)' },
-        ].map(({ label, value, sub, icon: Icon, color }, i) => (
-          <div key={label} className="rounded-2xl p-3 md:p-5 bm-stagger min-w-0"
-            style={{ '--bm-i': i + 3, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' } as React.CSSProperties}>
-            <div className="flex items-start justify-between mb-2 gap-1">
-              <p className="min-w-0 leading-tight sm:truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 9, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</p>
-              <Icon size={12} className="hidden sm:block" style={{ color, opacity: 0.7, flexShrink: 0 }} strokeWidth={2} />
-            </div>
-            <p className="whitespace-nowrap tabular-nums" style={{ fontFamily: 'var(--font-sans)', fontSize: 18, fontWeight: 700, color, letterSpacing: '-0.03em', lineHeight: 1 }}><Secret>{value}</Secret></p>
-            <p className="leading-tight sm:truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 10, color: 'var(--color-ink4)', marginTop: 4 }}><Secret>{sub}</Secret></p>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Meta mensal ── */}
-      {meta.temMeta && (
-          <div className="mb-4 rounded-2xl p-4 md:p-5"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-            <div className="flex items-center gap-2 mb-3">
-              <Target size={13} style={{ color: meta.atingida ? 'var(--color-green)' : 'var(--color-accent)', flexShrink: 0 }} strokeWidth={2}/>
-              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.08em', flex: 1 }}>
-                Meta do mês
-              </p>
-              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, fontWeight: 700, color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink2)' }}>
-                <Secret>{fmt(bruto)} / {fmt(Number(empresa.meta_mensal))}</Secret>
-              </p>
-            </div>
-            <div className="relative h-2 rounded-full overflow-hidden" style={{ background: 'var(--color-bg)' }}>
-              <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
-                style={{ width: `${meta.percentual}%`, background: meta.atingida ? 'var(--color-green)' : 'linear-gradient(90deg, var(--color-primary), var(--color-accent))' }}/>
-            </div>
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink4)', marginTop: 6, fontWeight: meta.atingida ? 700 : 400 }}>
-              <Secret>{rotuloProgressoMeta(meta, fmt)}</Secret>
-            </p>
-          </div>
-      )}
-
-      {/* ── Ações rápidas ── */}
-      <div className="mb-7">
-        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 12 }}>
-          Ações rápidas
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { href: '/agenda',    label: 'Agendar',  icon: CalendarPlus,    fg: 'var(--color-accent)', bg: 'var(--color-accent-soft)' },
-            { href: '/comanda',   label: 'Comanda',  icon: Receipt,         fg: 'var(--color-rose)',   bg: 'var(--color-rose-soft)'   },
-            { href: '/clientes',  label: 'Cliente',  icon: UserPlus,        fg: 'var(--color-green)',  bg: 'var(--color-green-soft)'  },
-            { href: '/financeiro',label: 'Despesa',  icon: BadgeDollarSign, fg: 'var(--color-amber)',  bg: 'var(--color-amber-soft)'  },
-          ].map(({ href, label, icon: Icon, fg, bg }, i) => (
-            <Link key={href} href={href}
-              className="flex flex-col items-center gap-2 press transition-transform">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center bm-stagger"
-                style={{ '--bm-i': i, '--bm-step': '55ms', background: bg, boxShadow: '0 1px 2px rgba(44,23,80,0.05)' } as React.CSSProperties}>
-                <Icon size={22} style={{ color: fg }} strokeWidth={1.9} />
-              </div>
-              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, color: 'var(--color-ink2)', textAlign: 'center' }}>
-                {label}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Retenção de clientes ── */}
-      {(clientesInativos.length > 0 || aniversariantes.length > 0) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-7">
-
-          {/* Clientes inativos */}
-          {clientesInativos.length > 0 && (
-            <div className={`rounded-2xl p-5${aniversariantes.length === 0 ? ' lg:col-span-2' : ''}`}
-              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-              <div className="flex items-center gap-2 mb-4">
-                <UserMinus size={14} style={{ color: 'var(--color-rose)' }} strokeWidth={2} />
-                <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-ink)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                  Reconquistar
-                </h2>
-                <span className="ml-auto text-xs font-bold text-white px-2 py-0.5 rounded-full"
-                  style={{ background: 'var(--color-rose)', fontFamily: 'var(--font-sans)', fontSize: 10 }}>
-                  {clientesInativos.length}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                {clientesInativos.map(c => {
-                  return (
-                    <Link key={c.clienteId} href={`/clientes/${c.clienteId}`}
-                      className="flex items-center gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                      style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border-soft)' }}>
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'var(--color-rose-soft)', fontSize: 11, fontWeight: 700, color: 'var(--color-rose)', fontFamily: 'var(--font-sans)' }}>
-                        {c.nome.split(' ').slice(0,2).map((n: string) => n[0]).join('').toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.nome}</p>
-                        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}>Sem visita há {c.diasSemVisita} dias</p>
-                      </div>
-                      <ChevronRight size={13} style={{ color: 'var(--color-ink4)', flexShrink: 0 }} strokeWidth={2} />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Aniversariantes */}
-          {aniversariantes.length > 0 && (
-            <div className={`rounded-2xl p-5${clientesInativos.length === 0 ? ' lg:col-span-2' : ''}`}
-              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-              <div className="flex items-center gap-2 mb-4">
-                <Cake size={14} style={{ color: 'var(--color-primary)' }} strokeWidth={2} />
-                <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-ink)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                  Aniversariantes
-                </h2>
-                <span className="ml-auto text-xs font-bold text-white px-2 py-0.5 rounded-full"
-                  style={{ background: 'var(--color-primary)', fontFamily: 'var(--font-sans)', fontSize: 10 }}>
-                  {aniversariantes.length}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                {aniversariantes.map(c => {
-                  const isToday = c.diasAte === 0;
-                  const label = c.rotulo;
-                  const dateStr = `${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)}`;
-                  return (
-                    <Link key={c.id} href={`/clientes/${c.id}`}
-                      className="flex items-center gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                      style={{ background: isToday ? 'var(--color-primary-soft)' : 'var(--color-bg)', border: `1px solid ${isToday ? 'rgba(44,23,80,0.12)' : 'var(--color-border-soft)'}` }}>
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'var(--color-primary-soft)', fontFamily: 'var(--font-sans)' }}>
-                        <Cake size={14} style={{ color: 'var(--color-primary)' }} strokeWidth={2} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.nome}</p>
-                        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}>{dateStr} · {label}</p>
-                      </div>
-                      <ChevronRight size={13} style={{ color: 'var(--color-ink4)', flexShrink: 0 }} strokeWidth={2} />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* ── Grid: Agenda hoje + Alertas ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-        {/* Agenda do dia */}
-        <div className="lg:col-span-2 rounded-2xl p-5"
-          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-          <div className="flex items-center gap-2 mb-4">
-            <Clock size={14} style={{ color: 'var(--color-ink3)' }} />
-            <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-ink)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-              Agenda de hoje
-            </h2>
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'var(--color-ink4)', fontWeight: 400, textTransform: 'capitalize' }}>
-              · {diaLabel}
-            </span>
-            <Link href="/agenda" className="ml-auto flex items-center gap-0.5"
-              style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-accent)' }}>
-              Ver <ChevronRight size={13} strokeWidth={2.4} />
-            </Link>
-          </div>
-
+      {/* ── Agenda de hoje + Pendências ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <section className={`${PAINEL} lg:col-span-2 overflow-hidden`} aria-label="Agenda de hoje">
+          <TituloPainel acao={<LinkVer href="/agenda">Abrir agenda</LinkVer>}>Agenda de hoje</TituloPainel>
           {agsHoje.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              {agsHoje.map((a: any, i: number) => {
-                const horario = horaBRT(a.data_hora_inicio);
-                return (
-                  <div key={a.id} className="flex items-center gap-3 p-3 rounded-xl bm-stagger"
-                    style={{ '--bm-i': i, '--bm-step': '70ms', background: 'var(--color-bg)', border: '1px solid var(--color-border-soft)' } as React.CSSProperties}>
-                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 800, color: 'var(--color-primary)', minWidth: 40, flexShrink: 0 }}>
-                      {horario}
-                    </span>
-                    <div style={{ width: 1, height: 28, background: 'var(--color-border-soft)', flexShrink: 0 }} />
-                    <div className="flex-1 min-w-0">
-                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700, color: 'var(--color-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {(a.cliente as any)?.nome ?? '—'}
-                      </p>
-                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'var(--color-ink3)', marginTop: 1.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {(a.servico as any)?.nome ?? '—'}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                      <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 800, color: 'var(--color-ink)', whiteSpace: 'nowrap' }}>
-                        {fmt(Number(a.valor))}
-                      </span>
-                      <StatusChip status={a.status} />
-                    </div>
+            <ul>
+              {agsHoje.map((a: any, i: number) => (
+                <li key={a.id} className="flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3"
+                  style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
+                  <span className="text-[14px] font-semibold tabular-nums w-11 flex-shrink-0" style={{ color: 'var(--color-ink)' }}>
+                    {horaBRT(a.data_hora_inicio)}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-medium truncate" style={{ color: 'var(--color-ink)' }}>{(a.cliente as any)?.nome ?? '—'}</p>
+                    <p className="text-[12.5px] truncate" style={{ color: 'var(--color-ink3)' }}>{(a.servico as any)?.nome ?? '—'}</p>
                   </div>
-                );
-              })}
-            </div>
+                  <span className="hidden sm:inline text-[13.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink2)' }}>
+                    <Secret>{fmt(Number(a.valor))}</Secret>
+                  </span>
+                  <StatusChip status={a.status} />
+                </li>
+              ))}
+            </ul>
           ) : (
-            <div className="flex flex-col items-center justify-center py-12 gap-3">
-              <CalendarDays size={28} style={{ color: 'var(--color-ink4)' }} strokeWidth={1.5} />
-              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, color: 'var(--color-ink4)' }}>
-                Nenhum agendamento para hoje
-              </p>
-              <Link href="/agenda" style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-accent)' }}>
-                Ver agenda →
+            <div className="px-5 py-10 text-center">
+              <p className="text-[14px]" style={{ color: 'var(--color-ink3)' }}>Nenhum atendimento marcado para hoje.</p>
+              <Link href="/agenda" className="inline-block mt-2 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
+                Agendar um horário
               </Link>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Alertas */}
-        <div className="rounded-2xl p-5"
-          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-          <div className="flex items-center gap-2 mb-4">
-            <AlertTriangle size={14} style={{ color: 'var(--color-amber)' }} />
-            <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-ink)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-              Alertas
-            </h2>
-            {totalAlertas > 0 && (
-              <span className="ml-auto text-xs font-bold text-white px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--color-rose)', fontFamily: 'var(--font-sans)', fontSize: 10 }}>
-                {totalAlertas}
-              </span>
+        <section className={`${PAINEL} overflow-hidden`} aria-label="Pendências">
+          <TituloPainel acao={temPendencias ? (
+            <span className="text-[12px] font-bold text-white px-1.5 py-[3px] rounded-[5px] tabular-nums leading-none" style={{ background: 'var(--color-rose)' }}>{totalAlertas}</span>
+          ) : undefined}>Pendências</TituloPainel>
+          {temPendencias ? (
+            <ul>
+              {comandas.quantidade > 0 && comandas.maisAntiga && (
+                <li>
+                  <Link href="/comanda" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-rose)' }} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>
+                        {comandas.quantidade} {comandas.quantidade === 1 ? 'comanda não fechada' : 'comandas não fechadas'}
+                      </p>
+                      <p className="text-[12.5px]" style={{ color: 'var(--color-ink3)' }}>Mais antiga: {rotuloDataHoraBRT(comandas.maisAntiga.data_hora_inicio)}</p>
+                    </div>
+                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
+                  </Link>
+                </li>
+              )}
+              {totalComPendente > 0 && (
+                <li style={{ borderTop: comandas.quantidade > 0 ? '1px solid var(--color-border-soft)' : undefined }}>
+                  <Link href="/comissoes" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-amber)' }} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>Comissões a pagar</p>
+                      <p className="text-[12.5px]" style={{ color: 'var(--color-ink3)' }}><Secret>{fmt(totalComPendente)}</Secret> pendentes</p>
+                    </div>
+                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
+                  </Link>
+                </li>
+              )}
+              {despPendentesItems.map((d: any, i: number) => (
+                <li key={d.id} style={{ borderTop: i === 0 && comandas.quantidade === 0 && totalComPendente === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
+                  <Link href="/financeiro" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-rose)' }} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--color-ink)' }}>{d.descricao}</p>
+                      <p className="text-[12.5px] tabular-nums" style={{ color: 'var(--color-ink3)' }}>
+                        Vence {d.data_vencimento.slice(8, 10)}/{d.data_vencimento.slice(5, 7)} · <Secret>{fmt(Number(d.valor))}</Secret>
+                      </p>
+                    </div>
+                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
+                  </Link>
+                </li>
+              ))}
+              {/* Estoque baixo numa linha só (com os 2 primeiros nomes): a lista inteira fica no Estoque. */}
+              {estoqueBaixoItems.length > 0 && (
+                <li style={{ borderTop: comandas.quantidade === 0 && totalComPendente === 0 && despPendentesItems.length === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
+                  <Link href="/estoque" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-amber)' }} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>
+                        {estoqueBaixoItems.length} {estoqueBaixoItems.length === 1 ? 'produto com estoque baixo' : 'produtos com estoque baixo'}
+                      </p>
+                      <p className="text-[12.5px] truncate" style={{ color: 'var(--color-ink3)' }}>
+                        {estoqueBaixoItems.slice(0, 2).map((p: any) => p.nome).join(', ')}{estoqueBaixoItems.length > 2 ? ` e mais ${estoqueBaixoItems.length - 2}` : ''}
+                      </p>
+                    </div>
+                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
+                  </Link>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <p className="px-5 py-10 text-center text-[14px]" style={{ color: 'var(--color-ink3)' }}>Nada pendente por aqui.</p>
+          )}
+        </section>
+      </div>
+
+      {/* ── Contatar esta semana: aniversariantes e quem sumiu ── */}
+      {temContatos && (
+        <section className={`${PAINEL} overflow-hidden`} aria-label="Contatar esta semana">
+          <TituloPainel acao={<LinkVer href="/clientes" />}>Contatar esta semana</TituloPainel>
+          <div className="grid grid-cols-1 lg:grid-cols-2">
+            {aniversariantes.length > 0 && (
+              <div className={clientesInativos.length > 0 ? 'lg:border-r border-[var(--color-border-soft)]' : 'lg:col-span-2'}>
+                <p className="px-4 lg:px-5 pt-3 pb-1 text-[12.5px] font-medium" style={{ color: 'var(--color-ink3)' }}>
+                  Aniversariantes · {aniversariantes.length}
+                </p>
+                <ul>
+                  {aniversariantes.map(c => {
+                    const wa = linkWhatsApp(c.telefone);
+                    const dataStr = `${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)}`;
+                    return (
+                      <li key={c.id} className="flex items-center gap-3 px-4 lg:px-5 py-2.5">
+                        <Cake size={15} className="flex-shrink-0" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink4)' }} />
+                        <Link href={`/clientes/${c.id}`} className="min-w-0 flex-1 hover:underline">
+                          <span className="text-[13.5px] font-medium truncate block" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
+                        </Link>
+                        <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink3)', fontWeight: c.diasAte === 0 ? 600 : 400 }}>
+                          {dataStr} · {c.rotulo}
+                        </span>
+                        {wa && (
+                          <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${c.nome}`}
+                            className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 hover:bg-[var(--color-green-soft)]">
+                            <MessageCircle size={15} style={{ color: 'var(--color-green)' }} />
+                          </a>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {estoqueBaixoItems.map((p: any) => (
-              <Link key={p.id} href="/estoque"
-                className="flex items-start gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: 'var(--color-amber-soft)', border: '1px solid rgba(166,90,27,0.13)' }}>
-                <AlertTriangle size={13} style={{ color: 'var(--color-amber)', flexShrink: 0, marginTop: 1 }} strokeWidth={2} />
-                <div className="min-w-0">
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-amber)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nome}</p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}>
-                    <Secret>{p.estoque_atual} un · mín. {p.estoque_minimo}</Secret>
-                  </p>
-                </div>
-              </Link>
-            ))}
-
-            {despPendentesItems.map((d: any) => (
-              <Link key={d.id} href="/financeiro"
-                className="flex items-start gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: 'var(--color-rose-soft)', border: '1px solid rgba(201,82,127,0.13)' }}>
-                <AlertTriangle size={13} style={{ color: 'var(--color-rose)', flexShrink: 0, marginTop: 1 }} strokeWidth={2} />
-                <div className="min-w-0">
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-rose)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.descricao}</p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}>
-                    Vence {d.data_vencimento.slice(8, 10)}/{d.data_vencimento.slice(5, 7)} · <Secret>{fmt(Number(d.valor))}</Secret>
-                  </p>
-                </div>
-              </Link>
-            ))}
-
-            {comandas.quantidade > 0 && comandas.maisAntiga && (
-              <Link href="/comanda"
-                className="flex items-start gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: 'var(--color-rose-soft)', border: '1px solid rgba(201,82,127,0.13)' }}>
-                <Receipt size={13} style={{ color: 'var(--color-rose)', flexShrink: 0, marginTop: 1 }} strokeWidth={2} />
-                <div className="min-w-0">
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-rose)' }}>
-                    {comandas.quantidade} {comandas.quantidade === 1 ? 'comanda não fechada' : 'comandas não fechadas'}
-                  </p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}>
-                    Mais antiga: {rotuloDataHoraBRT(comandas.maisAntiga.data_hora_inicio)}
-                  </p>
-                </div>
-              </Link>
-            )}
-
-            {totalComPendente > 0 && (
-              <Link href="/comissoes"
-                className="flex items-start gap-3 p-3 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: 'var(--color-primary-soft)', border: '1px solid rgba(44,23,80,0.1)' }}>
-                <Wallet size={13} style={{ color: 'var(--color-primary)', flexShrink: 0, marginTop: 1 }} strokeWidth={2} />
-                <div>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--color-primary)' }}>Comissões a pagar</p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 1 }}><Secret>{fmt(totalComPendente)}</Secret> pendentes</p>
-                </div>
-              </Link>
-            )}
-
-            {totalAlertas === 0 && (
-              <div className="flex flex-col items-center justify-center py-10 gap-2">
-                <span style={{ fontSize: 22 }}>✓</span>
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink4)' }}>Nenhum alerta</p>
+            {clientesInativos.length > 0 && (
+              <div className={aniversariantes.length > 0 ? 'border-t lg:border-t-0 border-[var(--color-border-soft)]' : 'lg:col-span-2'}>
+                <p className="px-4 lg:px-5 pt-3 pb-1 text-[12.5px] font-medium" style={{ color: 'var(--color-ink3)' }}>
+                  Para reconquistar · {clientesInativos.length}
+                </p>
+                <ul>
+                  {clientesInativos.map(c => (
+                    <li key={c.clienteId}>
+                      <Link href={`/clientes/${c.clienteId}`} className="bm-linha-pendencia flex items-center gap-3 px-4 lg:px-5 py-2.5">
+                        <span className="text-[13.5px] font-medium truncate flex-1 min-w-0" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
+                        <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink3)' }}>
+                          {c.diasSemVisita} dias sem vir
+                        </span>
+                        <ChevronRight size={15} className="flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
-        </div>
-
-      </div>
+        </section>
+      )}
       </ConteudoMes>
       </TrocaMesProvider>
     </div>

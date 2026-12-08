@@ -136,6 +136,14 @@ function categoriasDoAg(ag: Ag, customs: CategoriaCustom[]): string[] {
     .map(s => resolverCategoriaServico(s.categoria, s.categoria_id, customs).chave);
   return Array.from(new Set(chaves));
 }
+/** Cor do atendimento na agenda: a da categoria do 1º serviço (sem categoria = "outros"). */
+function corDoAg(ag: Ag, customs: CategoriaCustom[]): string {
+  return infoCategoria(categoriasDoAg(ag, customs)[0] ?? 'outros', customs).cor;
+}
+/** Mistura a cor com transparência (funciona com hex, rgb ou var()). */
+function suave(cor: string, pct: number): string {
+  return `color-mix(in srgb, ${cor} ${pct}%, transparent)`;
+}
 type PacoteCatalogoOpt = { id: string; nome: string; preco: number; validade_dias: number | null; servicos: { servico_id: string }[] };
 type ClienteOpt = { id: string; nome: string; telefone?: string };
 type Servico    = { id: string; nome: string; preco: number; duracao_minutos: number };
@@ -173,7 +181,7 @@ const METODOS_TAXA: { key: MetodoPagTaxa; label: string }[] = [
 ];
 
 const STATUS: Record<string, { label: string; bg: string; text: string; bdr: string }> = {
-  agendado:   { label: 'Agendado',   bg: 'bg-amber-soft',   text: 'text-amber',   bdr: 'rgba(166,90,27,0.35)'   },
+  agendado:   { label: 'Agendado',   bg: 'bg-bg2',          text: 'text-text-2',  bdr: 'rgba(76,66,96,0.30)'    },
   confirmado: { label: 'Confirmado', bg: 'bg-primary-soft', text: 'text-primary', bdr: 'rgba(44,23,80,0.25)'    },
   concluido:  { label: 'Concluído',  bg: 'bg-green-soft',   text: 'text-green',   bdr: 'rgba(21,122,91,0.35)'   },
   cancelado:  { label: 'Cancelado',  bg: 'bg-red-soft',     text: 'text-red',     bdr: 'rgba(201,82,127,0.35)'  },
@@ -204,11 +212,13 @@ function nomesServicosDoAg(ag: { agendamento_servicos?: { ordem: number; servico
 
 /** Cor do texto de cada status no seletor. As opções vêm de `statusPermitidos` (regra única com o app). */
 const STATUS_COR: Record<StatusAg, string> = {
-  agendado: 'text-amber', confirmado: 'text-primary', concluido: 'text-green', cancelado: 'text-red', faltou: 'text-red',
+  agendado: 'text-text-2', confirmado: 'text-primary', concluido: 'text-green', cancelado: 'text-red', faltou: 'text-red',
 };
 
-function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, statusInline = false, somenteLeitura = false }: {
+function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, statusInline = false, somenteLeitura = false, cor }: {
   ag: Ag;
+  /** Cor da categoria do serviço (barra à esquerda). */
+  cor?: string;
   empresaId: string;
   onStatus: (id: string, s: string) => void;
   onEditar?: (ag: Ag) => void;
@@ -237,24 +247,17 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
     onStatus(ag.id, s);
   }
 
-  const clienteNome = ag.cliente?.nome ?? '';
-  let hue = 0;
-  for (let i = 0; i < clienteNome.length; i++) hue = (hue * 31 + clienteNome.charCodeAt(i)) % 360;
-  const initsAg = clienteNome.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase() || '?';
-
   return (
     <>
-    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}
-      className="hover:border-accent/40 transition-colors"
+    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, padding: '12px 14px' }}
+      className="hover:border-[var(--color-ink4)] transition-colors"
       onDoubleClick={() => onEditar?.(ag)}
       title={onEditar ? 'Clique duas vezes para editar' : undefined}>
       <div className="flex items-start gap-3">
-        <div style={{ width: 36, height: 36, borderRadius: 12, background: `linear-gradient(140deg, oklch(0.55 0.16 ${hue}), oklch(0.42 0.17 ${hue}))`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <span style={{ color: '#fff', fontWeight: 700, fontSize: 12, fontFamily: 'var(--font-sans)' }}>{initsAg}</span>
-        </div>
+        <span aria-hidden className="self-stretch w-[3px] rounded-full flex-shrink-0" style={{ background: cor ?? 'var(--color-border)' }} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-0.5">
-            <p className="font-semibold text-text text-sm truncate">{ag.cliente?.nome ?? '—'}</p>
+            <p className="font-semibold text-text text-[14px] truncate">{ag.cliente?.nome ?? '—'}</p>
             <div className="flex items-center gap-1 flex-shrink-0">
               {onEditar && (
                 <button onClick={() => onEditar(ag)}
@@ -264,7 +267,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
               )}
               {/* Badge de status — dropdown no desktop, estático no modo inline ou somente leitura */}
               {statusInline || somenteLeitura || opcoesStatus.length === 0 ? (
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${st.bg} ${st.text}`}
+                <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-[5px] ${st.bg} ${st.text}`}
                   title={travadoPelaComanda ? MSG_CONCLUIDO_COM_COMANDA : undefined}>
                   {st.label}
                 </span>
@@ -272,7 +275,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
                 <div className="relative">
                   <button
                     onClick={() => setMenuAberto(v => !v)}
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-lg transition hover:opacity-80 ${st.bg} ${st.text}`}>
+                    className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-[5px] transition hover:opacity-80 ${st.bg} ${st.text}`}>
                     {st.label} ▾
                   </button>
                   {menuAberto && (
@@ -292,20 +295,20 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
               )}
             </div>{/* /flex gap-1 */}
           </div>{/* /justify-between */}
-          <p className="text-text-3 text-xs mb-1.5 truncate">
+          <p className="text-text-3 text-[13px] mb-1.5 truncate">
             {nomesServicosDoAg(ag)}
           </p>
           {ag.observacao && (
             <p className="text-xs text-text-4 italic mb-1.5 truncate">{ag.observacao}</p>
           )}
           <div className="flex items-center gap-3 text-xs text-text-3">
-            <span className="flex items-center gap-1"><Clock size={10} strokeWidth={2}/>{inicio}–{fim}</span>
+            <span className="flex items-center gap-1 tabular-nums"><Clock size={11} strokeWidth={2}/>{inicio}–{fim}</span>
             {ag.profissional && <span className="flex items-center gap-1"><User size={10} strokeWidth={2}/>{ag.profissional.nome.split(' ')[0]}</span>}
-            <span className="ml-auto font-semibold text-text-2">{fmtBRL(ag.valor)}</span>
+            <span className="ml-auto font-semibold text-text-2 tabular-nums">{fmtBRL(ag.valor)}</span>
           </div>
           {onDetalhes && (
             <button type="button" onClick={() => onDetalhes(ag)}
-              className="mt-2 text-xs font-semibold text-accent hover:underline">
+              className="mt-2 text-[12.5px] font-semibold text-primary hover:underline">
               Ver detalhes
             </button>
           )}
@@ -317,11 +320,11 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
                 )
               ) : (
                 <>
-                  <p className="text-[10px] font-semibold text-text-3 uppercase tracking-wide mb-1.5">Mudar status</p>
-                  <div className="flex flex-col gap-1.5">
+                  <p className="text-[12px] font-medium text-text-3 mb-1.5">Mudar status</p>
+                  <div className="flex flex-wrap gap-1.5">
                     {opcoesStatus.map(key => (
                       <button key={key} type="button" onClick={() => selecionarStatus(key)}
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-2 border-border bg-surface hover:bg-bg ${STATUS_COR[key]}`}>
+                        className={`px-3 h-8 rounded-md text-[12.5px] font-semibold border transition flex items-center gap-2 border-border bg-surface hover:bg-bg ${STATUS_COR[key]}`}>
                         {STATUS[key].label}
                       </button>
                     ))}
@@ -1100,7 +1103,7 @@ function NovoAgModal({
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-4 min-w-0">
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide">Cliente</label>
+              <label className="block text-[13px] font-medium text-text-2">Cliente</label>
               {clienteCriadoFlash ? (
                 <span className="bm-pop flex items-center gap-1 text-xs font-semibold text-green">
                   <Check size={12} strokeWidth={3}/>
@@ -1155,7 +1158,7 @@ function NovoAgModal({
 
           {clienteId && pacotesCliente.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-text-2 mb-1.5">
                 Pacote do cliente
               </label>
               <div className="flex items-center gap-2">
@@ -1212,7 +1215,7 @@ function NovoAgModal({
 
           {clienteId && !pacoteClienteId && pacotesCatalogo.length > 0 && pode('pacotes.vender') && (
             <div>
-              <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-text-2 mb-1.5">
                 Pacote
               </label>
               <div className="flex items-center gap-2">
@@ -1261,7 +1264,7 @@ function NovoAgModal({
 
           {/* Lista de serviços (multi) */}
           <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Serviços</label>
+            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Serviços</label>
             <div className="flex flex-col gap-2">
               {linhas.map((l) => (
                 <div key={l.uid} className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'var(--color-bg)' }}>
@@ -1284,13 +1287,13 @@ function NovoAgModal({
                   {l.servico_id && (
                     <div className="grid grid-cols-2 gap-2 min-w-0">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-semibold text-text-3 uppercase tracking-wide mb-1">Duração (min)</p>
+                        <p className="text-[12px] font-medium text-text-3 mb-1">Duração (min)</p>
                         <input type="number" value={l.duracao} min={5} step={5}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, duracao: Number(e.target.value) } : x))}
                           className={inputClass} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[10px] font-semibold text-text-3 uppercase tracking-wide mb-1">Valor (R$)</p>
+                        <p className="text-[12px] font-medium text-text-3 mb-1">Valor (R$)</p>
                         <input type="text" inputMode="decimal" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, valor: e.target.value } : x))}
                           aria-invalid={!valorDigitadoValido(l.valor)}
@@ -1316,13 +1319,13 @@ function NovoAgModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Profissional</label>
+            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Profissional</label>
             <SearchSelect options={profOpts} value={profId} onChange={setProfId} placeholder="Selecionar profissional..." required />
           </div>
 
           {agEditar && (
             <div>
-              <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Data</label>
+              <label className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
               <input type="date" value={format(dataSel, 'yyyy-MM-dd')}
                 onChange={e => { if (e.target.value) setDataSel(new Date(e.target.value + 'T00:00:00')); }}
                 className={inputClass} />
@@ -1330,7 +1333,7 @@ function NovoAgModal({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Horário de início</label>
+            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Horário de início</label>
             {/* Sugestões de 15 em 15 min (horariosDoDia, igual ao app) e digitação livre de qualquer horário. */}
             <input type="time" list="horarios-agendamento" value={hora} onChange={e => setHora(e.target.value)} required className={inputClass} />
             <datalist id="horarios-agendamento">
@@ -1363,7 +1366,7 @@ function NovoAgModal({
                   onChange={e => setAplicarTaxaReserva(e.target.checked)}
                   className="w-4 h-4 rounded border-border accent-primary"
                 />
-                <span className="text-xs font-semibold text-text-2 uppercase tracking-wide">Cobrar taxa de reserva neste atendimento</span>
+                <span className="text-[13px] font-medium text-text-2">Cobrar taxa de reserva neste atendimento</span>
               </label>
               {aplicarTaxaReserva && (
                 <div className="mt-2">
@@ -1410,7 +1413,7 @@ function NovoAgModal({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Observação <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
+            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Observação <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
             <textarea value={obs} onChange={e => setObs(e.target.value)} rows={2} placeholder="Notas sobre o atendimento..."
               className="w-full px-3 py-2.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none" />
           </div>
@@ -1564,7 +1567,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
   }
 
   const inputCls = "w-full min-w-0 max-w-full h-10 px-3 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-  const labelCls = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1";
+  const labelCls = "block text-[13px] font-medium text-text-2 mb-1";
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
@@ -1754,9 +1757,9 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
   return (
     <div className={`${apenasMobile ? 'lg:hidden bm-modal-mobile' : 'bm-modal'} fixed inset-0 z-50 flex items-center justify-center p-4`}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[88dvh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
-          <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Detalhes</p>
+      <div className="relative bg-surface rounded-xl shadow-xl w-full max-w-sm max-h-[88dvh] flex flex-col">
+        <div className="flex items-center justify-between px-4 h-12 border-b border-border flex-shrink-0">
+          <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
           <button onClick={onClose}
             className="w-7 h-7 rounded-lg hover:bg-bg flex items-center justify-center text-text-4 transition">
             <X size={14} />
@@ -1788,6 +1791,7 @@ function TimelineView({
   /** Profissional escolhida ou "todas" (já validado contra `agenda.ver_equipe`). */
   filtro: FiltroProfissional;
   loading: boolean; empresaId: string;
+  /** Categorias personalizadas da empresa: a cor de cada bloco é a da categoria do serviço. */
   categoriasCustom: CategoriaCustom[];
   onStatus: (id: string, s: string) => void;
   dataSel: Date;
@@ -1843,7 +1847,7 @@ function TimelineView({
   );
   const profissionais = colunas.map(c => c.profissional);
 
-  // Categorias de serviço presentes no dia (para a legenda de cores)
+  // Categorias de serviço presentes no dia (legenda de cores)
   const categoriasPresentes = useMemo(() => {
     const set = new Set<string>();
     for (const ag of ags) categoriasDoAg(ag, categoriasCustom).forEach(c => set.add(c));
@@ -1871,25 +1875,23 @@ function TimelineView({
 
   return (
     <div className="flex flex-col gap-2 min-w-0">
-      {/* Legenda de cores por tipo de serviço */}
+      {/* Legenda: cor de cada categoria de serviço presente no dia */}
       {categoriasPresentes.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
           {categoriasPresentes.map(c => {
             const info = infoCategoria(c, categoriasCustom);
             return (
-              <div key={c} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: info.cor }}/>
-                <span className="text-[10.5px] font-semibold text-text-3">{info.label}</span>
-              </div>
+              <span key={c} className="inline-flex items-center gap-1.5 text-[12px] text-text-3">
+                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: info.cor }}/>{info.label}
+              </span>
             );
           })}
         </div>
       )}
-
       <div className="flex gap-4 items-start min-w-0">
 
       {/* ── Grid de timeline ── */}
-      <div className="flex-1 border border-border rounded-2xl overflow-hidden bg-surface min-w-0 w-full">
+      <div className="flex-1 border border-border rounded-[10px] overflow-hidden bg-surface min-w-0 w-full">
 
         {/* Área scrollável (nos dois sentidos). Cabeçalho e colunas ficam no mesmo container: em
             "Todas", a rolagem horizontal move os nomes junto com as colunas. */}
@@ -1897,14 +1899,16 @@ function TimelineView({
           <div style={{ minWidth: 'max-content' }}>
 
         {/* Cabeçalho com nomes dos profissionais — sticky top-0 na rolagem vertical */}
-        <div className="sticky top-0 z-40 flex border-b border-border bg-bg">
-          <div className="w-10 md:w-12 flex-shrink-0 border-r border-border" />
-          {profissionais.map(prof => {
+        <div className="sticky top-0 z-40 flex border-b border-border bg-surface">
+          <div className="w-10 md:w-12 flex-shrink-0 border-r border-border-soft" />
+          {colunas.map(({ profissional: prof, itens }) => {
+            const qtd = itens.filter(a => a.status !== 'cancelado').length;
             return (
               <div key={prof.id}
-                className="flex-1 min-w-[140px] border-r border-border last:border-r-0 px-2 py-3 text-center"
+                className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
                 title={prof.nome}>
-                <p className="text-xs font-bold text-text-2 whitespace-nowrap leading-none">{prof.nome}</p>
+                <p className="text-[13.5px] font-semibold text-text whitespace-nowrap leading-none truncate">{prof.nome}</p>
+                <span className="ml-auto text-[12px] text-text-3 whitespace-nowrap tabular-nums">{qtd} atend.</span>
               </div>
             );
           })}
@@ -1914,14 +1918,14 @@ function TimelineView({
 
             {/* Coluna de horas */}
             <div
-              className="w-10 md:w-12 flex-shrink-0 border-r border-border relative bg-bg/60"
+              className="w-10 md:w-12 flex-shrink-0 border-r border-border-soft relative"
               style={{ height: alturaTotal }}>
               {horas.map(h => (
                 <div key={h}
                   style={{ top: (h - janela.ini) * TL_HOUR_H }}
                   className="absolute inset-x-0 flex justify-center">
-                  <span className="text-[10px] text-text-4 font-medium mt-0.5">
-                    {String(h).padStart(2, '0')}h
+                  <span className="text-[11.5px] text-text-3 mt-1 tabular-nums">
+                    {String(h).padStart(2, '0')}:00
                   </span>
                 </div>
               ))}
@@ -1936,7 +1940,7 @@ function TimelineView({
 
               return (
                 <div key={prof.id}
-                  className="flex-1 min-w-[140px] border-r border-border last:border-r-0 relative cursor-crosshair"
+                  className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
                   style={{ height: alturaTotal }}
                   onClick={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -1961,22 +1965,22 @@ function TimelineView({
                   {horas.map(h => (
                     <div key={h}
                       style={{ top: (h - janela.ini) * TL_HOUR_H }}
-                      className="absolute inset-x-0 border-t border-border/40" />
+                      className="absolute inset-x-0 border-t border-border-soft" />
                   ))}
 
                   {/* Linhas de meia hora */}
                   {horas.slice(0, -1).map(h => (
                     <div key={`${h}h30`}
                       style={{ top: (h - janela.ini) * TL_HOUR_H + TL_HOUR_H / 2 }}
-                      className="absolute inset-x-0 border-t border-dashed border-border/25" />
+                      className="absolute inset-x-0 border-t border-dashed border-border-soft/60" />
                   ))}
 
                   {/* Linha de agora */}
                   {agoraTop !== null && (
                     <div style={{ top: agoraTop }}
                       className="absolute inset-x-0 z-20 pointer-events-none">
-                      <div className="border-t-2 border-red">
-                        <div className="w-2.5 h-2.5 rounded-full bg-red absolute -left-1.5 -top-[5px]" />
+                      <div className="border-t-2" style={{ borderColor: 'var(--color-rose)' }}>
+                        <div className="w-2.5 h-2.5 rounded-full absolute -left-1.5 -top-[5px]" style={{ background: 'var(--color-rose)' }} />
                       </div>
                     </div>
                   )}
@@ -1984,8 +1988,8 @@ function TimelineView({
                   {/* Hover guide */}
                   {hoverInfo?.profId === prof.id && (
                     <div className="absolute inset-x-0 pointer-events-none z-30" style={{ top: hoverInfo.y }}>
-                      <div className="absolute inset-x-0 border-t border-dashed border-accent/60" />
-                      <span className="absolute right-1.5 -top-4 text-[9px] font-bold text-accent bg-surface/95 px-1.5 py-0.5 rounded-md border border-accent/25 whitespace-nowrap shadow-sm">
+                      <div className="absolute inset-x-0 border-t border-dashed" style={{ borderColor: 'var(--color-ink4)' }} />
+                      <span className="absolute right-1.5 -top-4 text-[10.5px] font-semibold text-text-2 bg-surface px-1.5 py-0.5 rounded border border-border whitespace-nowrap tabular-nums">
                         {hoverInfo.horaStr}
                       </span>
                     </div>
@@ -2004,28 +2008,26 @@ function TimelineView({
                           onClick={e => e.stopPropagation()}
                           className="absolute overflow-hidden z-5 flex flex-col"
                           style={{
-                            top: topBl, height: hBl, left: 2, right: 2,
-                            borderRadius: 5,
-                            background: pendente
-                              ? 'repeating-linear-gradient(45deg, rgba(201,82,127,0.10) 0 6px, rgba(201,82,127,0.02) 6px 12px)'
-                              : 'var(--color-rose-soft)',
-                            border: '1px solid rgba(220,38,38,0.22)',
+                            top: topBl, height: hBl, left: 4, right: 4,
+                            borderRadius: 6,
+                            background: 'repeating-linear-gradient(135deg, var(--color-surface2) 0 6px, var(--color-bg2) 6px 12px)',
+                            border: pendente ? '1px dashed var(--color-amber)' : '1px solid var(--color-border)',
                           }}>
-                          <div className="flex items-center justify-between px-1.5 py-0.5 gap-1">
-                            <span className="text-[9px] font-semibold truncate" style={{ color: 'var(--color-rose)' }}>
+                          <div className="flex items-center justify-between px-2 py-1 gap-1">
+                            <span className="text-[11.5px] font-semibold truncate text-text-2">
                               {bl.titulo || 'Bloqueio'}
                             </span>
                             {podeRemover && (
                               <button
                                 onClick={e => { e.stopPropagation(); onPedirRemoverBloqueio(bl); }}
-                                className="flex-shrink-0 w-4 h-4 flex items-center justify-center rounded hover:bg-rose-soft transition"
+                                className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-surface transition"
                                 title="Remover bloqueio">
-                                <X size={9} strokeWidth={2.5} style={{ color: 'var(--color-rose)' }}/>
+                                <X size={11} strokeWidth={2.5} style={{ color: 'var(--color-ink3)' }}/>
                               </button>
                             )}
                           </div>
                           {pendente && (
-                            <span className="px-1.5 text-[9px] font-semibold leading-none truncate" style={{ color: 'var(--color-amber)' }}>
+                            <span className="px-2 text-[11px] font-semibold leading-none truncate" style={{ color: 'var(--color-amber)' }}>
                               aguardando aprovação
                             </span>
                           )}
@@ -2039,7 +2041,7 @@ function TimelineView({
                       const { lane: laneV, totalLanes: totalV } = laneMap.get(v.id) ?? { lane: 0, totalLanes: 1 };
                       const pctV = 100 / totalV;
                       const { top: topV, height: hV } = posicaoNaTimeline(v.data_hora_inicio, v.data_hora_fim, chaveDia, janela, 26);
-                      const infoV = infoCategoria(categoriasDoAg(v, categoriasCustom)[0] ?? 'outros', categoriasCustom);
+                      const corV = corDoAg(v, categoriasCustom);
                       const selV = agSel?.id === v.id;
                       return (
                         <button
@@ -2047,23 +2049,23 @@ function TimelineView({
                           onClick={e => { e.stopPropagation(); setAgSel(selV ? null : v); }}
                           style={{
                             top: topV + 2, height: hV - 4, left: `calc(${laneV * pctV}% + 3px)`, width: `calc(${pctV}% - 6px)`,
-                            borderRadius: 5, borderLeft: `3px solid ${infoV.cor}`,
-                            borderTop: '1px solid rgba(0,0,0,0.06)', borderRight: '1px solid rgba(0,0,0,0.06)', borderBottom: '1px solid rgba(0,0,0,0.06)',
-                            background: infoV.bg,
+                            borderRadius: 7,
+                            border: `1px solid ${suave(corV, 35)}`,
+                            borderLeft: `3px solid ${corV}`,
+                            background: suave(corV, 12),
+                            outline: selV ? `2px solid ${corV}` : undefined, outlineOffset: 1,
                           }}
-                          className={`absolute overflow-hidden text-left transition-all ${selV ? 'ring-2 ring-accent shadow-lg z-10' : 'hover:shadow-sm hover:brightness-95 z-0'}`}
+                          className={`absolute overflow-hidden text-left transition-colors ${selV ? 'z-10' : 'hover:brightness-[0.97] z-0'}`}
                         >
-                          <div className="px-1.5 py-1 h-full flex flex-col justify-start gap-0.5 min-w-0">
-                            <div className="flex items-center gap-1 min-w-0">
-                              <span className="text-[10px] font-bold leading-none flex-shrink-0 whitespace-nowrap tabular-nums text-text-3">
-                                desde ontem {horaBRT(v.data_hora_inicio)}
-                              </span>
-                              <p className="text-[11px] font-bold leading-tight truncate flex-1 text-text">
-                                {v.cliente?.nome ?? '—'}
-                              </p>
-                            </div>
-                            {hV >= 34 && (
-                              <p className="text-[10px] text-text-3 leading-tight truncate">
+                          <div className="px-2 py-1 h-full flex flex-col justify-start gap-0.5 min-w-0">
+                            <p className="text-[12.5px] font-semibold leading-tight truncate text-text">
+                              {v.cliente?.nome ?? '—'}
+                            </p>
+                            <span className="text-[11.5px] leading-tight whitespace-nowrap tabular-nums text-text-3 truncate">
+                              desde ontem {horaBRT(v.data_hora_inicio)}
+                            </span>
+                            {hV >= 44 && (
+                              <p className="text-[11.5px] text-text-3 leading-tight truncate">
                                 até {horaBRT(v.data_hora_fim)} · {nomesServicosDoAg(v)}
                               </p>
                             )}
@@ -2078,10 +2080,10 @@ function TimelineView({
                     const pct      = 100 / totalLanes;
                     const { top, height: h } = posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26);
                     const cats     = categoriasDoAg(ag, categoriasCustom);
-                    const infoCat  = infoCategoria(cats[0] ?? 'outros', categoriasCustom);
-                    const corCat   = infoCat.cor;
-                    const bgCat    = infoCat.bg;
+                    const cor      = infoCategoria(cats[0] ?? 'outros', categoriasCustom).cor;
                     const inativo  = ag.status === 'faltou' || ag.status === 'cancelado';
+                    // Agendado ainda não confirmado: contorno tracejado, fundo claro.
+                    const aConfirmar = ag.status === 'agendado';
                     const selecionado = agSel?.id === ag.id;
 
                     return (
@@ -2094,43 +2096,40 @@ function TimelineView({
                           height:      h - 4,
                           left:        `calc(${lane * pct}% + 3px)`,
                           width:       `calc(${pct}% - 6px)`,
-                          borderRadius: 5,
-                          borderLeft:  `3px solid ${corCat}`,
-                          borderTop:    '1px solid rgba(0,0,0,0.06)',
-                          borderRight:  '1px solid rgba(0,0,0,0.06)',
-                          borderBottom: '1px solid rgba(0,0,0,0.06)',
+                          borderRadius: 7,
+                          border: inativo
+                            ? '1px solid var(--color-border)'
+                            : `1px ${aConfirmar ? 'dashed' : 'solid'} ${suave(cor, aConfirmar ? 70 : 35)}`,
+                          borderLeft: inativo ? undefined : `3px ${aConfirmar ? 'dashed' : 'solid'} ${cor}`,
                           background: inativo
-                            ? 'repeating-linear-gradient(-45deg, rgba(148,163,184,0.12), rgba(148,163,184,0.12) 5px, rgba(148,163,184,0.05) 5px, rgba(148,163,184,0.05) 10px)'
-                            : bgCat,
-                          opacity: inativo ? 0.7 : 1,
+                            ? 'repeating-linear-gradient(135deg, var(--color-surface2) 0 5px, var(--color-bg2) 5px 10px)'
+                            : aConfirmar ? 'var(--color-surface)' : suave(cor, 14),
+                          outline: selecionado ? `2px solid ${cor}` : undefined,
+                          outlineOffset: 1,
                         }}
-                        className={`absolute overflow-hidden text-left transition-all
-                          ${selecionado ? 'ring-2 ring-accent shadow-lg z-10' : 'hover:shadow-sm hover:brightness-95 z-0'}`}
+                        className={`absolute overflow-hidden text-left transition-colors
+                          ${selecionado ? 'z-10' : 'hover:brightness-[0.97] z-0'}`}
                       >
-                        <div className="px-1.5 py-1 h-full flex flex-col justify-start gap-0.5 min-w-0">
-                          <div className="flex items-center gap-1 min-w-0">
-                            <span className={`text-[10px] font-bold leading-none flex-shrink-0 whitespace-nowrap tabular-nums ${inativo ? 'text-text-4' : 'text-text-3'}`}>
-                              {horaBRT(ag.data_hora_inicio)}–{horaBRT(ag.data_hora_fim)}
-                            </span>
-                            <p className={`text-[11px] font-bold leading-tight truncate flex-1 ${inativo ? 'text-text-3 line-through' : 'text-text'}`}>
+                        <div className={`px-2 h-full flex min-w-0 ${h < 40 ? 'flex-row items-center gap-1.5' : 'flex-col justify-start gap-0.5 py-1'}`}>
+                          <div className={`flex items-center gap-1 min-w-0 ${h < 40 ? 'flex-shrink' : ''}`}>
+                            <p className={`text-[12.5px] font-semibold leading-tight truncate flex-1 ${inativo ? 'text-text-3 line-through' : 'text-text'}`}>
                               {ag.cliente?.nome ?? '—'}
                             </p>
                             {ag.status === 'concluido' && (
-                              <Check size={10} strokeWidth={3} className="flex-shrink-0" style={{ color: 'var(--color-green)' }}/>
+                              <Check size={12} strokeWidth={3} className="flex-shrink-0" style={{ color: 'var(--color-green)' }}/>
                             )}
                             {cats.length > 1 && (
-                              <div className="flex gap-0.5 flex-shrink-0">
-                                {cats.slice(0, 3).map(c => (
+                              <span className="flex gap-0.5 flex-shrink-0" aria-hidden>
+                                {cats.slice(1, 4).map(c => (
                                   <span key={c} className="w-1.5 h-1.5 rounded-full" style={{ background: infoCategoria(c, categoriasCustom).cor }}/>
                                 ))}
-                              </div>
+                              </span>
                             )}
                           </div>
-                          {h >= 34 && (
-                            <p className="text-[10px] text-text-3 leading-tight truncate">
-                              {nomesServicosDoAg(ag)}
-                            </p>
-                          )}
+                          <p className={`text-[11.5px] leading-tight truncate tabular-nums ${inativo ? 'text-text-4' : 'text-text-3'} ${h < 40 ? 'flex-shrink-0' : ''}`}>
+                            <span className="whitespace-nowrap">{horaBRT(ag.data_hora_inicio)}–{horaBRT(ag.data_hora_fim)}</span>
+                            {h >= 40 && <> · {nomesServicosDoAg(ag)}</>}
+                          </p>
                         </div>
                       </button>
                     );
@@ -2149,26 +2148,28 @@ function TimelineView({
         <>
           {/* Mobile: modal centralizado — mesmo padrão dos modais de despesa */}
           <ModalDetalhe apenasMobile onClose={() => setAgSel(null)}>
-            <AgCard ag={agSel} empresaId={empresaId} statusInline somenteLeitura={!podeAlterar(agSel)}
+            <AgCard ag={agSel} empresaId={empresaId} statusInline cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
               onStatus={(id, s) => { setAgSel(null); onStatus(id, s); }}
               onEditar={onEditar ? ag => { setAgSel(null); onEditar(ag); } : undefined}/>
             <DetalheAtendimento ag={agSel} comanda={comandaSel} empresaId={empresaId} podeAlterar={podeAlterar(agSel)}/>
           </ModalDetalhe>
 
           {/* Desktop: painel lateral */}
-          <div className="hidden lg:block w-72 flex-shrink-0">
-            <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
-              <div className="flex items-center justify-between mb-2 px-1">
-                <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Detalhes</p>
-                <button onClick={() => setAgSel(null)}
-                  className="w-6 h-6 rounded-lg hover:bg-surface flex items-center justify-center text-text-4 transition">
-                  <X size={12} />
+          <div className="hidden lg:block w-80 flex-shrink-0">
+            <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[10px] border border-border bg-surface">
+              <div className="flex items-center justify-between px-4 h-12 border-b border-border-soft">
+                <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
+                <button onClick={() => setAgSel(null)} aria-label="Fechar detalhes"
+                  className="w-7 h-7 rounded-md hover:bg-bg flex items-center justify-center text-text-3 transition">
+                  <X size={14} />
                 </button>
               </div>
-              <AgCard ag={agSel} empresaId={empresaId} somenteLeitura={!podeAlterar(agSel)}
+              <div className="p-3">
+              <AgCard ag={agSel} empresaId={empresaId} cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
                 onStatus={(id, s) => { setAgSel(null); onStatus(id, s); }}
                 onEditar={onEditar ? ag => { setAgSel(null); onEditar(ag); } : undefined}/>
               <DetalheAtendimento ag={agSel} comanda={comandaSel} empresaId={empresaId} podeAlterar={podeAlterar(agSel)}/>
+              </div>
             </div>
           </div>
         </>
@@ -2181,8 +2182,10 @@ function TimelineView({
 
 // ── Lista do dia ─────────────────────────────────────────────
 
-function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatus, onEditar, podeAlterar, nomeProfissional, meuUserId, podeAprovar, onPedirRemoverBloqueio }: {
+function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatus, onEditar, podeAlterar, nomeProfissional, meuUserId, podeAprovar, onPedirRemoverBloqueio, categoriasCustom }: {
   ags: Ag[];
+  /** Categorias personalizadas: a barra de cada cartão tem a cor da categoria do serviço. */
+  categoriasCustom: CategoriaCustom[];
   /** Bloqueios visíveis do dia (mesmo filtro por profissional da Timeline). */
   bloqueios: Bloqueio[];
   loading: boolean; dataSel: Date; empresaId: string;
@@ -2204,16 +2207,16 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
     <div>
       {agDet && (
         <ModalDetalhe onClose={() => setAgDetId(null)}>
-          <AgCard ag={agDet} empresaId={empresaId} statusInline somenteLeitura={!podeAlterar(agDet)}
+          <AgCard ag={agDet} empresaId={empresaId} statusInline cor={corDoAg(agDet, categoriasCustom)} somenteLeitura={!podeAlterar(agDet)}
             onStatus={(id, st) => { setAgDetId(null); onStatus(id, st); }}
             onEditar={onEditar ? ag => { setAgDetId(null); onEditar(ag); } : undefined}/>
           <DetalheAtendimento ag={agDet} comanda={comandaDet} empresaId={empresaId} podeAlterar={podeAlterar(agDet)}/>
         </ModalDetalhe>
       )}
-      <p className="text-sm font-semibold text-text-2 mb-3">
+      <p className="text-[14.5px] font-semibold text-text mb-3 first-letter:uppercase">
         {chaveDiaExibido(dataSel) === hojeBRT() ? 'Hoje' : format(dataSel, "EEEE, dd 'de' MMMM", { locale: ptBR })}
         {!loading && (
-          <span className="ml-2 text-text-4 font-normal">
+          <span className="ml-2 text-text-3 font-normal text-[13px]">
             {ags.length} {ags.length === 1 ? 'agendamento' : 'agendamentos'}
           </span>
         )}
@@ -2221,8 +2224,8 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
       {loading ? (
         <div className="flex flex-col gap-3">
           {[1,2,3].map(i => (
-            <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex items-start gap-3">
-              <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/>
+            <div key={i} className="bg-surface border border-border rounded-[10px] p-4 flex items-start gap-3">
+              <Sk className="w-[3px] h-14 rounded-full flex-shrink-0"/>
               <div className="flex-1 min-w-0 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <Sk className="h-4 w-1/2 max-w-[140px]"/>
@@ -2245,31 +2248,23 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
           onPedirRemover={b => { const orig = bloqueios.find(x => x.id === b.id); if (orig) onPedirRemoverBloqueio(orig); }}
         />
         {ags.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          {ags.map((ag, idx) => (
-            <div key={ag.id} className="bm-stagger" style={{ '--bm-i': idx, '--bm-step': '60ms' } as React.CSSProperties}>
-              <AgCard ag={ag} empresaId={empresaId} onStatus={onStatus} onEditar={onEditar} onDetalhes={a => setAgDetId(a.id)} somenteLeitura={!podeAlterar(ag)}/>
-            </div>
+        <div className="flex flex-col gap-2">
+          {ags.map(ag => (
+            <AgCard key={ag.id} ag={ag} empresaId={empresaId} cor={corDoAg(ag, categoriasCustom)} onStatus={onStatus} onEditar={onEditar} onDetalhes={a => setAgDetId(a.id)} somenteLeitura={!podeAlterar(ag)}/>
           ))}
           {/* Slot livre */}
-          <button onClick={onNovo} className="press bm-stagger"
-            style={{
-              '--bm-i': ags.length, '--bm-step': '60ms',
-              border: '2px dashed var(--color-border)',
-              borderRadius: 20, padding: '14px 16px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              background: 'transparent', width: '100%',
-            } as React.CSSProperties}>
-            <CalendarPlus size={16} style={{ color: 'var(--color-accent)' }} strokeWidth={2}/>
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-accent)' }}>
-              Horário livre — agendar
+          <button onClick={onNovo}
+            className="press flex items-center justify-center gap-2 w-full h-12 rounded-[10px] border border-dashed border-border hover:bg-surface transition-colors">
+            <CalendarPlus size={16} style={{ color: 'var(--color-primary)' }} strokeWidth={2}/>
+            <span className="text-[13.5px] font-semibold" style={{ color: 'var(--color-primary)' }}>
+              Agendar outro horário
             </span>
           </button>
         </div>
       ) : (
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-4 px-1 text-text-3 text-sm">
           <span>Nenhum agendamento para este dia.</span>
-          <button onClick={onNovo} className="text-accent font-semibold hover:underline self-start whitespace-nowrap">+ Criar agendamento</button>
+          <button onClick={onNovo} className="text-primary font-semibold hover:underline self-start whitespace-nowrap">Agendar um horário</button>
         </div>
         )}
         </>
@@ -2759,17 +2754,18 @@ export default function AgendaPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
           {/* Toggle view */}
-          <div className="w-full sm:w-auto" style={{ display: 'flex', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, overflow: 'hidden' }}>
+          {/* Dia = grade com uma coluna por profissional; Semana = lista do dia escolhido na semana; Mês = calendário. */}
+          <div className="w-full sm:w-auto flex p-[3px] rounded-lg" style={{ background: 'var(--color-bg2)' }} role="group" aria-label="Visão da agenda">
             {([
-              { key: 'semana',   label: 'Semana'   },
-              { key: 'mes',      label: 'Mês'      },
-              { key: 'timeline', label: 'Timeline' },
+              { key: 'timeline', label: 'Dia'    },
+              { key: 'semana',   label: 'Semana' },
+              { key: 'mes',      label: 'Mês'    },
             ] as const).map(({ key, label }) => (
               <button key={key} type="button" onClick={() => setView(key)} aria-pressed={view === key}
+                className="flex-1 h-[34px] px-4 rounded-md text-[13px] transition-colors"
                 style={view === key
-                  ? { flex: 1, textAlign: 'center', background: 'var(--color-primary)', color: '#fff', fontWeight: 700, fontFamily: 'var(--font-sans)', fontSize: 12, height: 40, padding: '0 14px' }
-                  : { flex: 1, textAlign: 'center', color: 'var(--color-ink3)', fontWeight: 600, fontFamily: 'var(--font-sans)', fontSize: 12, height: 40, padding: '0 14px' }}
-                className="transition">{label}</button>
+                  ? { background: 'var(--color-surface)', color: 'var(--color-ink)', fontWeight: 650, boxShadow: '0 1px 2px rgba(31,24,48,0.08)' }
+                  : { color: 'var(--color-ink3)', fontWeight: 500 }}>{label}</button>
             ))}
           </div>
           {ehGestao && profissionaisEmpresa.length > 1 && (
@@ -2785,10 +2781,10 @@ export default function AgendaPage() {
           )}
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <button type="button" onClick={() => setModalBloq(true)}
-              className="press flex items-center gap-1.5 px-3 h-10 rounded-full text-sm font-bold border border-border bg-surface transition hover:bg-bg"
-              style={{ fontFamily: 'var(--font-sans)', color: 'var(--color-rose)' }}
+              className="press flex items-center gap-1.5 px-3 h-10 rounded-lg text-sm font-semibold border border-border bg-surface transition hover:bg-bg"
+              style={{ color: 'var(--color-ink2)' }}
               title="Bloquear horário">
-              <Ban size={14} strokeWidth={2}/><span>Bloquear</span>
+              <Ban size={15} strokeWidth={2}/><span>Bloquear</span>
             </button>
             {podeAprovarBloqueios && (
               <PendentesBloqueioBtn
@@ -2798,43 +2794,38 @@ export default function AgendaPage() {
               />
             )}
             <span className="flex-1 sm:hidden"/>
-            <BotaoCriar rotulo="Novo" onClick={() => { setModalParams({}); setModal(true); }}/>
+            <BotaoCriar rotulo="Agendar" onClick={() => { setModalParams({}); setModal(true); }}/>
           </div>
         </div>
       </CabecalhoTela>
 
       {/* Navegador de semana — visível em Semana e Timeline */}
       {(view === 'semana' || view === 'timeline') && (
-        <div className="flex justify-center mb-6">
-          <div className="bg-surface border border-border rounded-[20px] py-3 px-2 sm:px-4 max-w-full overflow-x-auto">
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              <button onClick={() => navDia(-1)}
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
-                <ChevronLeft size={16}/>
-              </button>
-              <div className="flex gap-0.5 sm:gap-1">
-                {semana.map((d, i) => {
-                  const sel = isSameDay(d, dataSel);
-                  const hj  = chaveDiaExibido(d) === hojeBRT();
-                  return (
-                    <button key={d.toISOString()} onClick={() => selecionarDia(d)} className="bm-stagger press flex flex-col items-center rounded-[14px] py-2.5 w-9 sm:w-11 flex-shrink-0"
-                      style={{
-                        '--bm-i': i, '--bm-step': '35ms',
-                        background: sel ? 'var(--color-primary)' : 'transparent',
-                        transition: 'all 0.15s',
-                      } as React.CSSProperties}>
-                      <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4, fontFamily: 'var(--font-sans)', color: sel ? 'rgba(255,255,255,0.7)' : 'var(--color-ink4)' }}>{DIAS[d.getDay()]}</span>
-                      <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-sans)', color: sel ? '#fff' : hj ? 'var(--color-accent)' : 'var(--color-ink2)' }}>{format(d, 'd')}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button onClick={() => navDia(1)}
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
-                <ChevronRight size={16}/>
-              </button>
-            </div>
+        <div className="mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full">
+          <button onClick={() => navDia(-1)} aria-label="Dia anterior"
+            className="w-7 sm:w-9 h-14 rounded-md flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
+            <ChevronLeft size={17}/>
+          </button>
+          <div className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">
+            {semana.map(d => {
+              const sel = isSameDay(d, dataSel);
+              const hj  = chaveDiaExibido(d) === hojeBRT();
+              return (
+                <button key={d.toISOString()} onClick={() => selecionarDia(d)} aria-pressed={sel}
+                  aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
+                  className="press flex-1 min-w-0 h-14 rounded-md flex flex-col items-center justify-center transition-colors"
+                  style={{ background: sel ? 'var(--color-primary)' : undefined }}>
+                  <span className="text-[11px] leading-none mb-1" style={{ color: sel ? 'rgba(255,255,255,0.75)' : 'var(--color-ink3)' }}>{DIAS[d.getDay()]}</span>
+                  <span className="text-[15px] font-semibold leading-none tabular-nums" style={{ color: sel ? '#fff' : 'var(--color-ink)' }}>{format(d, 'd')}</span>
+                  <span className="w-1 h-1 rounded-full mt-1" style={{ background: hj ? (sel ? '#fff' : 'var(--color-rose)') : 'transparent' }} />
+                </button>
+              );
+            })}
           </div>
+          <button onClick={() => navDia(1)} aria-label="Próximo dia"
+            className="w-7 sm:w-9 h-14 rounded-md flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
+            <ChevronRight size={17}/>
+          </button>
         </div>
       )}
 
@@ -2850,7 +2841,7 @@ export default function AgendaPage() {
       )}
 
       {view === 'semana' ? (
-        <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
+        <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
       ) : view === 'timeline' ? (
         <TimelineView
           ags={agsVisiveis}
@@ -2881,7 +2872,7 @@ export default function AgendaPage() {
         <>
           {/* Mês: calendário centralizado + lista abaixo */}
           <div className="flex justify-center mb-6">
-          <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 w-full max-w-md">
+          <div className="bg-surface border border-border rounded-[10px] p-4 sm:p-5 w-full max-w-md">
             <div className="flex items-center justify-center gap-3 mb-4">
               <button onClick={() => navMes(-1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <ChevronLeft size={16}/>
@@ -2901,7 +2892,7 @@ export default function AgendaPage() {
             <MesView mes={dataSel} agsPorDia={agsMes} diasBloqueados={diasBloqueadosMes} diaSel={dataSel} onDiaClick={selecionarDia}/>
           </div>
           </div>
-          <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover}/>
+          <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
         </>
       )}
 
@@ -3060,7 +3051,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
         </button>
 
         <div className="text-center">
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 4 }}>
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 500, color: 'var(--color-ink3)', marginBottom: 4 }}>
             Atendimento concluído
           </p>
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 600, color: 'var(--color-ink)' }}>

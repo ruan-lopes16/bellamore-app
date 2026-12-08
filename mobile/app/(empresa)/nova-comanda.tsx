@@ -1517,7 +1517,7 @@ function NovaComandaScreen() {
           <MotiView from={{ translateY: 16, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
             transition={{ type: 'timing', duration: 400, delay: 200 }}
             style={{ alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text, textAlign: 'center' }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textAlign: 'center' }}>
               Comanda fechada!
             </Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.greenTexto, textAlign: 'center', marginTop: 4 }}>
@@ -1536,7 +1536,7 @@ function NovaComandaScreen() {
             }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
                 <User size={11} color={C.text3} strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>
                   Cliente
                 </Text>
               </View>
@@ -1562,7 +1562,7 @@ function NovaComandaScreen() {
             }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
                 <ChevronRight size={11} color={C.text3} strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>
                   Pagamento
                 </Text>
               </View>
@@ -1613,7 +1613,7 @@ function NovaComandaScreen() {
                   .catch(() => Alert.alert('WhatsApp', 'Não foi possível abrir o WhatsApp.'));
               }}
               activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: '#16A34A', borderRadius: 16, paddingHorizontal: 32, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              style={{ marginTop: 24, backgroundColor: C.green, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Send size={16} color="#fff" />
               <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>Enviar recibo por WhatsApp</Text>
             </TouchableOpacity>
@@ -1623,7 +1623,7 @@ function NovaComandaScreen() {
             <TouchableOpacity
               onPress={() => { abrirComanda(proximoCliente); setSucessoData(null); setProximoCliente(null); }}
               activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.green, borderRadius: 16, paddingHorizontal: 32, paddingVertical: 14 }}>
+              style={{ marginTop: 24, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13 }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>
                 Ir agora para {proximoCliente.nome}
               </Text>
@@ -1631,7 +1631,7 @@ function NovaComandaScreen() {
           ) : (
             <TouchableOpacity onPress={() => { setEtapa('lista'); setClienteSel(null); setSucessoData(null); }}
               activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.green, borderRadius: 16, paddingHorizontal: 32, paddingVertical: 14 }}>
+              style={{ marginTop: 24, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13 }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>Voltar</Text>
             </TouchableOpacity>
           )}
@@ -1651,8 +1651,8 @@ function NovaComandaScreen() {
             <ChevronLeft size={20} color={C.text3} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2 }}>Comanda</Text>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 20, color: C.text }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>Atendimento · Comandas</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textTransform: 'capitalize' }}>
               {chaveDiaExibido(dataComanda) === hojeBRT() ? 'Hoje' : format(dataComanda, "EEEE, d 'de' MMM", { locale: ptBR })}
             </Text>
           </View>
@@ -1699,7 +1699,7 @@ function NovaComandaScreen() {
                 return (
                   <TouchableOpacity key={d.toISOString()} onPress={() => selecionarDia(d)}
                     style={{ flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 12, backgroundColor: sel ? C.primary : 'transparent' }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, textTransform: 'uppercase', marginBottom: 2, color: sel ? 'rgba(255,255,255,0.7)' : C.text4 }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, marginBottom: 2, color: sel ? 'rgba(255,255,255,0.75)' : C.text3 }}>
                       {DIAS[d.getDay()]}
                     </Text>
                     <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: sel ? '#fff' : chaveDiaExibido(d) === hojeBRT() ? C.rose : C.text2 }}>
@@ -1730,9 +1730,9 @@ function NovaComandaScreen() {
 
           {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
           {!loading && (
-            <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
+            <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>
                   Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
                 </Text>
                 <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, letterSpacing: -0.3, color: (totalDiaProf ?? totalDia) > 0 ? C.greenTexto : C.text4 }}>
@@ -1845,7 +1845,6 @@ function NovaComandaScreen() {
               const travado = deOutra || (jaFeita && !podeEditarFechada);
               // Comanda só com extras não tem atendimento nenhum.
               const ag1 = cliente.agendamentos[0];
-              const hue = avatarHue(cliente.nome);
               return (
                 <MotiView key={cliente.chave}
                   from={{ opacity: 0, translateY: 12 }}
@@ -1856,15 +1855,15 @@ function NovaComandaScreen() {
                     disabled={travado}
                     activeOpacity={0.7}
                     style={{
-                      backgroundColor: jaFeita ? C.bg : C.surface, borderRadius: 16, padding: 14,
+                      backgroundColor: jaFeita ? C.bg : C.surface, borderRadius: 12, padding: 12,
                       borderWidth: 1, borderColor: C.border,
                       opacity: travado ? 0.5 : jaFeita ? 0.8 : 1,
                     }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <LinearGradient colors={[`hsl(${hue},60%,50%)`, `hsl(${hue},50%,35%)`]}
-                        style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: '#fff', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12 }}>{iniciais(cliente.nome)}</Text>
-                      </LinearGradient>
+                      <View
+                        style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: C.text2, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 }}>{iniciais(cliente.nome)}</Text>
+                      </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }} numberOfLines={1}>
                           {cliente.nome}
@@ -1941,8 +1940,8 @@ function NovaComandaScreen() {
 
           {/* ── Itens ── */}
           <View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>
-              Serviços
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
+              Itens
             </Text>
             {carregandoComanda && (
               <View style={{ paddingVertical: 24, alignItems: 'center' }}>
@@ -1966,8 +1965,8 @@ function NovaComandaScreen() {
               const mostrarLixeira = podeRemover && (item.tipo !== 'agendamento' || (podeTirarAtendimento && !!item.agendamento_id));
               return (
               <View key={item.uid} style={{
-                backgroundColor: item.tipo === 'agendamento' ? C.primarySoft : item.tipo === 'produto' ? C.amberSoft : C.bg,
-                borderRadius: 14, padding: 14, marginBottom: 8,
+                backgroundColor: C.surface,
+                borderRadius: 12, padding: 14, marginBottom: 8,
                 borderWidth: 1, borderColor: C.border,
               }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -1975,11 +1974,10 @@ function NovaComandaScreen() {
                     <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }} numberOfLines={1}>
                       {item.descricao}
                     </Text>
-                    {item.profissional && (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
-                        {item.profissional}
-                      </Text>
-                    )}
+                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+                      {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
+                      {item.profissional ? ` · ${item.profissional}` : ''}
+                    </Text>
                   </View>
                   <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
                     {formatarMoeda(item.valor * item.quantidade)}
@@ -2141,7 +2139,7 @@ function NovaComandaScreen() {
               <View style={{ marginTop: 8, backgroundColor: C.bg, borderRadius: 14, padding: 12, gap: 4 }}>
                 {servicos.length > 0 && (
                   <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>Serviços</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginBottom: 4 }}>Serviços</Text>
                     {servicos.map(s => (
                       <TouchableOpacity key={s.id} onPress={() => adicionarServico(s)}
                         style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
@@ -2154,7 +2152,7 @@ function NovaComandaScreen() {
                 {/* Produto e pacote não entram na edição: editarComanda não baixa estoque nem vende pacote (igual ao web) */}
                 {!emEdicao && produtos.length > 0 && (
                   <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginTop: 8, marginBottom: 4 }}>Produtos</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginTop: 8, marginBottom: 4 }}>Produtos</Text>
                     {produtos.map(p => (
                       <TouchableOpacity key={p.id} onPress={() => adicionarProduto(p)}
                         style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
@@ -2166,7 +2164,7 @@ function NovaComandaScreen() {
                 )}
                 {!emEdicao && podeVenderPacote && pacotesCat.length > 0 && clienteSel && clienteSel.id !== '__sem__' && (
                   <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginTop: 8, marginBottom: 4 }}>Pacotes</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginTop: 8, marginBottom: 4 }}>Pacotes</Text>
                     {pacotesCat.map(p => (
                       <TouchableOpacity key={p.id} onPress={() => adicionarPacote(p)}
                         style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
@@ -2183,7 +2181,7 @@ function NovaComandaScreen() {
           {/* ── Desconto ── */}
           {podeDesconto && (
           <View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Desconto</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>Desconto</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 14, height: 48, borderWidth: 1, borderColor: erroDesconto ? C.red : C.border }}>
               <Tag size={16} color={C.text3} />
               <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2, marginLeft: 10 }}>Desconto</Text>
@@ -2218,7 +2216,7 @@ function NovaComandaScreen() {
           )}
 
           {/* ── Resumo ── */}
-          <View style={{ backgroundColor: C.bg, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>Subtotal</Text>
               <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{formatarMoeda(subtotal)}</Text>
@@ -2226,20 +2224,20 @@ function NovaComandaScreen() {
             {descontoReservaAplicado > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>Taxa de reserva paga</Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.redTexto }}>− {formatarMoeda(descontoReservaAplicado)}</Text>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>− {formatarMoeda(descontoReservaAplicado)}</Text>
               </View>
             )}
             {descontoN > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>
-                  (−) Desconto{descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}
+                  Desconto{descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}
                 </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.redTexto }}>− {formatarMoeda(descontoN)}</Text>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>− {formatarMoeda(descontoN)}</Text>
               </View>
             )}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.text }}>Total</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 24, color: C.text }}>{formatarMoeda(total)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: C.text }}>{formatarMoeda(total)}</Text>
             </View>
           </View>
 
@@ -2337,7 +2335,7 @@ function NovaComandaScreen() {
             disabled={botaoDesabilitado}
             activeOpacity={0.8}
             style={{
-              height: 52, borderRadius: 16, backgroundColor: C.green,
+              height: 50, borderRadius: 12, backgroundColor: C.primary,
               alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8,
               opacity: botaoDesabilitado ? 0.5 : 1,
             }}>
@@ -2347,7 +2345,7 @@ function NovaComandaScreen() {
               <>
                 <Check size={18} color="#fff" strokeWidth={2.5} />
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
-                  {emEdicao ? 'Salvar alterações' : 'Fechar comanda'} — {formatarMoeda(total)}
+                  {emEdicao ? 'Salvar alterações' : 'Fechar comanda'} · {formatarMoeda(total)}
                 </Text>
               </>
             )}
