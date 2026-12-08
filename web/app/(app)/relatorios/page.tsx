@@ -122,15 +122,16 @@ function KpiCard({
 }) {
   if (loading) return <KpiCardSkeleton />;
   return (
-    // Todos os cartões com a mesma altura: rótulo em cima (até 2 linhas), valor embaixo.
-    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col justify-between gap-2 min-w-0 h-full min-h-[96px]">
-      <div className="flex items-start gap-2 min-w-0">
+    // Mesma estrutura em todos os cartões: faixa do rótulo com altura fixa, valor sempre na
+    // mesma altura e área de 2 linhas reservada para complemento/variação (mesmo vazia).
+    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col min-w-0 h-full">
+      <div className="flex items-start gap-2 min-w-0 min-h-[28px]">
         <p className="flex-1 min-w-0 text-[10.5px] font-bold uppercase tracking-wider text-text-3 leading-snug line-clamp-2">{label}</p>
         <Icon size={16} className="hidden sm:block flex-shrink-0" style={{ color: cor }} />
       </div>
-      <div className="min-w-0 overflow-hidden">
-        <p className="text-base sm:text-lg font-bold leading-tight whitespace-nowrap tabular-nums" style={{ color: cor }}><Secret>{value}</Secret></p>
-        {sub && <p className="text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight text-text-4 truncate"><Secret>{sub}</Secret></p>}
+      <p className="mt-1.5 text-base sm:text-lg font-bold leading-tight whitespace-nowrap tabular-nums overflow-hidden" style={{ color: cor }}><Secret>{value}</Secret></p>
+      <div className="mt-1 min-w-0 min-h-[28px] sm:min-h-[32px]">
+        {sub && <p className="text-[10px] sm:text-xs font-semibold leading-tight text-text-4 truncate"><Secret>{sub}</Secret></p>}
         {delta !== null && (
           <p className={`text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight truncate ${delta >= 0 ? 'text-green' : 'text-red'}`}>
             <Secret>{delta >= 0 ? '+' : ''}{delta}%</Secret> {rotuloDelta}
@@ -680,7 +681,10 @@ export default function RelatoriosPage() {
               <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
                 <h2 className="font-semibold text-text mb-4">Despesas por categoria</h2>
                 {rankDespCat.length === 0 ? (
-                  <p className="text-sm text-text-3 text-center py-6">Sem despesas no período</p>
+                  <div className="text-center py-6">
+                    <p className="text-sm text-text-3">Nenhuma despesa paga no período</p>
+                    <p className="text-xs text-text-4 mt-1">Aqui entram só as despesas já pagas. As pendentes ficam no Financeiro.</p>
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-3">
                     {rankDespCat.slice(0, 6).map((d, i) => (
@@ -874,7 +878,7 @@ export default function RelatoriosPage() {
               </span>
             )}
           </div>
-          <p className="text-xs text-text-3 mb-4">Saídas de estoque (consumo via atendimentos)</p>
+          <p className="text-xs text-text-3 mb-4">Saídas de materiais do estoque (produtos de venda não entram)</p>
 
           {loading || loadingAba ? (
             <div className="flex flex-col gap-3">
@@ -883,8 +887,8 @@ export default function RelatoriosPage() {
           ) : insumos.ranking.length === 0 ? (
             <div className="text-center py-10">
               <Package className="mx-auto mb-2 text-text-4" size={28} />
-              <p className="text-sm text-text-3">Sem saídas de estoque registradas no período</p>
-              <p className="text-xs text-text-4 mt-1">Use o ConsumoModal ao concluir atendimentos</p>
+              <p className="text-sm text-text-3">Nenhum material consumido no período</p>
+              <p className="text-xs text-text-4 mt-1">Os materiais baixados nos atendimentos aparecem aqui</p>
             </div>
           ) : (
             <>

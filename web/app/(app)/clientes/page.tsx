@@ -14,7 +14,7 @@ import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, e
 import {
   contarSegmentos, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
   ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES, CARTOES_CLIENTES,
-  type Agregado, type ClienteBase, type FiltroClientes,
+  type Agregado, type ClienteBase, type FiltroClientes, type ChaveCartaoClientes,
 } from '@shared/clientes-segmentos';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
 import { hojeBRT } from '@shared/periodos';
@@ -213,6 +213,12 @@ const COR_TAG: Record<string, { cor: string; bg: string }> = {
 };
 const COR_TAG_PADRAO = { cor: 'var(--color-ink3)', bg: 'var(--color-bg)' };
 
+/** Cor do número de cada cartão de KPI (mesmas cores do app). */
+const COR_CARTAO_CLIENTES: Record<ChaveCartaoClientes, string> = {
+  total: 'var(--color-ink)', novasMes: 'var(--color-green)', vip: 'var(--color-amber)',
+  em_risco: 'var(--color-amber)', sumida: 'var(--color-rose)', nunca_atendida: 'var(--color-ink2)',
+};
+
 
 /** Tags da linha (segmentos ou "Arquivada"), por `tagsDaLinha`. */
 function Tags({ cliente, agregado, hojeChave }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string }) {
@@ -270,7 +276,7 @@ export default function ClientesPage() {
   );
 
   const cartoes = CARTOES_CLIENTES.map(c => ({
-    label: c.rotulo, filtro: c.filtro, value: contagem ? contagem[c.chave] : null,
+    label: c.rotulo, filtro: c.filtro, chave: c.chave, value: contagem ? contagem[c.chave] : null,
   }));
 
   const infoLinha = (c: ClienteBase) => {
@@ -321,21 +327,23 @@ export default function ClientesPage() {
         </div>
       )}
 
-      {/* Mini-filtros discretos, sem ícone (padrão do dono, 2026-12): número + rótulo; clicar aplica o filtro. */}
+      {/* KPIs da base (padrão do dono, 2026-12): rótulo em cima, número colorido embaixo; clicar aplica o
+          filtro. "Todas" é o estado inicial, então nenhum cartão fica marcado ao abrir a tela. */}
       {loading ? (
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5 mb-5">
-          {[1,2,3,4,5,6].map(i => <div key={i} className="rounded-xl px-2.5 py-2" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)' }}><Sk className="h-4 w-8 mb-1"/><Sk className="h-3 w-14"/></div>)}
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+          {[1,2,3,4,5,6].map(i => <div key={i} className="rounded-2xl p-3 sm:p-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}><Sk className="h-3 w-16 mb-3"/><Sk className="h-6 w-10"/></div>)}
         </div>
       ) : (
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5 mb-5">
-          {cartoes.map(({ label, filtro: alvo, value }) => {
-            const ativo = filtro === alvo;
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+          {cartoes.map(({ label, filtro: alvo, chave, value }) => {
+            const ativo = filtro !== 'todas' && filtro === alvo;
             return (
-              <button key={label} type="button" onClick={() => setFiltro(alvo)} aria-pressed={ativo}
-                className="press rounded-xl px-2.5 py-2 text-left min-w-0 transition"
-                style={{ background: 'var(--color-surface)', border: `1px solid ${ativo ? 'var(--color-primary)' : 'var(--color-border-soft)'}` }}>
-                <p className="text-[15px] font-bold leading-tight tabular-nums" style={{ fontFamily: 'var(--font-sans)', color: ativo ? 'var(--color-primary)' : 'var(--color-ink)' }}>{value ?? '—'}</p>
-                <p className="text-[10.5px] leading-tight truncate" style={{ color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{label}</p>
+              <button key={label} type="button" onClick={() => setFiltro(ativo ? 'todas' : alvo)} aria-pressed={ativo}
+                title={ativo ? 'Mostrar todas' : `Filtrar: ${label}`}
+                className="press rounded-2xl p-3 sm:p-4 text-left min-w-0 transition hover:border-accent/40 shadow-sm"
+                style={{ background: ativo ? 'var(--color-primary-soft)' : 'var(--color-surface)', border: `1px solid ${ativo ? 'var(--color-primary)' : 'var(--color-border)'}` }}>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider leading-snug truncate" style={{ color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{label}</p>
+                <p className="mt-1.5 text-xl sm:text-2xl font-bold leading-none tabular-nums" style={{ fontFamily: 'var(--font-sans)', color: COR_CARTAO_CLIENTES[chave], letterSpacing: '-0.02em' }}>{value ?? '—'}</p>
               </button>
             );
           })}

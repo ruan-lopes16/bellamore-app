@@ -328,7 +328,8 @@ function Clientes() {
               }}
             >
               {CARTOES_CLIENTES.map((k) => {
-                const ativo = filtro === k.filtro;
+                // "Todas" é o estado inicial: nenhum cartão aparece marcado ao abrir a tela.
+                const ativo = filtro !== 'todas' && filtro === k.filtro;
                 return (
                   <Pressable
                     key={k.rotulo}

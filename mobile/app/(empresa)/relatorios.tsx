@@ -516,7 +516,7 @@ function Relatorios() {
 
             <Secao titulo="Despesas por categoria">
               {r.despesasPorCategoria.length === 0
-                ? <Vazio texto="Sem despesas no período" />
+                ? <Vazio texto="Nenhuma despesa paga no período" />
                 : r.despesasPorCategoria.slice(0, 6).map((d, i, arr) => (
                   <LinhaRanking key={`${d.nome}-${i}`} pos={i + 1} nome={d.nome} valor={formatarMoeda(d.valor)} detalhe=""
                     pct={d.pct} cor={C.redTexto} ultimo={i === arr.length - 1} />
@@ -601,7 +601,7 @@ function Relatorios() {
             : !r.insumosPronto || !r.kpis
               ? <Vazio texto="Carregando…" />
               : r.insumos.ranking.length === 0
-                ? <Vazio texto="Sem saídas de estoque registradas no período" />
+                ? <Vazio texto="Nenhum material consumido no período" />
                 : (
                   <Secao titulo="Insumos consumidos"
                     extra={<SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>Custo total: {formatarMoeda(r.insumos.custoTotal)}</SecretText>}>

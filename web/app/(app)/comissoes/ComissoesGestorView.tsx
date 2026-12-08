@@ -333,10 +333,10 @@ export default function ComissoesGestorView() {
                 style={{ boxShadow: '0 1px 4px rgba(44,23,80,0.04)' }}>
 
                 {/* Card: nome inteiro, números do período e "Pagar R$ X" largo */}
-                <div className="p-4 flex flex-col gap-3">
+                <div className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
                   <button type="button" aria-expanded={expanded}
                     onClick={() => toggleExpand(prof.profissionalId)}
-                    className="w-full flex items-start gap-3 text-left transition hover:opacity-80">
+                    className="w-full flex items-start gap-3 text-left transition hover:opacity-80 lg:w-64 lg:flex-shrink-0 lg:items-center">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
                       style={{ background: avatarGradient(prof.nome) }}>
                       {iniciais(prof.nome)}
@@ -347,10 +347,10 @@ export default function ComissoesGestorView() {
                         {prof.atendimentos} atend.{prof.percentual !== null && <> · {rotuloPercentualComissao(prof.percentual)} de comissão</>}
                       </p>
                     </div>
-                    <ChevronDown size={16} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)', transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}/>
+                    <ChevronDown size={16} className="mt-1 flex-shrink-0 lg:hidden" style={{ color: 'var(--color-ink4)', transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}/>
                   </button>
 
-                  <div className="grid grid-cols-3 gap-2 px-3 py-2.5 rounded-xl" style={{ background: 'var(--color-bg)' }}>
+                  <div className="grid grid-cols-3 gap-2 px-3 py-2.5 rounded-xl lg:flex-1 lg:min-w-0" style={{ background: 'var(--color-bg)' }}>
                     {[
                       { label: 'Bruto',    val: brutoDe(prof.itens), cor: 'var(--color-primary)' },
                       { label: 'Comissão', val: prof.total,          cor: 'var(--color-ink)' },
@@ -363,13 +363,27 @@ export default function ComissoesGestorView() {
                     ))}
                   </div>
 
-                  {temPendente && podePagar && (
-                    <button type="button" onClick={() => setPagando(prof.profissionalId)}
-                      className="press h-11 w-full flex items-center justify-center gap-2 rounded-xl text-white text-sm font-bold hover:opacity-90 transition"
-                      style={{ background: 'var(--color-green)' }}>
-                      <Banknote size={16} strokeWidth={2}/>Pagar <Secret>{fmtBRL(prof.pendente)}</Secret>
+                  {/* No desktop, a ação ocupa uma coluna fixa para os cards ficarem alinhados */}
+                  <div className={`${temPendente && podePagar ? 'flex' : 'hidden lg:flex'} items-center gap-3 lg:w-56 lg:flex-shrink-0 lg:justify-end`}>
+                    {temPendente && podePagar && (
+                      <button type="button" onClick={() => setPagando(prof.profissionalId)}
+                        className="press h-11 w-full flex items-center justify-center gap-2 rounded-xl text-white text-sm font-bold hover:opacity-90 transition lg:h-10 lg:flex-1 lg:px-4"
+                        style={{ background: 'var(--color-green)' }}>
+                        <Banknote size={16} strokeWidth={2}/>Pagar <Secret>{fmtBRL(prof.pendente)}</Secret>
+                      </button>
+                    )}
+                    {!temPendente && (
+                      <span className="hidden lg:flex items-center gap-1.5 px-3 h-10 rounded-xl text-xs font-bold"
+                        style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)' }}>
+                        <CircleCheck size={13} strokeWidth={2}/>Tudo pago
+                      </span>
+                    )}
+                    <button type="button" aria-label={expanded ? 'Recolher atendimentos' : 'Ver atendimentos'}
+                      onClick={() => toggleExpand(prof.profissionalId)}
+                      className="hidden lg:flex w-10 h-10 rounded-xl items-center justify-center flex-shrink-0 transition hover:bg-bg">
+                      <ChevronDown size={16} style={{ color: 'var(--color-ink4)', transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none' }}/>
                     </button>
-                  )}
+                  </div>
                 </div>
 
                 {/* Detalhe expandido */}
