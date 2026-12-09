@@ -6,8 +6,8 @@ import { useState, useEffect, useRef } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 import {
-  X, Phone, Edit3, PowerOff, Power, Percent, UserCog, ChevronDown, CheckCircle2,
-  Eye, EyeOff, Copy, Check, Sparkles, Shield, MessageCircle,
+  X, Phone, Edit3, PowerOff, Power, UserCog, ChevronRight, CheckCircle2,
+  Eye, EyeOff, Copy, Check, Sparkles, Shield, MessageCircle, Mail,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoEquipe } from '@shared/exportacao/equipe';
@@ -48,25 +48,11 @@ type Profissional = MembroEquipe;
 
 // ── Helpers ───────────────────────────────────────────────────
 
-const AVATAR_CORES = [
-  ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
-  ['#0D7E5F', '#34D399'], ['#B45309', '#F59E0B'],
-  ['#1D4ED8', '#60A5FA'], ['#7C2D12', '#EA580C'],
-] as const;
-
-function avatarCor(nome: string) {
-  return AVATAR_CORES[(nome?.charCodeAt(0) ?? 0) % AVATAR_CORES.length];
-}
 function iniciais(nome: string) {
   return nome.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
 }
-function roleBadge(role: 'owner' | 'gestor' | 'profissional') {
-  if (role === 'owner')  return { label: 'Dono(a)',     bg: 'var(--color-primary-soft)', color: 'var(--color-primary)' };
-  if (role === 'gestor') return { label: 'Gestor(a)',   bg: 'rgba(59,130,246,0.12)',     color: 'rgb(59,130,246)' };
-  return                        { label: 'Profissional', bg: 'var(--color-bg2)',          color: 'var(--color-ink3)' };
-}
-const inputClass = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelClass = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const inputClass = "w-full h-10 px-3 rounded-lg border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
+const labelClass = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 function gerarSenha() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -166,33 +152,33 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
   if (credenciais && membroPendente) {
     return (
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
-        <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
-          <div className="p-5 border-b border-border">
-            <h2 className="font-serif text-xl text-text">Conta criada!</h2>
+        <div className="absolute inset-0 bg-black/40"/>
+        <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+          <div className="px-5 py-4 border-b border-[var(--color-border-soft)]">
+            <h2 className="text-[17px] font-semibold text-text">Conta criada!</h2>
           </div>
           <div className="p-5 flex flex-col gap-4">
             <p className="text-sm text-text-2">
               Repasse esses dados para {nome.trim()} acessar o app. Eles só aparecem aqui, uma vez —
               não ficam salvos em nenhum outro lugar.
             </p>
-            <div className="rounded-xl border border-border bg-bg p-3.5 flex flex-col gap-2.5">
+            <div className="rounded-lg border border-border bg-bg p-3.5 flex flex-col gap-2.5">
               <div>
-                <span className="text-xs font-semibold text-text-3 uppercase tracking-wide">E-mail</span>
+                <span className="text-[12px] text-text-3">E-mail</span>
                 <p className="text-sm text-text font-medium font-mono">{credenciais.email}</p>
               </div>
               <div>
-                <span className="text-xs font-semibold text-text-3 uppercase tracking-wide">Senha</span>
+                <span className="text-[12px] text-text-3">Senha</span>
                 <p className="text-sm text-text font-medium font-mono">{credenciais.senha}</p>
               </div>
             </div>
             <button type="button" onClick={copiarCredenciais}
-              className="h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition flex items-center justify-center gap-2">
+              className="h-10 rounded-lg border border-border text-text-2 text-[13.5px] font-medium hover:bg-bg transition flex items-center justify-center gap-2">
               {copiado ? <Check size={15}/> : <Copy size={15}/>}
               {copiado ? 'Copiado!' : 'Copiar e-mail e senha'}
             </button>
             <button type="button" onClick={() => onSalvo(membroPendente)}
-              className="h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition">
+              className="press h-10 rounded-lg text-white text-[13.5px] font-semibold transition" style={{ background: 'var(--color-primary)' }}>
               Concluir
             </button>
           </div>
@@ -203,11 +189,11 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-serif text-xl text-text">Nova profissional</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border-soft)]">
+          <h2 className="text-[17px] font-semibold text-text">Convidar profissional</h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -231,7 +217,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
             <label className={labelClass}>Como dar acesso</label>
             <div className="flex gap-2">
               <button type="button" onClick={() => setModoAcesso('convite')}
-                className="flex-1 h-10 rounded-xl border text-xs font-semibold transition px-2"
+                className="flex-1 h-10 rounded-lg border text-[12.5px] font-medium transition px-2"
                 style={{
                   borderColor: modoAcesso === 'convite' ? 'var(--color-primary)' : 'var(--color-border)',
                   background:  modoAcesso === 'convite' ? 'var(--color-primary-soft)' : 'transparent',
@@ -240,7 +226,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
                 Enviar convite por e-mail
               </button>
               <button type="button" onClick={() => setModoAcesso('senha')}
-                className="flex-1 h-10 rounded-xl border text-xs font-semibold transition px-2"
+                className="flex-1 h-10 rounded-lg border text-[12.5px] font-medium transition px-2"
                 style={{
                   borderColor: modoAcesso === 'senha' ? 'var(--color-primary)' : 'var(--color-border)',
                   background:  modoAcesso === 'senha' ? 'var(--color-primary-soft)' : 'transparent',
@@ -282,7 +268,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
               <label className={labelClass}>Papel</label>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setRole('profissional')}
-                  className="flex-1 h-10 rounded-xl border text-sm font-semibold transition"
+                  className="flex-1 h-10 rounded-lg border text-[13.5px] font-medium transition"
                   style={{
                     borderColor: role === 'profissional' ? 'var(--color-primary)' : 'var(--color-border)',
                     background:  role === 'profissional' ? 'var(--color-primary-soft)' : 'transparent',
@@ -291,7 +277,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
                   Profissional
                 </button>
                 <button type="button" onClick={() => setRole('gestor')}
-                  className="flex-1 h-10 rounded-xl border text-sm font-semibold transition"
+                  className="flex-1 h-10 rounded-lg border text-[13.5px] font-medium transition"
                   style={{
                     borderColor: role === 'gestor' ? 'var(--color-primary)' : 'var(--color-border)',
                     background:  role === 'gestor' ? 'var(--color-primary-soft)' : 'transparent',
@@ -323,11 +309,11 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
           {erro && <p className="text-red text-sm">{erro}</p>}
           <div className="flex gap-3 mt-1">
             <button type="button" onClick={onClose}
-              className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
+              className="flex-1 h-10 rounded-lg border border-border text-text-2 text-[13.5px] font-medium hover:bg-bg transition">
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !nome.trim() || !email.trim()}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+              className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
               {salvando
                 ? (modoAcesso === 'convite' ? 'Enviando convite...' : 'Salvando...')
                 : (modoAcesso === 'convite' ? 'Enviar convite' : 'Adicionar')}
@@ -415,11 +401,11 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-serif text-xl text-text">Editar profissional</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border-soft)]">
+          <h2 className="text-[17px] font-semibold text-text">Editar profissional</h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -462,11 +448,11 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
           {erro && !erroEmail && <p className="text-red text-sm">{erro}</p>}
           <div className="flex gap-3 mt-1">
             <button type="button" onClick={onClose}
-              className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
+              className="flex-1 h-10 rounded-lg border border-border text-text-2 text-[13.5px] font-medium hover:bg-bg transition">
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !nome.trim()}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+              className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
               {salvando ? 'Salvando...' : 'Salvar'}
             </button>
           </div>
@@ -476,11 +462,105 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
   );
 }
 
-// ── Card profissional ─────────────────────────────────────────
+// ── Linha e painel da profissional ───────────────────────────
 
-function ProfCard({ prof, excecoes, excecoesTitulo, visiveis, podeAlterarRole, podeGerenciar, onEditInfo, onToggle, onPagar, onAlterarRole }: {
+const PAINEL = 'rounded-[10px] border border-border bg-surface';
+
+/** Etiqueta pequena (papel, situação). */
+function Chip({ children, tom = 'neutro' }: { children: React.ReactNode; tom?: 'neutro' | 'ok' | 'off' | 'primario' | 'alerta' }) {
+  const cores = {
+    neutro:   { background: 'var(--color-bg)',           color: 'var(--color-ink2)' },
+    ok:       { background: 'var(--color-green-soft)',   color: 'var(--color-green)' },
+    off:      { background: 'var(--color-bg)',           color: 'var(--color-ink4)' },
+    primario: { background: 'var(--color-primary-soft)', color: 'var(--color-primary)' },
+    alerta:   { background: 'var(--color-amber-soft)',   color: 'var(--color-amber)' },
+  }[tom];
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap" style={cores}>
+      {children}
+    </span>
+  );
+}
+
+function rotuloPapel(role: 'owner' | 'gestor' | 'profissional') {
+  return role === 'owner' ? 'Dona' : role === 'gestor' ? 'Gestora' : 'Profissional';
+}
+
+function Avatar({ nome, ativo, tamanho = 32 }: { nome: string; ativo: boolean; tamanho?: number }) {
+  let hue = 0;
+  for (let i = 0; i < nome.length; i++) hue = (hue * 31 + nome.charCodeAt(i)) % 360;
+  // Cor fixa por pessoa (derivada do nome): a mesma em toda visita.
+  const cor = ativo ? `oklch(0.5 0.13 ${hue})` : 'var(--color-ink4)';
+  return (
+    <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
+      style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.36, color: cor, background: `color-mix(in oklab, ${cor} 14%, transparent)` }}>
+      {iniciais(nome)}
+    </span>
+  );
+}
+
+/** Linha da tabela (computador) e item da lista (celular). Clicar abre o painel da profissional. */
+function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
   prof: Profissional;
+  modo: 'tabela' | 'lista';
   /** Números que a pessoa logada pode ver (`numerosVisiveis`): sem a chave, "—" em vez de zeros falsos. */
+  visiveis: { producao: boolean; comissao: boolean };
+  excecoes: number;
+  onAbrir: () => void;
+}) {
+  const temPendente = visiveis.comissao && prof.comissao_pendente > 0;
+  const papel = (
+    <span className="inline-flex items-center gap-1.5">
+      {rotuloPapel(prof.role)}
+      {prof.role !== 'owner' && excecoes > 0 && (
+        <span title="Tem exceções de permissão" className="inline-flex" style={{ color: 'var(--color-primary)' }}><Shield size={12}/></span>
+      )}
+    </span>
+  );
+  if (modo === 'tabela') return (
+      <tr onClick={onAbrir} className="cursor-pointer transition hover:bg-bg" style={{ opacity: prof.ativo ? 1 : 0.62 }}>
+        <td className="px-4 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+            <span className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</span>
+          </div>
+        </td>
+        <td className="px-4 py-3 text-[13.5px] text-text-2">{papel}</td>
+        <td className="px-4 py-3 text-[13.5px] text-text-2">{prof.tipo_contrato ? rotuloContrato(prof.tipo_contrato) : '—'}</td>
+        <td className="px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums"><Secret>{prof.percentual_comissao}%</Secret></td>
+        <td className="px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums">{visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—'}</td>
+        <td className="px-4 py-3 text-right text-[13.5px] font-medium text-text whitespace-nowrap">{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</td>
+        <td className="px-4 py-3">
+          <div className="flex items-center gap-1.5">
+            {prof.ativo ? <Chip tom="ok">Ativa</Chip> : <Chip tom="off">Desativada</Chip>}
+            {temPendente && <Chip tom="alerta"><Secret>{fmtBRL(prof.comissao_pendente)}</Secret> a pagar</Chip>}
+          </div>
+        </td>
+        <td className="px-3 py-3 text-right" style={{ color: 'var(--color-ink4)' }}><ChevronRight size={16}/></td>
+      </tr>
+  );
+  return (
+      <button type="button" onClick={onAbrir} className="w-full flex items-center gap-3 px-4 py-3 text-left transition active:bg-bg"
+        style={{ opacity: prof.ativo ? 1 : 0.62 }}>
+        <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+        <div className="flex-1 min-w-0">
+          <p className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</p>
+          <p className="text-[12px] text-text-3 truncate">
+            {rotuloPapel(prof.role)} · <Secret>{prof.percentual_comissao}%</Secret>{!prof.ativo && ' · Desativada'}
+          </p>
+        </div>
+        <div className="text-right flex-shrink-0">
+          <p className="text-[13px] font-semibold text-text whitespace-nowrap">{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</p>
+          {temPendente && <p className="text-[11.5px] whitespace-nowrap" style={{ color: 'var(--color-amber)' }}><Secret>{fmtBRL(prof.comissao_pendente)}</Secret> a pagar</p>}
+        </div>
+      </button>
+  );
+}
+
+/** Painel da profissional: números do mês, comissão, pagar e ações (editar, papel, ativar/desativar). */
+function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterarRole, podeGerenciar, onFechar, onEditInfo, onToggle, onPagar, onAlterarRole }: {
+  prof: Profissional;
+  mes: string;
   visiveis: { producao: boolean; comissao: boolean };
   /** Quantidade de exceções individuais de permissão desta pessoa. */
   excecoes: number;
@@ -489,21 +569,19 @@ function ProfCard({ prof, excecoes, excecoesTitulo, visiveis, podeAlterarRole, p
   podeAlterarRole: boolean;
   /** Editar dados/comissão e ativar/desativar — mesma regra da policy de UPDATE de empresa_membros. */
   podeGerenciar: boolean;
+  onFechar: () => void;
   onEditInfo: () => void;
   onToggle: () => void;
-  onPagar: () => void;
+  onPagar: () => Promise<void>;
   onAlterarRole: () => void;
 }) {
-  const [expandido, setExpandido] = useState(false);
-  const [pagando,   setPagando]   = useState(false);
+  useScrollLock();
+  const [pagando, setPagando] = useState(false);
   // O UPDATE de `comissoes` no banco exige `comissoes.pagar`.
   const podePagar = usePermissoes().pode('comissoes.pagar');
-
-  let hue = 0;
-  for (let i = 0; i < prof.user.nome.length; i++) hue = (hue * 31 + prof.user.nome.charCodeAt(i)) % 360;
-
   const temPendente = visiveis.comissao && prof.comissao_pendente > 0;
   const pagandoRef = useRef(false);
+  const contatos = contatosCliente(prof.user.telefone);
 
   async function handlePagar() {
     // Ref (não só estado): dois cliques no mesmo frame nunca disparam dois pagamentos.
@@ -513,179 +591,133 @@ function ProfCard({ prof, excecoes, excecoesTitulo, visiveis, podeAlterarRole, p
     try { await onPagar(); } finally { pagandoRef.current = false; setPagando(false); }
   }
 
+  const acao = 'press w-full h-10 rounded-lg border border-border text-[13.5px] font-medium flex items-center justify-center gap-2 transition hover:bg-bg';
+
   return (
-    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', opacity: prof.ativo ? 1 : 0.6, transition: 'opacity 0.2s' }}>
-
-      {/* ── Cabeçalho (sempre visível, clicável para expandir) */}
-      {/* div com papel de botão (não <button>): dentro há o lápis, o telefone e o link de exceções, e
-          botão/link dentro de <button> é HTML inválido (erro de hidratação). Enter/Espaço também expandem. */}
-      <div role="button" tabIndex={0} aria-expanded={expandido}
-        onClick={() => setExpandido(v => !v)}
-        onKeyDown={e => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandido(v => !v); }
-        }}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: 20, background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-        {/* Avatar */}
-        <div style={{ width: 48, height: 48, borderRadius: 16, background: prof.ativo ? `linear-gradient(140deg, oklch(0.55 0.16 ${hue}), oklch(0.42 0.17 ${hue}))` : 'linear-gradient(140deg, #9CA3AF, #6B7280)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 4px 12px rgba(0,0,0,0.12)' }}>
-          <span style={{ color: '#fff', fontWeight: 700, fontSize: 15, fontFamily: 'var(--font-sans)' }}>{iniciais(prof.user.nome)}</span>
+    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={onFechar}>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
+        onClick={e => e.stopPropagation()} style={{ animation: 'bm-pop .3s cubic-bezier(.2,.85,.3,1)' }}>
+        {/* Cabeçalho */}
+        <div className="flex items-start gap-3 p-5 pb-4">
+          <Avatar nome={prof.user.nome} ativo={prof.ativo} tamanho={44}/>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[17px] font-semibold text-text truncate">{prof.user.nome}</h2>
+            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+              <Chip tom={prof.role === 'profissional' ? 'neutro' : 'primario'}>{rotuloPapel(prof.role)}</Chip>
+              {prof.ativo ? <Chip tom="ok">Ativa</Chip> : <Chip tom="off">Desativada</Chip>}
+              {prof.tipo_contrato && <Chip>{rotuloContrato(prof.tipo_contrato)}</Chip>}
+              {prof.role !== 'owner' && excecoes > 0 && (
+                <Link href={`/configuracoes?aba=permissoes&membro=${prof.user_id}`} title={excecoesTitulo || undefined}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] hover:underline"
+                  style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
+                  <Shield size={11}/> {excecoes} {excecoes === 1 ? 'exceção' : 'exceções'}
+                </Link>
+              )}
+            </div>
+          </div>
+          <button onClick={onFechar} aria-label="Fechar"
+            className="w-8 h-8 rounded-lg flex items-center justify-center transition hover:bg-bg text-text-3 flex-shrink-0">
+            <X size={16}/>
+          </button>
         </div>
 
-        {/* Info */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <p style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--color-ink)', fontFamily: 'var(--font-sans)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{prof.user.nome}</p>
-            {podeGerenciar && (
-              <button onClick={e => { e.stopPropagation(); onEditInfo(); }} title="Editar informações"
-                style={{ width: 20, height: 20, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-ink4)', background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}
-                className="hover:text-accent transition">
-                <Edit3 size={11} strokeWidth={2}/>
-              </button>
+        {/* Contato */}
+        {(prof.user.telefone || prof.user.email) && (
+          <div className="px-5 pb-4 flex items-center gap-2 flex-wrap text-[12.5px] text-text-3">
+            {prof.user.telefone && (
+              <a href={`tel:${prof.user.telefone}`} className="inline-flex items-center gap-1.5 hover:text-text transition">
+                <Phone size={13}/>{prof.user.telefone}
+              </a>
             )}
+            {contatos && (
+              <a href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Abrir WhatsApp de ${prof.user.nome.split(' ')[0]}`}
+                className="inline-flex items-center gap-1.5 font-medium hover:underline" style={{ color: 'var(--color-green)' }}>
+                <MessageCircle size={13}/> WhatsApp
+              </a>
+            )}
+            {prof.user.email && <span className="truncate">{prof.user.email}</span>}
           </div>
-          {prof.user.telefone && (
-            <a href={`tel:${prof.user.telefone}`} onClick={e => e.stopPropagation()}
-              style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--color-ink3)', textDecoration: 'none', marginTop: 2 }}
-              className="hover:text-primary transition">
-              <Phone size={10} strokeWidth={2}/>{prof.user.telefone}
-            </a>
-          )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '2px 8px', borderRadius: 6, background: prof.ativo ? 'var(--color-green-soft)' : 'var(--color-bg)', color: prof.ativo ? 'var(--color-green)' : 'var(--color-ink4)' }}>
-              {prof.ativo ? 'Ativa' : 'Inativa'}
-            </span>
-            <span style={{ display: 'inline-flex', fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '2px 8px', borderRadius: 6, background: roleBadge(prof.role).bg, color: roleBadge(prof.role).color }}>
-              {roleBadge(prof.role).label}
-            </span>
-            {prof.role !== 'owner' && excecoes > 0 && (
-              <Link href={`/configuracoes?aba=permissoes&membro=${prof.user_id}`} onClick={e => e.stopPropagation()} title={excecoesTitulo || undefined}
-                className="press inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-                <Shield size={11}/> {excecoes} {excecoes === 1 ? 'exceção' : 'exceções'}
-              </Link>
-            )}
-            {temPendente && !expandido && (
-              <span style={{ display: 'inline-flex', fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '2px 8px', borderRadius: 6, background: 'rgba(217,119,6,0.12)', color: '#B45309' }}>
-                <Secret>{fmtBRL(prof.comissao_pendente)}</Secret> pendente no mês
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* WhatsApp direto (sem expandir o cartão) */}
-        {contatosCliente(prof.user.telefone) && (
-          <a href={contatosCliente(prof.user.telefone)!.whatsapp} target="_blank" rel="noopener noreferrer"
-            onClick={e => e.stopPropagation()} aria-label={`Abrir WhatsApp de ${prof.user.nome.split(' ')[0]}`}
-            className="press"
-            style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--color-green-soft)', color: 'var(--color-green)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <MessageCircle size={18} strokeWidth={2}/>
-          </a>
         )}
 
-        {/* Chevron */}
-        <ChevronDown size={16} strokeWidth={2}
-          style={{ color: 'var(--color-ink4)', flexShrink: 0, transition: 'transform 0.2s', transform: expandido ? 'rotate(180deg)' : 'rotate(0deg)' }}/>
-      </div>
-
-      {/* ── Conteúdo expandido */}
-      {expandido && (
-        <div style={{ padding: '0 20px 20px', borderTop: '1px solid var(--color-border)' }}>
-
-          {/* Stats do mês */}
-          {prof.ativo && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 14, marginTop: 16 }}>
-              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
-                <p style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-primary)', lineHeight: 1, fontFamily: 'var(--font-sans)' }}>{visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—'}</p>
-                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Atendimentos</p>
-              </div>
-              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
-                <p className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-green)', lineHeight: 1.3, fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</p>
-                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 3 }}>Bruto no mês</p>
-              </div>
-              <div style={{ background: 'var(--color-bg)', borderRadius: 14, padding: '10px 6px', textAlign: 'center' }}>
-                <p className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-ink)', lineHeight: 1.3, fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>{visiveis.comissao ? <Secret>{fmtBRL(prof.comissao_mes)}</Secret> : '—'}</p>
-                <p style={{ fontSize: 9.5, color: 'var(--color-ink4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 3 }}>Comissão</p>
-              </div>
+        {/* Números do mês */}
+        <div className="mx-5 rounded-[10px] border border-border grid grid-cols-3 divide-x divide-[var(--color-border)]">
+          {[
+            { l: 'Atendimentos', v: visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—' },
+            { l: 'Faturado', v: visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—' },
+            { l: 'Comissão', v: visiveis.comissao ? <Secret>{fmtBRL(prof.comissao_mes)}</Secret> : '—' },
+          ].map(x => (
+            <div key={x.l} className="px-3 py-2.5 min-w-0">
+              <p className="text-[11.5px] text-text-3">{x.l}</p>
+              <p className="text-[14.5px] font-semibold text-text whitespace-nowrap tabular-nums mt-0.5">{x.v}</p>
             </div>
-          )}
+          ))}
+        </div>
+        <p className="px-5 pt-2 text-[11.5px] text-text-3">
+          <span className="capitalize">{mes}</span> · comissão de <Secret>{prof.percentual_comissao}%</Secret> por atendimento
+        </p>
 
-          {/* Comissão % */}
-          {prof.ativo && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 14, background: 'var(--color-primary-soft)', marginBottom: 12 }}>
-              <Percent size={14} strokeWidth={2} style={{ color: 'var(--color-primary)', flexShrink: 0 }}/>
-              <span style={{ fontSize: 11.5, color: 'var(--color-ink3)', flex: 1 }}>Comissão por atendimento</span>
-              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-primary)', fontFamily: 'var(--font-sans)' }}><Secret>{prof.percentual_comissao}%</Secret></span>
-            </div>
-          )}
-
-          {/* Tipo de contrato */}
-          {prof.tipo_contrato && (
-            <div style={{ marginBottom: 12 }}>
-              <span className="text-[11px] text-text-4 font-medium">
-                {rotuloContrato(prof.tipo_contrato)}
-              </span>
-            </div>
-          )}
-
-          {/* Pagar comissão */}
+        {/* Comissão a pagar */}
+        <div className="px-5 pt-4">
           {prof.ativo && temPendente && podePagar && (
             <button onClick={handlePagar} disabled={pagando}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, height: 40, borderRadius: 14, fontSize: 12, fontWeight: 700, cursor: pagando ? 'default' : 'pointer', transition: 'all 0.15s', border: 'none', background: pagando ? 'var(--color-bg2)' : '#B45309', color: pagando ? 'var(--color-ink4)' : '#fff', fontFamily: 'var(--font-sans)', marginBottom: 10, opacity: pagando ? 0.7 : 1 }}>
-              <CheckCircle2 size={14} strokeWidth={2.5}/>
+              className="press h-11 w-full rounded-lg text-white text-[14px] font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+              style={{ background: 'var(--color-primary)' }}>
               {pagando ? 'Registrando...' : <>Pagar <Secret>{fmtBRL(prof.comissao_pendente)}</Secret> do mês</>}
             </button>
           )}
-
+          {prof.ativo && temPendente && !podePagar && (
+            <p className="text-[13px] font-medium" style={{ color: 'var(--color-amber)' }}>
+              <Secret>{fmtBRL(prof.comissao_pendente)}</Secret> de comissão a pagar no mês
+            </p>
+          )}
           {prof.ativo && visiveis.comissao && prof.comissao_pendente_anterior > 0 && (
-            <Link href="/comissoes" style={{ display: 'block', fontSize: 11, color: '#B45309', marginBottom: 10, fontFamily: 'var(--font-sans)' }}>
+            <Link href="/comissoes" className="block text-[12.5px] mt-2 hover:underline" style={{ color: 'var(--color-amber)' }}>
               + <Secret>{fmtBRL(prof.comissao_pendente_anterior)}</Secret> de meses anteriores — pague em Comissões
             </Link>
           )}
-
-          {/* Comissão em dia */}
           {/* Sem comissoes.ver_todas a RLS esconde as comissões da colega: nunca "Comissão em dia" falso. */}
           {prof.ativo && !visiveis.comissao && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', borderRadius: 14, background: 'var(--color-bg)', marginBottom: 12, fontSize: 11.5, color: 'var(--color-ink3)', fontWeight: 600 }}>
-              Comissão pendente: —
-            </div>
+            <p className="text-[12.5px] text-text-3">Comissão pendente: —</p>
           )}
-
           {prof.ativo && visiveis.comissao && !temPendente && prof.comissao_pendente_anterior === 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', borderRadius: 14, background: 'var(--color-green-soft)', marginBottom: 12, fontSize: 11.5, color: 'var(--color-green)', fontWeight: 600 }}>
-              <CheckCircle2 size={13} strokeWidth={2.5}/>
-              Comissão em dia
-            </div>
-          )}
-
-          {/* Ativar / desativar */}
-          {podeGerenciar && (
-          <button onClick={onToggle}
-            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderRadius: 14, fontSize: 11.5, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', border: prof.ativo ? '1px solid rgba(201,82,127,0.3)' : '1px solid rgba(21,122,91,0.3)', background: 'transparent', color: prof.ativo ? 'var(--color-rose)' : 'var(--color-green)', fontFamily: 'var(--font-sans)' }}
-            className={prof.ativo ? 'hover:bg-red-soft' : 'hover:bg-green-soft'}>
-            {prof.ativo
-              ? <><PowerOff size={13} strokeWidth={2}/> Desativar profissional</>
-              : <><Power     size={13} strokeWidth={2}/> Reativar profissional</>
-            }
-          </button>
-          )}
-
-          {/* Promover / rebaixar */}
-          {podeAlterarRole && prof.role !== 'owner' && (
-            <button onClick={onAlterarRole}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderRadius: 14, fontSize: 11.5, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)', marginTop: 8 }}>
-              <UserCog size={13} strokeWidth={2}/>
-              {prof.role === 'gestor' ? 'Rebaixar para profissional' : 'Promover a gestora'}
-            </button>
+            <p className="text-[12.5px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--color-green)' }}>
+              <CheckCircle2 size={13}/> Comissão em dia
+            </p>
           )}
         </div>
-      )}
+
+        {/* Ações */}
+        {(podeGerenciar || (podeAlterarRole && prof.role !== 'owner')) && (
+          <div className="p-5 pt-4 mt-4 border-t border-[var(--color-border-soft)] flex flex-col gap-2">
+            {podeGerenciar && (
+              <button onClick={onEditInfo} className={`${acao} text-text`}>
+                <Edit3 size={14}/> Editar dados e comissão
+              </button>
+            )}
+            {podeAlterarRole && prof.role !== 'owner' && (
+              <button onClick={onAlterarRole} className={`${acao} text-text-2`}>
+                <UserCog size={14}/> {prof.role === 'gestor' ? 'Rebaixar para profissional' : 'Promover a gestora'}
+              </button>
+            )}
+            {podeGerenciar && (
+              <button onClick={onToggle} className={acao}
+                style={{ color: prof.ativo ? 'var(--color-rose)' : 'var(--color-green)' }}>
+                {prof.ativo
+                  ? <><PowerOff size={14}/> Desativar profissional</>
+                  : <><Power size={14}/> Reativar profissional</>}
+              </button>
+            )}
+          </div>
+        )}
+        {!(podeGerenciar || (podeAlterarRole && prof.role !== 'owner')) && <div className="h-5"/>}
+      </div>
     </div>
   );
 }
 
 // ── Tela principal ────────────────────────────────────────────
 
-/** Seção "Convites pendentes": convidadas que ainda não aceitaram (conta existente, sem vínculo). */
+/** Convites pendentes: convidadas que ainda não aceitaram (conta existente, sem vínculo). Um aviso de uma linha por convite. */
 function ConvitesPendentesSecao({ convites, podeCancelar, onCancelar }: {
   convites: ConvitePendente[];
   /** Convite de gestora só a dona cancela. */
@@ -693,23 +725,21 @@ function ConvitesPendentesSecao({ convites, podeCancelar, onCancelar }: {
   onCancelar: (c: ConvitePendente) => void;
 }) {
   return (
-    <section className="mb-6">
-      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, color: 'var(--color-ink4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>
-        Convites pendentes ({convites.length})
+    <section className={`${PAINEL} mb-4 overflow-hidden`} aria-label="Convites pendentes">
+      <p className="px-4 pt-3 pb-1 text-[12.5px] font-medium text-text-3">
+        Convites pendentes · {convites.length} aguardando aceite
       </p>
-      <div className="flex flex-col gap-2">
+      <div className="divide-y divide-[var(--color-border-soft)]">
         {convites.map(c => (
-          <div key={c.id} className="flex items-center gap-3 rounded-2xl px-4 py-3"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-text truncate">{c.nome || c.email}</p>
-              <p className="text-xs text-text-3 truncate">
-                {c.email} · {rotuloPapelEquipe(c.role)} · {quandoHistoricoEquipe(c.criado_em)}
-              </p>
-            </div>
+          <div key={c.id} className="flex items-center gap-3 px-4 py-2.5">
+            <Mail size={15} className="flex-shrink-0" style={{ color: 'var(--color-primary)' }}/>
+            <p className="flex-1 min-w-0 text-[13px] text-text truncate">
+              <span className="font-medium">{c.nome || c.email}</span>
+              <span className="text-text-3"> · {c.nome ? `${c.email} · ` : ''}{rotuloPapelEquipe(c.role)} · {quandoHistoricoEquipe(c.criado_em)}</span>
+            </p>
             {podeCancelar(c) && (
               <button type="button" onClick={() => onCancelar(c)}
-                className="shrink-0 h-9 px-3 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
+                className="shrink-0 text-[13px] font-medium hover:underline" style={{ color: 'var(--color-primary)' }}>
                 Cancelar
               </button>
             )}
@@ -735,28 +765,28 @@ function HistoricoEquipePainel({ linhas, profs, carregando, erro, temMais, onMai
   return (
     <div>
       {erro && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] px-4 py-3 text-[13px]" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
           <span>{erro}</span>
-          <button onClick={onTentar} className="font-bold underline shrink-0">Tentar de novo</button>
+          <button onClick={onTentar} className="font-semibold underline shrink-0">Tentar de novo</button>
         </div>
       )}
       {carregando && linhas.length === 0 ? (
-        <div className="flex flex-col gap-2">{[1,2,3,4].map(i => <Sk key={i} className="h-14 rounded-2xl"/>)}</div>
+        <div className={`${PAINEL} p-4 flex flex-col gap-3`}>{[1,2,3,4].map(i => <Sk key={i} className="h-9 w-full"/>)}</div>
       ) : linhas.length === 0 && !erro ? (
-        <p className="text-center py-12 text-sm text-text-3">Nada no histórico ainda.</p>
-      ) : (
-        <div className="flex flex-col gap-2">
+        <div className={`${PAINEL} py-12 text-center text-[13px] text-text-3`}>Nada no histórico ainda.</div>
+      ) : linhas.length > 0 && (
+        <section className={`${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
           {linhas.map(l => (
-            <div key={l.id} className="rounded-2xl px-4 py-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-              <p className="text-sm text-text">{descreverHistoricoEquipe(l, nomes)}</p>
-              <p className="text-xs text-text-3 mt-0.5">{quandoHistoricoEquipe(l.criado_em)}</p>
+            <div key={l.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-baseline sm:gap-4">
+              <p className="flex-1 text-[13.5px] text-text">{descreverHistoricoEquipe(l, nomes)}</p>
+              <p className="text-[12px] text-text-3 whitespace-nowrap">{quandoHistoricoEquipe(l.criado_em)}</p>
             </div>
           ))}
-        </div>
+        </section>
       )}
       {temMais && (
         <button type="button" disabled={carregando} onClick={onMais}
-          className="mt-4 w-full h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition disabled:opacity-50">
+          className="mt-3 w-full h-10 rounded-lg border border-border bg-surface text-text-2 text-[13.5px] font-medium hover:bg-bg transition disabled:opacity-50">
           {carregando ? 'Carregando...' : 'Mostrar mais'}
         </button>
       )}
@@ -772,6 +802,8 @@ export default function EquipePage() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [modal,          setModal]          = useState(false);
   const [editandoInfo,   setEditandoInfo]   = useState<Profissional | null>(null);
+  /** Profissional com o painel aberto (id: o painel acompanha a lista depois de salvar). */
+  const [abertaId,       setAbertaId]       = useState<string | null>(null);
   const [confirmDesativar, setConfirmDesativar] = useState<Profissional | null>(null);
   const [meuUserId, setMeuUserId] = useState<string | null>(null);
   const [meuRole,   setMeuRole]   = useState<'owner' | 'gestor' | 'profissional'>('profissional');
@@ -981,34 +1013,42 @@ export default function EquipePage() {
 
   const profsVisiveis = filtrarPorBusca(profs, buscaProf, p => [p.user.nome, p.user.email]);
   const ativos   = profs.filter(p => p.ativo).length;
-  const inativos = profs.length - ativos;
   const mesChave = chaveMesBRT(new Date());
   const mes      = rotuloMesAno(mesChave);
+  const aberta   = abertaId ? profs.find(p => p.id === abertaId) ?? null : null;
+  const th  = 'px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap';
+  const thR = `${th} !text-right`;
+  const propsLinha = (p: Profissional) => ({
+    prof: p,
+    visiveis: numerosVisiveis(meuUserId, p.user_id, pode),
+    excecoes: veSeloExcecoes ? contarExcecoes(cfgPerms, p.user_id, p.role) : 0,
+    onAbrir: () => setAbertaId(p.id),
+  });
 
   return (
     <div className="bm-page">
       {/* Toast de feedback */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-4 py-2.5 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none">
           <CheckCircle2 size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
 
       {erroCarga && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] px-4 py-3 text-[13px]" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
           <span>{erroCarga}</span>
-          <button onClick={() => empresaId && recarregar(empresaId)} className="font-bold underline shrink-0">Tentar de novo</button>
+          <button onClick={() => empresaId && recarregar(empresaId)} className="font-semibold underline shrink-0">Tentar de novo</button>
         </div>
       )}
       {erroAcao && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] px-4 py-3 text-[13px]" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
           <span>{erroAcao}</span>
           <button onClick={() => setErroAcao('')} aria-label="Fechar aviso" className="shrink-0"><X size={14}/></button>
         </div>
       )}
 
-      <CabecalhoTela titulo="Equipe" apoio={mes}>
-        <div className="ml-auto flex items-center gap-2">
+      <CabecalhoTela titulo="Equipe" apoio={<><span className="capitalize">{mes}</span> · {ativos} {ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}</>}
+        acoesTopo={<>
           <ExportButton
             disabled={loading || !!erroCarga}
             variant="icone"
@@ -1019,13 +1059,16 @@ export default function EquipePage() {
                 atendimentosMes: v.producao ? p.atendimentos_mes : null, totalMes: v.producao ? p.total_mes : null, ativo: p.ativo };
             })}
           />
-          <BotaoCriar rotulo="Nova profissional" onClick={() => setModal(true)} />
+          <span className="hidden md:contents"><BotaoCriar rotulo="Convidar profissional" onClick={() => setModal(true)} /></span>
+        </>}>
+        <div className="md:hidden ml-auto flex items-center gap-2">
+          <BotaoCriar rotulo="Convidar" onClick={() => setModal(true)} />
         </div>
       </CabecalhoTela>
 
       {veHistorico && (
-        <SmoothTabs variant="underline" className="mb-5" active={aba} onChange={k => setAba(k as 'equipe' | 'historico')}
-          tabs={[{ key: 'equipe', label: 'Equipe' }, { key: 'historico', label: 'Histórico' }]}/>
+        <SmoothTabs variant="underline" className="mb-4" active={aba} onChange={k => setAba(k as 'equipe' | 'historico')}
+          tabs={[{ key: 'equipe', label: 'Profissionais' }, { key: 'historico', label: 'Histórico' }]}/>
       )}
 
       {aba === 'historico' && veHistorico ? (
@@ -1038,88 +1081,75 @@ export default function EquipePage() {
         <ConvitesPendentesSecao convites={convites} podeCancelar={(c) => podeCancelarConvite(c.role, isOwner)} onCancelar={setCancelando}/>
       )}
 
-      {/* Stats */}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-          {[1,2,3].map(i => (
-            <div key={i} className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-              <Sk className="w-10 h-10 rounded-2xl flex-shrink-0"/>
-              <div className="flex flex-col gap-2"><Sk className="h-6 w-10"/><Sk className="h-3 w-16"/></div>
-            </div>
-          ))}
-        </div>
-      ) : erroCarga && profs.length === 0 ? null : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-          {[
-            { label: 'Total',    value: profs.length, color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-            { label: 'Ativas',   value: ativos,       color: 'var(--color-green)',   bg: 'var(--color-green-soft)' },
-            { label: 'Inativas', value: inativos,     color: 'var(--color-ink3)',    bg: 'var(--color-bg2)' },
-          ].map(({ label, value, color, bg }, i) => (
-            <div key={label} className="bm-stagger rounded-2xl p-4 flex items-center gap-3"
-              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)', '--bm-i': i, '--bm-step': '55ms' } as React.CSSProperties}>
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: bg }}>
-                <UserCog size={18} style={{ color }} strokeWidth={1.8}/>
-              </div>
-              <div>
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 22, fontWeight: 700, lineHeight: 1, color }}>{value}</p>
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink3)', marginTop: 2 }}>{label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* Lista */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className={`${PAINEL} p-4 flex flex-col gap-3`}>
           {[1,2,3,4].map(i => (
-            <div key={i} className="rounded-2xl p-5" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-              <div className="flex items-center gap-3 mb-4"><Sk className="w-12 h-12 rounded-xl flex-shrink-0"/><div className="flex-1 flex flex-col gap-2"><Sk className="h-4 w-28"/><Sk className="h-3 w-20"/></div></div>
-              <div className="grid grid-cols-2 gap-2 mb-3"><Sk className="h-16 rounded-xl"/><Sk className="h-16 rounded-xl"/></div>
-              <Sk className="h-11 rounded-xl"/>
-            </div>
+            <div key={i} className="flex items-center gap-3"><Sk className="w-8 h-8 rounded-full flex-shrink-0"/><Sk className="h-4 flex-1"/></div>
           ))}
         </div>
       ) : erroCarga && profs.length === 0 ? null : profs.length === 0 ? (
-        <div className="text-center py-16 rounded-2xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <UserCog size={32} style={{ margin: '0 auto 12px', color: 'var(--color-ink4)' }} strokeWidth={1.5}/>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--color-ink3)', marginBottom: 12 }}>Nenhuma profissional na equipe ainda.</p>
-          <button onClick={() => setModal(true)} style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-accent)' }}>
-            + Adicionar primeira profissional
+        <div className={`${PAINEL} flex flex-col items-center justify-center py-14 text-center`}>
+          <UserCog size={24} className="mb-2" style={{ color: 'var(--color-ink4)' }}/>
+          <p className="text-[14.5px] font-semibold text-text">Nenhuma profissional na equipe ainda</p>
+          <button onClick={() => setModal(true)} className="mt-2 text-[13.5px] font-medium hover:underline" style={{ color: 'var(--color-primary)' }}>
+            Convidar a primeira profissional
           </button>
         </div>
       ) : (
         <>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, color: 'var(--color-ink4)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }} className="capitalize">
-            {mes} · {ativos} {ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}
-          </p>
-          <BarraBusca valor={buscaProf} onChange={setBuscaProf} placeholder="Buscar profissional por nome ou e-mail" className="mb-4"/>
-          {profsVisiveis.length === 0 && (
-            <p className="text-center py-10 text-sm text-text-3">Nenhuma profissional encontrada para “{buscaProf.trim()}”.</p>
+          {profs.length > 6 && (
+            <BarraBusca valor={buscaProf} onChange={setBuscaProf} placeholder="Buscar profissional por nome ou e-mail" className="mb-3"/>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {profsVisiveis.map((p, i) => (
-              <div key={p.id} className="bm-stagger"
-                style={{ '--bm-i': i, '--bm-step': '60ms' } as React.CSSProperties}>
-                <ProfCard
-                  prof={p}
-                  excecoes={veSeloExcecoes ? contarExcecoes(cfgPerms, p.user_id, p.role) : 0}
-                  excecoesTitulo={veSeloExcecoes ? rotulosExcecoes(cfgPerms, p.user_id, p.role).join(', ') : ''}
-                  visiveis={numerosVisiveis(meuUserId, p.user_id, pode)}
-                  podeAlterarRole={meuRole === 'owner' && p.user_id !== meuUserId}
-                  podeGerenciar={podeGerenciarMembro({ isOwner, userId: meuUserId ?? '' }, podeEquipe, { role: p.role, userId: p.user_id })}
-                  onEditInfo={() => setEditandoInfo(p)}
-                  onToggle={() => toggleAtivo(p)}
-                  onPagar={() => pagarComissoesDoMes(p)}
-                  onAlterarRole={() => alterarRole(p)}
-                />
+          {profsVisiveis.length === 0 ? (
+            <div className={`${PAINEL} py-10 text-center text-[13px] text-text-3`}>Nenhuma profissional encontrada para “{buscaProf.trim()}”.</div>
+          ) : (
+            <section className={`${PAINEL} overflow-hidden`}>
+              {/* Computador: tabela */}
+              <table className="hidden md:table w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className={th}>Profissional</th>
+                    <th className={th}>Papel</th>
+                    <th className={th}>Contrato</th>
+                    <th className={thR}>Comissão</th>
+                    <th className={thR}>Atendimentos no mês</th>
+                    <th className={thR}>Faturado no mês</th>
+                    <th className={th}>Situação</th>
+                    <th className="w-8"/>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border-soft)]">
+                  {profsVisiveis.map(p => <LinhaProf key={p.id} modo="tabela" {...propsLinha(p)}/>)}
+                </tbody>
+              </table>
+              {/* Celular: lista */}
+              <div className="md:hidden divide-y divide-[var(--color-border-soft)]">
+                {profsVisiveis.map(p => <LinhaProf key={p.id} modo="lista" {...propsLinha(p)}/>)}
               </div>
-            ))}
-          </div>
+            </section>
+          )}
         </>
       )}
 
       </>)}
+
+      {aberta && (
+        <PainelProf
+          prof={aberta}
+          mes={mes}
+          excecoes={veSeloExcecoes ? contarExcecoes(cfgPerms, aberta.user_id, aberta.role) : 0}
+          excecoesTitulo={veSeloExcecoes ? rotulosExcecoes(cfgPerms, aberta.user_id, aberta.role).join(', ') : ''}
+          visiveis={numerosVisiveis(meuUserId, aberta.user_id, pode)}
+          podeAlterarRole={meuRole === 'owner' && aberta.user_id !== meuUserId}
+          podeGerenciar={podeGerenciarMembro({ isOwner, userId: meuUserId ?? '' }, podeEquipe, { role: aberta.role, userId: aberta.user_id })}
+          onFechar={() => setAbertaId(null)}
+          onEditInfo={() => setEditandoInfo(aberta)}
+          onToggle={() => toggleAtivo(aberta)}
+          onPagar={() => pagarComissoesDoMes(aberta)}
+          onAlterarRole={() => alterarRole(aberta)}
+        />
+      )}
 
       {modal && empresaId && (
         <NovoProfModal empresaId={empresaId} isOwner={isOwner} onClose={() => setModal(false)} onSalvo={onProfSalva}

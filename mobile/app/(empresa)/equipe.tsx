@@ -5,18 +5,13 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MotiView } from 'moti';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Phone, Edit3, RotateCcw, Percent, PowerOff, UserCog, CheckCircle2,
+  Phone, Edit3, RotateCcw, PowerOff, UserCog, CheckCircle2, ChevronDown,
 } from 'lucide-react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -41,39 +36,26 @@ import { carregarConfigPermissoes } from '@shared/permissoes-consultas';
 import { formatarMoeda } from '@shared/moeda';
 import { toWhatsApp } from '@shared/mascaras';
 import { ConvitesPendentesSecao, HistoricoEquipeSecao } from '@/components/EquipeConvites';
-import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 
 // ── Constantes ───────────────────────────────────────────────
 
-/** Azul do selo "Gestor(a)": não existe na paleta do app, então tem o par claro/escuro aqui. */
-const AZUL = {
-  claro: { texto: '#3B82F6', fundo: '#EAF2FE' },
-  escuro: { texto: '#7FB0FA', fundo: '#14263F' },
-};
-
-const AVATAR_COLORS: [string, string][] = [
-  ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
-  ['#0D7E5F', '#34D399'], ['#B45309', '#F59E0B'],
-  ['#1D4ED8', '#60A5FA'], ['#7C2D12', '#EA580C'],
+/** Cores do avatar (cor fixa por pessoa), com o par para o modo escuro. */
+const CORES_AVATAR = [
+  { claro: '#6A3FB8', escuro: '#B79BEA' },
+  { claro: '#B0477A', escuro: '#E59BBE' },
+  { claro: '#1F7A5E', escuro: '#6FCFA8' },
+  { claro: '#9A5A12', escuro: '#E3AE66' },
+  { claro: '#2F5D9C', escuro: '#8AB2E8' },
 ];
 
 // ── Helpers ──────────────────────────────────────────────────
 
-function avatarColors(nome: string): [string, string] {
-  return AVATAR_COLORS[(nome?.charCodeAt(0) ?? 0) % AVATAR_COLORS.length];
-}
 function iniciaisNome(nome: string) {
   return (nome ?? '').split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
 }
-function roleBadge(role: MembroEquipe['role'], C: Paleta, escuro: boolean) {
-  const azul = escuro ? AZUL.escuro : AZUL.claro;
-  if (role === 'owner')  return { label: 'Dono(a)',      bg: C.primarySoft, color: C.primaryTexto };
-  if (role === 'gestor') return { label: 'Gestor(a)',    bg: azul.fundo,    color: azul.texto };
-  return                        { label: 'Profissional', bg: C.bg,          color: C.text3 };
-}
-
 // ── Hook ─────────────────────────────────────────────────────
 
 /** Equipe do mês atual (Brasília) pela mesma função do web; a dona aparece na lista. */
@@ -91,10 +73,46 @@ function useEquipe(habilitado: boolean) {
   });
 }
 
-// ── Card de profissional ──────────────────────────────────────
+// ── Linha de profissional ─────────────────────────────────────
 
-function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar, pagando, excecoes, rotulosExcecoes, onVerExcecoes, onEditar, onToggle, onPagar, onAlterarRole }: {
+function rotuloPapel(role: MembroEquipe['role']) {
+  return role === 'owner' ? 'Dona' : role === 'gestor' ? 'Gestora' : 'Profissional';
+}
+
+/** Cor fixa por pessoa (derivada do nome): a mesma em toda visita. */
+function corDoNome(nome: string, escuro: boolean) {
+  let h = 0;
+  for (let i = 0; i < (nome ?? '').length; i++) h = (h * 31 + nome.charCodeAt(i)) % CORES_AVATAR.length;
+  const c = CORES_AVATAR[h];
+  return escuro ? { texto: c.escuro, fundo: c.escuro + '26' } : { texto: c.claro, fundo: c.claro + '1F' };
+}
+
+function Etiqueta({ texto, cor, fundo }: { texto: string; cor: string; fundo: string }) {
+  return (
+    <View style={{ backgroundColor: fundo, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: cor }}>{texto}</Text>
+    </View>
+  );
+}
+
+function Acao({ icone, texto, cor, onPress, disabled }: { icone: React.ReactNode; texto: string; cor: string; onPress: () => void; disabled?: boolean }) {
+  const { C } = useTema();
+  return (
+    <TouchableOpacity onPress={onPress} disabled={disabled}
+      style={{ flexGrow: 1, flexBasis: '45%', height: 38, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: disabled ? 0.5 : 1 }}>
+      {icone}
+      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cor }}>{texto}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Linha da lista: nome, papel e faturado; tocar abre os números do mês, o pagamento e as ações. */
+function LinhaProf({ membro, primeira, aberta, onAlternar, visiveis, podeAlterarRole, podeGerenciar, podePagar, pagando, excecoes, rotulosExcecoes, onVerExcecoes, onEditar, onToggle, onPagar, onAlterarRole }: {
   membro: MembroEquipe;
+  primeira: boolean;
+  aberta: boolean;
+  onAlternar: () => void;
   /** Números que a pessoa logada pode ver (`numerosVisiveis`): sem a chave, "—" em vez de zeros falsos. */
   visiveis: { producao: boolean; comissao: boolean };
   /** Quantidade de exceções individuais de permissão (0 = sem selo). */
@@ -114,8 +132,7 @@ function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar,
   onAlterarRole: () => void;
 }) {
   const { C, escuro } = useTema();
-  const [c1, c2] = membro.ativo ? avatarColors(membro.user.nome) : ['#9CA3AF', '#6B7280'];
-  const badge = roleBadge(membro.role, C, escuro);
+  const cor = membro.ativo ? corDoNome(membro.user.nome, escuro) : { texto: C.text4, fundo: C.bg };
   const temPendente = visiveis.comissao && membro.comissao_pendente > 0;
 
   function ligar() {
@@ -127,265 +144,137 @@ function ProfCard({ membro, visiveis, podeAlterarRole, podeGerenciar, podePagar,
   }
 
   return (
-    <MotiView
-      from={{ opacity: 0, translateY: 6 }}
-      animate={{ opacity: membro.ativo ? 1 : 0.55, translateY: 0 }}
-      transition={{ type: 'timing', duration: 320 }}
-      style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 18, padding: 16, marginBottom: 12,
-        shadowColor: C.primary, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
-      }}
-    >
-      {/* Topo: avatar + info + editar */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-        <LinearGradient
-          colors={[c1, c2]}
-          style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#fff' }}>
-            {iniciaisNome(membro.user.nome)}
-          </Text>
-        </LinearGradient>
+    <View style={{ borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg, opacity: membro.ativo ? 1 : 0.62 }}>
+      <TouchableOpacity onPress={onAlternar} activeOpacity={0.7} accessibilityState={{ expanded: aberta }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: cor.fundo, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: cor.texto }}>{iniciaisNome(membro.user.nome)}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{membro.user.nome}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{rotuloPapel(membro.role)} · </Text>
+            <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{`${membro.percentual_comissao}%`}</SecretText>
+            {!membro.ativo && <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}> · Desativada</Text>}
+          </View>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
+            {visiveis.producao ? formatarMoeda(membro.total_mes) : '—'}
+          </SecretText>
+          {temPendente && (
+            <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.amberTexto }}>
+              {`${formatarMoeda(membro.comissao_pendente)} a pagar`}
+            </SecretText>
+          )}
+        </View>
+        <View style={{ transform: [{ rotate: aberta ? '180deg' : '0deg' }] }}>
+          <ChevronDown size={16} color={C.text4} />
+        </View>
+      </TouchableOpacity>
 
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text, marginBottom: 2 }}>
-            {membro.user.nome}
-          </Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
-            {membro.user.telefone ?? 'Sem telefone'}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-            <View style={{ backgroundColor: membro.ativo ? C.greenSoft : C.bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: membro.ativo ? C.greenTexto : C.text3, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                {membro.ativo ? 'Ativa' : 'Inativa'}
-              </Text>
-            </View>
-            <View style={{ backgroundColor: badge.bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: badge.color, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                {badge.label}
-              </Text>
-            </View>
+      {aberta && (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}>
+          {/* Etiquetas */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Etiqueta texto={membro.ativo ? 'Ativa' : 'Desativada'} cor={membro.ativo ? C.greenTexto : C.text3} fundo={membro.ativo ? C.greenSoft : C.bg} />
+            {membro.tipo_contrato && <Etiqueta texto={rotuloContrato(membro.tipo_contrato)} cor={C.text2} fundo={C.bg} />}
             {membro.role !== 'owner' && excecoes > 0 && (
-              <TouchableOpacity
-                onPress={onVerExcecoes}
-                style={{ backgroundColor: C.primarySoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}
-              >
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.primaryTexto, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                  {excecoes} {excecoes === 1 ? 'exceção' : 'exceções'}
-                </Text>
+              <TouchableOpacity onPress={onVerExcecoes}>
+                <Etiqueta texto={`${excecoes} ${excecoes === 1 ? 'exceção' : 'exceções'} de permissão`} cor={C.primaryTexto} fundo={C.primarySoft} />
               </TouchableOpacity>
             )}
           </View>
           {membro.role !== 'owner' && excecoes > 0 && rotulosExcecoes.length > 0 && (
-            <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 4 }}>
+            <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
               {rotulosExcecoes.join(', ')}
             </Text>
           )}
-        </View>
 
-        {podeGerenciar && (
-          <TouchableOpacity onPress={onEditar} hitSlop={10} accessibilityLabel="Editar informações">
-            <Edit3 size={16} color={C.text4} strokeWidth={2} />
-          </TouchableOpacity>
-        )}
-        {/* WhatsApp direto, sem rolar o cartão */}
-        {membro.user.telefone ? (
-          <TouchableOpacity onPress={whatsapp} accessibilityLabel={`Abrir WhatsApp de ${membro.user.nome.split(' ')[0]}`}
-            style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <MaterialCommunityIcons name="whatsapp" size={20} color={C.greenTexto} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
+          {/* Números do mês */}
+          <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: C.border, borderRadius: 10 }}>
+            {[
+              { value: visiveis.producao ? String(membro.atendimentos_mes) : '—', label: 'Atendimentos' },
+              { value: visiveis.producao ? formatarMoeda(membro.total_mes) : '—',  label: 'Faturado' },
+              { value: visiveis.comissao ? formatarMoeda(membro.comissao_mes) : '—', label: 'Comissão' },
+            ].map((s, i) => (
+              <View key={s.label} style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 9, borderLeftWidth: i === 0 ? 0 : 1, borderLeftColor: C.border }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>{s.label}</Text>
+                <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text, marginTop: 1 }}>
+                  {s.value}
+                </SecretText>
+              </View>
+            ))}
+          </View>
 
-      {/* Stats do mês */}
-      {membro.ativo && (
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-          {[
-            { value: visiveis.producao ? String(membro.atendimentos_mes) : '—', label: 'Atendimentos', color: C.primaryTexto },
-            { value: visiveis.producao ? formatarMoeda(membro.total_mes) : '—',  label: 'Bruto no mês', color: C.greenTexto },
-            { value: visiveis.comissao ? formatarMoeda(membro.comissao_mes) : '—', label: 'Comissão', color: C.text },
-          ].map((s) => (
-            <View key={s.label} style={{
-              flex: 1, backgroundColor: C.bg, borderRadius: 10, padding: 10, alignItems: 'center',
-            }}>
-              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: s.color, letterSpacing: -0.3, marginBottom: 2 }}>
-                {s.value}
-              </SecretText>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6, textAlign: 'center' }}>
-                {s.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Comissão % (editar abre a tela de edição — uma única forma de gravar) */}
-      {membro.ativo && (
-        <TouchableOpacity
-          onPress={onEditar}
-          disabled={!podeGerenciar}
-          style={{
-            backgroundColor: C.primarySoft,
-            borderRadius: 12, padding: 12, paddingHorizontal: 14,
-            flexDirection: 'row', alignItems: 'center', gap: 10,
-            marginBottom: 12,
-          }}
-        >
-          <Percent size={14} color={C.primaryTexto}strokeWidth={2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, flex: 1 }}>
-            Comissão por atendimento
-          </Text>
-          <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.primaryTexto, letterSpacing: -0.5 }}>
-            {`${membro.percentual_comissao}%`}
-          </SecretText>
-          {podeGerenciar && <Edit3 size={13} color={C.text3} strokeWidth={2} />}
-        </TouchableOpacity>
-      )}
-
-      {/* Tipo de contrato */}
-      {membro.tipo_contrato && (
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text4, marginBottom: 12 }}>
-          {rotuloContrato(membro.tipo_contrato)}
-        </Text>
-      )}
-
-      {/* Pagar comissão do mês */}
-      {membro.ativo && temPendente && podePagar && (
-        <TouchableOpacity
-          onPress={onPagar}
-          disabled={pagando}
-          style={{
-            height: 42, borderRadius: 12, marginBottom: 10,
-            backgroundColor: pagando ? C.bg : C.amber,
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-            opacity: pagando ? 0.7 : 1,
-          }}
-        >
-          <CheckCircle2 size={14} color={pagando ? C.text4 : '#fff'} strokeWidth={2.5} />
-          {pagando ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text4 }}>Registrando...</Text>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Pagar </Text>
-              <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>
-                {formatarMoeda(membro.comissao_pendente)}
-              </SecretText>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}> do mês</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      )}
-
-      {/* Pendente do mês sem permissão de pagar: só informa */}
-      {membro.ativo && temPendente && !podePagar && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.amberSoft, borderRadius: 12, padding: 10, marginBottom: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.amberTexto }}>Comissão pendente do mês: </Text>
-          <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.amberTexto }}>
-            {formatarMoeda(membro.comissao_pendente)}
-          </SecretText>
-        </View>
-      )}
-
-      {membro.ativo && visiveis.comissao && membro.comissao_pendente_anterior > 0 && (
-        <TouchableOpacity onPress={() => router.push('/(empresa)/comissoes' as any)} style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.amberTexto }}>+ </Text>
-          <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.amberTexto }}>
-            {formatarMoeda(membro.comissao_pendente_anterior)}
-          </SecretText>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.amberTexto }}> de meses anteriores — pague em Comissões</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Sem comissoes.ver_todas a RLS esconde as comissões da colega: nunca "Comissão em dia" falso. */}
-      {membro.ativo && !visiveis.comissao && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 12, padding: 10, marginBottom: 12 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>Comissão pendente: —</Text>
-        </View>
-      )}
-
-      {membro.ativo && visiveis.comissao && !temPendente && membro.comissao_pendente_anterior === 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.greenSoft, borderRadius: 12, padding: 10, marginBottom: 12 }}>
-          <CheckCircle2 size={13} color={C.greenTexto} strokeWidth={2.5} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.greenTexto }}>Comissão em dia</Text>
-        </View>
-      )}
-
-      {podeAlterarRole && (
-        <TouchableOpacity
-          onPress={onAlterarRole}
-          style={{
-            padding: 10, borderRadius: 10, marginBottom: 8,
-            borderWidth: 1, borderColor: C.border, backgroundColor: C.bg,
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-          }}
-        >
-          <UserCog size={13} color={C.text2} strokeWidth={2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>
-            {membro.role === 'gestor' ? 'Rebaixar para profissional' : 'Promover a gestora'}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Ações */}
-      {membro.ativo ? (
-        <>
-          {membro.user.telefone ? (
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: podeGerenciar ? 8 : 0 }}>
-              {[
-                { icon: <Phone size={13} color={C.text2} strokeWidth={2} />, label: 'Ligar', onPress: ligar },
-              ].map((a) => (
-                <TouchableOpacity
-                  key={a.label}
-                  onPress={a.onPress}
-                  style={{
-                    flex: 1, padding: 10, borderRadius: 10,
-                    borderWidth: 1, borderColor: C.border,
-                    backgroundColor: C.bg,
-                    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-                  }}
-                >
-                  {a.icon}
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text2 }}>
-                    {a.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ) : null}
-          {podeGerenciar && (
-            <TouchableOpacity
-              onPress={onToggle}
-              style={{
-                padding: 10, borderRadius: 10,
-                borderWidth: 1, borderColor: C.rose + '4D',
-                flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
-            >
-              <PowerOff size={13} color={C.rose} strokeWidth={2} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.rose }}>
-                Desativar profissional
-              </Text>
+          {/* Pagar comissão do mês */}
+          {membro.ativo && temPendente && podePagar && (
+            <TouchableOpacity onPress={onPagar} disabled={pagando}
+              style={{ height: 44, borderRadius: 10, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: pagando ? 0.6 : 1 }}>
+              {pagando ? (
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#fff' }}>Registrando...</Text>
+              ) : (
+                <>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#fff' }}>Pagar </Text>
+                  <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#fff' }}>{formatarMoeda(membro.comissao_pendente)}</SecretText>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#fff' }}> do mês</Text>
+                </>
+              )}
             </TouchableOpacity>
           )}
-        </>
-      ) : podeGerenciar && (
-        <TouchableOpacity
-          onPress={onToggle}
-          style={{
-            padding: 10, borderRadius: 10,
-            borderWidth: 1, borderColor: C.border,
-            backgroundColor: C.bg,
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-          }}
-        >
-          <RotateCcw size={14} color={C.primaryTexto} strokeWidth={2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.primaryTexto }}>
-            Reativar profissional
-          </Text>
-        </TouchableOpacity>
+
+          {/* Pendente do mês sem permissão de pagar: só informa */}
+          {membro.ativo && temPendente && !podePagar && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.amberTexto }}>Comissão a pagar no mês: </Text>
+              <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.amberTexto }}>{formatarMoeda(membro.comissao_pendente)}</SecretText>
+            </View>
+          )}
+
+          {membro.ativo && visiveis.comissao && membro.comissao_pendente_anterior > 0 && (
+            <TouchableOpacity onPress={() => router.push('/(empresa)/comissoes' as any)} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.amberTexto }}>+ </Text>
+              <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.amberTexto }}>{formatarMoeda(membro.comissao_pendente_anterior)}</SecretText>
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.amberTexto }}> de meses anteriores — pague em Comissões</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Sem comissoes.ver_todas a RLS esconde as comissões da colega: nunca "Comissão em dia" falso. */}
+          {membro.ativo && !visiveis.comissao && (
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.text3 }}>Comissão pendente: —</Text>
+          )}
+
+          {membro.ativo && visiveis.comissao && !temPendente && membro.comissao_pendente_anterior === 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={13} color={C.greenTexto} strokeWidth={2.5} />
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.greenTexto }}>Comissão em dia</Text>
+            </View>
+          )}
+
+          {/* Ações */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {membro.user.telefone ? (
+              <>
+                <Acao icone={<MaterialCommunityIcons name="whatsapp" size={15} color={C.greenTexto} />} texto="WhatsApp" cor={C.greenTexto} onPress={whatsapp} />
+                <Acao icone={<Phone size={14} color={C.text2} strokeWidth={2} />} texto="Ligar" cor={C.text2} onPress={ligar} />
+              </>
+            ) : null}
+            {podeGerenciar && (
+              <Acao icone={<Edit3 size={14} color={C.text} strokeWidth={2} />} texto="Editar" cor={C.text} onPress={onEditar} />
+            )}
+            {podeAlterarRole && (
+              <Acao icone={<UserCog size={14} color={C.text2} strokeWidth={2} />}
+                texto={membro.role === 'gestor' ? 'Rebaixar' : 'Promover a gestora'} cor={C.text2} onPress={onAlterarRole} />
+            )}
+            {podeGerenciar && (membro.ativo ? (
+              <Acao icone={<PowerOff size={14} color={C.rose} strokeWidth={2} />} texto="Desativar" cor={C.rose} onPress={onToggle} />
+            ) : (
+              <Acao icone={<RotateCcw size={14} color={C.primaryTexto} strokeWidth={2} />} texto="Reativar" cor={C.primaryTexto} onPress={onToggle} />
+            ))}
+          </View>
+        </View>
       )}
-    </MotiView>
+    </View>
   );
 }
 
@@ -405,6 +294,7 @@ function Equipe() {
   const { data: membros = [], isLoading, isFetching, isError, error, refetch } = useEquipe(podeGerenciarEquipe);
   const [pagandoId, setPagandoId] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [abertoId, setAbertoId] = useState<string | null>(null);
   const pagandoRef = useRef(false);
 
   const { data: cfgPermissoes } = useQuery({
@@ -415,7 +305,6 @@ function Equipe() {
   });
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -429,11 +318,11 @@ function Equipe() {
   if (permissoesCarregadas && !podeGerenciarEquipe) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-        <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 20, color: C.text3, textAlign: 'center' }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text2, textAlign: 'center' }}>
           Sem permissão para gerenciar a equipe
         </Text>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>Voltar</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: '#fff' }}>Voltar</Text>
         </TouchableOpacity>
       </View>
     );
@@ -443,7 +332,6 @@ function Equipe() {
   const meuRole = isOwner ? 'owner' : (roleAtivo ?? 'profissional');
   const membrosVisiveis = filtrarPorBusca(membros, busca, (m) => [m.user?.nome, m.user?.email]);
   const ativos   = membros.filter((m) => m.ativo).length;
-  const inativos = membros.length - ativos;
   const mesChave = chaveMesBRT(new Date());
   const mesNome  = rotuloMesAno(mesChave);
   // Sem permissões ou empresa ainda: só carregamento — nunca zeros, "Nenhuma profissional" nem o botão de adicionar.
@@ -525,8 +413,8 @@ function Equipe() {
         refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Header padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
-          <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={mesNome} marginBottom={4}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+          <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={`${mesNome} · ${ativos} ${ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}`} marginBottom={12}>
             <Espacador />
             <BotaoExportar
               redondo
@@ -540,14 +428,14 @@ function Equipe() {
               cor={C.text2}
             />
             {!carregando && (
-              <BotaoCriar rotulo="Nova profissional" onPress={() => router.push('/(empresa)/convidar-profissional' as any)} />
+              <BotaoCriar rotulo="Convidar" onPress={() => router.push('/(empresa)/convidar-profissional' as any)} />
             )}
           </CabecalhoTela>
         </View>
 
         {/* ── Erro de carga ── */}
         {erroCarga ? (
-          <View style={{ marginHorizontal: 24, marginTop: 16, backgroundColor: C.roseSoft, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.roseSoft, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, lineHeight: 18 }}>
               {erroCarga}
             </Text>
@@ -559,36 +447,6 @@ function Equipe() {
           </View>
         ) : null}
 
-        {/* ── Stats ── */}
-        {!semDados && !carregando && (
-          <MotiView
-            from={{ opacity: 0, translateY: 6 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 350, delay: 60 }}
-            style={{ flexDirection: 'row', gap: 8, marginHorizontal: 24, marginTop: 16, marginBottom: 20 }}
-          >
-            {[
-              { value: membros.length, label: 'Total',    color: C.primaryTexto },
-              { value: ativos,         label: 'Ativas',   color: C.greenTexto },
-              { value: inativos,       label: 'Inativas', color: C.text3 },
-            ].map((s) => (
-              <View key={s.label} style={{
-                flex: 1, backgroundColor: C.surface,
-                borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12,
-                shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-                alignItems: 'center',
-              }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: s.color, letterSpacing: -0.5, lineHeight: 24, marginBottom: 3 }}>
-                  {s.value}
-                </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  {s.label}
-                </Text>
-              </View>
-            ))}
-          </MotiView>
-        )}
-
         {carregando && (
           <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 32 }}>
             Carregando a equipe...
@@ -597,7 +455,7 @@ function Equipe() {
 
         {/* ── Convites pendentes (migration 092; some sem ela) ── */}
         {verConvitesEHistorico && !carregando && (
-          <View style={{ marginTop: 4 }}>
+          <View>
             <ConvitesPendentesSecao empresaId={empresaId!} isOwner={isOwner} />
           </View>
         )}
@@ -605,22 +463,23 @@ function Equipe() {
         {/* ── Lista ── */}
         {!semDados && !carregando && (
           <>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5, marginHorizontal: 24, marginBottom: 12 }}>
-              {mesNome} · {ativos} {ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}
-            </Text>
-
-            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar profissional por nome ou e-mail"
-              style={{ marginHorizontal: 24, marginBottom: 14 }} />
+            {membros.length > 6 && (
+              <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar profissional por nome ou e-mail"
+                style={{ marginHorizontal: 16, marginBottom: 10 }} />
+            )}
             {busca.trim().length > 0 && membrosVisiveis.length === 0 && (
-              <Text style={{ textAlign: 'center', marginBottom: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+              <Text style={{ textAlign: 'center', marginBottom: 12, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
                 Nenhuma profissional encontrada para “{busca.trim()}”.
               </Text>
             )}
-            <View style={{ paddingHorizontal: 24 }}>
-              {membrosVisiveis.map((m) => (
-                <ProfCard
+            <View style={{ marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
+              {membrosVisiveis.map((m, i) => (
+                <LinhaProf
                   key={m.id}
                   membro={m}
+                  primeira={i === 0}
+                  aberta={abertoId === m.id}
+                  onAlternar={() => setAbertoId((a) => (a === m.id ? null : m.id))}
                   visiveis={numerosVisiveis(user?.id, m.user_id, pode)}
                   podeAlterarRole={podeAtribuirRole(meuRole, 'gestor') && m.role !== 'owner' && m.user_id !== user?.id}
                   podeGerenciar={podeGerenciarMembro({ isOwner, userId: user?.id ?? '' }, podeGerenciarEquipe, { role: m.role, userId: m.user_id })}
@@ -637,19 +496,16 @@ function Equipe() {
               ))}
 
               {membros.length === 0 && (
-                <View style={{
-                  backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-                  borderRadius: 16, padding: 32, alignItems: 'center', gap: 12,
-                }}>
+                <View style={{ padding: 28, alignItems: 'center', gap: 12 }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
                     Nenhuma profissional na equipe ainda.
                   </Text>
                   <TouchableOpacity
                     onPress={() => router.push('/(empresa)/convidar-profissional' as any)}
-                    style={{ backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}
+                    style={{ backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
                   >
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#fff' }}>
-                      Adicionar profissional
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: '#fff' }}>
+                      Convidar profissional
                     </Text>
                   </TouchableOpacity>
                 </View>
