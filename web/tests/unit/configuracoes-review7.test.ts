@@ -74,7 +74,8 @@ describe('Configurações da empresa (app): trocar de aba com alterações não 
   it('a tela avisa antes de trocar e oferece descartar', () => {
     const src = ler('mobile/app/(empresa)/configuracoes.tsx');
     expect(src).toContain('MENSAGEM_ALTERACOES_NAO_SALVAS');
-    expect(src).toContain('onChange={trocarAba}');
+    // Redesign 2026-12: abas viraram o índice de assuntos; o aviso fica em abrirSecao.
+    expect(src).toContain('onPress={() => abrirSecao(it.key)}');
     expect(src).toContain("'Descartar'");
   });
 });

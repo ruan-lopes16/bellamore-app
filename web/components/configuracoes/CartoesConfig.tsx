@@ -19,7 +19,7 @@ import { carregarConfigCartoes, definirPadrao, excluirBandeira, salvarBandeira, 
 
 const supabase = createClient();
 const inputCls = 'w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition disabled:opacity-60';
-const labelCls = 'block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5';
+const labelCls = 'block text-[12.5px] font-medium text-text-2 mb-1.5';
 const btnSec = 'h-9 px-3 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition disabled:opacity-50 inline-flex items-center gap-1.5';
 
 /** Linha do resumo: nome da bandeira (ou "Demais bandeiras") e suas três taxas. */
@@ -39,7 +39,7 @@ function ResumoTaxasMaquininha({ m, bandeiras }: { m: Maquininha; bandeiras: Ban
   const r = resumoMaquininha(m, bandeiras);
   return (
     <div className="rounded-xl border border-border-soft overflow-hidden">
-      <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-2 px-3 py-2 bg-bg text-[10px] font-bold uppercase tracking-wide text-text-3">
+      <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-2 px-3 py-2 bg-bg text-[12px] font-medium text-text-3">
         <span>Bandeira</span><span>Débito</span><span>Crédito 1x</span><span>{r.faixaParcelado ?? 'Parcelado'}</span>
       </div>
       <div className="divide-y divide-border-soft">
@@ -152,7 +152,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   if (!config) {
     return erroCarga
       ? <p className="text-sm text-red">{erroCarga}</p>
-      : <div className="flex flex-col gap-3"><Sk className="h-24 rounded-2xl"/><Sk className="h-40 rounded-2xl"/></div>;
+      : <div className="flex flex-col gap-3"><Sk className="h-24 rounded-[10px]"/><Sk className="h-40 rounded-[10px]"/></div>;
   }
 
   const cfg: ConfigCartoes = config;
@@ -317,7 +317,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
           )}
         </div>
         {ativas.map(m => (
-          <div key={m.id} className="rounded-2xl border border-border p-3.5 flex flex-col gap-3">
+          <div key={m.id} className="rounded-[10px] border border-border p-3.5 flex flex-col gap-3">
             <div className="flex items-center gap-3">
               <CreditCard size={16} className="text-text-3 flex-shrink-0"/>
               <div className="flex-1 min-w-0">
@@ -346,7 +346,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
             {removidasAbertas && (
               <div className="flex flex-col gap-2 mt-2">
                 {removidas.map(m => (
-                  <div key={m.id} className="rounded-2xl border border-dashed border-border p-3 flex items-center gap-3 opacity-80">
+                  <div key={m.id} className="rounded-[10px] border border-dashed border-border p-3 flex items-center gap-3 opacity-80">
                     <p className="flex-1 text-sm text-text-2 truncate">{m.nome}</p>
                     {!somenteLeitura && (
                       <button type="button" onClick={() => restaurar(m)} disabled={ocupado} className={btnSec}><Undo2 size={13}/> Restaurar</button>
@@ -393,10 +393,10 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
       {editor && createPortal(
         <div onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}
           className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={fecharEditor}/>
-          <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-2xl max-h-[90dvh] flex flex-col">
+          <div className="absolute inset-0 bg-black/40" onClick={fecharEditor}/>
+          <div className="relative bg-surface rounded-[10px] shadow-xl w-full max-w-2xl max-h-[90dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-              <h2 className="font-serif text-xl text-text">{editor.id ? 'Editar maquininha' : 'Nova maquininha'}</h2>
+              <h2 className="text-[17px] font-semibold text-text">{editor.id ? 'Editar maquininha' : 'Nova maquininha'}</h2>
               <button type="button" onClick={fecharEditor} aria-label="Fechar" className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3"><X size={16}/></button>
             </div>
             <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-5">

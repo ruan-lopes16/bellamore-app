@@ -144,7 +144,7 @@ describe('app: Configurações da empresa', () => {
     expect(cfg).toContain("pode('dona')");
     expect(cfg).toContain("pode('config.taxas')");
     expect(cfg).toContain('montarPayloadEmpresa(');
-    expect(cfg).toMatch(/\{ehDona && \(/);
+    expect(cfg).toMatch(/\{ehDona && (secao === '\w+' && )?\(/);
   });
 });
 

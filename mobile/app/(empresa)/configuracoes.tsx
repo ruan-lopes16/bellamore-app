@@ -1,23 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput, Image,
-  Alert, ActivityIndicator, StatusBar, Switch,
+  Alert, ActivityIndicator, Switch,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MotiView } from 'moti';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Store, Phone, MapPin, FileText, User, Lock, Target,
-  Camera, LogOut, Save, ChevronLeft, Image as ImageIcon, Percent,
+  Camera, LogOut, Save, ChevronLeft, ChevronRight, Image as ImageIcon, Percent,
 } from 'lucide-react-native';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -27,10 +22,10 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
-import { SmoothTabs } from '@/components/SmoothTabs';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { PermissoesPanel } from '@/components/PermissoesPanel';
 import { supabase } from '@/lib/supabase';
-import { comTemaDoUsuario, useTema, TemaClaroFixo, PALETA_CLARA } from '@/lib/tema';
+import { comTemaDoUsuario, useTema, TemaClaroFixo, PALETA_CLARA, BarraDeStatus } from '@/lib/tema';
 import { validarSenhaOpcionalComConfirmacao } from '@shared/senha';
 import { formatValorMonetarioInput, parseValorMonetario } from '@shared/despesas';
 import { mensagemErroBanco } from '@shared/erros';
@@ -49,6 +44,9 @@ import { SeletorModoTema } from '@/components/configuracoes/SeletorModoTema';
 import { TrocarEmail } from '@/components/configuracoes/TrocarEmail';
 
 // ── Constantes ───────────────────────────────────────────────
+
+type Secao = 'dados' | 'horarios' | 'meta' | 'cartoes' | 'reserva' | 'permissoes' | 'perfil' | 'notificacoes' | 'aparencia';
+const SECOES_EMPRESA: Secao[] = ['dados', 'horarios', 'meta', 'cartoes', 'reserva'];
 
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
 const DIAS_LABEL: Record<typeof DIAS[number], string> = {
@@ -101,15 +99,40 @@ function Configuracoes() {
   // Abas: Empresa (dona ou quem tem config.taxas), Permissões (dona/gestora), Meu perfil (todos).
   const veEmpresa = pode('dona') || pode('config.taxas');
   const vePermissoes = pode('dona') || papel === 'gestor';
-  const abasDisponiveis = [
-    ...(veEmpresa ? [{ key: 'empresa', label: 'Empresa' }] : []),
-    ...(vePermissoes ? [{ key: 'permissoes', label: 'Permissões' }] : []),
+  // Índice agrupado (redesign Fichário, 2026-12): cada assunto abre sozinho.
+  type Grupo = { titulo: string; itens: { key: Secao; label: string }[] };
+  const grupoEstudio: Grupo = { titulo: 'Estúdio', itens: [
+    { key: 'dados', label: 'Dados do estúdio' },
+    { key: 'horarios', label: 'Horários de funcionamento' },
+    { key: 'meta', label: 'Meta do mês' },
+  ] };
+  const grupoCobranca: Grupo = { titulo: 'Cobrança', itens: [
+    { key: 'cartoes', label: 'Cartões e taxas' },
+    { key: 'reserva', label: 'Reserva e cancelamento' },
+  ] };
+  const grupoPessoas: Grupo = { titulo: 'Pessoas', itens: [{ key: 'permissoes', label: 'Permissões' }] };
+  const grupoVoce: Grupo = { titulo: 'Você', itens: [
     { key: 'perfil', label: 'Meu perfil' },
+    { key: 'notificacoes', label: 'Notificações' },
+    { key: 'aparencia', label: pode('agenda.ver_equipe') ? 'Aparência e agenda' : 'Aparência' },
+  ] };
+  const GRUPOS: Grupo[] = [
+    ...(ehDona ? [grupoEstudio] : []),
+    ...(podeEditarTaxa ? [grupoCobranca] : []),
+    ...(vePermissoes ? [grupoPessoas] : []),
+    grupoVoce,
   ];
-  const [abaEscolhida, setAbaEscolhida] = useState<string | null>(null);
-  // Aba pedida pela URL só vale se a pessoa tem permissão; senão cai na primeira disponível.
-  const abaInicial = abasDisponiveis.some(a => a.key === params.aba) ? (params.aba as string) : abasDisponiveis[0].key;
-  const aba = abaEscolhida && abasDisponiveis.some(a => a.key === abaEscolhida) ? abaEscolhida : abaInicial;
+  // Assunto pedido pela URL só vale se a pessoa tem permissão; senão cai no primeiro disponível.
+  const primeiraDaEmpresa: Secao = ehDona ? 'dados' : 'cartoes';
+  const [secao, setSecao] = useState<Secao>(() => {
+    if (params.aba === 'permissoes' && vePermissoes) return 'permissoes';
+    if (params.aba === 'perfil') return 'perfil';
+    if (params.aba === 'empresa' && veEmpresa) return primeiraDaEmpresa;
+    return veEmpresa ? primeiraDaEmpresa : 'perfil';
+  });
+  // Começa no índice, a não ser que a URL já aponte um assunto.
+  const [noIndice, setNoIndice] = useState(!params.aba);
+  const aba = SECOES_EMPRESA.includes(secao) ? 'empresa' : secao === 'permissoes' ? 'permissoes' : 'perfil';
 
   // Dados da empresa
   const [nomeEmpresa,  setNomeEmpresa]  = useState(empresaAtiva?.nome ?? '');
@@ -224,18 +247,20 @@ function Configuracoes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresaAtiva?.id]);
 
-  function trocarAba(nova: string) {
-    if (nova === aba) return;
+  function abrirSecao(nova: Secao) {
+    const novaAba = SECOES_EMPRESA.includes(nova) ? 'empresa' : nova === 'permissoes' ? 'permissoes' : 'perfil';
+    const ir = () => { setSecao(nova); setNoIndice(false); };
+    if (novaAba === aba) { ir(); return; }
     const pendente = aba === 'empresa' ? temAlteracoes(salvoEmpresa, formEmpresa)
       : aba === 'perfil' ? temAlteracoes(salvoPerfil, formPerfil) : false;
-    if (!pendente) { setAbaEscolhida(nova); return; }
+    if (!pendente) { ir(); return; }
     Alert.alert('Alterações não salvas', MENSAGEM_ALTERACOES_NAO_SALVAS, [
       { text: 'Continuar editando', style: 'cancel' },
       {
         text: 'Descartar', style: 'destructive',
         onPress: () => {
           if (aba === 'empresa') restaurarEmpresa(salvoEmpresa); else restaurarPerfil(salvoPerfil);
-          setAbaEscolhida(nova);
+          ir();
         },
       },
     ]);
@@ -260,7 +285,6 @@ function Configuracoes() {
   }
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -478,110 +502,98 @@ function Configuracoes() {
   }
 
   const tituloSecao = (texto: string) => (
-    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5, marginTop: 20, marginBottom: 10, marginHorizontal: 24 }}>
+    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginTop: 18, marginBottom: 8, marginHorizontal: 20 }}>
       {texto}
     </Text>
   );
   const cartao = {
     backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-    borderRadius: 18, marginHorizontal: 24, overflow: 'hidden' as const,
-    shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
+    borderRadius: 12, marginHorizontal: 16, overflow: 'hidden' as const,
   };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <StatusBar barStyle="light-content" />
+        <BarraDeStatus comFundo />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Hero ── */}
-          <LinearGradient
-            colors={['#2C1654', '#3D1F72']}
-            style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}
-          >
-            <MotiView from={{ opacity: 0, translateY: -6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350 }}>
-              <TouchableOpacity
-                onPress={() => router.back()}
-                style={{
-                  width: 34, height: 34, borderRadius: 10,
-                  backgroundColor: 'rgba(255,255,255,0.1)',
-                  borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-                  alignItems: 'center', justifyContent: 'center', marginBottom: 16,
-                }}
-              >
-                <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
-              </TouchableOpacity>
-
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-                Gerenciar
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff', marginBottom: 20 }}>
-                Configurações
-              </Text>
-
-              {/* Logo + nome (trocar a logo: só a dona) */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                <TouchableOpacity
-                  onPress={() => void trocarLogo()}
-                  disabled={!ehDona || enviandoLogo}
-                  accessibilityLabel="Logo da empresa"
-                  style={{
-                    width: 64, height: 64, borderRadius: 18, overflow: 'hidden',
-                    backgroundColor: 'rgba(255,255,255,0.1)',
-                    borderWidth: logoUrl ? 0 : 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.25)',
-                    alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  {enviandoLogo
-                    ? <ActivityIndicator color="#fff" />
-                    : logoUrl
-                      ? <Image source={{ uri: logoUrl }} style={{ width: 64, height: 64 }} resizeMode="cover" />
-                      : <ImageIcon size={22} color="rgba(255,255,255,0.3)" strokeWidth={1.5} />}
-                </TouchableOpacity>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff', marginBottom: 3 }}>
-                    {nomeEmpresa || 'Nome do estúdio'}
-                  </Text>
-                  {ehDona && (
-                    <TouchableOpacity onPress={() => void trocarLogo()} disabled={enviandoLogo}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: 'rgba(155,111,232,0.9)' }}>
-                        {enviandoLogo ? 'Enviando…' : logoUrl ? 'Alterar logo' : 'Enviar logo'}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            </MotiView>
-          </LinearGradient>
-
-          {/* ── Abas ── */}
-          <View style={{ marginHorizontal: 24, marginTop: 16 }}>
-            <SmoothTabs tabs={abasDisponiveis} active={aba} onChange={trocarAba} />
+          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+            <CabecalhoTela rotulo="Ajustes" titulo="Configurações" marginBottom={8} />
           </View>
 
-          {aba === 'permissoes' && vePermissoes && empresaAtiva && user && (
+          {noIndice ? (
+            // ── Índice: Estúdio, Cobrança, Pessoas e Você ──
+            <View style={{ gap: 4 }}>
+              {GRUPOS.map((g) => (
+                <View key={g.titulo}>
+                  {tituloSecao(g.titulo)}
+                  <View style={cartao}>
+                    {g.itens.map((it, i) => (
+                      <TouchableOpacity key={it.key} onPress={() => abrirSecao(it.key)} activeOpacity={0.7}
+                        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
+                        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text }}>{it.label}</Text>
+                        <ChevronRight size={16} color={C.text4} strokeWidth={2} />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              ))}
+              <TouchableOpacity onPress={handleLogout} style={{ marginHorizontal: 16, marginTop: 20, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <LogOut size={15} color={C.rose} strokeWidth={2} />
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.rose }}>Sair da conta</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (<>
+          <TouchableOpacity onPress={() => setNoIndice(true)} accessibilityLabel="Voltar ao índice de configurações"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginHorizontal: 12, marginBottom: 2 }}>
+            <ChevronLeft size={17} color={C.primaryTexto} strokeWidth={2} />
+            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.primaryTexto }}>Configurações</Text>
+          </TouchableOpacity>
+
+          {secao === 'permissoes' && vePermissoes && empresaAtiva && user && (
             // Painel ainda sem tema escuro: fica claro (ilha) também no modo escuro.
             <TemaClaroFixo>
-              <View style={{ marginHorizontal: 24, marginTop: 16, backgroundColor: PALETA_CLARA.bg, borderRadius: 16, padding: 8 }}>
+              <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: PALETA_CLARA.bg, borderRadius: 16, padding: 8 }}>
                 <PermissoesPanel empresaId={empresaAtiva.id} meuUserId={user.id} membroInicial={params.membro || undefined} />
               </View>
             </TemaClaroFixo>
           )}
 
           {aba === 'empresa' && (<>
-          {ehDona && (<>
+          {ehDona && secao === 'dados' && (<>
+          {/* ── Logo (trocar: só a dona) ── */}
+          <View style={[cartao, { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, marginTop: 12 }]}>
+            <TouchableOpacity onPress={() => void trocarLogo()} disabled={enviandoLogo} accessibilityLabel="Logo da empresa"
+              style={{ width: 56, height: 56, borderRadius: 12, overflow: 'hidden', backgroundColor: C.bg,
+                borderWidth: logoUrl ? 0 : 1.5, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+              {enviandoLogo
+                ? <ActivityIndicator color={C.primaryTexto} />
+                : logoUrl
+                  ? <Image source={{ uri: logoUrl }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                  : <ImageIcon size={20} color={C.text4} strokeWidth={1.5} />}
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{nomeEmpresa || 'Nome do estúdio'}</Text>
+              <TouchableOpacity onPress={() => void trocarLogo()} disabled={enviandoLogo}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.primaryTexto, marginTop: 2 }}>
+                  {enviandoLogo ? 'Enviando…' : logoUrl ? 'Alterar logo' : 'Enviar logo'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* ── Dados da Empresa (só a dona) ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 60 }}>
+          <View>
             {tituloSecao('Dados da Empresa')}
             <View style={cartao}>
               <Campo label="Nome" icon={<Store size={13} color={C.primaryTexto} strokeWidth={1.8} />}
                 value={nomeEmpresa} onChange={setNomeEmpresa} placeholder="Nome do estúdio" />
               <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3, marginBottom: 8 }}>
                   Segmento
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -610,10 +622,10 @@ function Configuracoes() {
               <Campo label="Telefone" icon={<Phone size={13} color={C.primaryTexto} strokeWidth={1.8} />}
                 value={telefoneEmp} onChange={(v) => setTelefoneEmp(maskPhone(v))} placeholder="(00) 00000-0000" keyboardType="phone-pad" ultimo />
             </View>
-          </MotiView>
+          </View>
 
           {/* ── Endereço (campos, gravado por serializarEnderecoEmpresa) ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 90 }}>
+          <View>
             {tituloSecao('Endereço')}
             <View style={cartao}>
               <Campo label={'CEP'} icon={<MapPin size={13} color={C.primaryTexto} strokeWidth={1.8} />}
@@ -627,22 +639,28 @@ function Configuracoes() {
               <Campo label={'UF'} value={endereco.uf} onChange={(v) => setCampoEndereco('uf', v.toUpperCase())} placeholder="UF"
                 maxLength={2} autoCapitalize="characters" ultimo />
             </View>
-          </MotiView>
+          </View>
 
+          </>)}
+
+          {ehDona && secao === 'meta' && (<>
           {/* ── Meta mensal ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 100 }}>
+          <View>
             {tituloSecao('Meta mensal de receita')}
             <View style={cartao}>
               <Campo label="Meta de receita bruta (R$)" icon={<Target size={13} color={C.primaryTexto} strokeWidth={1.8} />}
                 value={metaMensal} onChange={(v) => setMetaMensal(maskMoeda(v))} placeholder="0,00" keyboardType="numeric" ultimo />
             </View>
-            <Text style={{ marginHorizontal: 24, marginTop: 6, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
+            <Text style={{ marginHorizontal: 16, marginTop: 6, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
               Aparece como barra de progresso no Dashboard.
             </Text>
-          </MotiView>
+          </View>
 
+          </>)}
+
+          {ehDona && secao === 'horarios' && (<>
           {/* ── Horários de Funcionamento ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 120 }}>
+          <View>
             {tituloSecao('Horários de Funcionamento')}
             <View style={cartao}>
               {DIAS.map((dia, i) => {
@@ -700,16 +718,16 @@ function Configuracoes() {
                 );
               })}
             </View>
-          </MotiView>
+          </View>
           </>)}
 
-          {podeEditarTaxa && (<>
+          {podeEditarTaxa && secao === 'reserva' && (<>
           {/* ── Taxa de Cancelamento ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 150 }}
-            style={{ marginHorizontal: 24, marginTop: 20 }}
+          <View
+            style={{ marginHorizontal: 16, marginTop: 20 }}
           >
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 18, gap: 14 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 16, color: C.text }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text }}>
                 Taxa de cancelamento
               </Text>
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
@@ -765,14 +783,14 @@ function Configuracoes() {
                 </>
               )}
             </View>
-          </MotiView>
+          </View>
 
           {/* ── Taxa de Reserva ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 160 }}
-            style={{ marginHorizontal: 24, marginTop: 20 }}
+          <View
+            style={{ marginHorizontal: 16, marginTop: 20 }}
           >
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 18, gap: 14 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 16, color: C.text }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text }}>
                 Taxa de reserva
               </Text>
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
@@ -812,27 +830,30 @@ function Configuracoes() {
                 </>
               )}
             </View>
-          </MotiView>
+          </View>
 
+          </>)}
+
+          {podeEditarTaxa && secao === 'cartoes' && (<>
           {/* ── Cartões (maquininhas, bandeiras e taxas) — painel ainda sem tema escuro: ilha clara ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 160 }}
-            style={{ marginHorizontal: 24, marginTop: 16 }}>
+          <View
+            style={{ marginHorizontal: 16, marginTop: 16 }}>
             <TemaClaroFixo>
               <View style={{ backgroundColor: PALETA_CLARA.surface, borderWidth: 1, borderColor: PALETA_CLARA.border, borderRadius: 16, padding: 18, gap: 14 }}>
-                <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 16, color: PALETA_CLARA.text }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: PALETA_CLARA.text }}>
                   Cartões
                 </Text>
                 {empresaAtiva && <CartoesConfig empresaId={empresaAtiva.id} />}
               </View>
             </TemaClaroFixo>
-          </MotiView>
+          </View>
           </>)}
 
           </>)}
 
-          {aba === 'perfil' && (<>
+          {secao === 'perfil' && (<>
           {/* ── Minha Conta ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 180 }}>
+          <View>
             {tituloSecao('Minha Conta')}
             <View style={cartao}>
               {/* Avatar */}
@@ -876,21 +897,27 @@ function Configuracoes() {
               <Campo label="Confirmar nova senha" icon={<Lock size={13} color={C.primaryTexto} strokeWidth={1.8} />}
                 value={confirmaSenha} onChange={setConfirmaSenha} placeholder="Repita a nova senha" secureTextEntry ultimo />
             </View>
-          </MotiView>
+          </View>
 
+          </>)}
+
+          {secao === 'notificacoes' && (<>
           {/* ── Notificações no celular (status, Ativar e preferências salvas na hora) ── */}
-          <View style={{ marginHorizontal: 24, marginTop: 20 }}>
+          <View style={{ marginHorizontal: 16, marginTop: 20 }}>
             <CardNotificacoesCelular />
           </View>
 
+          </>)}
+
+          {secao === 'aparencia' && (<>
           {/* ── Aparência (modo escuro) ── */}
-          <View style={{ marginHorizontal: 24, marginTop: 20 }}>
+          <View style={{ marginHorizontal: 16, marginTop: 20 }}>
             <SeletorModoTema />
           </View>
 
           {pode('agenda.ver_equipe') && prefAgenda.data !== null && (
-            <View style={{ marginHorizontal: 24, marginTop: 20 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10 }}>
+            <View style={{ marginHorizontal: 16, marginTop: 20 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, marginBottom: 10 }}>
                 Minha agenda abre em
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -926,19 +953,18 @@ function Configuracoes() {
 
           </>)}
 
-          {aba !== 'permissoes' && (<>
+          {(['dados', 'meta', 'horarios', 'reserva', 'perfil'] as Secao[]).includes(secao) && (<>
           {/* ── Botão Salvar ── */}
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 380, delay: 240 }}
-            style={{ marginHorizontal: 24, marginTop: 20 }}
+          <View
+            style={{ marginHorizontal: 16, marginTop: 20 }}
           >
             <TouchableOpacity
               onPress={salvar}
               disabled={salvando}
               style={{
-                backgroundColor: C.primary, borderRadius: 14,
-                height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                backgroundColor: C.primary, borderRadius: 12,
+                height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
                 opacity: salvando ? 0.7 : 1,
-                shadowColor: C.primary, shadowOpacity: 0.3, shadowRadius: 12, elevation: 4,
               }}
             >
               {salvando
@@ -951,18 +977,18 @@ function Configuracoes() {
                   </>
               }
             </TouchableOpacity>
-          </MotiView>
+          </View>
 
           </>)}
 
-          {aba === 'perfil' && (
+          {secao === 'perfil' && (
           <>
           {/* ── Zona de perigo ── */}
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 380, delay: 300 }}
-            style={{ marginHorizontal: 24, marginTop: 16 }}
+          <View
+            style={{ marginHorizontal: 16, marginTop: 16 }}
           >
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.redTexto, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10 }}>
-              Zona de Perigo
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.redTexto, marginBottom: 10 }}>
+              Conta
             </Text>
             <TouchableOpacity
               onPress={handleLogout}
@@ -977,9 +1003,10 @@ function Configuracoes() {
                 Sair da conta
               </Text>
             </TouchableOpacity>
-          </MotiView>
+          </View>
           </>
           )}
+          </>)}
 
         </ScrollView>
       </View>

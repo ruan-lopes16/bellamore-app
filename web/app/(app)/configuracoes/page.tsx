@@ -5,8 +5,8 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
-import { SmoothTabs } from '@/components/SmoothTabs';
-import { AlertCircle, Check, Upload, Building2, User, Clock, Moon, Sun, Loader2, ImageIcon, Mail, Target, Ban, Banknote, Bell, KeyRound } from 'lucide-react';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { AlertCircle, Check, Upload, Building2, User, Clock, Moon, Sun, Loader2, ImageIcon, Mail, Target, Ban, Banknote, Bell, KeyRound, ChevronRight, ChevronLeft } from 'lucide-react';
 import { validaCNPJ, maskCNPJ, maskPhone, maskMoeda, parseMoeda, formatMoeda, maskComCursor } from '@/lib/masks';
 import { registrarEInscrever } from '@/components/SwRegister';
 import Image from 'next/image';
@@ -56,8 +56,8 @@ const HORARIO_DEFAULT: Horarios = {
   dom: { aberto: false, inicio: '08:00', fim: '12:00' },
 };
 
-const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelCls = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const inputCls = "w-full h-10 px-3.5 rounded-lg border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
+const labelCls = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 const SECTION_COLORS = {
   primary: { bg: 'var(--color-primary-soft)', fg: 'var(--color-primary)' },
@@ -68,20 +68,18 @@ const SECTION_COLORS = {
 
 type SectionColor = keyof typeof SECTION_COLORS;
 
-function SectionCard({ title, icon: Icon, children, color = 'primary' }: {
-  title: string; icon: React.ElementType; children: React.ReactNode; color?: SectionColor;
+/**
+ * Painel de um assunto (redesign Fichário, 2026-12): título simples, sem ícone colorido.
+ * `icon`/`color` ficam na assinatura por compatibilidade, mas não aparecem.
+ */
+function SectionCard({ title, children }: {
+  title: string; icon?: React.ElementType; children: React.ReactNode; color?: SectionColor;
 }) {
-  const { bg, fg } = SECTION_COLORS[color];
   return (
-    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 16, borderBottom: '1px solid var(--color-border)' }}>
-        <div style={{ width: 36, height: 36, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <Icon size={18} style={{ color: fg }} strokeWidth={1.75}/>
-        </div>
-        <h2 style={{ fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 14, color: 'var(--color-ink)' }}>{title}</h2>
-      </div>
+    <section className="rounded-[10px] border border-border bg-surface p-5 flex flex-col gap-4">
+      <h2 className="text-[15px] font-semibold text-text">{title}</h2>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -121,7 +119,7 @@ function StatusPushDispositivo() {
   return (
     <div className="pb-4 mb-1" style={{ borderBottom: '1px solid var(--color-border-soft)' }}>
       <div className="flex items-center gap-4">
-        <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: permissao === 'granted' ? 'var(--color-green-soft)' : 'var(--color-primary-soft)' }}>
+        <div className="w-10 h-10 rounded-[10px] flex items-center justify-center flex-shrink-0" style={{ background: permissao === 'granted' ? 'var(--color-green-soft)' : 'var(--color-primary-soft)' }}>
           <Bell size={18} style={{ color: permissao === 'granted' ? 'var(--color-green)' : 'var(--color-primary)' }}/>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -138,7 +136,7 @@ function StatusPushDispositivo() {
         </div>
         {permissao === 'default' && (
           <button type="button" onClick={ativar} disabled={ativando}
-            className="press flex-shrink-0 h-9 px-4 rounded-xl text-white text-xs font-bold transition disabled:opacity-60"
+            className="press flex-shrink-0 h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-60"
             style={{ background: 'var(--color-primary)' }}>
             {ativando ? 'Ativando…' : 'Ativar'}
           </button>
@@ -211,7 +209,7 @@ function CardAgendaAbreEm({ empresaId, userId }: { empresaId: string; userId: st
       <div className="flex flex-wrap gap-2">
         {opcoes.map(o => (
           <button key={o.v} type="button" onClick={() => escolher(o.v)} disabled={salvando || (!carregada && !msg)}
-            className="press h-10 px-4 rounded-xl border text-sm font-semibold transition disabled:opacity-50"
+            className="press h-10 px-4 rounded-lg border text-sm font-semibold transition disabled:opacity-50"
             style={valor === o.v
               ? { background: 'var(--color-primary)', color: '#fff', borderColor: 'var(--color-primary)' }
               : { background: 'var(--color-surface)', color: 'var(--color-ink2)', borderColor: 'var(--color-border)' }}>
@@ -248,6 +246,10 @@ function CardPreferenciasNotificacao({ notifResumo, notifLembrete, onChange }: {
 }
 
 type AbaConfig = 'empresa' | 'permissoes' | 'perfil';
+/** Assuntos do índice lateral. Cada um abre sozinho (sem rolar uma página longa). */
+type Secao = 'dados' | 'horarios' | 'meta' | 'cartoes' | 'reserva' | 'permissoes' | 'perfil' | 'notificacoes' | 'aparencia';
+const SECOES_EMPRESA: Secao[] = ['dados', 'horarios', 'meta', 'cartoes', 'reserva'];
+const SECOES_PERFIL: Secao[] = ['perfil', 'notificacoes', 'aparencia'];
 
 /** useSearchParams exige Suspense nesta versão do Next (build estático). */
 export default function ConfiguracoesPage() {
@@ -264,13 +266,18 @@ function ConfiguracoesConteudo() {
   const abaDaUrl = params.get('aba');
   const membroDaUrl = params.get('membro');
 
-  // Aba inicial: a da URL (se o usuário puder vê-la), senão Empresa (quem puder) ou Meu perfil.
-  const [aba,      setAba]      = useState<AbaConfig>(() => {
+  // Assunto inicial: o da URL (se o usuário puder vê-lo), senão o primeiro da Empresa (quem puder) ou Meu perfil.
+  const primeiraDaEmpresa: Secao = pode('dona') ? 'dados' : 'cartoes';
+  const [secao, setSecao] = useState<Secao>(() => {
     if (abaDaUrl === 'permissoes' && verPermissoes) return 'permissoes';
     if (abaDaUrl === 'perfil') return 'perfil';
-    if (abaDaUrl === 'empresa' && verEmpresa) return 'empresa';
-    return verEmpresa ? 'empresa' : 'perfil';
+    if (abaDaUrl === 'empresa' && verEmpresa) return primeiraDaEmpresa;
+    return verEmpresa ? primeiraDaEmpresa : 'perfil';
   });
+  // Celular: começa no índice (a não ser que a URL já aponte um assunto); no computador o índice fica sempre ao lado.
+  const [noIndice, setNoIndice] = useState(!abaDaUrl);
+  const aba: AbaConfig = SECOES_EMPRESA.includes(secao) ? 'empresa' : secao === 'permissoes' ? 'permissoes' : 'perfil';
+  function abrirSecao(s: Secao) { setSecao(s); setNoIndice(false); setErro(''); }
   const [loading,  setLoading]  = useState(true);
   const [darkMode, setDarkMode] = useState(false);
 
@@ -666,17 +673,41 @@ function ConfiguracoesConteudo() {
     setHorarios(prev => ({ ...prev, [dia]: { ...prev[dia], [campo]: valor } }));
   }
 
+  type Grupo = { titulo: string; itens: { key: Secao; label: string }[] };
+  const grupoEstudio: Grupo = { titulo: 'Estúdio', itens: [
+    { key: 'dados', label: 'Dados do estúdio' },
+    { key: 'horarios', label: 'Horários de funcionamento' },
+    { key: 'meta', label: 'Meta do mês' },
+  ] };
+  const grupoCobranca: Grupo = { titulo: 'Cobrança', itens: [
+    { key: 'cartoes', label: 'Cartões e taxas' },
+    { key: 'reserva', label: 'Reserva e cancelamento' },
+  ] };
+  const grupoPessoas: Grupo = { titulo: 'Pessoas', itens: [{ key: 'permissoes', label: 'Permissões' }] };
+  const grupoVoce: Grupo = { titulo: 'Você', itens: [
+    { key: 'perfil', label: 'Meu perfil' },
+    { key: 'notificacoes', label: 'Notificações' },
+    { key: 'aparencia', label: pode('agenda.ver_equipe') ? 'Aparência e agenda' : 'Aparência' },
+  ] };
+  const GRUPOS: Grupo[] = [
+    ...(isOwner ? [grupoEstudio] : []),
+    ...(verEmpresa ? [grupoCobranca] : []),
+    ...(verPermissoes ? [grupoPessoas] : []),
+    grupoVoce,
+  ];
+
   if (loading) {
     return (
       <div className="bm-page">
-        <div className="mb-6"><Sk className="h-3 w-32 mb-2"/><Sk className="h-9 w-40"/></div>
-        <div className="flex gap-1 border-b border-border mb-8">
-          <Sk className="h-9 w-24 rounded-t-lg"/><Sk className="h-9 w-24 rounded-t-lg"/>
-        </div>
-        <div className="max-w-2xl flex flex-col gap-6">
-          <Sk className="h-32 rounded-2xl"/>
-          <Sk className="h-48 rounded-2xl"/>
-          <Sk className="h-72 rounded-2xl"/>
+        <div className="mb-5"><Sk className="h-3 w-16 mb-2"/><Sk className="h-8 w-48"/></div>
+        <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+          <div className="rounded-[10px] border border-border bg-surface p-2 flex flex-col gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => <Sk key={i} className="h-8 rounded-[7px]"/>)}
+          </div>
+          <div className="hidden lg:flex flex-col gap-4 max-w-2xl">
+            <Sk className="h-28 rounded-[10px]"/>
+            <Sk className="h-80 rounded-[10px]"/>
+          </div>
         </div>
       </div>
     );
@@ -685,49 +716,55 @@ function ConfiguracoesConteudo() {
   return (
     <div className="bm-page">
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-3 mb-6">
-        <div className="min-w-0">
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>Administração</p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Configurações</h1>
-        </div>
-        <button onClick={toggleDark} title={darkMode ? 'Modo claro' : 'Modo escuro'}
-          className="press mt-1 w-10 h-10 rounded-2xl flex items-center justify-center transition"
-          style={{ background: darkMode ? 'var(--color-primary-soft)' : 'var(--color-bg2)', border: '1px solid var(--color-border)' }}>
-          {darkMode
-            ? <Sun  size={18} style={{ color: 'var(--color-primary)' }} strokeWidth={2}/>
-            : <Moon size={18} style={{ color: 'var(--color-ink3)'   }} strokeWidth={2}/>}
-        </button>
-      </div>
+      <CabecalhoTela titulo="Configurações" apoio="Dados do estúdio, cobrança, permissões e suas preferências"/>
 
-      <SmoothTabs
-        variant="underline"
-        className="mb-8"
-        tabs={[
-          ...(verEmpresa ? [{ key: 'empresa', label: 'Empresa' }] : []),
-          ...(verPermissoes ? [{ key: 'permissoes', label: 'Permissões' }] : []),
-          { key: 'perfil', label: 'Meu perfil' },
-        ]}
-        active={aba}
-        onChange={key => { setAba(key as AbaConfig); setErro(''); }}
-      />
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+      {/* Índice: no computador sempre ao lado; no celular é a primeira tela */}
+      <nav aria-label="Assuntos" className={`${noIndice ? '' : 'hidden lg:block'} flex flex-col gap-4 lg:gap-1 lg:rounded-[10px] lg:border lg:border-border lg:bg-surface lg:p-2 lg:sticky lg:top-4`}>
+        {GRUPOS.map(g => (
+          <div key={g.titulo}>
+            <p className="text-[12px] font-semibold text-text-3 px-1 lg:px-2.5 pt-1 lg:pt-2 pb-1.5 lg:pb-1">{g.titulo}</p>
+            <div className="rounded-[10px] border border-border bg-surface divide-y divide-[var(--color-border-soft)] lg:rounded-none lg:border-0 lg:bg-transparent lg:divide-y-0">
+              {g.itens.map(it => {
+                const on = secao === it.key;
+                return (
+                  <button key={it.key} type="button" onClick={() => abrirSecao(it.key)} aria-current={on ? 'page' : undefined}
+                    className={`w-full flex items-center justify-between gap-2 text-left text-[14px] lg:text-[13.5px] px-4 py-3 lg:px-2.5 lg:py-2 lg:rounded-[7px] transition ${
+                      on ? 'lg:bg-[var(--color-primary-soft)] lg:text-[var(--color-primary)] lg:font-semibold text-text' : 'text-text lg:text-text-2 hover:bg-bg'
+                    }`}>
+                    {it.label}
+                    <ChevronRight size={15} className="text-text-4 lg:hidden flex-shrink-0"/>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className={`${noIndice ? 'hidden lg:block' : ''} min-w-0`}>
+      <button type="button" onClick={() => setNoIndice(true)}
+        className="lg:hidden inline-flex items-center gap-1 -ml-1 mb-3 text-[13.5px] font-medium" style={{ color: 'var(--color-primary)' }}>
+        <ChevronLeft size={16}/> Configurações
+      </button>
 
       {/* ══ TAB: EMPRESA ══ */}
       {aba === 'empresa' && verEmpresa && (
-        <form onSubmit={salvarEmpresa} className="max-w-2xl flex flex-col gap-6">
+        <form onSubmit={salvarEmpresa} className="max-w-2xl flex flex-col gap-4">
 
-          {isOwner && (<>
+          {isOwner && secao === 'dados' && (<>
 
           {/* Logo — primeiro para reflexo imediato */}
           <SectionCard title="Logo" icon={ImageIcon} color="accent">
             <div className="flex items-center gap-5">
               <div
                 onClick={() => isOwner && fileInputRef.current?.click()}
-                className={`w-20 h-20 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden flex-shrink-0 transition ${
+                className={`w-20 h-20 rounded-[10px] border-2 border-dashed flex items-center justify-center overflow-hidden flex-shrink-0 transition ${
                   isOwner ? 'border-border hover:border-accent cursor-pointer' : 'border-border cursor-not-allowed opacity-60'
                 }`}
                 style={{ background: logoPreview ? '#fff' : undefined }}>
@@ -744,7 +781,7 @@ function ConfiguracoesConteudo() {
                 <p className="text-xs text-text-4">PNG, JPG até 2 MB. Ao fazer upload, a logo já aparece na sidebar.</p>
                 {isOwner && (
                   <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadando}
-                    className="w-fit h-8 px-3 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition disabled:opacity-50 flex items-center gap-1.5">
+                    className="w-fit h-8 px-3 rounded-lg border border-border text-xs font-semibold text-text-2 hover:bg-bg transition disabled:opacity-50 flex items-center gap-1.5">
                     {uploadando && <Loader2 size={12} className="animate-spin"/>}
                     {uploadando ? 'Enviando...' : 'Escolher arquivo'}
                   </button>
@@ -853,6 +890,9 @@ function ConfiguracoesConteudo() {
             </div>
           </SectionCard>
 
+          </>)}
+
+          {isOwner && secao === 'meta' && (<>
           {/* Meta mensal */}
           <SectionCard title="Meta mensal de receita" icon={Target} color="accent">
             <p className="text-xs text-text-3 -mt-2">
@@ -876,6 +916,7 @@ function ConfiguracoesConteudo() {
 
           </>)}
 
+          {secao === 'reserva' && (<>
           {/* Taxa de cancelamento */}
           <SectionCard title="Taxa de cancelamento" icon={Ban} color="rose">
             <p className="text-xs text-text-3 -mt-2">
@@ -898,12 +939,12 @@ function ConfiguracoesConteudo() {
                   <div className="flex gap-2">
                     <button type="button" disabled={!podeEditarTaxa}
                       onClick={() => setTaxaModo('percentual')}
-                      className={`flex-1 h-10 rounded-xl border text-sm font-semibold transition ${taxaModo === 'percentual' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
+                      className={`flex-1 h-10 rounded-lg border text-sm font-semibold transition ${taxaModo === 'percentual' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
                       % do serviço
                     </button>
                     <button type="button" disabled={!podeEditarTaxa}
                       onClick={() => setTaxaModo('fixo')}
-                      className={`flex-1 h-10 rounded-xl border text-sm font-semibold transition ${taxaModo === 'fixo' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
+                      className={`flex-1 h-10 rounded-lg border text-sm font-semibold transition ${taxaModo === 'fixo' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
                       Valor fixo (R$)
                     </button>
                   </div>
@@ -963,12 +1004,12 @@ function ConfiguracoesConteudo() {
                   <div className="flex gap-2">
                     <button type="button" disabled={!podeEditarTaxa}
                       onClick={() => setReservaModo('percentual')}
-                      className={`flex-1 h-10 rounded-xl border text-sm font-semibold transition ${reservaModo === 'percentual' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
+                      className={`flex-1 h-10 rounded-lg border text-sm font-semibold transition ${reservaModo === 'percentual' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
                       % do serviço
                     </button>
                     <button type="button" disabled={!podeEditarTaxa}
                       onClick={() => setReservaModo('fixo')}
-                      className={`flex-1 h-10 rounded-xl border text-sm font-semibold transition ${reservaModo === 'fixo' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
+                      className={`flex-1 h-10 rounded-lg border text-sm font-semibold transition ${reservaModo === 'fixo' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-text-2'}`}>
                       Valor fixo (R$)
                     </button>
                   </div>
@@ -991,12 +1032,16 @@ function ConfiguracoesConteudo() {
             )}
           </SectionCard>
 
+          </>)}
+
           {/* Cartões: maquininhas, bandeiras e taxas */}
-          <SectionCard title="Cartões" icon={Banknote} color="green">
+          {secao === 'cartoes' && (
+          <SectionCard title="Cartões e taxas" icon={Banknote} color="green">
             {empresaId && <CartoesConfig empresaId={empresaId}/>}
           </SectionCard>
+          )}
 
-          {isOwner && (<>
+          {isOwner && secao === 'horarios' && (<>
           {/* Horários */}
           <SectionCard title="Horários de funcionamento" icon={Clock} color="green">
             <div className="flex flex-col gap-3">
@@ -1015,11 +1060,11 @@ function ConfiguracoesConteudo() {
                       <div className="flex items-center gap-2 flex-1 min-w-0 basis-full sm:basis-auto">
                         <input type="time" value={h.inicio} onChange={e => setHorarioDia(key, 'inicio', e.target.value)}
                           disabled={!isOwner}
-                          className="flex-1 min-w-0 h-9 px-2 rounded-xl border border-border bg-bg text-sm text-text focus:outline-none focus:border-accent transition disabled:opacity-60 disabled:cursor-not-allowed"/>
+                          className="flex-1 min-w-0 h-9 px-2 rounded-lg border border-border bg-bg text-sm text-text focus:outline-none focus:border-accent transition disabled:opacity-60 disabled:cursor-not-allowed"/>
                         <span className="text-text-4 text-sm">até</span>
                         <input type="time" value={h.fim} onChange={e => setHorarioDia(key, 'fim', e.target.value)}
                           disabled={!isOwner}
-                          className="flex-1 min-w-0 h-9 px-2 rounded-xl border border-border bg-bg text-sm text-text focus:outline-none focus:border-accent transition disabled:opacity-60 disabled:cursor-not-allowed"/>
+                          className="flex-1 min-w-0 h-9 px-2 rounded-lg border border-border bg-bg text-sm text-text focus:outline-none focus:border-accent transition disabled:opacity-60 disabled:cursor-not-allowed"/>
                       </div>
                     ) : (
                       <span className="text-sm text-text-4 italic">Fechado</span>
@@ -1033,17 +1078,16 @@ function ConfiguracoesConteudo() {
           </>)}
 
           {erro && (
-            <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
+            <div className="flex items-center gap-2 bg-red-soft rounded-lg px-3 py-2.5 border border-red/20">
               <AlertCircle size={14} className="text-red flex-shrink-0"/>
               <p className="text-sm text-red">{erro}</p>
             </div>
           )}
 
-          {(isOwner || podeEditarTaxa) && (
+          {(isOwner || podeEditarTaxa) && secao !== 'cartoes' && (
             <div className="pb-6">
               <button type="submit" disabled={salvando || uploadando}
-                className="press h-11 rounded-2xl bg-primary text-white font-bold text-sm transition disabled:opacity-50 flex items-center justify-center gap-2 px-8"
-                style={{ boxShadow: '0 6px 20px rgba(44,23,80,0.2)' }}>
+                className="press h-10 rounded-lg bg-primary text-white font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
                 <Check size={16} strokeWidth={2.5}/> {salvando ? 'Salvando...' : 'Salvar configurações'}
               </button>
             </div>
@@ -1058,7 +1102,8 @@ function ConfiguracoesConteudo() {
 
       {/* ══ TAB: MEU PERFIL ══ */}
       {aba === 'perfil' && (
-        <form onSubmit={salvarPerfil} className="max-w-2xl flex flex-col gap-6">
+        <form onSubmit={salvarPerfil} className="max-w-2xl flex flex-col gap-4">
+          {secao === 'perfil' && (<>
           <SectionCard title="Meu perfil" icon={User} color="rose">
             <div>
               <label className={labelCls}>Nome *</label>
@@ -1080,7 +1125,7 @@ function ConfiguracoesConteudo() {
                     className={`${inputCls} flex-1 opacity-60 cursor-not-allowed`}/>
                   <button type="button"
                     onClick={() => { setAlterandoEmail(true); setErroEmail(''); setEmailEnviado(''); }}
-                    className="flex-shrink-0 h-10 px-4 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg2 transition">
+                    className="flex-shrink-0 h-10 px-4 rounded-lg border border-border text-xs font-semibold text-text-2 hover:bg-bg2 transition">
                     Alterar
                   </button>
                 </div>
@@ -1088,7 +1133,7 @@ function ConfiguracoesConteudo() {
 
               {/* Confirmação pendente */}
               {emailPendente && !alterandoEmail && (
-                <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 border"
+                <div className="flex items-start gap-2 rounded-lg px-3 py-2.5 border"
                   style={{ background: 'var(--color-amber-soft)', borderColor: 'rgba(255,170,0,0.25)' }}>
                   <Mail size={14} style={{ color: 'var(--color-amber)', marginTop: 1, flexShrink: 0 }}/>
                   <div>
@@ -1102,7 +1147,7 @@ function ConfiguracoesConteudo() {
 
               {/* Link enviado com sucesso */}
               {emailEnviado && !alterandoEmail && (
-                <div className="flex items-center gap-2 rounded-xl px-3 py-2.5 border"
+                <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 border"
                   style={{ background: 'var(--color-green-soft)', borderColor: 'rgba(52,201,146,0.25)' }}>
                   <Check size={14} style={{ color: 'var(--color-green)', flexShrink: 0 }}/>
                   <p className="text-xs font-semibold" style={{ color: 'var(--color-green)' }}>
@@ -1113,7 +1158,7 @@ function ConfiguracoesConteudo() {
 
               {/* Formulário de troca */}
               {alterandoEmail && (
-                <div className="flex flex-col gap-3 p-4 rounded-2xl border"
+                <div className="flex flex-col gap-3 p-4 rounded-[10px] border"
                   style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                   <p className="text-xs" style={{ color: 'var(--color-ink3)' }}>
                     E-mail atual: <span className="font-semibold" style={{ color: 'var(--color-ink2)' }}>{perfilEmail}</span>
@@ -1129,7 +1174,7 @@ function ConfiguracoesConteudo() {
                       type="email" placeholder="novo@email.com" className={inputCls}/>
                   </div>
                   {erroEmail && (
-                    <div className="flex items-center gap-2 rounded-xl px-3 py-2 border border-red/20"
+                    <div className="flex items-center gap-2 rounded-lg px-3 py-2 border border-red/20"
                       style={{ background: 'var(--color-red-soft)' }}>
                       <AlertCircle size={13} style={{ color: 'var(--color-rose)', flexShrink: 0 }}/>
                       <p className="text-xs" style={{ color: 'var(--color-rose)' }}>{erroEmail}</p>
@@ -1141,13 +1186,13 @@ function ConfiguracoesConteudo() {
                   <div className="flex gap-2">
                     <button type="button"
                       onClick={() => { setAlterandoEmail(false); setNovoEmail(''); setNovoEmailConf(''); setErroEmail(''); }}
-                      className="h-9 px-4 rounded-xl border border-border text-xs font-semibold transition"
+                      className="h-9 px-4 rounded-lg border border-border text-xs font-semibold transition"
                       style={{ color: 'var(--color-ink2)' }}>
                       Cancelar
                     </button>
                     <button type="button" onClick={solicitarMudancaEmail}
                       disabled={enviandoLink || !novoEmail || !novoEmailConf}
-                      className="press h-9 px-4 rounded-xl text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                      className="press h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
                       style={{ background: 'var(--color-primary)' }}>
                       {enviandoLink && <Loader2 size={12} className="animate-spin"/>}
                       {enviandoLink ? 'Enviando...' : 'Enviar link de confirmação'}
@@ -1177,7 +1222,7 @@ function ConfiguracoesConteudo() {
             )}
             <div>
               <button type="button" onClick={trocarSenha} disabled={trocandoSenha || !novaSenha || !novaSenhaConf}
-                className="press h-9 px-4 rounded-xl text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                className="press h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
                 style={{ background: 'var(--color-primary)' }}>
                 {trocandoSenha && <Loader2 size={12} className="animate-spin"/>}
                 {trocandoSenha ? 'Trocando...' : 'Trocar senha'}
@@ -1185,26 +1230,51 @@ function ConfiguracoesConteudo() {
             </div>
           </SectionCard>
 
-          <CardPreferenciasNotificacao notifResumo={notifResumo} notifLembrete={notifLembrete} onChange={alterarPrefNotif}/>
+          </>)}
 
+          {secao === 'notificacoes' && (
+            <CardPreferenciasNotificacao notifResumo={notifResumo} notifLembrete={notifLembrete} onChange={alterarPrefNotif}/>
+          )}
+
+          {secao === 'aparencia' && (<>
+          <SectionCard title="Aparência" icon={Moon} color="primary">
+            <div className="flex gap-2">
+              {[{ escuro: false, label: 'Claro', Icone: Sun }, { escuro: true, label: 'Escuro', Icone: Moon }].map(({ escuro, label, Icone }) => {
+                const on = darkMode === escuro;
+                return (
+                  <button key={label} type="button" onClick={() => { if (!on) toggleDark(); }} aria-pressed={on}
+                    className={`flex-1 sm:flex-none sm:w-36 h-10 rounded-lg border inline-flex items-center justify-center gap-2 text-[13.5px] font-medium transition ${
+                      on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:bg-bg'
+                    }`}
+                    style={on ? { background: 'var(--color-primary)' } : undefined}>
+                    <Icone size={15}/> {label}
+                  </button>
+                );
+              })}
+            </div>
+          </SectionCard>
           {pode('agenda.ver_equipe') && empresaId && userId && <CardAgendaAbreEm empresaId={empresaId} userId={userId}/>}
+          </>)}
 
           {erro && (
-            <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
+            <div className="flex items-center gap-2 bg-red-soft rounded-lg px-3 py-2.5 border border-red/20">
               <AlertCircle size={14} className="text-red flex-shrink-0"/>
               <p className="text-sm text-red">{erro}</p>
             </div>
           )}
 
+          {secao === 'perfil' && (
           <div className="pb-6">
             <button type="submit" disabled={salvando}
-              className="press h-11 rounded-2xl bg-primary text-white font-bold text-sm transition disabled:opacity-50 flex items-center justify-center gap-2 px-8"
-              style={{ boxShadow: '0 6px 20px rgba(44,23,80,0.2)' }}>
+              className="press h-10 rounded-lg bg-primary text-white font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
               <Check size={16} strokeWidth={2.5}/> {salvando ? 'Salvando...' : 'Salvar perfil'}
             </button>
           </div>
+          )}
         </form>
       )}
+      </div>
+      </div>
     </div>
   );
 }
