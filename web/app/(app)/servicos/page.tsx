@@ -555,14 +555,17 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
     return (
       <tr onClick={onAbrir} className={`${onAbrir ? 'cursor-pointer hover:bg-[var(--color-bg)]' : ''} transition-colors`}
         style={{ opacity: inativo ? 0.6 : 1 }}>
-        <td className="px-4 py-3 max-w-[340px]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[13.5px] font-semibold text-text truncate">{servico.nome}</span>
-            {inativo && <Inativo/>}
-          </div>
-          {servico.descricao && <p className="text-[12px] text-text-3 truncate mt-0.5">{servico.descricao}</p>}
-        </td>
         <td className="px-4 py-3">
+          {/* max-w no div (não no td): texto truncado não alarga a tabela em telas menores */}
+          <div className="max-w-[200px] xl:max-w-[340px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[13.5px] font-semibold text-text truncate">{servico.nome}</span>
+              {inativo && <Inativo/>}
+            </div>
+            {servico.descricao && <p className="text-[12px] text-text-3 truncate mt-0.5">{servico.descricao}</p>}
+          </div>
+        </td>
+        <td className="hidden xl:table-cell px-4 py-3">
           <span className="inline-flex items-center gap-2 text-[13px] text-text-2 whitespace-nowrap">
             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
             {resolvida.label}
@@ -886,16 +889,16 @@ export default function ServicosPage() {
             {buscando ? <>Nenhum serviço encontrado para “{busca.trim()}”.</> : 'Nenhum serviço nesta categoria.'}
           </div>
         ) : (
-          <div className={`${PAINEL} overflow-hidden`}>
-            <table className="hidden md:table w-full">
+          <div className={`${PAINEL} overflow-y-hidden overflow-x-auto`}>
+            <table className="hidden lg:table w-full">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3">Serviço</th>
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3">Categoria</th>
-                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3">Duração</th>
-                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3">Preço</th>
-                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3">Custo de insumos</th>
-                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3">Margem</th>
+                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviço</th>
+                  <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Categoria</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Duração</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Preço</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Custo de insumos</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Margem</th>
                   <th className="w-8"/>
                 </tr>
               </thead>
@@ -905,7 +908,7 @@ export default function ServicosPage() {
                 ))}
               </tbody>
             </table>
-            <div className="md:hidden divide-y divide-[var(--color-border-soft)]">
+            <div className="lg:hidden divide-y divide-[var(--color-border-soft)]">
               {visiveis.map(({ s, cat }) => (
                 <LinhaServico key={s.id} servico={s} resolvida={cat} modo="lista" onAbrir={abrir(s)}/>
               ))}

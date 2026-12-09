@@ -229,7 +229,8 @@ function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
 }
 
 /** Colunas da tabela (desktop): cliente, última visita, atendimentos, total gasto, situação, seta. */
-const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_104px_104px_124px_minmax(0,1.3fr)_16px] items-center gap-4';
+// Telas médias (lg) sem a coluna Atendimentos, para o nome não ficar cortado.
+const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_96px_112px_minmax(0,1.2fr)_16px] xl:grid-cols-[minmax(0,2.2fr)_104px_104px_124px_minmax(0,1.3fr)_16px] items-center gap-4';
 
 export default function ClientesPage() {
   const empresaAtiva = useEmpresaAtiva();
@@ -351,10 +352,10 @@ export default function ClientesPage() {
       ) : (
         <section className="rounded-[10px] border border-border bg-surface overflow-hidden">
           {/* Cabeçalho da tabela (desktop) */}
-          <div className={`hidden md:grid ${GRADE_TABELA} px-4 h-10 border-b border-border text-[12px] font-medium text-text-3`}>
+          <div className={`hidden lg:grid ${GRADE_TABELA} px-4 h-10 border-b border-border text-[12px] font-medium text-text-3`}>
             <span>Cliente</span>
             <span>Última visita</span>
-            <span className="text-right">Atendimentos</span>
+            <span className="hidden xl:block text-right">Atendimentos</span>
             <span className="text-right">Total gasto</span>
             <span>Situação</span>
             <span/>
@@ -368,7 +369,7 @@ export default function ClientesPage() {
                 <button key={c.id} type="button" onClick={() => abrir(c.id)}
                   className="w-full text-left px-4 py-2.5 hover:bg-[var(--color-bg)] transition-colors">
                   {/* Desktop: linha da tabela */}
-                  <div className={`hidden md:grid ${GRADE_TABELA}`}>
+                  <div className={`hidden lg:grid ${GRADE_TABELA}`}>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar nome={c.nome}/>
                       <div className="min-w-0">
@@ -377,13 +378,13 @@ export default function ClientesPage() {
                       </div>
                     </div>
                     <span className="text-[13px] text-text-2 tabular-nums">{dataUltimaVisita(ultimaVisita)}</span>
-                    <span className="text-[13px] text-text-2 tabular-nums text-right">{ag?.atendimentos ?? 0}</span>
+                    <span className="hidden xl:block text-[13px] text-text-2 tabular-nums text-right">{ag?.atendimentos ?? 0}</span>
                     <span className="text-[13px] text-text text-right whitespace-nowrap"><Secret>{formatarMoeda(totalGasto)}</Secret></span>
                     <div className="flex items-center gap-1 flex-wrap min-w-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave}/></div>
                     <ChevronRight size={15} className="text-text-4" strokeWidth={2}/>
                   </div>
                   {/* Celular: nome e última visita à esquerda, gasto e situação à direita */}
-                  <div className="md:hidden flex items-center gap-3">
+                  <div className="lg:hidden flex items-center gap-3">
                     <Avatar nome={c.nome} tam={36}/>
                     <div className="flex-1 min-w-0">
                       <p className="text-[14px] font-semibold text-text truncate">{c.nome}</p>

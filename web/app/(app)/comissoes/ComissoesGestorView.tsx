@@ -163,7 +163,7 @@ export default function ComissoesGestorView() {
   );
   const panel = 'rounded-[10px] border border-border bg-surface';
   const semNumero = loading || !!erroCarga;
-  const th = 'px-4 py-2.5 text-[12px] font-medium text-text-3 text-left';
+  const th = 'px-4 py-2.5 text-[12px] font-medium text-text-3 text-left whitespace-nowrap';
   const thR = `${th} !text-right`;
 
   return (
@@ -266,16 +266,16 @@ export default function ComissoesGestorView() {
         <>
           <section className={`${panel} overflow-hidden mb-4`}>
             {/* Computador: tabela */}
-            <table className="hidden md:table w-full">
+            <table className="hidden lg:table w-full">
               <thead>
                 <tr className="border-b border-border">
                   <th className={th}>Profissional</th>
-                  <th className={thR}>Atendimentos</th>
-                  <th className={thR}>Faturado</th>
+                  <th className={`hidden xl:table-cell ${thR}`}>Atendimentos</th>
+                  <th className={`hidden xl:table-cell ${thR}`}>Faturado</th>
                   <th className={thR}>Comissão</th>
                   <th className={thR}>Pago</th>
                   <th className={thR}>A pagar</th>
-                  <th className="w-[150px]"/>
+                  <th className="w-px"/>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border-soft)]">
@@ -296,8 +296,8 @@ export default function ComissoesGestorView() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums">{prof.atendimentos}</td>
-                      <td className="px-4 py-3 text-right text-[13.5px] text-text-2 whitespace-nowrap"><Secret>{fmtBRL(brutoDe(prof.itens))}</Secret></td>
+                      <td className="hidden xl:table-cell px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums">{prof.atendimentos}</td>
+                      <td className="hidden xl:table-cell px-4 py-3 text-right text-[13.5px] text-text-2 whitespace-nowrap"><Secret>{fmtBRL(brutoDe(prof.itens))}</Secret></td>
                       <td className="px-4 py-3 text-right text-[13.5px] text-text whitespace-nowrap"><Secret>{fmtBRL(prof.total)}</Secret></td>
                       <td className="px-4 py-3 text-right text-[13.5px] text-text-2 whitespace-nowrap"><Secret>{fmtBRL(prof.pago)}</Secret></td>
                       <td className="px-4 py-3 text-right text-[13.5px] font-semibold whitespace-nowrap" style={{ color: prof.pendente > 0 ? 'var(--color-ink)' : 'var(--color-ink3)' }}>
@@ -321,7 +321,7 @@ export default function ComissoesGestorView() {
             </table>
 
             {/* Celular: uma linha por profissional, "Pagar" ao lado */}
-            <div className="md:hidden divide-y divide-[var(--color-border-soft)]">
+            <div className="lg:hidden divide-y divide-[var(--color-border-soft)]">
               {profissionais.map(prof => {
                 const sel = prof.profissionalId === selecionada?.profissionalId;
                 return (
@@ -379,12 +379,12 @@ export default function ComissoesGestorView() {
               ) : (
                 <>
                   {/* Computador: tabela */}
-                  <table className="hidden md:table w-full">
+                  <table className="hidden lg:table w-full">
                     <thead>
                       <tr className="border-b border-border">
                         <th className={th}>Data</th>
                         <th className={th}>Atendimento</th>
-                        <th className={th}>Cliente</th>
+                        <th className={`hidden xl:table-cell ${th}`}>Cliente</th>
                         <th className={thR}>Valor</th>
                         <th className={thR}>Comissão</th>
                         <th className={th}>Situação</th>
@@ -401,8 +401,11 @@ export default function ComissoesGestorView() {
                               <td className="px-4 py-2.5 text-[13px] text-text-2 whitespace-nowrap">
                                 {c.dataAtendimento ? <>{rotuloDataBR(chaveDiaBRT(c.dataAtendimento)).slice(0, 5)} <span className="text-text-4">{horaBRT(c.dataAtendimento)}</span></> : rotuloDataBR(chaveDiaBRT(c.criadaEm)).slice(0, 5)}
                               </td>
-                              <td className="px-4 py-2.5 text-[13.5px] text-text">{c.servicoNome}</td>
-                              <td className="px-4 py-2.5 text-[13px] text-text-2">{c.clienteNome || '—'}</td>
+                              <td className="px-4 py-2.5 text-[13.5px] text-text">
+                                {c.servicoNome}
+                                {c.clienteNome && <span className="xl:hidden block text-[12px] text-text-3">{c.clienteNome}</span>}
+                              </td>
+                              <td className="hidden xl:table-cell px-4 py-2.5 text-[13px] text-text-2">{c.clienteNome || '—'}</td>
                               <td className="px-4 py-2.5 text-right text-[13px] text-text-2 whitespace-nowrap">
                                 <Secret>{fmtBRL(c.valorServico)}</Secret> <span className="text-text-4">× {String(c.percentual).replace('.', ',')}%</span>
                               </td>
@@ -415,8 +418,8 @@ export default function ComissoesGestorView() {
                     </tbody>
                   </table>
 
-                  {/* Celular: lista */}
-                  <div className="md:hidden">
+                  {/* Celular e telas médias: lista */}
+                  <div className="lg:hidden">
                     {grupos.map(group => (
                       <div key={group.chave}>
                         {agruparMeses && <p className="px-4 pt-3 pb-1 text-[12px] font-medium text-text-3">{group.rotulo}</p>}

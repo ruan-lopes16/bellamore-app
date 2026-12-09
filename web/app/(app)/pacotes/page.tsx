@@ -493,7 +493,7 @@ export default function PacotesPage() {
             </p>
           ) : (<>
           {/* Celular/PWA: uma linha por pacote; tocar abre as ações */}
-          <div className={`md:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+          <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
             {pacotesVisiveis.map(p => {
               const total = totalSessoes(p.servicos);
               const aberto = abertoId === p.id;
@@ -534,12 +534,12 @@ export default function PacotesPage() {
               );
             })}
           </div>
-          <div className={`hidden md:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
-            <table className="w-full min-w-[720px]">
+          <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
+            <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
                   <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviços</th>
+                  <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviços</th>
                   <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
                   <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Validade</th>
                   <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Preço</th>
@@ -553,16 +553,21 @@ export default function PacotesPage() {
                     <tr key={p.id} onClick={podeGerenciarCatalogo ? () => setModalPacote(p) : undefined}
                       title={podeGerenciarCatalogo ? 'Editar pacote' : undefined}
                       className={`${podeGerenciarCatalogo ? 'cursor-pointer hover:bg-[var(--color-bg)]' : ''} transition-colors ${!p.ativo ? 'opacity-60' : ''}`}>
-                      <td className="px-4 py-3 max-w-[220px]">
+                      <td className="px-4 py-3">
+                        <div className="max-w-[220px]">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[13.5px] font-semibold text-text truncate">{p.nome}</span>
                           {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
                         </div>
+                        {p.servicos.length > 0 && (
+                          <p className="xl:hidden text-[12px] text-text-3 truncate mt-0.5">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
+                        )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-[13px] text-text-2 max-w-[200px] truncate">
+                      <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2"><p className="max-w-[200px] truncate">
                         {p.servicos.length === 0 ? <span className="text-text-4">Nenhum serviço vinculado</span>
                           : p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}
-                      </td>
+                      </p></td>
                       <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">
                         {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : total}
                       </td>
@@ -627,7 +632,7 @@ export default function PacotesPage() {
             </div>
           ) : (<>
             {/* Celular/PWA */}
-            <div className={`md:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+            <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
               {vendidosFiltrados.map(v => {
                 const st = STATUS_CFG[v.statusExibido];
                 const aCobrar = estaACobrar(v);
@@ -662,12 +667,12 @@ export default function PacotesPage() {
                 );
               })}
             </div>
-            <div className={`hidden md:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
-              <table className="w-full min-w-[760px]">
+            <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
+              <table className="w-full">
                 <thead>
                   <tr className="border-b border-border">
                     <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Cliente</th>
-                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
+                    <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
                     <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
                     <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Válido até</th>
                     <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Valor</th>
@@ -682,8 +687,11 @@ export default function PacotesPage() {
                     const pct = v.total != null && v.total > 0 ? Math.min(100, (v.usadas / v.total) * 100) : 0;
                     return (
                       <tr key={v.id}>
-                        <td className="px-4 py-3 text-[13.5px] font-semibold text-text max-w-[180px] truncate">{v.cliente.nome}</td>
-                        <td className="px-4 py-3 max-w-[180px]">
+                        <td className="px-4 py-3 max-w-[200px]">
+                          <p className="text-[13.5px] font-semibold text-text truncate">{v.cliente.nome}</p>
+                          <p className="xl:hidden text-[12px] text-text-3 truncate mt-0.5">{v.pacote.nome}</p>
+                        </td>
+                        <td className="hidden xl:table-cell px-4 py-3 max-w-[180px]">
                           <p className="text-[13px] text-text-2 truncate">{v.pacote.nome}</p>
                           {v.observacao && <p className="text-[12px] text-text-4 italic truncate">&quot;{v.observacao}&quot;</p>}
                         </td>

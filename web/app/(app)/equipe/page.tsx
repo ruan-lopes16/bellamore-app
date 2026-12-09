@@ -522,13 +522,16 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
         <td className="px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
-            <span className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</span>
+            <div className="min-w-0 max-w-[220px]">
+              <p className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</p>
+              <p className="xl:hidden text-[12px] text-text-3 truncate">{papel}</p>
+            </div>
           </div>
         </td>
-        <td className="px-4 py-3 text-[13.5px] text-text-2">{papel}</td>
-        <td className="px-4 py-3 text-[13.5px] text-text-2">{prof.tipo_contrato ? rotuloContrato(prof.tipo_contrato) : '—'}</td>
+        <td className="hidden xl:table-cell px-4 py-3 text-[13.5px] text-text-2">{papel}</td>
+        <td className="hidden xl:table-cell px-4 py-3 text-[13.5px] text-text-2">{prof.tipo_contrato ? rotuloContrato(prof.tipo_contrato) : '—'}</td>
         <td className="px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums"><Secret>{prof.percentual_comissao}%</Secret></td>
-        <td className="px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums">{visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—'}</td>
+        <td className="hidden xl:table-cell px-4 py-3 text-right text-[13.5px] text-text-2 tabular-nums">{visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—'}</td>
         <td className="px-4 py-3 text-right text-[13.5px] font-medium text-text whitespace-nowrap">{visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—'}</td>
         <td className="px-4 py-3">
           <div className="flex items-center gap-1.5">
@@ -1106,14 +1109,14 @@ export default function EquipePage() {
           ) : (
             <section className={`${PAINEL} overflow-hidden`}>
               {/* Computador: tabela */}
-              <table className="hidden md:table w-full">
+              <table className="hidden lg:table w-full">
                 <thead>
                   <tr className="border-b border-border">
                     <th className={th}>Profissional</th>
-                    <th className={th}>Papel</th>
-                    <th className={th}>Contrato</th>
+                    <th className={`hidden xl:table-cell ${th}`}>Papel</th>
+                    <th className={`hidden xl:table-cell ${th}`}>Contrato</th>
                     <th className={thR}>Comissão</th>
-                    <th className={thR}>Atendimentos no mês</th>
+                    <th className={`hidden xl:table-cell ${thR}`}>Atendimentos no mês</th>
                     <th className={thR}>Faturado no mês</th>
                     <th className={th}>Situação</th>
                     <th className="w-8"/>
@@ -1123,8 +1126,8 @@ export default function EquipePage() {
                   {profsVisiveis.map(p => <LinhaProf key={p.id} modo="tabela" {...propsLinha(p)}/>)}
                 </tbody>
               </table>
-              {/* Celular: lista */}
-              <div className="md:hidden divide-y divide-[var(--color-border-soft)]">
+              {/* Celular e telas médias: lista */}
+              <div className="lg:hidden divide-y divide-[var(--color-border-soft)]">
                 {profsVisiveis.map(p => <LinhaProf key={p.id} modo="lista" {...propsLinha(p)}/>)}
               </div>
             </section>
