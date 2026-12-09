@@ -236,7 +236,7 @@ function ConteudoVenda({ empresaId, pacotes, pacoteId, cliente, padraoCobranca, 
     borderColor: ativo ? C.primaryTexto : C.border, backgroundColor: ativo ? C.primary : C.surface,
   });
   const chipTxt = (ativo: boolean) => ({ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text2 });
-  const rotulo = { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase' as const, letterSpacing: 1.2, marginBottom: 8 };
+  const rotulo = { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text2, marginBottom: 6 };
   const input = {
     backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, height: 42,
     fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text,
@@ -247,7 +247,7 @@ function ConteudoVenda({ empresaId, pacotes, pacoteId, cliente, padraoCobranca, 
       <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '94%', paddingBottom: insets.bottom + 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderBottomColor: C.border }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 19, color: C.text }}>Vender pacote</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>Vender pacote</Text>
             {pacote && <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 2 }}>{pacote.nome} · {rotuloValidade(pacote.validade_dias)}</Text>}
           </View>
           <TouchableOpacity onPress={onClose} disabled={salvando} accessibilityLabel="Fechar" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>

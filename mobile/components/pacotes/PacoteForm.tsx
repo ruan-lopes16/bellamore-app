@@ -20,8 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, Trash2, AlertCircle } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFonts, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import {
+  useFonts,
   PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
@@ -90,7 +90,6 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
   const reqRef = useRef(0);
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
   });
 
@@ -274,10 +273,10 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
               </TouchableOpacity>
             )}
           </View>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
             {editando ? 'Editar' : empresaNome}
           </Text>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: '#fff' }}>
             {editando ? (nome || 'Pacote') : 'Novo Pacote'}
           </Text>
         </LinearGradient>

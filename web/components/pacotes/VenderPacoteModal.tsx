@@ -37,7 +37,7 @@ import { formatarMoeda as fmtBRL } from '@shared/moeda';
 const supabase = createClient();
 
 const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelCls = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const labelCls = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 /** Pacote do catálogo que pode ser vendido (o mínimo de `PacoteCatalogo`). */
 export type PacoteParaVenda = { id: string; nome: string; preco: number; validade_dias: number | null; ativo?: boolean };
@@ -253,13 +253,13 @@ export function VenderPacoteModal({
   if (sucesso) {
     return (
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
-        <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
+        <div className="absolute inset-0 bg-black/40"/>
+        <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <div className="relative flex items-center justify-center rounded-full"
             style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
             <Check size={28} strokeWidth={2.5} style={{ color: 'var(--color-green)' }}/>
           </div>
-          <p className="font-serif text-lg text-text">
+          <p className="text-[17px] font-semibold text-text">
             {sucesso.jaGravada ? MSG_VENDA_JA_GRAVADA : tituloSucessoVendaPacote(sucesso.cobranca)}
           </p>
           <p className="text-sm text-text-2 truncate max-w-full">
@@ -288,11 +288,11 @@ export function VenderPacoteModal({
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <div className="min-w-0">
-            <h2 className="font-serif text-xl text-text">Vender pacote</h2>
+            <h2 className="text-[17px] font-semibold text-text">Vender pacote</h2>
             {pacote && <p className="text-xs text-text-3 mt-0.5 truncate">{pacote.nome} · {fmtBRL(pacote.preco)}</p>}
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
