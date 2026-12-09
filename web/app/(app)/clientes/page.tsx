@@ -101,7 +101,7 @@ function NovoClienteModal({ empresaId, onClose }: {
             </div>
           </div>
           <p className="text-[17px] font-semibold text-text">Cliente cadastrada!</p>
-          <p className="text-sm text-text-2 truncate max-w-full">{sucesso.nome}</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">Indo para a ficha de anamnese...</p>
         </div>
       </div>
@@ -373,8 +373,8 @@ export default function ClientesPage() {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar nome={c.nome}/>
                       <div className="min-w-0">
-                        <p className="text-[13.5px] font-semibold text-text truncate">{c.nome}</p>
-                        <p className="text-[12px] text-text-3 truncate tabular-nums">{c.telefone || c.email || '—'}</p>
+                        <p className="text-[13.5px] font-semibold text-text break-words">{c.nome}</p>
+                        <p className="text-[12px] text-text-3 break-words tabular-nums">{c.telefone || c.email || '—'}</p>
                       </div>
                     </div>
                     <span className="text-[13px] text-text-2 tabular-nums">{dataUltimaVisita(ultimaVisita)}</span>
@@ -387,8 +387,8 @@ export default function ClientesPage() {
                   <div className="lg:hidden flex items-center gap-3">
                     <Avatar nome={c.nome} tam={36}/>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-semibold text-text truncate">{c.nome}</p>
-                      <p className="text-[12px] text-text-3 truncate">{textoUltimaVisita(ultimaVisita)}</p>
+                      <p className="text-[14px] font-semibold text-text break-words">{c.nome}</p>
+                      <p className="text-[12px] text-text-3 break-words">{textoUltimaVisita(ultimaVisita)}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1 flex-shrink-0">
                       <span className="text-[13px] font-semibold text-text whitespace-nowrap"><Secret>{formatarMoeda(totalGasto)}</Secret></span>

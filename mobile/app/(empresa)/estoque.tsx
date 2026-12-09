@@ -145,7 +145,7 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 17, color: C.text, marginTop: 6 }}>
               {isEntrada ? 'Entrada registrada' : 'Saída registrada'}
             </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }} numberOfLines={1}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>
               {produto.nome}
             </Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, textAlign: 'center' }}>
@@ -180,7 +180,7 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
               <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>
                 Movimentar estoque
               </Text>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
                 {produto.nome}
               </Text>
             </View>
@@ -236,7 +236,7 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
                   <Package size={19} color={C.primaryTexto} strokeWidth={1.8} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{produto.nome}</Text>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{produto.nome}</Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
                     {rotuloCategoriaProduto(produto.categoria)}{produto.tipo === 'venda' ? ' · vendido no PDV' : ''}
                   </Text>
@@ -383,7 +383,7 @@ function ModalEscolherProduto({ produtos, valor, onEscolher, onClose }: {
                     backgroundColor: ativo ? C.primarySoft : 'transparent',
                   }}
                 >
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: ativo ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium', fontSize: 13, color: ativo ? C.primaryTexto : C.text }}>
+                  <Text style={{ flex: 1, fontFamily: ativo ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium', fontSize: 13, color: ativo ? C.primaryTexto : C.text }}>
                     {p.nome}
                   </Text>
                   {!!p.unidade && (
@@ -422,8 +422,8 @@ function LinhaProduto({ produto, primeira, aberto, onAbrir, onMovimentar, onHist
       <TouchableOpacity onPress={onAbrir} activeOpacity={0.7} accessibilityState={{ expanded: aberto }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{produto.nome}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{produto.nome}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
             {rotuloCategoriaProduto(produto.categoria)}{produto.tipo === 'venda' ? ' · PDV' : ''} · mínimo {produto.estoque_minimo > 0 ? formatarQuantidadeBR(produto.estoque_minimo) : '—'}
           </Text>
         </View>
@@ -475,10 +475,10 @@ function MovimentoRow({ m, primeira }: { m: MovimentoEstoque; primeira: boolean 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
           {m.produto?.nome ?? '—'}
         </Text>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
           {rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}
         </Text>
       </View>
@@ -797,7 +797,7 @@ function EstoqueScreen() {
                   }}
                 >
                   <Search size={15} color={C.text3} strokeWidth={2} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13.5, color: filtroProdId ? C.text : C.text4 }}>
+                  <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13.5, color: filtroProdId ? C.text : C.text4 }}>
                     {produtoFiltradoNome || 'Filtrar por produto...'}
                   </Text>
                   {filtroProdId ? (

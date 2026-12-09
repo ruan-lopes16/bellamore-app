@@ -109,14 +109,14 @@ function CartaoKpi({ c }: { c: Omit<CartaoKpiRelatorio, 'id'> }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13.5, color: C.text2 }}>{c.rotulo}</Text>
         {c.delta !== null ? (
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }} numberOfLines={1}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>
             <Text style={{ color: c.delta >= 0 ? C.greenTexto : C.redTexto }}>{c.delta >= 0 ? '+' : '−'}{Math.abs(c.delta)}%</Text> {c.rotuloDelta}
           </Text>
         ) : c.sub ? (
-          <SecretText numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>{c.sub}</SecretText>
+          <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>{c.sub}</SecretText>
         ) : null}
       </View>
-      <SecretText numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: c.negativo && c.rotulo.startsWith('Resultado') ? C.redTexto : C.text }}>{c.valor}</SecretText>
+      <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: c.negativo && c.rotulo.startsWith('Resultado') ? C.redTexto : C.text }}>{c.valor}</SecretText>
     </View>
   );
 }
@@ -128,7 +128,7 @@ function CartaoSimples({ rotulo, valor, cor: corProp, secreto = true }: { rotulo
   const estilo = { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: cor } as const;
   return (
     <View style={{ flexGrow: 1, flexBasis: '30%', minWidth: 0, paddingHorizontal: 12, paddingVertical: 12 }}>
-      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginBottom: 3 }}>{rotulo}</Text>
+      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginBottom: 3 }}>{rotulo}</Text>
       {secreto ? <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={estilo}>{valor}</SecretText> : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={estilo}>{valor}</Text>}
     </View>
   );
@@ -143,7 +143,7 @@ function LinhaRanking({ pos, nome, valor, detalhe, pct, extra, cor: corProp }: {
     <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: C.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text4, minWidth: 16 }}>{pos}</Text>
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{nome}</Text>
+        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{nome}</Text>
         <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{detalhe}</Text>
         <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{valor}</SecretText>
       </View>
@@ -203,7 +203,7 @@ function CartaoComissoes({ p, rotuloPeriodo, onPagar, pagando, podePagar }: {
     <View style={{ marginHorizontal: 16, marginBottom: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
           <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
             a pagar {formatarMoeda(p.pendente)} · pago {formatarMoeda(p.pago)}
           </SecretText>
@@ -220,7 +220,7 @@ function CartaoComissoes({ p, rotuloPeriodo, onPagar, pagando, podePagar }: {
       {aberto && p.itens.map((c) => (
         <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{c.clienteNome} · {c.servicoNome}</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{c.clienteNome} · {c.servicoNome}</Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
               {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm))} · {c.percentual}%
             </Text>
@@ -366,7 +366,7 @@ function Relatorios() {
                 <SeletorMes rotulo={rotuloAtual} onAnterior={() => setAnoOffset(o => o - 1)} onSeguinte={anoOffset < 0 ? () => setAnoOffset(o => o + 1) : null} />
               ) : (
                 <View style={{ height: 40, justifyContent: 'center' }}>
-                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{rotuloAtual}</Text>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{rotuloAtual}</Text>
                 </View>
               )}
               <Espacador />
@@ -393,7 +393,7 @@ function Relatorios() {
                       {`${dFat >= 0 ? '+' : '−'}${Math.abs(dFat)}%`}
                     </Text>
                   </View>)}
-                  <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>
+                  <Text style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>
                     {ROTULO_COMPARACAO[periodo]}
                   </Text>
                 </View>
@@ -650,7 +650,7 @@ function Relatorios() {
                     <Secao titulo="Nota média por profissional">
                       {r.avaliacoes.ranking.map((p, i, arr) => (
                         <View key={`${p.nome}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.bg }}>
-                          <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
+                          <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
                           <Star size={12} color={C.amberTexto} fill={C.amberTexto} />
                           <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>{p.media.toFixed(1)}</Text>
                           <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>({p.qtd})</Text>
@@ -661,7 +661,7 @@ function Relatorios() {
                       {r.avaliacoesRecentes.map((av, i, arr) => (
                         <View key={i} style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.bg }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>
+                            <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>
                               {av.cliente?.nome ?? 'Cliente'}{av.profissional?.user?.nome ? ` · ${av.profissional.user.nome}` : ''}
                             </Text>
                             <Star size={11} color={C.amberTexto} fill={C.amberTexto} />

@@ -215,7 +215,7 @@ function Comissoes() {
             { label: 'A pagar', val: resumo.pendente, cor: resumo.pendente > 0 ? C.rose : C.text },
           ].map((s, i) => (
             <View key={s.label} style={{ flex: 1, minWidth: 0, paddingHorizontal: 12, paddingVertical: 12, borderLeftWidth: i > 0 ? 1 : 0, borderLeftColor: C.border }}>
-              <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }} numberOfLines={1}>{s.label}</Text>
+              <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>{s.label}</Text>
               <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: F.s, fontSize: 16, color: s.cor, marginTop: 3 }}>
                 {pronto && !isError ? formatarMoeda(s.val) : '—'}
               </SecretText>
@@ -245,8 +245,8 @@ function Comissoes() {
                         <Text style={{ fontFamily: F.s, fontSize: 11.5, color: C.primaryTexto }}>{iniciais(p.nome)}</Text>
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }} numberOfLines={1}>{p.nome}</Text>
-                        <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }} numberOfLines={1}>
+                        <Text style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }}>{p.nome}</Text>
+                        <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>
                           {p.pendente > 0 ? 'a pagar ' : 'tudo pago · '}
                           <SecretText style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>{formatarMoeda(p.pendente > 0 ? p.pendente : p.total)}</SecretText>
                           {p.percentual !== null ? ` · ${rotuloPercentualComissao(p.percentual)}` : ''}
@@ -269,7 +269,7 @@ function Comissoes() {
               <View style={painel}>
                 <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border }}>
                   <View>
-                    <Text style={{ fontFamily: F.s, fontSize: 14.5, color: C.text }} numberOfLines={1}>{selecionada.nome}</Text>
+                    <Text style={{ fontFamily: F.s, fontSize: 14.5, color: C.text }}>{selecionada.nome}</Text>
                     <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>Detalhe de {rotulo}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -300,8 +300,8 @@ function Comissoes() {
                       return (
                         <View key={c.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontFamily: F.m, fontSize: 13.5, color: C.text }} numberOfLines={1}>{c.servicoNome}</Text>
-                            <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }} numberOfLines={1}>
+                            <Text style={{ fontFamily: F.m, fontSize: 13.5, color: C.text }}>{c.servicoNome}</Text>
+                            <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>
                               {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm)).slice(0, 5)}{c.clienteNome ? ` · ${c.clienteNome}` : ''}
                             </Text>
                           </View>

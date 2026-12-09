@@ -434,7 +434,7 @@ export default function VendasPage() {
           <div className="w-full rounded-lg border border-border divide-y divide-[var(--color-border-soft)]">
             {sucesso.itens.map((i, idx) => (
               <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 text-[13.5px]">
-                <span className="text-text truncate">{i.descricao} × {i.quantidade}</span>
+                <span className="text-text break-words">{i.descricao} × {i.quantidade}</span>
                 <span className="font-medium text-text flex-shrink-0 whitespace-nowrap">{fmtBRL(i.valor * i.quantidade)}</span>
               </div>
             ))}
@@ -547,7 +547,7 @@ export default function VendasPage() {
                         semEstoque ? 'opacity-50 cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
                       } ${noCart ? 'sm:border-[var(--color-primary)] sm:shadow-[inset_0_0_0_1px_var(--color-primary)]' : 'sm:border-border'}`}>
                       <div className="flex-1 min-w-0 sm:flex-none sm:w-full">
-                        <p className="text-[13.5px] font-semibold text-text truncate sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
+                        <p className="text-[13.5px] font-semibold text-text break-words sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
                         <p className={`text-[12px] ${acabando ? 'font-medium' : 'text-text-3'}`} style={acabando ? { color: 'var(--color-rose)' } : undefined}>
                           {semEstoque ? 'Sem estoque' : `${acabando ? 'Acabando: ' : ''}${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
                         </p>
@@ -603,7 +603,7 @@ export default function VendasPage() {
                         <p className="text-[13.5px] font-semibold text-text whitespace-nowrap">{fmtBRL(item.precoUnitario * item.quantidade)}</p>
                       </div>
                       <div className="flex items-center gap-2 mt-1">
-                        <p className="flex-1 min-w-0 text-[12px] text-text-3 truncate">{item.quantidade} × {fmtBRL(item.precoUnitario)}</p>
+                        <p className="flex-1 min-w-0 text-[12px] text-text-3 break-words">{item.quantidade} × {fmtBRL(item.precoUnitario)}</p>
                         <div className="flex items-center gap-1 flex-shrink-0">
                           <button type="button"
                             onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
@@ -947,8 +947,8 @@ export default function VendasPage() {
                 <div key={v.id} className="px-4 py-3 flex items-start gap-4">
                   <p className="text-[13px] font-medium text-text-2 w-12 flex-shrink-0 pt-px">{rotuloDataHoraBRT(v.created_at).slice(-5)}</p>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13.5px] font-semibold text-text truncate">{v.cliente ? v.cliente.nome : 'Venda avulsa'}</p>
-                    <p className="text-[12.5px] text-text-3 truncate">
+                    <p className="text-[13.5px] font-semibold text-text break-words">{v.cliente ? v.cliente.nome : 'Venda avulsa'}</p>
+                    <p className="text-[12.5px] text-text-3 break-words">
                       {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(' · ')}
                     </p>
                     {/* Formas de pagamento (métodos podem se repetir) */}

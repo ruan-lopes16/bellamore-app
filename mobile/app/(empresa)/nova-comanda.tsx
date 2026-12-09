@@ -1548,7 +1548,7 @@ function NovaComandaScreen() {
                   <Text style={{ color: '#fff', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11 }}>{iniciais(sucessoData.nome)}</Text>
                 </LinearGradient>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }} numberOfLines={1}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
                     {sucessoData.nome}
                   </Text>
                   {sucessoData.telefone && (
@@ -1733,7 +1733,7 @@ function NovaComandaScreen() {
           {!loading && (
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>
+                <Text style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>
                   Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
                 </Text>
                 <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, letterSpacing: -0.3, color: (totalDiaProf ?? totalDia) > 0 ? C.greenTexto : C.text4 }}>
@@ -1883,10 +1883,10 @@ function NovaComandaScreen() {
                         <Text style={{ color: jaFeita ? C.text4 : C.primaryTexto, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 11 : 12 }}>{iniciais(cliente.nome)}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: jaFeita ? 'PlusJakartaSans_500Medium' : 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 13 : 14.5, color: jaFeita ? C.text3 : C.text }} numberOfLines={1}>
+                        <Text style={{ fontFamily: jaFeita ? 'PlusJakartaSans_500Medium' : 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 13 : 14.5, color: jaFeita ? C.text3 : C.text }}>
                           {cliente.nome}
                         </Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: jaFeita ? C.text4 : C.text2 }} numberOfLines={1}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: jaFeita ? C.text4 : C.text2 }}>
                           {!ag1 ? 'Só produtos/serviços extras' : `${fmtHora(ag1.data_hora_inicio)} · ${
                             (ag1.agendamento_servicos ?? []).length > 0
                               ? [...(ag1.agendamento_servicos ?? [])].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ')
@@ -1894,7 +1894,7 @@ function NovaComandaScreen() {
                           }`}
                         </Text>
                         {deOutra && (
-                          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }} numberOfLines={1}>
+                          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>
                             Atendimento de outra profissional
                           </Text>
                         )}
@@ -1946,10 +1946,10 @@ function NovaComandaScreen() {
             <ChevronLeft size={20} color={C.text3} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: C.text }} numberOfLines={1}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: C.text }}>
               {clienteSel?.nome}
             </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }} numberOfLines={1}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
               {clienteSel ? resumoCabecalhoComanda(clienteSel.agendamentos) : ''}{emEdicao ? ' · editando' : ''}
             </Text>
           </View>
@@ -1990,10 +1990,10 @@ function NovaComandaScreen() {
               }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }} numberOfLines={1}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
                       {item.descricao}
                     </Text>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
                       {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
                       {item.profissional ? ` · ${item.profissional}` : ''}
                     </Text>
@@ -2097,7 +2097,7 @@ function NovaComandaScreen() {
                       <TouchableOpacity onPress={() => desvincularPacote(agendamentoId)}
                         style={{ marginTop: 8, backgroundColor: parcial ? C.amberSoft : C.greenSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: parcial ? C.amberTexto : C.greenTexto, flex: 1 }} numberOfLines={1}>
+                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: parcial ? C.amberTexto : C.greenTexto, flex: 1 }}>
                             {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE} — ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
                           </Text>
                           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text4 }}>Desvincular</Text>
@@ -2130,7 +2130,7 @@ function NovaComandaScreen() {
                         <TouchableOpacity key={p.id}
                           onPress={() => vincularPacote(agendamentoId, p.id)}
                           style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text }} numberOfLines={1}>
+                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text }}>
                             Vincular: {p.nome}
                           </Text>
                           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>

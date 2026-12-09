@@ -412,7 +412,7 @@ function ItemDaMovimentacao({ produto }: { produto: Produto }) {
         <Package2 size={20} style={{ color: cat.cor }} strokeWidth={1.8}/>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-text truncate">{produto.nome}</p>
+        <p className="text-sm font-bold text-text break-words">{produto.nome}</p>
         <p className="text-xs text-text-4">{cat.label}{produto.tipo === 'venda' ? ' · vendido no PDV' : ''}</p>
         <div className="flex items-center justify-between mt-2 text-xs text-text-3">
           <span>Atual <strong className="text-text"><Secret>{formatarQuantidadeBR(atual)}</Secret> {produto.unidade}</strong>{dentro}</span>
@@ -497,7 +497,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
           <p className="text-[17px] font-semibold text-text">
             {sucesso.tipo === 'entrada' ? 'Entrada registrada' : 'Saída registrada'}
           </p>
-          <p className="text-sm text-text-2 truncate max-w-full">{produto.nome}</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{produto.nome}</p>
           <p className="text-xs text-text-4">
             {sucesso.tipo === 'entrada' ? '+' : '−'}{formatarQuantidadeBR(sucesso.qtd)} {produto.unidade} · Novo estoque: {formatarQuantidadeBR(sucesso.novoEstoque)} {produto.unidade}
           </p>
@@ -515,7 +515,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
             <h2 className="text-[17px] font-semibold text-text">Movimentar estoque</h2>
-            <p className="text-xs text-text-3 mt-0.5 truncate max-w-[220px]">{produto.nome}</p>
+            <p className="text-xs text-text-3 mt-0.5 break-words max-w-[220px]">{produto.nome}</p>
           </div>
           <button onClick={fechar}
             className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition" aria-label="Fechar">
@@ -949,8 +949,8 @@ export default function EstoquePage() {
                 <button type="button" onClick={() => setAbertoId(aberto ? null : p.id)} aria-expanded={aberto}
                   className="w-full flex items-center gap-3 px-4 py-3 text-left">
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[13.5px] font-semibold text-text truncate">{p.nome}</span>
-                    <span className="block text-[12px] text-text-3 truncate">
+                    <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                    <span className="block text-[12px] text-text-3 break-words">
                       {rotuloCategoriaProduto(p.categoria)}{p.tipo === 'venda' ? ' · PDV' : ''} · mínimo {p.estoque_minimo > 0 ? formatarQuantidadeBR(p.estoque_minimo) : '—'}
                     </span>
                   </span>
@@ -1005,7 +1005,7 @@ export default function EstoquePage() {
                     <td className="px-4 py-3">
                       <div className="max-w-[240px] xl:max-w-[320px]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[13.5px] font-semibold text-text truncate">{p.nome}</span>
+                        <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
                         {baixo && (
                           <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap"
                             style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
@@ -1013,7 +1013,7 @@ export default function EstoquePage() {
                           </span>
                         )}
                       </div>
-                      <p className="text-[12px] text-text-3 truncate">{rotuloCategoriaProduto(p.categoria)}<span className="xl:hidden">{p.tipo === 'venda' ? ' · Revenda' : ''}{p.estoque_minimo > 0 ? ` · mín. ${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : ''}</span></p>
+                      <p className="text-[12px] text-text-3 break-words">{rotuloCategoriaProduto(p.categoria)}<span className="xl:hidden">{p.tipo === 'venda' ? ' · Revenda' : ''}{p.estoque_minimo > 0 ? ` · mín. ${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : ''}</span></p>
                       </div>
                     </td>
                     <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">
@@ -1168,8 +1168,8 @@ export default function EstoquePage() {
                 return (
                   <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13.5px] font-semibold text-text truncate">{m.produto?.nome ?? '—'}</p>
-                      <p className="text-[12px] text-text-3 truncate">
+                      <p className="text-[13.5px] font-semibold text-text break-words">{m.produto?.nome ?? '—'}</p>
+                      <p className="text-[12px] text-text-3 break-words">
                         {rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}
                       </p>
                     </div>
@@ -1200,7 +1200,7 @@ export default function EstoquePage() {
                     return (
                       <tr key={m.id}>
                         <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{rotuloDataHoraBRT(m.created_at)}</td>
-                        <td className="px-4 py-3"><p className="text-[13.5px] font-medium text-text truncate max-w-[200px] xl:max-w-[280px]">{m.produto?.nome ?? '—'}</p></td>
+                        <td className="px-4 py-3"><p className="text-[13.5px] font-medium text-text break-words max-w-[200px] xl:max-w-[280px]">{m.produto?.nome ?? '—'}</p></td>
                         <td className="px-4 py-3 text-[13px] whitespace-nowrap" style={{ color: cor }}>
                           {isEntrada ? 'Entrada' : isAjuste ? 'Ajuste' : 'Saída'}
                         </td>
@@ -1211,7 +1211,7 @@ export default function EstoquePage() {
                           <span className="text-[12px] text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
                         </td>
                         <td className="px-4 py-3 text-[13px] text-text-3">
-                          <p className="truncate max-w-[180px] xl:max-w-[260px]">{m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}</p>
+                          <p className="break-words max-w-[180px] xl:max-w-[260px]">{m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}</p>
                         </td>
                       </tr>
                     );

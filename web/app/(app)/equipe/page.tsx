@@ -523,8 +523,8 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
           <div className="flex items-center gap-3 min-w-0">
             <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
             <div className="min-w-0 max-w-[220px]">
-              <p className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</p>
-              <p className="xl:hidden text-[12px] text-text-3 truncate">{papel}</p>
+              <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
+              <p className="xl:hidden text-[12px] text-text-3 break-words">{papel}</p>
             </div>
           </div>
         </td>
@@ -547,8 +547,8 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
         style={{ opacity: prof.ativo ? 1 : 0.62 }}>
         <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
         <div className="flex-1 min-w-0">
-          <p className="text-[13.5px] font-semibold text-text truncate">{prof.user.nome}</p>
-          <p className="text-[12px] text-text-3 truncate">
+          <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
+          <p className="text-[12px] text-text-3 break-words">
             {rotuloPapel(prof.role)} · <Secret>{prof.percentual_comissao}%</Secret>{!prof.ativo && ' · Desativada'}
           </p>
         </div>
@@ -604,7 +604,7 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
         <div className="flex items-start gap-3 p-5 pb-4">
           <Avatar nome={prof.user.nome} ativo={prof.ativo} tamanho={44}/>
           <div className="flex-1 min-w-0">
-            <h2 className="text-[17px] font-semibold text-text truncate">{prof.user.nome}</h2>
+            <h2 className="text-[17px] font-semibold text-text break-words">{prof.user.nome}</h2>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <Chip tom={prof.role === 'profissional' ? 'neutro' : 'primario'}>{rotuloPapel(prof.role)}</Chip>
               {prof.ativo ? <Chip tom="ok">Ativa</Chip> : <Chip tom="off">Desativada</Chip>}
@@ -638,7 +638,7 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
                 <MessageCircle size={13}/> WhatsApp
               </a>
             )}
-            {prof.user.email && <span className="truncate">{prof.user.email}</span>}
+            {prof.user.email && <span className="break-words">{prof.user.email}</span>}
           </div>
         )}
 
@@ -736,7 +736,7 @@ function ConvitesPendentesSecao({ convites, podeCancelar, onCancelar }: {
         {convites.map(c => (
           <div key={c.id} className="flex items-center gap-3 px-4 py-2.5">
             <Mail size={15} className="flex-shrink-0" style={{ color: 'var(--color-primary)' }}/>
-            <p className="flex-1 min-w-0 text-[13px] text-text truncate">
+            <p className="flex-1 min-w-0 text-[13px] text-text break-words">
               <span className="font-medium">{c.nome || c.email}</span>
               <span className="text-text-3"> · {c.nome ? `${c.email} · ` : ''}{rotuloPapelEquipe(c.role)} · {quandoHistoricoEquipe(c.criado_em)}</span>
             </p>

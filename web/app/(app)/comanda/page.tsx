@@ -1632,7 +1632,7 @@ export default function ComandaPage() {
           {!loading && (
             <div className="mt-2 rounded-[10px] bg-surface border border-border px-3.5 py-3">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[12.5px] font-medium text-text-3 truncate">
+                <p className="text-[12.5px] font-medium text-text-3 break-words">
                   Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
                 </p>
                 <p className="text-[17px] font-bold whitespace-nowrap" style={{ color: (totalDiaProf ?? totalDia) > 0 ? 'var(--color-ink)' : 'var(--color-ink4)', letterSpacing: '-0.01em' }}>
@@ -1761,8 +1761,8 @@ export default function ComandaPage() {
                         {iniciais(cliente.nome)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`truncate ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
-                        <p className={`text-[12px] truncate ${jaFeita ? 'text-text-4' : 'text-text-2'}`}>
+                        <p className={`break-words ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
+                        <p className={`text-[12px] break-words ${jaFeita ? 'text-text-4' : 'text-text-2'}`}>
                           {!primeiroAg ? 'Só produtos/serviços extras' : <>
                             {fmtHora(primeiroAg.data_hora_inicio)} · {
                               (primeiroAg.agendamento_servicos ?? []).length > 0
@@ -1844,7 +1844,7 @@ export default function ComandaPage() {
                     {iniciais(sucesso.nome)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-text truncate">{sucesso.nome}</p>
+                    <p className="text-sm font-semibold text-text break-words">{sucesso.nome}</p>
                     {sucesso.telefone && <p className="text-xs text-text-4">{sucesso.telefone}</p>}
                   </div>
                 </div>
@@ -1951,7 +1951,7 @@ export default function ComandaPage() {
                 </div>
                 <div>
                   <h2 className="text-[16px] font-semibold text-text">{clienteSel.nome}</h2>
-                  <p className="text-xs text-text-3 truncate">
+                  <p className="text-xs text-text-3 break-words">
                     {resumoCabecalhoComanda(clienteSel.agendamentos)}
                   </p>
                 </div>
@@ -1995,8 +1995,8 @@ export default function ComandaPage() {
                         {/* Linha principal */}
                         <div className="flex items-center gap-3">
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13.5px] font-semibold text-text truncate">{item.descricao}</p>
-                            <p className="text-[12px] text-text-3 truncate mt-0.5">
+                            <p className="text-[13.5px] font-semibold text-text break-words">{item.descricao}</p>
+                            <p className="text-[12px] text-text-3 break-words mt-0.5">
                               {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
                               {item.profissional ? ` · ${item.profissional}` : ''}
                             </p>
@@ -2076,7 +2076,7 @@ export default function ComandaPage() {
                             return (
                               <div className={`mt-2 rounded-lg border px-3 py-2 ${parcial ? 'bg-amber-soft border-amber/20' : 'bg-green-soft border-green/20'}`}>
                               <div className="flex items-center justify-between gap-2">
-                                <span className={`text-xs font-semibold truncate ${parcial ? 'text-amber' : 'text-green'}`}>
+                                <span className={`text-xs font-semibold break-words ${parcial ? 'text-amber' : 'text-green'}`}>
                                   {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE} — ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
                                 </span>
                                 {/* Na edição (105) o desvincular vai para editar_comanda_v2: devolve a sessão e

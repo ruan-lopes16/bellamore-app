@@ -240,12 +240,12 @@ export default function ComissoesGestorView() {
           { label: 'A pagar',              val: resumo.pendente, cor: resumo.pendente > 0 ? 'var(--color-rose)' : 'var(--color-ink)' },
         ].map((s, i) => (
           <div key={s.label} className={`px-3 sm:px-4 py-3.5 min-w-0 ${i > 0 ? 'border-l border-border' : ''}`}>
-            <p className="text-[12px] text-text-3 truncate">{s.label}</p>
+            <p className="text-[12px] text-text-3 break-words">{s.label}</p>
             <p className="mt-1 text-[16px] sm:text-[20px] font-semibold whitespace-nowrap" style={{ color: s.cor, letterSpacing: '-0.01em' }}>
               {semNumero ? '—' : <Secret>{fmtBRL(s.val)}</Secret>}
             </p>
             {i === 2 && !semNumero && pendenteAnterior > 0 && (
-              <p className="text-[11.5px] text-text-3 mt-0.5 truncate">+ <Secret>{fmtBRL(pendenteAnterior)}</Secret> de períodos anteriores</p>
+              <p className="text-[11.5px] text-text-3 mt-0.5 break-words">+ <Secret>{fmtBRL(pendenteAnterior)}</Secret> de períodos anteriores</p>
             )}
           </div>
         ))}
@@ -291,7 +291,7 @@ export default function ComissoesGestorView() {
                             {iniciais(prof.nome)}
                           </span>
                           <div className="min-w-0">
-                            <p className="text-[13.5px] font-semibold text-text truncate">{prof.nome}</p>
+                            <p className="text-[13.5px] font-semibold text-text break-words">{prof.nome}</p>
                             {prof.percentual !== null && <p className="text-[12px] text-text-3">{rotuloPercentualComissao(prof.percentual)} por atendimento</p>}
                           </div>
                         </div>
@@ -333,7 +333,7 @@ export default function ComissoesGestorView() {
                         {iniciais(prof.nome)}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[13.5px] font-semibold text-text truncate">{prof.nome}</p>
+                        <p className="text-[13.5px] font-semibold text-text break-words">{prof.nome}</p>
                         <p className="text-[12px] text-text-3 whitespace-nowrap">
                           {prof.pendente > 0 ? <>a pagar <Secret>{fmtBRL(prof.pendente)}</Secret></> : <>tudo pago · <Secret>{fmtBRL(prof.total)}</Secret></>}
                         </p>
@@ -357,7 +357,7 @@ export default function ComissoesGestorView() {
             <section className={`${panel} overflow-hidden`}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3.5 pb-3 border-b border-border">
                 <div className="min-w-0 mr-auto">
-                  <h2 className="text-[14.5px] font-semibold text-text truncate">{selecionada.nome}</h2>
+                  <h2 className="text-[14.5px] font-semibold text-text break-words">{selecionada.nome}</h2>
                   <p className="text-[12px] text-text-3">Detalhe de {periodoLabel}</p>
                 </div>
                 <div className="flex gap-1.5">
@@ -426,8 +426,8 @@ export default function ComissoesGestorView() {
                         {group.itens.map(c => (
                           <div key={c.id} className="flex items-start gap-3 px-4 py-2.5 border-b border-[var(--color-border-soft)] last:border-b-0">
                             <div className="flex-1 min-w-0">
-                              <p className="text-[13.5px] text-text truncate">{c.servicoNome}</p>
-                              <p className="text-[12px] text-text-3 truncate">
+                              <p className="text-[13.5px] text-text break-words">{c.servicoNome}</p>
+                              <p className="text-[12px] text-text-3 break-words">
                                 {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm)).slice(0, 5)}{c.clienteNome && <> · {c.clienteNome}</>}
                               </p>
                             </div>

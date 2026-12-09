@@ -105,13 +105,13 @@ function KpiCard({
   if (loading) return <KpiCardSkeleton />;
   return (
     <div className="px-4 py-3.5 min-w-0">
-      <p className="text-[12px] text-text-3 truncate">{label}</p>
+      <p className="text-[12px] text-text-3 break-words">{label}</p>
       <p className="mt-1 text-[15px] sm:text-[20px] font-semibold leading-tight whitespace-nowrap overflow-hidden"
         style={{ color: negativo ? 'var(--color-red)' : 'var(--color-ink)', letterSpacing: '-0.01em' }}>
         <Secret>{value}</Secret>
       </p>
       {(delta !== null || sub) && (
-        <p className="mt-0.5 text-[11.5px] text-text-3 truncate">
+        <p className="mt-0.5 text-[11.5px] text-text-3 break-words">
           {delta !== null && (
             <span className="font-medium" style={{ color: delta >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
               <Secret>{delta >= 0 ? '+' : '−'}{Math.abs(delta)}%</Secret>
@@ -139,7 +139,7 @@ function CabecalhoPainel({ titulo, apoio }: { titulo: string; apoio?: React.Reac
   return (
     <div className="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-2.5">
       <h2 className="text-[14.5px] font-semibold text-text">{titulo}</h2>
-      {apoio && <span className="text-[12px] text-text-3 truncate">{apoio}</span>}
+      {apoio && <span className="text-[12px] text-text-3 break-words">{apoio}</span>}
     </div>
   );
 }
@@ -157,8 +157,8 @@ function RankRow({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
       <div className="min-w-0">
-        <p className="text-[13.5px] text-text truncate"><span className="text-text-4 mr-1.5">{pos}</span>{nome}</p>
-        <p className="text-[12px] text-text-3 truncate"><Secret>{qtd}{qtdSuffix}{extra ? ` · ${extra}` : ''}</Secret></p>
+        <p className="text-[13.5px] text-text break-words"><span className="text-text-4 mr-1.5">{pos}</span>{nome}</p>
+        <p className="text-[12px] text-text-3 break-words"><Secret>{qtd}{qtdSuffix}{extra ? ` · ${extra}` : ''}</Secret></p>
       </div>
       <div className="hidden sm:block h-2 rounded-full bg-bg overflow-hidden">
         <div className="h-full rounded-full" style={{ width: `${Math.min(pct, 100)}%`, background: 'var(--color-primary)' }} />
@@ -187,7 +187,7 @@ function ChartBar({ label, value, maxValue, emCurso = false }: { label: string; 
           }}
         />
       </div>
-      <span className="text-[11px] text-text-3 truncate w-full text-center">{label}</span>
+      <span className="text-[11px] text-text-3 break-words w-full text-center">{label}</span>
     </div>
   );
 }
@@ -637,7 +637,7 @@ export default function RelatoriosPage() {
                 <p className="text-[13px] text-text-3 text-center py-10">Sem atendimentos concluídos no período</p>
               ) : rankServicos.slice(0, 6).map((s, i) => (
                 <div key={i} className="grid grid-cols-[minmax(0,1fr)_80px_auto] items-center gap-3 px-4 py-2 border-t border-[var(--color-border-soft)]">
-                  <span className="text-[13px] text-text truncate">{s.nome}</span>
+                  <span className="text-[13px] text-text break-words">{s.nome}</span>
                   <span className="h-1.5 rounded-full bg-bg overflow-hidden">
                     <span className="block h-full rounded-full" style={{ width: `${Math.min(s.pct / Math.max(rankServicos[0].pct, 1) * 100, 100)}%`, background: 'var(--color-primary)' }} />
                   </span>
@@ -679,7 +679,7 @@ export default function RelatoriosPage() {
                   </div>
                 ) : rankDespCat.slice(0, 6).map((d, i) => (
                   <div key={i} className="grid grid-cols-[minmax(0,1fr)_70px_auto] items-center gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
-                    <span className="text-[13px] text-text-2 truncate">{d.nome}</span>
+                    <span className="text-[13px] text-text-2 break-words">{d.nome}</span>
                     <span className="h-1.5 rounded-full bg-bg overflow-hidden">
                       <span className="block h-full rounded-full" style={{ width: `${d.pct}%`, background: 'var(--color-ink3)' }} />
                     </span>
@@ -695,7 +695,7 @@ export default function RelatoriosPage() {
                     <div className="min-w-0">
                       <p className="text-[13.5px] text-text-2">{c.rotulo}</p>
                       {(c.sub || c.delta !== null) && (
-                        <p className="text-[11.5px] text-text-3 truncate">
+                        <p className="text-[11.5px] text-text-3 break-words">
                           {c.delta !== null
                             ? <><Secret>{c.delta >= 0 ? '+' : '−'}{Math.abs(c.delta)}%</Secret> {c.rotuloDelta}</>
                             : <Secret>{c.sub}</Secret>}
@@ -712,7 +712,7 @@ export default function RelatoriosPage() {
                   <div className="min-w-0">
                     <p className="text-[13.5px] text-text-2">Clientes agendadas</p>
                     {agendadas && (
-                      <p className="text-[11.5px] text-text-3 truncate">
+                      <p className="text-[11.5px] text-text-3 break-words">
                         {agendadas.atual.horarios} horários
                         {(() => { const d = variacaoPercentual(agendadas.atual.clientes, agendadas.anterior.clientes); return d === null ? null : <> · {d >= 0 ? '+' : '−'}{Math.abs(d)}% {ROTULO_COMPARACAO[periodo]}</>; })()}
                       </p>
@@ -772,8 +772,8 @@ export default function RelatoriosPage() {
                     {iniciais(prof.nome)}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[13.5px] font-medium text-text truncate">{prof.nome}</p>
-                    <p className="text-[12px] text-text-3 truncate">
+                    <p className="text-[13.5px] font-medium text-text break-words">{prof.nome}</p>
+                    <p className="text-[12px] text-text-3 break-words">
                       {prof.qtd} atend. · {prof.pct.toFixed(1).replace('.', ',')}%
                       {prof.comissao > 0 && <> · comissão <Secret>{fmtBRL(prof.comissao)}</Secret></>}
                     </p>
@@ -889,7 +889,7 @@ export default function RelatoriosPage() {
                       {iniciais(prof.nome)}
                     </span>
                     <div className="flex-1 min-w-[150px]">
-                      <p className="text-[13.5px] font-semibold text-text truncate">{prof.nome}</p>
+                      <p className="text-[13.5px] font-semibold text-text break-words">{prof.nome}</p>
                       <p className="text-[12px] text-text-3">
                         {prof.pendente > 0 && <>a pagar <Secret>{fmtBRL(prof.pendente)}</Secret> ({prof.itens.filter(c => c.status === 'pendente').length}×)</>}
                         {prof.pendente > 0 && prof.pago > 0 && ' · '}
@@ -934,8 +934,8 @@ export default function RelatoriosPage() {
                           {prof.itens.map(c => (
                             <tr key={c.id} className="border-b border-[var(--color-border-soft)] last:border-0">
                               <td className="px-4 py-2.5 text-text-2 whitespace-nowrap">{rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm))}</td>
-                              <td className="px-4 py-2.5 text-text truncate max-w-[160px]">{c.clienteNome}</td>
-                              <td className="px-4 py-2.5 text-text-2 truncate max-w-[160px]">{c.servicoNome}</td>
+                              <td className="px-4 py-2.5 text-text break-words max-w-[160px]">{c.clienteNome}</td>
+                              <td className="px-4 py-2.5 text-text-2 break-words max-w-[160px]">{c.servicoNome}</td>
                               <td className="px-4 py-2.5 text-right text-text-2 whitespace-nowrap">{c.valorAtendimento != null ? fmtBRL(c.valorAtendimento) : '—'}</td>
                               <td className="px-4 py-2.5 text-right text-text-3">{c.percentual}%</td>
                               <td className="px-4 py-2.5 text-right font-medium text-text whitespace-nowrap">{fmtBRL(c.valorComissao)}</td>
@@ -984,7 +984,7 @@ export default function RelatoriosPage() {
               <CabecalhoPainel titulo="Nota média por profissional" />
               {aval.ranking.map((p, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
-                  <span className="flex-1 text-[13.5px] text-text truncate"><span className="text-text-4 mr-1.5">{i + 1}</span>{p.nome}</span>
+                  <span className="flex-1 text-[13.5px] text-text break-words"><span className="text-text-4 mr-1.5">{i + 1}</span>{p.nome}</span>
                   <Estrelas nota={Math.round(p.media)} />
                   <span className="text-[13.5px] font-semibold text-text w-8 text-right">{p.media.toFixed(1).replace('.', ',')}</span>
                   <span className="text-[12px] text-text-4 w-8">({p.qtd})</span>
@@ -999,7 +999,7 @@ export default function RelatoriosPage() {
               {avaliacoes.slice(0, 20).map((av, i) => (
                 <div key={i} className="px-4 py-3 border-t border-[var(--color-border-soft)]">
                   <div className="flex items-center gap-2 justify-between">
-                    <p className="text-[13.5px] text-text truncate">
+                    <p className="text-[13.5px] text-text break-words">
                       <span className="font-medium">{av.cliente?.nome ?? '—'}</span>
                       {av.profissional?.user?.nome && <span className="text-text-3"> · {av.profissional.user.nome}</span>}
                     </p>

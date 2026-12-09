@@ -502,8 +502,8 @@ export default function PacotesPage() {
                   <button type="button" onClick={() => setAbertoId(aberto ? null : p.id)} aria-expanded={aberto}
                     className={`w-full flex items-center gap-3 px-4 py-3 text-left ${!p.ativo ? 'opacity-60' : ''}`}>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[13.5px] font-semibold text-text truncate">{p.nome}{!p.ativo ? ' · Inativo' : ''}</span>
-                      <span className="block text-[12px] text-text-3 truncate">
+                      <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}{!p.ativo ? ' · Inativo' : ''}</span>
+                      <span className="block text-[12px] text-text-3 break-words">
                         {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : `${total} sessões`} · {rotuloValidade(p.validade_dias)}
                       </span>
                     </span>
@@ -556,15 +556,15 @@ export default function PacotesPage() {
                       <td className="px-4 py-3">
                         <div className="max-w-[220px]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[13.5px] font-semibold text-text truncate">{p.nome}</span>
+                          <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
                           {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
                         </div>
                         {p.servicos.length > 0 && (
-                          <p className="xl:hidden text-[12px] text-text-3 truncate mt-0.5">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
+                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
                         )}
                         </div>
                       </td>
-                      <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2"><p className="max-w-[200px] truncate">
+                      <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2"><p className="max-w-[200px] break-words">
                         {p.servicos.length === 0 ? <span className="text-text-4">Nenhum serviço vinculado</span>
                           : p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}
                       </p></td>
@@ -642,8 +642,8 @@ export default function PacotesPage() {
                     <button type="button" onClick={() => setAbertoId(aberto ? null : v.id)} aria-expanded={aberto}
                       className="w-full flex items-center gap-3 px-4 py-3 text-left">
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[13.5px] font-semibold text-text truncate">{v.cliente.nome}</span>
-                        <span className="block text-[12px] text-text-3 truncate">{v.pacote.nome} · até {fmtData(v.data_validade)}</span>
+                        <span className="block text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</span>
+                        <span className="block text-[12px] text-text-3 break-words">{v.pacote.nome} · até {fmtData(v.data_validade)}</span>
                       </span>
                       <span className="text-right flex-shrink-0">
                         <span className="block text-[13.5px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>
@@ -688,12 +688,12 @@ export default function PacotesPage() {
                     return (
                       <tr key={v.id}>
                         <td className="px-4 py-3 max-w-[200px]">
-                          <p className="text-[13.5px] font-semibold text-text truncate">{v.cliente.nome}</p>
-                          <p className="xl:hidden text-[12px] text-text-3 truncate mt-0.5">{v.pacote.nome}</p>
+                          <p className="text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</p>
+                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{v.pacote.nome}</p>
                         </td>
                         <td className="hidden xl:table-cell px-4 py-3 max-w-[180px]">
-                          <p className="text-[13px] text-text-2 truncate">{v.pacote.nome}</p>
-                          {v.observacao && <p className="text-[12px] text-text-4 italic truncate">&quot;{v.observacao}&quot;</p>}
+                          <p className="text-[13px] text-text-2 break-words">{v.pacote.nome}</p>
+                          {v.observacao && <p className="text-[12px] text-text-4 italic break-words">&quot;{v.observacao}&quot;</p>}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="text-[13px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>

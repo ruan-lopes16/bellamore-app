@@ -405,7 +405,7 @@ function VendasScreen() {
             <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.text3 }}>Itens</Text>
             {s.itens.map((i, idx) => (
               <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text, flex: 1 }} numberOfLines={1}>{i.descricao} × {i.quantidade}</Text>
+                <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text, flex: 1 }}>{i.descricao} × {i.quantidade}</Text>
                 <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{formatarMoeda(i.valor * i.quantidade)}</Text>
               </View>
             ))}
@@ -533,7 +533,7 @@ function VendasScreen() {
                             borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg, opacity: semEstoque ? 0.5 : 1,
                           }}>
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }} numberOfLines={1}>{p.nome}</Text>
+                            <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{p.nome}</Text>
                             <Text style={{ fontFamily: fonte(acabando ? '500' : '400'), fontSize: 12, color: acabando ? C.rose : C.text3 }}>
                               {semEstoque ? 'Sem estoque' : `${formatarQuantidadeBR(p.estoque_atual)} em estoque`}
                             </Text>
@@ -573,7 +573,7 @@ function VendasScreen() {
                 ) : cart.map((item, idx) => (
                   <View key={item.produtoId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }} numberOfLines={1}>{item.nome}</Text>
+                      <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{item.nome}</Text>
                       <Text style={{ fontFamily: fonte('400'), fontSize: 11, color: C.text3 }}>{formatarMoeda(item.precoUnitario)} / {item.unidade}</Text>
                     </View>
                     <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
@@ -605,7 +605,7 @@ function VendasScreen() {
                 {clienteSel ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, height: 46 }}>
                     <User size={16} color={C.text3} />
-                    <Text style={{ flex: 1, fontFamily: fonte('600'), fontSize: 14, color: C.text }} numberOfLines={1}>{clienteSel.nome}</Text>
+                    <Text style={{ flex: 1, fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{clienteSel.nome}</Text>
                     {!travada && (
                       <TouchableOpacity onPress={() => { setClienteId(''); setBuscaCliente(''); }}>
                         <X size={16} color={C.text4} />
@@ -805,7 +805,7 @@ function VendasScreen() {
                   <View key={v.id} style={{ paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', gap: 12, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg }}>
                     <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text2, width: 42 }}>{horaBRT(v.created_at)}</Text>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }} numberOfLines={1}>
+                      <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>
                         {v.cliente ? v.cliente.nome : 'Venda avulsa'}
                       </Text>
                       <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3, marginTop: 1 }} numberOfLines={2}>

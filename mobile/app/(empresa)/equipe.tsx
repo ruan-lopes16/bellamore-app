@@ -102,7 +102,7 @@ function Acao({ icone, texto, cor, onPress, disabled }: { icone: React.ReactNode
       style={{ flexGrow: 1, flexBasis: '45%', height: 38, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: disabled ? 0.5 : 1 }}>
       {icone}
-      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cor }}>{texto}</Text>
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cor }}>{texto}</Text>
     </TouchableOpacity>
   );
 }
@@ -151,9 +151,9 @@ function LinhaProf({ membro, primeira, aberta, onAlternar, visiveis, podeAlterar
           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: cor.texto }}>{iniciaisNome(membro.user.nome)}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{membro.user.nome}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{membro.user.nome}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{rotuloPapel(membro.role)} · </Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{rotuloPapel(membro.role)} · </Text>
             <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{`${membro.percentual_comissao}%`}</SecretText>
             {!membro.ativo && <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}> · Desativada</Text>}
           </View>

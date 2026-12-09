@@ -248,7 +248,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             </div>
           </div>
           <p className="text-[17px] font-semibold text-text">{editando ? 'Serviço atualizado' : 'Serviço criado'}</p>
-          <p className="text-sm text-text-2 truncate max-w-full">{sucesso.nome}</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">{catSucesso.label} · {fmtBRL(sucesso.preco)}</p>
         </div>
       </div>
@@ -415,7 +415,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               ? <CategoriaIconCustom name={catAtual.iconeCustom} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>
               : <CategoriaIcon categoria={catAtual.iconeBuiltin ?? 'outros'} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-text truncate">{nome || 'Nome do serviço'}</p>
+              <p className="text-sm font-semibold text-text break-words">{nome || 'Nome do serviço'}</p>
               <p className="text-xs text-text-3 mt-0.5">
                 {formatarDuracao(duracao)} · {preco ? fmtBRL(lerPrecoServico(preco) || 0) : 'Preço não definido'}
               </p>
@@ -438,7 +438,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               <div className="flex flex-col gap-2 mb-3">
                 {insumos.map(ins => (
                   <div key={ins.produto_id} className="flex items-center gap-2 bg-bg rounded-lg px-3 py-2">
-                    <span className="flex-1 text-sm text-text truncate">{ins.nome}</span>
+                    <span className="flex-1 text-sm text-text break-words">{ins.nome}</span>
                     <input
                       value={ins.quantidade}
                       onChange={e => atualizarQtd(ins.produto_id, e.target.value)}
@@ -559,10 +559,10 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
           {/* max-w no div (não no td): texto truncado não alarga a tabela em telas menores */}
           <div className="max-w-[200px] xl:max-w-[340px]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[13.5px] font-semibold text-text truncate">{servico.nome}</span>
+              <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
               {inativo && <Inativo/>}
             </div>
-            {servico.descricao && <p className="text-[12px] text-text-3 truncate mt-0.5">{servico.descricao}</p>}
+            {servico.descricao && <p className="text-[12px] text-text-3 break-words mt-0.5">{servico.descricao}</p>}
           </div>
         </td>
         <td className="hidden xl:table-cell px-4 py-3">
@@ -586,8 +586,8 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
       style={{ opacity: inativo ? 0.6 : 1 }}>
       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
       <span className="flex-1 min-w-0">
-        <span className="block text-[13.5px] font-semibold text-text truncate">{servico.nome}</span>
-        <span className="block text-[12px] text-text-3 truncate">
+        <span className="block text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
+        <span className="block text-[12px] text-text-3 break-words">
           {resolvida.label} · {formatarDuracao(servico.duracao_minutos)}{inativo ? ' · Inativo' : ''}
         </span>
       </span>
@@ -627,7 +627,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
           {grupos.map(g => (
             <div key={g.chave} className="flex items-center gap-3 px-5 py-2.5">
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: g.cor }}/>
-              <span className="flex-1 min-w-0 text-[13.5px] text-text truncate">{g.label}</span>
+              <span className="flex-1 min-w-0 text-[13.5px] text-text break-words">{g.label}</span>
               <span className="text-[12px] text-text-3 tabular-nums">
                 {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
               </span>

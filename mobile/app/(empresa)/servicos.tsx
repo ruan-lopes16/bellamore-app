@@ -113,10 +113,10 @@ function LinhaServico({ servico, cor, categoria, primeira, podeGerenciar, onTogg
     >
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cor }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
           {servico.nome}
         </Text>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
           {categoria} · {formatarDuracao(servico.duracao_minutos)}{inativo ? ' · Inativo' : ''}
         </Text>
       </View>
@@ -337,7 +337,7 @@ function Servicos() {
               {grupos.map((g, i) => (
                 <View key={g.chave} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: g.cor }} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{g.label}</Text>
+                  <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{g.label}</Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
                     {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
                   </Text>
