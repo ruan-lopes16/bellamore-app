@@ -1,18 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
-  StatusBar, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
+  Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { ChevronLeft, EyeOff, Eye, Trash2 } from 'lucide-react-native';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -104,7 +100,6 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
   const [sucesso,      setSucesso]      = useState(false);
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
   });
@@ -283,8 +278,8 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
         <MotiView from={{ translateY: 12, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
           transition={{ type: 'timing', duration: 350, delay: 150 }}
           style={{ alignItems: 'center', marginTop: 16 }}>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 22, color: C.text, textAlign: 'center' }}>
-            {editando ? 'Serviço atualizado!' : 'Serviço criado!'}
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 19, color: C.text, textAlign: 'center' }}>
+            {editando ? 'Serviço atualizado' : 'Serviço criado'}
           </Text>
           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text3, textAlign: 'center', marginTop: 6 }}>
             {nome}
@@ -299,20 +294,20 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
+      <BarraDeStatus comFundo />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
 
-        <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar" style={{ width: 34, height: 34, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-            <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 4 }}>
+          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar" style={{ width: 34, height: 34, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <ChevronLeft size={16} color={C.text2} strokeWidth={2.5} />
           </TouchableOpacity>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
-            {editando ? 'Editar' : empresaAtiva?.nome}
+          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, marginBottom: 2 }}>
+            {editando ? 'Editar serviço' : 'Serviços'}
           </Text>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
-            {editando ? (nome || 'Serviço') : 'Novo Serviço'}
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: C.text, letterSpacing: -0.4 }}>
+            {editando ? (nome || 'Serviço') : 'Novo serviço'}
           </Text>
-        </LinearGradient>
+        </View>
 
         <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350, delay: 60 }} style={{ padding: 24 }}>
 
