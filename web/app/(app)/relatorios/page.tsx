@@ -22,11 +22,7 @@
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import {
-  TrendingUp, BarChart2, Users, Package, Scissors,
-  ChevronDown, DollarSign, Target, Activity, User, Check, Star, CreditCard, XCircle,
-  Receipt, CalendarPlus,
-} from 'lucide-react';
+import { Package, ChevronDown, DollarSign, Star } from 'lucide-react';
 import { carregarContagemAgendadas, type ContagemAgendadas } from '@shared/clientes-agendadas';
 import { variacaoPercentual } from '@shared/kpis-financeiros';
 import { ROTULO_COMPARACAO } from '@shared/periodos';
@@ -35,7 +31,6 @@ import { definicaoRelatorio } from '@shared/exportacao/relatorios';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { KpiCardSkeleton } from './RelatoriosSkeleton';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
@@ -81,29 +76,16 @@ type RankItem = { nome: string; valor: number; qtd: number; pct: number };
 
 // ── Constantes ────────────────────────────────────────────────
 
-const ICONE_ABA: Record<AbaRelatorio, React.ComponentType<{ size?: number }>> = {
-  financeiro: BarChart2, servicos: Scissors, equipe: Users, clientes: User, estoque: Package, comissoes: DollarSign, avaliacoes: Star,
-};
-const ABA_OPTS = ABAS_RELATORIO.map(a => ({ ...a, icon: ICONE_ABA[a.key] }));
+const ABA_OPTS = ABAS_RELATORIO;
 type Aba = AbaRelatorio;
+/** Rótulo exibido na aba (a exportação continua com o rótulo de shared). */
+const ROTULO_ABA: Partial<Record<Aba, string>> = { financeiro: 'Visão geral' };
+/** Os 4 números da faixa do topo; os demais cartões ficam em "Outros indicadores". */
+const KPIS_FAIXA: CartaoKpiRelatorio['id'][] = ['bruto', 'lucro', 'ticket', 'comparecimento'];
 
-const ICONE_KPI: Record<CartaoKpiRelatorio['id'], React.ElementType> = {
-  bruto: DollarSign, cartao: CreditCard, liquido: TrendingUp, lucro: Activity, aposRetiradas: Activity,
-  atendimentos: Scissors, ticket: Target, comparecimento: Users, cancelamento: XCircle, taxas: Receipt, comissoes: DollarSign,
-};
-const COR_KPI: Record<CartaoKpiRelatorio['id'], string> = {
-  bruto: '#7C3AED', cartao: '#DC2626', liquido: '#16A34A', lucro: '#0D7E5F', aposRetiradas: '#0D7E5F',
-  atendimentos: '#D4608A', ticket: '#B45309', comparecimento: '#1D4ED8', cancelamento: '#DC2626', taxas: '#DC2626', comissoes: '#D97706',
-};
-
-const AVATAR_CORES = ['#7C3AED', '#D4608A', '#0D7E5F', '#B45309', '#1D4ED8', '#7C2D12'];
+const PAINEL = 'rounded-[10px] border border-border bg-surface';
 
 // ── Helpers ───────────────────────────────────────────────────
-
-/** Cor de avatar baseada na inicial do nome */
-function avatarCor(nome: string) {
-  return AVATAR_CORES[(nome?.charCodeAt(0) ?? 0) % AVATAR_CORES.length];
-}
 
 /** Iniciais (até 2 letras) */
 function iniciais(nome: string) {
@@ -112,98 +94,100 @@ function iniciais(nome: string) {
 
 // ── Componentes auxiliares ────────────────────────────────────
 
-/** Card de KPI com ícone e valor */
+/** Uma célula da faixa de números (rótulo, valor, variação/complemento). */
 function KpiCard({
-  icon: Icon, label, value, sub, cor, loading, delta = null, rotuloDelta,
+  label, value, sub, loading, delta = null, rotuloDelta, negativo = false,
 }: {
-  icon: React.ElementType; label: string; value: string;
-  sub?: string; cor: string; loading: boolean;
-  delta?: number | null; rotuloDelta?: string;
+  label: string; value: string;
+  sub?: string; loading: boolean;
+  delta?: number | null; rotuloDelta?: string; negativo?: boolean;
 }) {
   if (loading) return <KpiCardSkeleton />;
   return (
-    // Mesma estrutura em todos os cartões: faixa do rótulo com altura fixa, valor sempre na
-    // mesma altura e área de 2 linhas reservada para complemento/variação (mesmo vazia).
-    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col min-w-0 h-full">
-      <div className="flex items-start gap-2 min-w-0 min-h-[28px]">
-        <p className="flex-1 min-w-0 text-[10.5px] font-bold uppercase tracking-wider text-text-3 leading-snug line-clamp-2">{label}</p>
-        <Icon size={16} className="hidden sm:block flex-shrink-0" style={{ color: cor }} />
-      </div>
-      <p className="mt-1.5 text-base sm:text-lg font-bold leading-tight whitespace-nowrap tabular-nums overflow-hidden" style={{ color: cor }}><Secret>{value}</Secret></p>
-      <div className="mt-1 min-w-0 min-h-[28px] sm:min-h-[32px]">
-        {sub && <p className="text-[10px] sm:text-xs font-semibold leading-tight text-text-4 truncate"><Secret>{sub}</Secret></p>}
-        {delta !== null && (
-          <p className={`text-[10px] sm:text-xs font-semibold mt-0.5 leading-tight truncate ${delta >= 0 ? 'text-green' : 'text-red'}`}>
-            <Secret>{delta >= 0 ? '+' : ''}{delta}%</Secret> {rotuloDelta}
-          </p>
-        )}
-      </div>
+    <div className="px-4 py-3.5 min-w-0">
+      <p className="text-[12px] text-text-3 truncate">{label}</p>
+      <p className="mt-1 text-[15px] sm:text-[20px] font-semibold leading-tight whitespace-nowrap overflow-hidden"
+        style={{ color: negativo ? 'var(--color-red)' : 'var(--color-ink)', letterSpacing: '-0.01em' }}>
+        <Secret>{value}</Secret>
+      </p>
+      {(delta !== null || sub) && (
+        <p className="mt-0.5 text-[11.5px] text-text-3 truncate">
+          {delta !== null && (
+            <span className="font-medium" style={{ color: delta >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
+              <Secret>{delta >= 0 ? '+' : '−'}{Math.abs(delta)}%</Secret>
+            </span>
+          )}
+          {delta !== null && rotuloDelta && <> {rotuloDelta}</>}
+          {delta === null && sub && <Secret>{sub}</Secret>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Faixa de números: células separadas por linhas finas dentro de um painel só. */
+function Faixa({ children, cols }: { children: React.ReactNode; cols: string }) {
+  return (
+    <div className={`${PAINEL} grid ${cols} overflow-hidden divide-x divide-[var(--color-border-soft)]`}>
+      {children}
+    </div>
+  );
+}
+
+/** Cabeçalho de painel: título + apoio à direita. */
+function CabecalhoPainel({ titulo, apoio }: { titulo: string; apoio?: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-2.5">
+      <h2 className="text-[14.5px] font-semibold text-text">{titulo}</h2>
+      {apoio && <span className="text-[12px] text-text-3 truncate">{apoio}</span>}
     </div>
   );
 }
 
 /**
- * Linha de ranking com posição, barra horizontal de progresso e valor.
+ * Linha de ranking: nome (com complemento), barra proporcional e valor.
  * Usada em todas as abas de ranking.
  */
 function RankRow({
-  pos, nome, valor, qtd, qtdSuffix = 'x', pct, extra, cor = '#7C3AED',
+  pos, nome, valor, qtd, qtdSuffix = 'x', pct, extra,
 }: {
   pos: number; nome: string; valor: string; qtd: number;
-  qtdSuffix?: string; pct: number; extra?: string; cor?: string;
+  qtdSuffix?: string; pct: number; extra?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 py-3 border-b border-border last:border-0">
-      {/* Posição */}
-      <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-        style={{ background: pos <= 3 ? '#7C3AED' : '#94A3B8' }}>
-        {pos}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+      <div className="min-w-0">
+        <p className="text-[13.5px] text-text truncate"><span className="text-text-4 mr-1.5">{pos}</span>{nome}</p>
+        <p className="text-[12px] text-text-3 truncate"><Secret>{qtd}{qtdSuffix}{extra ? ` · ${extra}` : ''}</Secret></p>
       </div>
-      <div className="flex-1 min-w-0">
-        {/* Nome + valor */}
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-sm font-semibold text-text truncate pr-2">{nome}</span>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-text-3"><Secret>{qtd}{qtdSuffix}</Secret></span>
-            <span className="text-sm font-bold text-text"><Secret>{valor}</Secret></span>
-          </div>
-        </div>
-        {/* Barra de progresso */}
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-bg rounded-full h-1.5">
-            <div className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${Math.min(pct, 100)}%`, background: cor }} />
-          </div>
-          <span className="text-xs text-text-3 w-10 text-right flex-shrink-0"><Secret>{pct.toFixed(1)}%</Secret></span>
-        </div>
-        {extra && <p className="text-xs text-text-3 mt-0.5"><Secret>{extra}</Secret></p>}
+      <div className="hidden sm:block h-2 rounded-full bg-bg overflow-hidden">
+        <div className="h-full rounded-full" style={{ width: `${Math.min(pct, 100)}%`, background: 'var(--color-primary)' }} />
       </div>
+      <p className="text-[13.5px] font-medium text-text text-right whitespace-nowrap"><Secret>{valor}</Secret></p>
     </div>
   );
 }
 
-/** Barra vertical para o gráfico de evolução de faturamento */
-function ChartBar({ label, value, maxValue }: { label: string; value: number; maxValue: number }) {
+/** Barra vertical para o gráfico de evolução de faturamento (a do período em curso, hachurada). */
+function ChartBar({ label, value, maxValue, emCurso = false }: { label: string; value: number; maxValue: number; emCurso?: boolean }) {
   const heightPct = maxValue > 0 ? (value / maxValue) * 100 : 0;
   // self-stretch + min-h-0 na cadeia: sem isso o `height: %` da barra resolvia
   // contra um pai sem altura definida e todas colapsavam para o minHeight.
   return (
     <div className="flex-1 self-stretch flex flex-col items-center gap-1 min-w-0">
-      {value > 0 && (
-        <span className="text-[9px] text-text-3 truncate w-full text-center">
-          <Secret>{fmtBRL(value)}</Secret>
-        </span>
-      )}
       <div className="flex-1 min-h-0 flex flex-col justify-end w-full">
-        <div className="w-full rounded-t-md transition-all duration-500"
+        <div className="w-full rounded-t-[4px] transition-all duration-500"
+          title={fmtBRL(value)}
           style={{
             height: `${heightPct}%`,
-            minHeight: value > 0 ? 4 : 0,
-            background: 'linear-gradient(to top, #7C3AED, #A855F7)',
+            minHeight: value > 0 ? 3 : 0,
+            background: emCurso
+              ? 'repeating-linear-gradient(135deg, var(--color-primary-soft) 0 5px, color-mix(in srgb, var(--color-primary) 35%, transparent) 5px 10px)'
+              : 'var(--color-primary)',
           }}
         />
       </div>
-      <span className="text-[10px] text-text-3 truncate w-full text-center">{label}</span>
+      <span className="text-[11px] text-text-3 truncate w-full text-center">{label}</span>
     </div>
   );
 }
@@ -501,7 +485,7 @@ export default function RelatoriosPage() {
 
   // ── Série do gráfico (bruto completo, com vendas e taxas; semana no domingo)
   const serieGrafico = useMemo(
-    () => serieFaturamento(dados, atual).map(p => ({ label: p.rotulo, valor: p.valor })),
+    () => serieFaturamento(dados, atual).map(p => ({ chave: p.chave, label: p.rotulo, valor: p.valor })),
     [dados, atual],
   );
 
@@ -524,187 +508,221 @@ export default function RelatoriosPage() {
     aba === 'comissoes' ? comissoes.map(c => ({ profissional: c.profissionalNome, dia: chaveDiaBRT(c.dataAtendimento ?? c.criadaEm), cliente: c.clienteNome, servico: c.servicoNome, valorAtendimento: c.valorAtendimento, percentual: c.percentual, comissao: c.valorComissao, pago: c.status === 'pago' })) :
     linhasAtendimentos;
 
+  const cartoesFaixa = KPIS_FAIXA.map(id => cartoes.find(c => c.id === id)).filter((c): c is CartaoKpiRelatorio => !!c);
+  const outrosCartoes = cartoes.filter(c => !KPIS_FAIXA.includes(c.id));
+  // Barra do período em curso hachurada (ainda não fechou; não é queda).
+  const periodoEmCurso = Date.parse(atual.endIso) > Date.now();
+  const hojeChave = hojeBRT();
+  const idxEmCurso = periodoEmCurso ? serieGrafico.reduce((ult, s, i) => (s.chave <= hojeChave ? i : ult), -1) : -1;
+  const tdH = 'px-4 py-2.5 text-[12px] font-medium text-text-3';
+
   return (
     <div className="bm-page">
       {/* Toast de erro */}
       {toastErro && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-full shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}
 
-      <CabecalhoTela titulo="Relatórios" className="!mb-3">
-        <div className="w-full flex items-center justify-between gap-2">
-          {periodo === 'custom' ? (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <input
-                  type="date"
-                  value={customIni}
-                  max={customFim}
-                  onChange={e => atualizarCustomIni(e.target.value)}
-                  aria-label="Data inicial"
-                  className="h-10 text-sm text-text-2 bg-surface border border-border rounded-full px-3 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-                <span className="text-text-4 text-xs">até</span>
-                <input
-                  type="date"
-                  value={customFim}
-                  min={customIni}
-                  max={hojeBRT()}
-                  onChange={e => atualizarCustomFim(e.target.value)}
-                  aria-label="Data final"
-                  className="h-10 text-sm text-text-2 bg-surface border border-border rounded-full px-3 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
-            ) : periodo === 'semana' ? (
-              <SeletorMes rotulo={labelPeriodo}
-                onAnterior={() => setSemanaOffset(o => o - 1)}
-                onSeguinte={semanaOffset >= 0 ? null : () => setSemanaOffset(o => Math.min(o + 1, 0))}/>
-            ) : periodo === 'ano' ? (
-              <SeletorMes rotulo={labelPeriodo}
-                onAnterior={() => setAnoOffset(o => o - 1)}
-                onSeguinte={anoOffset >= 0 ? null : () => setAnoOffset(o => Math.min(o + 1, 0))}/>
-            ) : (
-              <span className="inline-flex items-center h-10 px-4 rounded-full bg-surface border border-border text-[13.5px] font-bold text-text capitalize">{labelPeriodo}</span>
-            )}
-          {!loading && !erroCarga && aba !== 'avaliacoes' && (
-            <ExportButton
-              disabled={loading || loadingAba || !!erroCarga}
-              variant="icone"
-              definicao={definicaoRelatorio(aba, ABA_OPTS.find(a => a.key === aba)?.label ?? '', labelPeriodo)}
-              getLinhas={() => linhasExportacao}
-            />
-          )}
+      <CabecalhoTela titulo="Relatórios"
+        acoesTopo={!loading && !erroCarga && aba !== 'avaliacoes' ? (
+          <ExportButton
+            disabled={loading || loadingAba || !!erroCarga}
+            variant="icone"
+            definicao={definicaoRelatorio(aba, ABA_OPTS.find(a => a.key === aba)?.label ?? '', labelPeriodo)}
+            getLinhas={() => linhasExportacao}
+          />
+        ) : undefined}>
+        {/* Período: uma linha de opções + navegação/intervalo */}
+        <div className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface overflow-x-auto no-scrollbar max-w-full">
+          {PERIODOS_RELATORIO.map(p => (
+            <button key={p.key} type="button" aria-pressed={periodo === p.key}
+              onClick={() => {
+                setPeriodo(p.key as Periodo);
+                if (p.key === 'semana') setSemanaOffset(0);
+                if (p.key === 'ano') setAnoOffset(0);
+              }}
+              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${periodo === p.key ? 'text-white' : 'text-text-3 hover:text-text'}`}
+              style={periodo === p.key ? { background: 'var(--color-primary)' } : undefined}>
+              {p.label}
+            </button>
+          ))}
         </div>
+        {periodo === 'custom' ? (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <input type="date" value={customIni} max={customFim} onChange={e => atualizarCustomIni(e.target.value)}
+              aria-label="Data inicial"
+              className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+            <span className="text-text-4 text-[12.5px]">até</span>
+            <input type="date" value={customFim} min={customIni} max={hojeBRT()} onChange={e => atualizarCustomFim(e.target.value)}
+              aria-label="Data final"
+              className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+          </div>
+        ) : periodo === 'semana' ? (
+          <SeletorMes rotulo={labelPeriodo}
+            onAnterior={() => setSemanaOffset(o => o - 1)}
+            onSeguinte={semanaOffset >= 0 ? null : () => setSemanaOffset(o => Math.min(o + 1, 0))}/>
+        ) : periodo === 'ano' ? (
+          <SeletorMes rotulo={labelPeriodo}
+            onAnterior={() => setAnoOffset(o => o - 1)}
+            onSeguinte={anoOffset >= 0 ? null : () => setAnoOffset(o => Math.min(o + 1, 0))}/>
+        ) : (
+          <span className="inline-flex items-center h-10 px-1 text-[13.5px] font-semibold text-text capitalize">{labelPeriodo}</span>
+        )}
       </CabecalhoTela>
 
-      {/* Seletor de período — tabs */}
-      <SmoothTabs
-        variant="pill"
-        className="mb-6"
-        tabs={PERIODOS_RELATORIO}
-        active={periodo}
-        onChange={key => {
-          setPeriodo(key as Periodo);
-          if (key === 'semana') setSemanaOffset(0);
-          if (key === 'ano') setAnoOffset(0);
-        }}
-      />
-
       {erroCarga && (
-        <div className="bg-red-soft border border-border rounded-2xl p-4 mb-6 text-sm font-semibold text-red">
+        <div role="alert" className="rounded-lg px-4 py-3 mb-4 text-[13px] text-red" style={{ background: 'var(--color-red-soft)' }}>
           {erroCarga}
         </div>
       )}
 
-      {/* ── KPIs ── */}
-      {!erroCarga && <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {cartoes.map(c => (
-          <KpiCard key={c.id} icon={ICONE_KPI[c.id]} label={c.rotulo} value={c.valor}
-            sub={c.sub ?? undefined} delta={c.delta} rotuloDelta={c.rotuloDelta ?? undefined}
-            cor={c.negativo ? '#DC2626' : COR_KPI[c.id]} loading={loading} />
-        ))}
-        {/* Pessoas diferentes com horário no período (sem cancelados); período futuro = já agendado. */}
-        <KpiCard icon={CalendarPlus} label="Clientes agendadas"
-          value={agendadas ? String(agendadas.atual.clientes) : '—'}
-          sub={agendadas ? `${agendadas.atual.horarios} horários` : undefined}
-          delta={agendadas ? variacaoPercentual(agendadas.atual.clientes, agendadas.anterior.clientes) : null}
-          rotuloDelta={ROTULO_COMPARACAO[periodo]}
-          cor="#4A2A86" loading={loading} />
-      </div>}
-      {!erroCarga && avisoExtras && <p className="text-xs text-text-3 -mt-3 mb-6">{avisoExtras}</p>}
-
       {/* ── Abas ── */}
-      <SmoothTabs
-        variant="underline"
-        className="mb-6"
-        tabs={ABA_OPTS}
-        active={aba}
-        onChange={key => setAba(key as Aba)}
-      />
+      <div role="tablist" className="flex gap-5 border-b border-border mb-4 overflow-x-auto no-scrollbar">
+        {ABA_OPTS.map(a => (
+          <button key={a.key} type="button" role="tab" aria-selected={aba === a.key} onClick={() => setAba(a.key)}
+            className={`pb-2.5 -mb-px text-[13.5px] whitespace-nowrap border-b-2 transition ${aba === a.key ? 'border-[var(--color-primary)] text-text font-semibold' : 'border-transparent text-text-3 hover:text-text'}`}>
+            {ROTULO_ABA[a.key] ?? a.label}
+          </button>
+        ))}
+      </div>
 
       {/* ════════════════════════════════════════════════════════
-          TAB: FINANCEIRO
+          TAB: VISÃO GERAL (financeiro)
       ════════════════════════════════════════════════════════ */}
       {aba === 'financeiro' && !erroCarga && (
-        <div className="flex flex-col gap-5">
-          {/* Gráfico de evolução de faturamento */}
-          <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-            <h2 className="font-semibold text-text mb-4">Evolução de faturamento</h2>
-            {loading ? (
-              <div className="flex items-end gap-2" style={{ height: 140 }}>
-                {[70, 50, 85, 40, 65, 55].map((h, i) => (
-                  <Sk key={i} className="flex-1 rounded-t-lg" style={{ height: `${h}%` }} />
-                ))}
+        <div className="flex flex-col gap-4">
+          {/* Os 4 números principais, com a comparação embutida */}
+          <Faixa cols="grid-cols-2 md:grid-cols-4">
+            {cartoesFaixa.map(c => (
+              <KpiCard key={c.id} label={c.rotulo} value={c.valor}
+                sub={c.sub ?? undefined} delta={c.delta} rotuloDelta={c.rotuloDelta ?? undefined}
+                negativo={c.negativo && c.id === 'lucro'} loading={loading} />
+            ))}
+          </Faixa>
+          {avisoExtras && <p className="text-[12px] text-text-3 -mt-2">{avisoExtras}</p>}
+
+          <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
+            {/* Gráfico de evolução de faturamento */}
+            <section className={PAINEL}>
+              <CabecalhoPainel titulo="Faturamento" apoio={<span className="capitalize">{labelPeriodo}</span>} />
+              <div className="px-4 pb-4">
+                {loading ? (
+                  <div className="flex items-end gap-2" style={{ height: 160 }}>
+                    {[70, 50, 85, 40, 65, 55].map((h, i) => (
+                      <Sk key={i} className="flex-1 rounded-t-md" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+                ) : serieGrafico.every(s => s.valor === 0) ? (
+                  <p className="text-[13px] text-text-3 text-center py-12">Sem faturamento no período</p>
+                ) : (
+                  <div className="flex items-stretch gap-2" style={{ height: 160 }}>
+                    {serieGrafico.map((s, i) => (
+                      <ChartBar key={i} label={s.label} value={s.valor} maxValue={maxGrafico}
+                        emCurso={i === idxEmCurso} />
+                    ))}
+                  </div>
+                )}
+                {!loading && notaFechamento}
               </div>
-            ) : serieGrafico.every(s => s.valor === 0) ? (
-              <p className="text-sm text-text-3 text-center py-8">Sem faturamento no período</p>
-            ) : (
-              <div className="flex items-stretch gap-2" style={{ height: 140 }}>
-                {serieGrafico.map((s, i) => (
-                  <ChartBar key={i} label={s.label} value={s.valor} maxValue={maxGrafico} />
-                ))}
-              </div>
-            )}
-            {!loading && notaFechamento}
+            </section>
+
+            {/* Serviços que mais faturam */}
+            <section className={`${PAINEL} overflow-hidden`}>
+              <CabecalhoPainel titulo="Serviços que mais faturam" />
+              {loading ? (
+                <div className="px-4 pb-4 flex flex-col gap-2">{[1, 2, 3, 4].map(i => <Sk key={i} className="h-8" />)}</div>
+              ) : rankServicos.length === 0 ? (
+                <p className="text-[13px] text-text-3 text-center py-10">Sem atendimentos concluídos no período</p>
+              ) : rankServicos.slice(0, 6).map((s, i) => (
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_80px_auto] items-center gap-3 px-4 py-2 border-t border-[var(--color-border-soft)]">
+                  <span className="text-[13px] text-text truncate">{s.nome}</span>
+                  <span className="h-1.5 rounded-full bg-bg overflow-hidden">
+                    <span className="block h-full rounded-full" style={{ width: `${Math.min(s.pct / Math.max(rankServicos[0].pct, 1) * 100, 100)}%`, background: 'var(--color-primary)' }} />
+                  </span>
+                  <span className="text-[13px] font-medium text-text text-right whitespace-nowrap"><Secret>{fmtBRL(s.valor)}</Secret></span>
+                </div>
+              ))}
+            </section>
           </div>
 
-          {/* Resumo + Despesas por categoria */}
+          {/* Resumo + Despesas + Outros indicadores */}
           {!loading && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Resumo financeiro */}
-              <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-                <h2 className="font-semibold text-text mb-4">Resumo financeiro</h2>
-                <div className="flex flex-col">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <section className={`${PAINEL} overflow-hidden`}>
+                <CabecalhoPainel titulo="Resumo financeiro" />
+                <div>
                   {linhasResumo.map(l => (
                     <div key={l.id}>
-                      <div className={
-                        l.tipo === 'resultado' ? 'flex items-center justify-between pt-3 mt-1'
-                        : l.tipo === 'total' ? 'flex items-center justify-between py-2.5 border-b border-border bg-bg/50 px-1 rounded'
-                        : 'flex items-center justify-between py-2.5 border-b border-border'
-                      }>
-                        <span className={l.tipo === 'resultado' || l.tipo === 'total' ? 'text-sm font-bold text-text' : 'text-sm text-text-2'}>{l.rotulo}</span>
-                        <span className={l.tipo === 'resultado' ? 'text-base font-bold' : l.tipo === 'total' ? 'text-sm font-bold' : 'text-sm font-semibold'}
-                          style={{ color: l.tipo === 'resultado' ? (l.valor >= 0 ? '#0D7E5F' : '#DC2626') : l.tipo === 'saida' ? '#DC2626' : '#7C3AED' }}>
+                      <div className={`flex items-center justify-between px-4 py-2.5 border-t border-[var(--color-border-soft)] ${l.tipo === 'total' ? 'bg-bg' : ''}`}>
+                        <span className={l.tipo === 'resultado' || l.tipo === 'total' ? 'text-[13.5px] font-semibold text-text' : 'text-[13.5px] text-text-2'}>{l.rotulo}</span>
+                        <span className={`whitespace-nowrap ${l.tipo === 'resultado' ? 'text-[15px] font-semibold' : 'text-[13.5px] font-medium'}`}
+                          style={{ color: l.tipo === 'resultado' ? (l.valor >= 0 ? 'var(--color-green)' : 'var(--color-red)') : l.tipo === 'saida' ? 'var(--color-ink2)' : 'var(--color-ink)' }}>
                           <Secret>{l.tipo === 'saida' && l.valor > 0 ? '− ' : ''}{fmtBRL(l.valor)}</Secret>
                         </span>
                       </div>
                       {l.id === 'bruto' && kpis.mesesComFechamento.length > 0 && (
-                        <p className="text-xs text-text-3 py-1.5">{notaAvulsasNoFechamento(kpis)}</p>
+                        <p className="text-[12px] text-text-3 px-4 pb-2">{notaAvulsasNoFechamento(kpis)}</p>
                       )}
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
 
-              {/* Despesas por categoria */}
-              <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-                <h2 className="font-semibold text-text mb-4">Despesas por categoria</h2>
+              <section className={`${PAINEL} overflow-hidden`}>
+                <CabecalhoPainel titulo="Despesas por categoria" apoio="só as pagas" />
                 {rankDespCat.length === 0 ? (
-                  <div className="text-center py-6">
-                    <p className="text-sm text-text-3">Nenhuma despesa paga no período</p>
-                    <p className="text-xs text-text-4 mt-1">Aqui entram só as despesas já pagas. As pendentes ficam no Financeiro.</p>
+                  <div className="text-center px-4 py-8">
+                    <p className="text-[13px] text-text-3">Nenhuma despesa paga no período</p>
+                    <p className="text-[12px] text-text-4 mt-1">As pendentes ficam no Financeiro.</p>
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {rankDespCat.slice(0, 6).map((d, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <span className="text-xs text-text-2 w-28 truncate flex-shrink-0">{d.nome}</span>
-                        <div className="flex-1 bg-bg rounded-full h-2">
-                          <div className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${d.pct}%`, background: '#DC2626' }} />
-                        </div>
-                        <span className="text-xs font-bold text-text w-20 text-right flex-shrink-0">
-                          {fmtBRL(d.valor)}
-                        </span>
-                      </div>
-                    ))}
+                ) : rankDespCat.slice(0, 6).map((d, i) => (
+                  <div key={i} className="grid grid-cols-[minmax(0,1fr)_70px_auto] items-center gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+                    <span className="text-[13px] text-text-2 truncate">{d.nome}</span>
+                    <span className="h-1.5 rounded-full bg-bg overflow-hidden">
+                      <span className="block h-full rounded-full" style={{ width: `${d.pct}%`, background: 'var(--color-ink3)' }} />
+                    </span>
+                    <span className="text-[13px] font-medium text-text text-right whitespace-nowrap"><Secret>{fmtBRL(d.valor)}</Secret></span>
                   </div>
-                )}
-              </div>
+                ))}
+              </section>
+
+              <section className={`${PAINEL} overflow-hidden`}>
+                <CabecalhoPainel titulo="Outros indicadores" />
+                {outrosCartoes.map(c => (
+                  <div key={c.id} className="flex items-start justify-between gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] text-text-2">{c.rotulo}</p>
+                      {(c.sub || c.delta !== null) && (
+                        <p className="text-[11.5px] text-text-3 truncate">
+                          {c.delta !== null
+                            ? <><Secret>{c.delta >= 0 ? '+' : '−'}{Math.abs(c.delta)}%</Secret> {c.rotuloDelta}</>
+                            : <Secret>{c.sub}</Secret>}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-[13.5px] font-medium whitespace-nowrap" style={{ color: c.negativo && c.id === 'aposRetiradas' ? 'var(--color-red)' : 'var(--color-ink)' }}>
+                      <Secret>{c.valor}</Secret>
+                    </span>
+                  </div>
+                ))}
+                {/* Pessoas diferentes com horário no período (sem cancelados); período futuro = já agendado. */}
+                <div className="flex items-start justify-between gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] text-text-2">Clientes agendadas</p>
+                    {agendadas && (
+                      <p className="text-[11.5px] text-text-3 truncate">
+                        {agendadas.atual.horarios} horários
+                        {(() => { const d = variacaoPercentual(agendadas.atual.clientes, agendadas.anterior.clientes); return d === null ? null : <> · {d >= 0 ? '+' : '−'}{Math.abs(d)}% {ROTULO_COMPARACAO[periodo]}</>; })()}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-[13.5px] font-medium text-text">{agendadas ? agendadas.atual.clientes : '—'}</span>
+                </div>
+              </section>
             </div>
           )}
-
         </div>
       )}
 
@@ -712,99 +730,70 @@ export default function RelatoriosPage() {
           TAB: SERVIÇOS
       ════════════════════════════════════════════════════════ */}
       {aba === 'servicos' && !erroCarga && (
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="font-semibold text-text">Serviços por receita</h2>
-            <span className="text-xs text-text-3">{rankServicos.length} serviços</span>
-          </div>
-          <p className="text-xs text-text-3 mb-4">Período: <span className="capitalize">{labelPeriodo}</span></p>
-
+        <section className={`${PAINEL} overflow-hidden`}>
+          <CabecalhoPainel titulo="Serviços por receita" apoio={`${rankServicos.length} serviços`} />
           {loading ? (
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-14 rounded-xl" />)}
-            </div>
+            <div className="px-4 pb-4 flex flex-col gap-2">{[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-11" />)}</div>
           ) : rankServicos.length === 0 ? (
-            <p className="text-sm text-text-3 text-center py-10">Sem atendimentos concluídos no período</p>
+            <p className="text-[13px] text-text-3 text-center py-10">Sem atendimentos concluídos no período</p>
           ) : (
             <>
               {rankServicos.map((s, i) => (
-                <RankRow
-                  key={i} pos={i + 1} nome={s.nome} valor={fmtBRL(s.valor)}
+                <RankRow key={i} pos={i + 1} nome={s.nome} valor={fmtBRL(s.valor)}
                   qtd={s.qtd} qtdSuffix=" atend." pct={s.pct}
-                  extra={`Ticket médio: ${fmtBRL(s.qtd > 0 ? s.valor / s.qtd : 0)}`}
-                />
+                  extra={`ticket ${fmtBRL(s.qtd > 0 ? s.valor / s.qtd : 0)}`} />
               ))}
-              <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
-                <span className="text-xs text-text-3">Total</span>
-                <span className="text-sm font-bold text-text"><Secret>{fmtBRL(bruto)}</Secret></span>
+              <div className="px-4 py-3 border-t border-border flex items-center justify-between bg-bg">
+                <span className="text-[13px] text-text-3">Total</span>
+                <span className="text-[13.5px] font-semibold text-text"><Secret>{fmtBRL(bruto)}</Secret></span>
               </div>
-              {notaFechamento}
+              {notaFechamento && <div className="px-4 pb-3">{notaFechamento}</div>}
             </>
           )}
-        </div>
+        </section>
       )}
 
       {/* ════════════════════════════════════════════════════════
           TAB: EQUIPE
       ════════════════════════════════════════════════════════ */}
       {aba === 'equipe' && !erroCarga && (
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="font-semibold text-text">Desempenho por profissional</h2>
-            <span className="text-xs text-text-3">{rankEquipe.length} profissionais</span>
-          </div>
-          <p className="text-xs text-text-3 mb-4">Receita gerada e comissões do período</p>
-
+        <section className={`${PAINEL} overflow-hidden`}>
+          <CabecalhoPainel titulo="Desempenho por profissional" apoio="receita e comissões do período" />
           {loading ? (
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3].map(i => <Sk key={i} className="h-16 rounded-xl" />)}
-            </div>
+            <div className="px-4 pb-4 flex flex-col gap-2">{[1, 2, 3].map(i => <Sk key={i} className="h-12" />)}</div>
           ) : rankEquipe.length === 0 ? (
-            <p className="text-sm text-text-3 text-center py-10">Sem dados de equipe no período</p>
+            <p className="text-[13px] text-text-3 text-center py-10">Sem dados de equipe no período</p>
           ) : (
             <>
               {rankEquipe.map((prof, i) => (
-                <div key={i} className="flex items-center gap-3 py-3 border-b border-border last:border-0">
-                  {/* Posição */}
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                    style={{ background: i < 3 ? '#7C3AED' : '#94A3B8' }}>
-                    {i + 1}
-                  </div>
-                  {/* Avatar */}
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-                    style={{ background: avatarCor(prof.nome) }}>
+                <div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,200px)_minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+                  <span className="w-8 h-8 rounded-full flex items-center justify-center text-[11.5px] font-semibold flex-shrink-0"
+                    style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
                     {iniciais(prof.nome)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-medium text-text truncate">{prof.nome}</p>
+                    <p className="text-[12px] text-text-3 truncate">
+                      {prof.qtd} atend. · {prof.pct.toFixed(1).replace('.', ',')}%
+                      {prof.comissao > 0 && <> · comissão <Secret>{fmtBRL(prof.comissao)}</Secret></>}
+                    </p>
                   </div>
-                  {/* Nome inteiro em cima; atend. · % · valor na linha de baixo */}
-                  <div className="flex-1 min-w-0 flex flex-col gap-1">
-                    <span className="text-sm font-semibold text-text leading-snug">{prof.nome}</span>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-text-3">{prof.qtd} atend. · {prof.pct.toFixed(1).replace('.', ',')}%</span>
-                      <span className="font-bold text-text tabular-nums whitespace-nowrap"><Secret>{fmtBRL(prof.valor)}</Secret></span>
-                    </div>
-                    <div className="bg-bg rounded-full h-1.5">
-                      <div className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${prof.pct}%`, background: '#7C3AED' }} />
-                    </div>
-                    {prof.comissao > 0 && (
-                      <span className="text-xs font-semibold text-text-2">
-                        Comissão: <Secret>{fmtBRL(prof.comissao)}</Secret>
-                      </span>
-                    )}
+                  <div className="hidden sm:block h-2 rounded-full bg-bg overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${prof.pct}%`, background: 'var(--color-primary)' }} />
                   </div>
+                  <span className="text-[13.5px] font-medium text-text whitespace-nowrap"><Secret>{fmtBRL(prof.valor)}</Secret></span>
                 </div>
               ))}
-              {/* Total de comissões */}
               {comTot > 0 && (
-                <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
-                  <span className="text-xs text-text-3">Total comissões no período</span>
-                  <span className="text-sm font-bold text-text"><Secret>{fmtBRL(comTot)}</Secret></span>
+                <div className="px-4 py-3 border-t border-border flex items-center justify-between bg-bg">
+                  <span className="text-[13px] text-text-3">Total de comissões no período</span>
+                  <span className="text-[13.5px] font-semibold text-text"><Secret>{fmtBRL(comTot)}</Secret></span>
                 </div>
               )}
-              {notaFechamento}
+              {notaFechamento && <div className="px-4 pb-3">{notaFechamento}</div>}
             </>
           )}
-        </div>
+        </section>
       )}
 
       {/* ════════════════════════════════════════════════════════
@@ -812,56 +801,30 @@ export default function RelatoriosPage() {
       ════════════════════════════════════════════════════════ */}
       {aba === 'clientes' && !erroCarga && (
         <div className="flex flex-col gap-4">
-          {/* Painel de retenção */}
           {!loading && (
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-violet-600">{clientesUnicos}</p>
-                <p className="text-xs text-text-3 mt-1">Clientes únicos</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-emerald-600">{retornaram}</p>
-                <p className="text-xs text-text-3 mt-1">Retornaram</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-sky-600">{novas}</p>
-                <p className="text-xs text-text-3 mt-1">Novas</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-teal-600">{clientesUnicos > 0 ? `${pctRetorno}%` : '—'}</p>
-                <p className="text-xs text-text-3 mt-1">Taxa de retorno</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-amber-600">{sumidas == null ? '—' : sumidas}</p>
-                <p className="text-xs text-text-3 mt-1">Sumidas +60d</p>
-              </div>
-            </div>
+            <Faixa cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+              {[
+                { l: 'Clientes atendidas', v: String(clientesUnicos) },
+                { l: 'Retornaram', v: String(retornaram) },
+                { l: 'Novas', v: String(novas) },
+                { l: 'Taxa de retorno', v: clientesUnicos > 0 ? `${pctRetorno}%` : '—' },
+                { l: 'Sumidas +60d', v: sumidas == null ? '—' : String(sumidas) },
+              ].map(x => <KpiCard key={x.l} label={x.l} value={x.v} loading={false} />)}
+            </Faixa>
           )}
 
-          {/* Top clientes por valor */}
-          <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-1">
-              <h2 className="font-semibold text-text">Top clientes por valor</h2>
-              <span className="text-xs text-text-3">Top {rankClientes.length}</span>
-            </div>
-            <p className="text-xs text-text-3 mb-4">Valor total gasto no período</p>
-
+          <section className={`${PAINEL} overflow-hidden`}>
+            <CabecalhoPainel titulo="Clientes que mais gastaram" apoio={`top ${rankClientes.length}`} />
             {loading ? (
-              <div className="flex flex-col gap-3">
-                {[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-14 rounded-xl" />)}
-              </div>
+              <div className="px-4 pb-4 flex flex-col gap-2">{[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-11" />)}</div>
             ) : rankClientes.length === 0 ? (
-              <p className="text-sm text-text-3 text-center py-8">Sem atendimentos concluídos no período</p>
-            ) : (
-              rankClientes.map((c, i) => (
-                <RankRow
-                  key={i} pos={i + 1} nome={c.nome} valor={fmtBRL(c.valor)}
-                  qtd={c.qtd} qtdSuffix=" visitas" pct={c.pct} cor="#D4608A"
-                  extra={`Ticket médio: ${fmtBRL(c.qtd > 0 ? c.valor / c.qtd : 0)}`}
-                />
-              ))
-            )}
-          </div>
+              <p className="text-[13px] text-text-3 text-center py-8">Sem atendimentos concluídos no período</p>
+            ) : rankClientes.map((c, i) => (
+              <RankRow key={i} pos={i + 1} nome={c.nome} valor={fmtBRL(c.valor)}
+                qtd={c.qtd} qtdSuffix=" visitas" pct={c.pct}
+                extra={`ticket ${fmtBRL(c.qtd > 0 ? c.valor / c.qtd : 0)}`} />
+            ))}
+          </section>
         </div>
       )}
 
@@ -869,77 +832,29 @@ export default function RelatoriosPage() {
           TAB: ESTOQUE
       ════════════════════════════════════════════════════════ */}
       {aba === 'estoque' && (
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="font-semibold text-text">Insumos consumidos</h2>
-            {!loading && insumos.ranking.length > 0 && (
-              <span className="text-xs font-semibold text-text-2">
-                Custo total: {fmtBRL(insumos.custoTotal)}
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-text-3 mb-4">Saídas de materiais do estoque (produtos de venda não entram)</p>
-
-          {loading || loadingAba ? (
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-14 rounded-xl" />)}
-            </div>
-          ) : insumos.ranking.length === 0 ? (
-            <div className="text-center py-10">
-              <Package className="mx-auto mb-2 text-text-4" size={28} />
-              <p className="text-sm text-text-3">Nenhum material consumido no período</p>
-              <p className="text-xs text-text-4 mt-1">Os materiais baixados nos atendimentos aparecem aqui</p>
-            </div>
-          ) : (
-            <>
-              {insumos.ranking.map((e, i) => (
-                <div key={i} className="flex items-center gap-3 py-3 border-b border-border last:border-0">
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                    style={{ background: i < 3 ? '#0D7E5F' : '#94A3B8' }}>
-                    {i + 1}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-semibold text-text truncate">{e.nome}</span>
-                      <div className="flex items-center gap-3 flex-shrink-0 ml-2">
-                        <span className="text-xs text-text-3">
-                          {e.qtd % 1 === 0 ? e.qtd : e.qtd.toFixed(2)} un.
-                        </span>
-                        <span className="text-sm font-bold text-text">{fmtBRL(e.custo)}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-bg rounded-full h-1.5">
-                        <div className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${e.pct}%`, background: '#0D7E5F' }} />
-                      </div>
-                      <span className="text-xs text-text-3 w-10 text-right flex-shrink-0">
-                        {e.pct.toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* Custo médio por atendimento */}
-              {(
-                <div className="mt-4 pt-3 border-t border-border grid grid-cols-2 gap-3">
-                  <div className="bg-bg rounded-xl p-3">
-                    <p className="text-xs text-text-3 mb-1">Custo total de insumos</p>
-                    <p className="text-sm font-bold text-text">
-                      {fmtBRL(insumos.custoTotal)}
-                    </p>
-                  </div>
-                  <div className="bg-bg rounded-xl p-3">
-                    <p className="text-xs text-text-3 mb-1">Custo médio / atendimento</p>
-                    <p className="text-sm font-bold text-text">
-                      {insumos.custoMedioPorAtendimento != null ? fmtBRL(insumos.custoMedioPorAtendimento) : '—'}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </>
+        <div className="flex flex-col gap-4">
+          {!loading && !loadingAba && insumos.ranking.length > 0 && (
+            <Faixa cols="grid-cols-2">
+              <KpiCard label="Custo total de insumos" value={fmtBRL(insumos.custoTotal)} loading={false} />
+              <KpiCard label="Custo médio por atendimento" loading={false}
+                value={insumos.custoMedioPorAtendimento != null ? fmtBRL(insumos.custoMedioPorAtendimento) : '—'} />
+            </Faixa>
           )}
+          <section className={`${PAINEL} overflow-hidden`}>
+            <CabecalhoPainel titulo="Insumos consumidos" apoio="materiais (produtos de venda não entram)" />
+            {loading || loadingAba ? (
+              <div className="px-4 pb-4 flex flex-col gap-2">{[1, 2, 3, 4, 5].map(i => <Sk key={i} className="h-11" />)}</div>
+            ) : insumos.ranking.length === 0 ? (
+              <div className="text-center px-4 py-10">
+                <Package className="mx-auto mb-2 text-text-4" size={22} />
+                <p className="text-[13px] text-text-3">Nenhum material consumido no período</p>
+                <p className="text-[12px] text-text-4 mt-1">Os materiais baixados nos atendimentos aparecem aqui</p>
+              </div>
+            ) : insumos.ranking.map((e, i) => (
+              <RankRow key={i} pos={i + 1} nome={e.nome} valor={fmtBRL(e.custo)}
+                qtd={Number(e.qtd % 1 === 0 ? e.qtd : e.qtd.toFixed(2))} qtdSuffix=" un." pct={e.pct} />
+            ))}
+          </section>
         </div>
       )}
 
@@ -948,150 +863,104 @@ export default function RelatoriosPage() {
       ════════════════════════════════════════════════════════ */}
       {aba === 'comissoes' && !erroCarga && (
         <div className="flex flex-col gap-4">
-
-          {/* Resumo geral */}
           {!loading && comissoesPorProf.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-amber-600" style={{ letterSpacing: '-0.02em' }}>
-                  {fmtBRL(resumoCom.pendente)}
-                </p>
-                <p className="text-xs text-text-3 mt-1">A pagar (pendente)</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-green-600" style={{ letterSpacing: '-0.02em' }}>
-                  {fmtBRL(resumoCom.pago)}
-                </p>
-                <p className="text-xs text-text-3 mt-1">Já pago</p>
-              </div>
-              <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm text-center">
-                <p className="text-2xl font-bold text-text" style={{ letterSpacing: '-0.02em' }}>{resumoCom.quantidade}</p>
-                <p className="text-xs text-text-3 mt-1">Comissões no período</p>
-              </div>
-            </div>
+            <Faixa cols="grid-cols-3">
+              <KpiCard label="A pagar" value={fmtBRL(resumoCom.pendente)} loading={false} />
+              <KpiCard label="Já pago" value={fmtBRL(resumoCom.pago)} loading={false} />
+              <KpiCard label="Comissões no período" value={String(resumoCom.quantidade)} loading={false} />
+            </Faixa>
           )}
 
-          {/* Cards por profissional */}
           {loading ? (
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3].map(i => <Sk key={i} className="h-24 rounded-2xl"/>)}
-            </div>
+            <div className={`${PAINEL} p-4 flex flex-col gap-2`}>{[1, 2, 3].map(i => <Sk key={i} className="h-12"/>)}</div>
           ) : comissoesPorProf.length === 0 ? (
-            <div className="bg-surface border border-border rounded-2xl p-10 text-center shadow-sm">
-              <DollarSign size={28} className="mx-auto mb-2 text-text-4"/>
-              <p className="text-sm text-text-3">Nenhuma comissão gerada no período.</p>
-              <p className="text-xs text-text-4 mt-1">Comissões são criadas ao concluir agendamentos.</p>
+            <div className={`${PAINEL} px-4 py-10 text-center`}>
+              <DollarSign size={22} className="mx-auto mb-2 text-text-4"/>
+              <p className="text-[13px] text-text-3">Nenhuma comissão gerada no período.</p>
+              <p className="text-[12px] text-text-4 mt-1">Comissões são criadas ao concluir agendamentos.</p>
             </div>
           ) : (
-            comissoesPorProf.map(prof => (
-              <div key={prof.profissionalId} className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
-
-                {/* Cabeçalho do profissional */}
-                <div className="flex items-center gap-3 px-5 py-4">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-                    style={{ background: avatarCor(prof.nome) }}>
-                    {iniciais(prof.nome)}
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-text">{prof.nome}</p>
-                    <div className="flex items-center gap-3 mt-0.5">
-                      {prof.pendente > 0 && (
-                        <span className="text-xs font-semibold text-amber-600">
-                          {fmtBRL(prof.pendente)} pendente ({prof.itens.filter(c => c.status === 'pendente').length}×)
-                        </span>
+            <section className={`${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+              {comissoesPorProf.map(prof => (
+                <div key={prof.profissionalId}>
+                  <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <span className="w-8 h-8 rounded-full flex items-center justify-center text-[11.5px] font-semibold flex-shrink-0"
+                      style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
+                      {iniciais(prof.nome)}
+                    </span>
+                    <div className="flex-1 min-w-[150px]">
+                      <p className="text-[13.5px] font-semibold text-text truncate">{prof.nome}</p>
+                      <p className="text-[12px] text-text-3">
+                        {prof.pendente > 0 && <>a pagar <Secret>{fmtBRL(prof.pendente)}</Secret> ({prof.itens.filter(c => c.status === 'pendente').length}×)</>}
+                        {prof.pendente > 0 && prof.pago > 0 && ' · '}
+                        {prof.pago > 0 && <>pago <Secret>{fmtBRL(prof.pago)}</Secret> ({prof.itens.filter(c => c.status === 'pago').length}×)</>}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+                      {prof.pendente > 0 && podePagarComissoes && (
+                        <button
+                          onClick={() => marcarComoPago(prof.profissionalId)}
+                          disabled={pagandoId !== null}
+                          className="press h-8 px-3.5 rounded-md text-white text-[12.5px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                          style={{ background: 'var(--color-primary)' }}>
+                          Pagar <Secret>{fmtBRL(prof.pendente)}</Secret>
+                        </button>
                       )}
-                      {prof.pago > 0 && (
-                        <span className="text-xs text-text-3">
-                          {fmtBRL(prof.pago)} pago ({prof.itens.filter(c => c.status === 'pago').length}×)
-                        </span>
-                      )}
+                      <button
+                        onClick={() => toggleExpandido(prof.profissionalId)}
+                        aria-expanded={expandidos.has(prof.profissionalId)}
+                        className="h-8 px-3 rounded-md border border-border text-[12.5px] font-medium text-text-2 hover:bg-bg transition flex items-center gap-1">
+                        {expandidos.has(prof.profissionalId) ? 'Ocultar' : 'Detalhar'}
+                        <ChevronDown size={13} className={`transition-transform ${expandidos.has(prof.profissionalId) ? 'rotate-180' : ''}`}/>
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {prof.pendente > 0 && podePagarComissoes && (
-                      <button
-                        onClick={() => marcarComoPago(prof.profissionalId)}
-                        disabled={pagandoId !== null}
-                        className="h-8 px-3 rounded-xl bg-green text-white text-xs font-bold hover:opacity-90 transition flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <Check size={12} strokeWidth={3}/>
-                        Pagar {fmtBRL(prof.pendente)}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => toggleExpandido(prof.profissionalId)}
-                      className="h-8 px-3 rounded-xl border border-border text-xs font-semibold text-text-3 hover:bg-bg transition flex items-center gap-1">
-                      {expandidos.has(prof.profissionalId) ? 'Ocultar' : 'Detalhar'}
-                      <ChevronDown size={12} className={`transition-transform ${expandidos.has(prof.profissionalId) ? 'rotate-180' : ''}`}/>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Tabela de comissões individuais */}
-                {expandidos.has(prof.profissionalId) && (
-                  <div className="border-t border-border overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-bg border-b border-border">
-                          <th className="text-left px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide whitespace-nowrap">Data</th>
-                          <th className="text-left px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide">Cliente</th>
-                          <th className="text-left px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide">Serviço</th>
-                          <th className="text-right px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide whitespace-nowrap">Vlr ag.</th>
-                          <th className="text-right px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide">%</th>
-                          <th className="text-right px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide whitespace-nowrap">Comissão</th>
-                          <th className="text-center px-4 py-2.5 text-xs font-semibold text-text-3 uppercase tracking-wide">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {prof.itens.map(c => (
-                          <tr key={c.id} className="border-b border-border last:border-0 hover:bg-bg/50 transition">
-                            <td className="px-4 py-3 text-text-3 whitespace-nowrap">
-                              {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm))}
-                            </td>
-                            <td className="px-4 py-3 text-text truncate max-w-[160px]">
-                              {c.clienteNome}
-                            </td>
-                            <td className="px-4 py-3 text-text-2 truncate max-w-[160px]">
-                              {c.servicoNome}
-                            </td>
-                            <td className="px-4 py-3 text-right text-text-2 whitespace-nowrap">
-                              {c.valorAtendimento != null ? fmtBRL(c.valorAtendimento) : '—'}
-                            </td>
-                            <td className="px-4 py-3 text-right text-text-3">{c.percentual}%</td>
-                            <td className="px-4 py-3 text-right font-semibold text-text whitespace-nowrap">
-                              {fmtBRL(c.valorComissao)}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {c.status === 'pago' ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-green-soft text-green">
-                                  <Check size={10} strokeWidth={3}/> Pago
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-soft text-amber">
-                                  Pendente
-                                </span>
-                              )}
-                            </td>
+                  {expandidos.has(prof.profissionalId) && (
+                    <div className="border-t border-[var(--color-border-soft)] overflow-x-auto">
+                      <table className="w-full text-[13px]">
+                        <thead>
+                          <tr className="border-b border-[var(--color-border-soft)]">
+                            <th className={`${tdH} text-left whitespace-nowrap`}>Data</th>
+                            <th className={`${tdH} text-left`}>Cliente</th>
+                            <th className={`${tdH} text-left`}>Serviço</th>
+                            <th className={`${tdH} text-right whitespace-nowrap`}>Valor</th>
+                            <th className={`${tdH} text-right`}>%</th>
+                            <th className={`${tdH} text-right whitespace-nowrap`}>Comissão</th>
+                            <th className={`${tdH} text-left`}>Situação</th>
                           </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr className="bg-bg border-t border-border">
-                          <td colSpan={5} className="px-4 py-2.5 text-xs font-semibold text-text-3">
-                            Total — {prof.itens.length} comissões
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-bold text-text">
-                            {fmtBRL(prof.total)}
-                          </td>
-                          <td/>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                )}
-              </div>
-            ))
+                        </thead>
+                        <tbody>
+                          {prof.itens.map(c => (
+                            <tr key={c.id} className="border-b border-[var(--color-border-soft)] last:border-0">
+                              <td className="px-4 py-2.5 text-text-2 whitespace-nowrap">{rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm))}</td>
+                              <td className="px-4 py-2.5 text-text truncate max-w-[160px]">{c.clienteNome}</td>
+                              <td className="px-4 py-2.5 text-text-2 truncate max-w-[160px]">{c.servicoNome}</td>
+                              <td className="px-4 py-2.5 text-right text-text-2 whitespace-nowrap">{c.valorAtendimento != null ? fmtBRL(c.valorAtendimento) : '—'}</td>
+                              <td className="px-4 py-2.5 text-right text-text-3">{c.percentual}%</td>
+                              <td className="px-4 py-2.5 text-right font-medium text-text whitespace-nowrap">{fmtBRL(c.valorComissao)}</td>
+                              <td className="px-4 py-2.5">
+                                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px]"
+                                  style={c.status === 'pago' ? { background: 'var(--color-green-soft)', color: 'var(--color-green)' } : { background: 'var(--color-amber-soft)', color: 'var(--color-amber)' }}>
+                                  {c.status === 'pago' ? 'Pago' : 'Pendente'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-bg">
+                            <td colSpan={5} className="px-4 py-2.5 text-[12px] text-text-3">Total · {prof.itens.length} comissões</td>
+                            <td className="px-4 py-2.5 text-right font-semibold text-text whitespace-nowrap">{fmtBRL(prof.total)}</td>
+                            <td/>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
           )}
         </div>
       )}
@@ -1101,92 +970,69 @@ export default function RelatoriosPage() {
       ════════════════════════════════════════════════════════ */}
       {aba === 'avaliacoes' && (
         <div className="flex flex-col gap-4">
-
-          {/* KPIs */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <KpiCard loading={loading || loadingAba} icon={Star} label="Nota média geral" cor="#D97706"
-              value={aval.notaMedia != null ? aval.notaMedia.toFixed(1) : '—'}
+          <Faixa cols="grid-cols-3">
+            <KpiCard loading={loading || loadingAba} label="Nota média"
+              value={aval.notaMedia != null ? aval.notaMedia.toFixed(1).replace('.', ',') : '—'}
               sub={aval.total > 0 ? `${aval.total} avaliaç${aval.total !== 1 ? 'ões' : 'ão'}` : 'Nenhuma ainda'}/>
-            <KpiCard loading={loading || loadingAba} icon={Users} label="Profissionais avaliados" cor="#7C3AED"
-              value={String(aval.ranking.length)}/>
-            <KpiCard loading={loading || loadingAba} icon={TrendingUp} label="Com nota 5" cor="#0D7E5F"
-              value={String(aval.comNota5)}
+            <KpiCard loading={loading || loadingAba} label="Profissionais avaliadas" value={String(aval.ranking.length)}/>
+            <KpiCard loading={loading || loadingAba} label="Com nota 5" value={String(aval.comNota5)}
               sub={aval.pctNota5 != null ? `${aval.pctNota5}% das avaliações` : undefined}/>
-          </div>
+          </Faixa>
 
-          {/* Ranking por profissional */}
           {aval.ranking.length > 0 && (
-            <div className="bg-surface border border-border rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-text mb-3 uppercase tracking-wide text-text-3" style={{ fontSize: 10.5 }}>
-                Nota média por profissional
-              </h3>
-              <div className="flex flex-col gap-1">
-                {aval.ranking.map((p, i) => (
-                  <div key={i} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
-                    <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                      style={{ background: i < 3 ? 'var(--color-amber)' : 'var(--color-ink4)' }}>
-                      {i + 1}
-                    </div>
-                    <span className="flex-1 text-sm font-semibold text-text truncate">{p.nome}</span>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <div className="flex gap-0.5">
-                        {[1,2,3,4,5].map(s => (
-                          <Star key={s} size={12} strokeWidth={1.5}
-                            fill={s <= Math.round(p.media) ? 'var(--color-amber)' : 'none'}
-                            style={{ color: s <= Math.round(p.media) ? 'var(--color-amber)' : 'var(--color-border)' }}/>
-                        ))}
-                      </div>
-                      <span className="text-sm font-bold text-amber">{p.media.toFixed(1)}</span>
-                      <span className="text-xs text-text-4">({p.qtd})</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <section className={`${PAINEL} overflow-hidden`}>
+              <CabecalhoPainel titulo="Nota média por profissional" />
+              {aval.ranking.map((p, i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-t border-[var(--color-border-soft)]">
+                  <span className="flex-1 text-[13.5px] text-text truncate"><span className="text-text-4 mr-1.5">{i + 1}</span>{p.nome}</span>
+                  <Estrelas nota={Math.round(p.media)} />
+                  <span className="text-[13.5px] font-semibold text-text w-8 text-right">{p.media.toFixed(1).replace('.', ',')}</span>
+                  <span className="text-[12px] text-text-4 w-8">({p.qtd})</span>
+                </div>
+              ))}
+            </section>
           )}
 
-          {/* Avaliações recentes */}
           {avaliacoes.length > 0 ? (
-            <div className="bg-surface border border-border rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-text mb-3 uppercase tracking-wide text-text-3" style={{ fontSize: 10.5 }}>
-                Avaliações recentes
-              </h3>
-              <div className="flex flex-col gap-3">
-                {avaliacoes.slice(0, 20).map((av, i) => (
-                  <div key={i} className="flex flex-col gap-1 pb-3 border-b border-border last:border-0">
-                    <div className="flex items-center gap-2 justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-semibold text-text">{av.cliente?.nome ?? '—'}</span>
-                        {av.profissional?.user?.nome && (
-                          <span className="text-xs text-text-4">· {av.profissional.user.nome}</span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {[1,2,3,4,5].map(s => (
-                          <Star key={s} size={11} strokeWidth={1.5}
-                            fill={s <= av.nota ? 'var(--color-amber)' : 'none'}
-                            style={{ color: s <= av.nota ? 'var(--color-amber)' : 'var(--color-border)' }}/>
-                        ))}
-                      </div>
-                    </div>
-                    {av.comentario && (
-                      <p className="text-xs text-text-3 italic">"{av.comentario}"</p>
-                    )}
-                    <p className="text-xs text-text-4">{format(parseISO(av.created_at), "dd/MM/yyyy", { locale: ptBR })}</p>
+            <section className={`${PAINEL} overflow-hidden`}>
+              <CabecalhoPainel titulo="Avaliações recentes" />
+              {avaliacoes.slice(0, 20).map((av, i) => (
+                <div key={i} className="px-4 py-3 border-t border-[var(--color-border-soft)]">
+                  <div className="flex items-center gap-2 justify-between">
+                    <p className="text-[13.5px] text-text truncate">
+                      <span className="font-medium">{av.cliente?.nome ?? '—'}</span>
+                      {av.profissional?.user?.nome && <span className="text-text-3"> · {av.profissional.user.nome}</span>}
+                    </p>
+                    <Estrelas nota={av.nota} />
                   </div>
-                ))}
-              </div>
-            </div>
+                  {av.comentario && <p className="text-[13px] text-text-2 mt-1">“{av.comentario}”</p>}
+                  <p className="text-[12px] text-text-4 mt-0.5">{format(parseISO(av.created_at), "dd/MM/yyyy", { locale: ptBR })}</p>
+                </div>
+              ))}
+            </section>
           ) : !loading && !loadingAba ? (
-            <div className="bg-surface border border-border rounded-2xl p-10 text-center">
-              <Star size={28} className="mx-auto mb-2 text-text-4" strokeWidth={1.5}/>
-              <p className="text-sm text-text-3">Nenhuma avaliação registrada neste período.</p>
-              <p className="text-xs text-text-4 mt-1">As avaliações são coletadas ao marcar um atendimento como concluído na Agenda.</p>
+            <div className={`${PAINEL} px-4 py-10 text-center`}>
+              <Star size={22} className="mx-auto mb-2 text-text-4" strokeWidth={1.5}/>
+              <p className="text-[13px] text-text-3">Nenhuma avaliação registrada neste período.</p>
+              <p className="text-[12px] text-text-4 mt-1">As avaliações são coletadas ao marcar um atendimento como concluído na Agenda.</p>
             </div>
           ) : null}
         </div>
       )}
 
     </div>
+  );
+}
+
+/** Cinco estrelas (cheias até a nota). */
+function Estrelas({ nota }: { nota: number }) {
+  return (
+    <span className="flex gap-0.5 flex-shrink-0" aria-label={`${nota} de 5`}>
+      {[1, 2, 3, 4, 5].map(s => (
+        <Star key={s} size={12} strokeWidth={1.5}
+          fill={s <= nota ? 'var(--color-amber)' : 'none'}
+          style={{ color: s <= nota ? 'var(--color-amber)' : 'var(--color-border)' }}/>
+      ))}
+    </span>
   );
 }

@@ -5,17 +5,10 @@ import {
 } from 'react-native';
 import Svg, { Rect, G, Text as SvgText } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
-import {
-  TrendingUp, TrendingDown, ChevronDown, Star,
-} from 'lucide-react-native';
+import { ChevronDown, Star } from 'lucide-react-native';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -74,25 +67,14 @@ function initials(nome: string) {
 
 // ── Avatar colorido ───────────────────────────────────────────
 
-const AVATAR_COLORS = [
-  ['#7C3AED', '#A855F7'],
-  ['#D4608A', '#E879A0'],
-  ['#0891B2', '#22D3EE'],
-  ['#0D7E5F', '#10B981'],
-  ['#B45309', '#F59E0B'],
-];
-
-function Avatar({ nome, index }: { nome: string; index: number }) {
-  const [from, to] = AVATAR_COLORS[index % AVATAR_COLORS.length];
+function Avatar({ nome }: { nome: string; index: number }) {
+  const { C } = useTema();
   return (
-    <LinearGradient
-      colors={[from, to]}
-      style={{ width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>
+    <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11.5, color: C.primaryTexto }}>
         {initials(nome)}
       </Text>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -101,14 +83,12 @@ function Avatar({ nome, index }: { nome: string; index: number }) {
 function Secao({ titulo, extra, children }: { titulo: string; extra?: React.ReactNode; children: React.ReactNode }) {
   const { C } = useTema();
   return (
-    <View style={{ marginHorizontal: 24, marginBottom: 20 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>{titulo}</Text>
+    <View style={{ marginHorizontal: 16, marginBottom: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14.5, color: C.text }}>{titulo}</Text>
         {extra}
       </View>
-      <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 18, overflow: 'hidden' }}>
-        {children}
-      </View>
+      {children}
     </View>
   );
 }
@@ -125,15 +105,18 @@ function Vazio({ texto }: { texto: string }) {
 function CartaoKpi({ c }: { c: Omit<CartaoKpiRelatorio, 'id'> }) {
   const { C } = useTema();
   return (
-    <View style={{ width: '48%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginBottom: 6 }}>{c.rotulo}</Text>
-      <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: c.negativo ? C.redTexto : C.text, letterSpacing: -0.5 }}>{c.valor}</SecretText>
-      {c.sub && <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginTop: 2 }}>{c.sub}</SecretText>}
-      {c.delta !== null && (
-        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: c.delta >= 0 ? C.greenTexto : C.redTexto, marginTop: 4 }}>
-          {c.delta >= 0 ? '+' : ''}{c.delta}% {c.rotuloDelta}
-        </Text>
-      )}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13.5, color: C.text2 }}>{c.rotulo}</Text>
+        {c.delta !== null ? (
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }} numberOfLines={1}>
+            <Text style={{ color: c.delta >= 0 ? C.greenTexto : C.redTexto }}>{c.delta >= 0 ? '+' : '−'}{Math.abs(c.delta)}%</Text> {c.rotuloDelta}
+          </Text>
+        ) : c.sub ? (
+          <SecretText numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>{c.sub}</SecretText>
+        ) : null}
+      </View>
+      <SecretText numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: c.negativo && c.rotulo.startsWith('Resultado') ? C.redTexto : C.text }}>{c.valor}</SecretText>
     </View>
   );
 }
@@ -142,32 +125,32 @@ function CartaoKpi({ c }: { c: Omit<CartaoKpiRelatorio, 'id'> }) {
 function CartaoSimples({ rotulo, valor, cor: corProp, secreto = true }: { rotulo: string; valor: string; cor?: string; secreto?: boolean }) {
   const { C } = useTema();
   const cor = corProp ?? C.text;
-  const estilo = { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: cor, letterSpacing: -0.5 } as const;
+  const estilo = { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: cor } as const;
   return (
-    <View style={{ width: '48%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginBottom: 6 }}>{rotulo}</Text>
+    <View style={{ flexGrow: 1, flexBasis: '30%', minWidth: 0, paddingHorizontal: 12, paddingVertical: 12 }}>
+      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginBottom: 3 }}>{rotulo}</Text>
       {secreto ? <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={estilo}>{valor}</SecretText> : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={estilo}>{valor}</Text>}
     </View>
   );
 }
 
-function LinhaRanking({ pos, nome, valor, detalhe, pct, extra, cor: corProp, ultimo }: {
+function LinhaRanking({ pos, nome, valor, detalhe, pct, extra, cor: corProp }: {
   pos: number; nome: string; valor: string; detalhe: string; pct: number; extra?: string; cor?: string; ultimo: boolean;
 }) {
   const { C } = useTema();
-  const cor = corProp ?? C.accent;
+  const cor = corProp ?? C.primary;
   return (
-    <View style={{ paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: ultimo ? 0 : 1, borderBottomColor: C.border }}>
+    <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: C.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: pos <= 3 ? C.primaryTexto : C.text4, minWidth: 18 }}>{pos}</Text>
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>{nome}</Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>{detalhe}</Text>
-        <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{valor}</SecretText>
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text4, minWidth: 16 }}>{pos}</Text>
+        <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{nome}</Text>
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{detalhe}</Text>
+        <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{valor}</SecretText>
       </View>
-      <View style={{ height: 3, backgroundColor: C.border, borderRadius: 2, marginTop: 6, marginLeft: 28 }}>
-        <View style={{ height: 3, borderRadius: 2, backgroundColor: cor, width: `${Math.min(pct, 100)}%` }} />
+      <View style={{ height: 4, backgroundColor: C.bg, borderRadius: 2, marginTop: 6, marginLeft: 26 }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: cor, width: `${Math.min(pct, 100)}%` }} />
       </View>
-      {extra && <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 3, marginLeft: 28 }}>{extra}</SecretText>}
+      {extra && <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3, marginTop: 3, marginLeft: 26 }}>{extra}</SecretText>}
     </View>
   );
 }
@@ -175,7 +158,7 @@ function LinhaRanking({ pos, nome, valor, detalhe, pct, extra, cor: corProp, ult
 function GraficoBarras({ pontos }: { pontos: { rotulo: string; valor: number }[] }) {
   const { C } = useTema();
   const { width } = useWindowDimensions();
-  const W = width - 48 - 32;
+  const W = width - 32 - 28;
   const H = 140, BASE = 18, TOPO = 8;
   const max = Math.max(...pontos.map(p => p.valor), 1);
   const passo = W / Math.max(pontos.length, 1);
@@ -189,9 +172,9 @@ function GraficoBarras({ pontos }: { pontos: { rotulo: string; valor: number }[]
         const x = i * passo + (passo - barra) / 2;
         return (
           <G key={`${p.rotulo}-${i}`}>
-            <Rect x={x} y={H - BASE - h} width={barra} height={p.valor > 0 ? Math.max(h, 2) : 0} rx={3} fill={C.accent} />
+            <Rect x={x} y={H - BASE - h} width={barra} height={p.valor > 0 ? Math.max(h, 2) : 0} rx={3} fill={C.primary} />
             {visiveis.has(i) && (
-              <SvgText x={x + barra / 2} y={H - 4} fontSize={9} fill={C.text3} textAnchor="middle">{p.rotulo}</SvgText>
+              <SvgText x={x + barra / 2} y={H - 4} fontSize={10} fill={C.text3} textAnchor="middle">{p.rotulo}</SvgText>
             )}
           </G>
         );
@@ -217,17 +200,17 @@ function CartaoComissoes({ p, rotuloPeriodo, onPagar, pagando, podePagar }: {
     ]);
   }
   return (
-    <View style={{ marginHorizontal: 24, marginBottom: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 18, overflow: 'hidden' }}>
+    <View style={{ marginHorizontal: 16, marginBottom: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{p.nome}</Text>
-          <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginTop: 2 }}>
-            {formatarMoeda(p.pendente)} pendente · {formatarMoeda(p.pago)} pago
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
+          <SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
+            a pagar {formatarMoeda(p.pendente)} · pago {formatarMoeda(p.pago)}
           </SecretText>
         </View>
         {podePagar && p.pendente > 0 && (
-          <TouchableOpacity onPress={confirmar} disabled={pagando} style={{ backgroundColor: C.green, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, opacity: pagando ? 0.6 : 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: '#fff' }}>Pagar</Text>
+          <TouchableOpacity onPress={confirmar} disabled={pagando} style={{ backgroundColor: C.primary, borderRadius: 8, paddingHorizontal: 14, height: 34, justifyContent: 'center', opacity: pagando ? 0.6 : 1 }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#fff' }}>Pagar</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity onPress={() => setAberto(a => !a)} accessibilityLabel={aberto ? 'Ocultar' : 'Detalhar'}>
@@ -235,17 +218,19 @@ function CartaoComissoes({ p, rotuloPeriodo, onPagar, pagando, podePagar }: {
         </TouchableOpacity>
       </View>
       {aberto && p.itens.map((c) => (
-        <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.border }}>
+        <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text }}>{c.clienteNome} · {c.servicoNome}</Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>
+            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{c.clienteNome} · {c.servicoNome}</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
               {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm))} · {c.percentual}%
             </Text>
           </View>
-          <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>{formatarMoeda(c.valorComissao)}</SecretText>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 8, textTransform: 'uppercase', color: c.status === 'pago' ? C.greenTexto : C.amberTexto }}>
-            {c.status === 'pago' ? 'Pago' : 'Pendente'}
-          </Text>
+          <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{formatarMoeda(c.valorComissao)}</SecretText>
+          <View style={{ borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.status === 'pago' ? C.greenSoft : C.amberSoft }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: c.status === 'pago' ? C.greenTexto : C.amberTexto }}>
+              {c.status === 'pago' ? 'Pago' : 'Pendente'}
+            </Text>
+          </View>
         </View>
       ))}
     </View>
@@ -284,8 +269,6 @@ function Relatorios() {
   const rotuloAtual = rotuloDoPeriodo(periodo, atual);
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -328,13 +311,13 @@ function Relatorios() {
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Cabeçalho padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
           <MotiView
             from={{ opacity: 0, translateY: -6 }}
             animate={{ opacity: 1, translateY: 0 }}
             transition={{ type: 'timing', duration: 350 }}
           >
-            <CabecalhoTela rotulo="Análise" titulo="Relatórios" marginBottom={14} />
+            <CabecalhoTela rotulo="Caixa" titulo="Relatórios" marginBottom={12} />
 
             {/* Seletor de período */}
             <SmoothTabs
@@ -382,8 +365,8 @@ function Relatorios() {
               ) : periodo === 'ano' ? (
                 <SeletorMes rotulo={rotuloAtual} onAnterior={() => setAnoOffset(o => o - 1)} onSeguinte={anoOffset < 0 ? () => setAnoOffset(o => o + 1) : null} />
               ) : (
-                <View style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, justifyContent: 'center' }}>
-                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>{rotuloAtual}</Text>
+                <View style={{ height: 40, justifyContent: 'center' }}>
+                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{rotuloAtual}</Text>
                 </View>
               )}
               <Espacador />
@@ -397,38 +380,36 @@ function Relatorios() {
               </Text>
             )}
 
-            {/* Faturamento */}
-            <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ borderRadius: 20, padding: 18 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>
-                Faturamento no período
-              </Text>
-              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 38, color: '#fff', letterSpacing: -1, lineHeight: 42, marginBottom: 8 }}>
-                {resumo && !isError ? formatarMoeda(resumo.faturamento) : '—'}
-              </SecretText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {dFat !== null && !isError && (<View style={{
-                  backgroundColor: 'rgba(110,231,183,0.2)', borderRadius: 6,
-                  paddingHorizontal: 8, paddingVertical: 3,
-                  flexDirection: 'row', alignItems: 'center', gap: 4,
-                }}>
-                  {(dFat ?? 0) >= 0
-                    ? <TrendingUp size={9} color="#6EE7B7" strokeWidth={2.5} />
-                    : <TrendingDown size={9} color="#FCA5A5" strokeWidth={2.5} />
-                  }
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: (dFat ?? 0) >= 0 ? '#6EE7B7' : '#FCA5A5' }}>
-                    {dFat !== null ? `${dFat >= 0 ? '+' : ''}${dFat}%` : '—'}
+            {/* Faixa: faturamento bruto + lucro real, com a comparação embutida */}
+            <View style={{ flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
+              <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 14, paddingVertical: 12 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>Faturamento bruto</Text>
+                <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 19, color: C.text, marginTop: 2 }}>
+                  {resumo && !isError ? formatarMoeda(resumo.faturamento) : '—'}
+                </SecretText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  {dFat !== null && !isError && (<View style={{ flexDirection: 'row' }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: dFat >= 0 ? C.greenTexto : C.redTexto }}>
+                      {`${dFat >= 0 ? '+' : '−'}${Math.abs(dFat)}%`}
+                    </Text>
+                  </View>)}
+                  <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>
+                    {ROTULO_COMPARACAO[periodo]}
                   </Text>
-                </View>)}
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
-                  {ROTULO_COMPARACAO[periodo]}
-                </Text>
+                </View>
               </View>
-            </LinearGradient>
+              <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 14, paddingVertical: 12, borderLeftWidth: 1, borderLeftColor: C.border }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>Lucro real</Text>
+                <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 19, color: r.kpis && r.kpis.lucro < 0 ? C.redTexto : C.text, marginTop: 2 }}>
+                  {r.kpis && !isError ? formatarMoeda(r.kpis.lucro) : '—'}
+                </SecretText>
+              </View>
+            </View>
           </MotiView>
         </View>
 
         {isError && (
-          <View style={{ marginHorizontal: 24, marginTop: 16, backgroundColor: C.redSoft, borderWidth: 1, borderColor: C.redTexto, borderRadius: 14, padding: 14 }}>
+          <View style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: C.redSoft, borderRadius: 10, padding: 12 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto, marginBottom: 6 }}>
               Não foi possível carregar os relatórios.
             </Text>
@@ -439,16 +420,20 @@ function Relatorios() {
         )}
 
         {/* ── Abas ── */}
-        <SmoothTabs
-          tabs={ABAS_RELATORIO}
-          active={aba}
-          onChange={k => setAba(k as AbaRelatorio)}
-          activeColor={C.primary}
-          trackBg={C.surface}
-          trackBorder={C.border}
-          inactiveTextColor={C.text3}
-          style={{ marginHorizontal: 24, marginTop: 16, marginBottom: 16 }}
-        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginBottom: 14, flexGrow: 0 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 18, borderBottomWidth: 1, borderBottomColor: C.border, minWidth: '100%' }}>
+          {ABAS_RELATORIO.map(a => {
+            const ativa = aba === a.key;
+            return (
+              <TouchableOpacity key={a.key} onPress={() => setAba(a.key)} accessibilityRole="tab" accessibilityState={{ selected: ativa }}
+                style={{ paddingBottom: 9, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: ativa ? C.primary : 'transparent' }}>
+                <Text style={{ fontFamily: ativa ? 'PlusJakartaSans_600SemiBold' : 'PlusJakartaSans_500Medium', fontSize: 13.5, color: ativa ? C.text : C.text3 }}>
+                  {a.key === 'financeiro' ? 'Geral' : a.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
         {/* Abas calculadas da carga principal: nada é desenhado com erro ou sem dados. */}
         {/* Erro geral: só o banner do topo avisa (sem repetir a mensagem dentro da aba). */}
@@ -459,9 +444,9 @@ function Relatorios() {
         {/* ── Financeiro ── */}
         {aba === 'financeiro' && r.kpis && r.kpisAnt && !isError && (
           <>
-            <View style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Secao titulo="Indicadores">
               {cartoesKpiRelatorio(r.kpis, r.kpisAnt, { periodo, isOwner: r.isOwner, retiradasPeriodo: r.retiradasPeriodo, fmt: formatarMoeda })
-                .filter(c => c.id !== 'bruto')
+                .filter(c => c.id !== 'bruto' && c.id !== 'lucro')
                 .map(c => <CartaoKpi key={c.id} c={c} />)}
               {/* Pessoas diferentes com horário no período (sem cancelados) — mesmo cartão do web. */}
               <CartaoKpi c={{
@@ -472,36 +457,36 @@ function Relatorios() {
                 rotuloDelta: ROTULO_COMPARACAO[periodo],
                 negativo: false,
               }} />
-            </View>
+            </Secao>
             {avisoExtras && (
-              <Text style={{ marginHorizontal: 24, marginTop: -12, marginBottom: 16, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
+              <Text style={{ marginHorizontal: 16, marginTop: -6, marginBottom: 14, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text3 }}>
                 {avisoExtras}
               </Text>
             )}
 
-            <Secao titulo="Evolução de faturamento">
+            <Secao titulo="Faturamento">
               {r.serie.length === 0 || r.serie.every(p => p.valor === 0)
                 ? <Vazio texto="Sem faturamento no período" />
-                : <View style={{ padding: 16 }}><GraficoBarras pontos={r.serie} /></View>}
+                : <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><GraficoBarras pontos={r.serie} /></View>}
               {notaFechamento}
             </Secao>
 
             <Secao titulo="Resumo financeiro">
-              <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+              <View style={{ paddingHorizontal: 14, paddingBottom: 4 }}>
                 {linhasResumoFinanceiro(r.kpis, { isOwner: r.isOwner, retiradasPeriodo: r.retiradasPeriodo }).map(l => (
                   <View key={l.id}>
                     <View style={{
                       flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-                      paddingVertical: 10, borderBottomWidth: l.tipo === 'resultado' ? 0 : 1, borderBottomColor: C.border,
+                      paddingVertical: 10, borderBottomWidth: l.tipo === 'resultado' ? 0 : 1, borderBottomColor: C.bg,
                     }}>
                       <Text style={{
                         fontFamily: l.tipo === 'resultado' || l.tipo === 'total' ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium',
-                        fontSize: 12, color: l.tipo === 'resultado' || l.tipo === 'total' ? C.text : C.text2,
+                        fontSize: 13.5, color: l.tipo === 'resultado' || l.tipo === 'total' ? C.text : C.text2,
                       }}>{l.rotulo}</Text>
                       <SecretText style={{
                         fontFamily: l.tipo === 'resultado' ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_600SemiBold',
-                        fontSize: l.tipo === 'resultado' ? 15 : 12,
-                        color: l.tipo === 'resultado' ? (l.valor >= 0 ? C.greenTexto : C.redTexto) : l.tipo === 'saida' ? C.redTexto : C.accent,
+                        fontSize: l.tipo === 'resultado' ? 15 : 13.5,
+                        color: l.tipo === 'resultado' ? (l.valor >= 0 ? C.greenTexto : C.redTexto) : l.tipo === 'saida' ? C.text2 : C.text,
                       }}>{l.tipo === 'saida' && l.valor > 0 ? '− ' : ''}{formatarMoeda(l.valor)}</SecretText>
                     </View>
                     {l.id === 'bruto' && mesesComFechamento.length > 0 && (
@@ -519,7 +504,7 @@ function Relatorios() {
                 ? <Vazio texto="Nenhuma despesa paga no período" />
                 : r.despesasPorCategoria.slice(0, 6).map((d, i, arr) => (
                   <LinhaRanking key={`${d.nome}-${i}`} pos={i + 1} nome={d.nome} valor={formatarMoeda(d.valor)} detalhe=""
-                    pct={d.pct} cor={C.redTexto} ultimo={i === arr.length - 1} />
+                    pct={d.pct} cor={C.text3} ultimo={i === arr.length - 1} />
                 ))}
             </Secao>
           </>
@@ -536,9 +521,9 @@ function Relatorios() {
                   extra={`Ticket médio: ${formatarMoeda(s.quantidade > 0 ? s.receita / s.quantidade : 0)}`}
                   ultimo={i === servicos.length - 1} />
               ))}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 14, borderTopWidth: 1, borderTopColor: C.border }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>Total</Text>
-              <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.bg }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>Total</Text>
+              <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
                 {resumo ? formatarMoeda(resumo.faturamento) : '—'}
               </SecretText>
             </View>
@@ -548,11 +533,11 @@ function Relatorios() {
 
         {/* ── Equipe ── */}
         {aba === 'equipe' && r.kpis && !isError && (
-          <Secao titulo="Equipe">
+          <Secao titulo="Desempenho por profissional">
             {profissionais.length === 0
               ? <Vazio texto="Sem dados no período" />
               : profissionais.map((p, i) => (
-                <View key={p.profissional_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16 }}>
+                <View key={p.profissional_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 14, borderTopWidth: 1, borderTopColor: C.bg }}>
                   <Avatar nome={p.nome} index={i} />
                   <View style={{ flex: 1 }}>
                     <LinhaRanking pos={i + 1} nome={p.nome} valor={formatarMoeda(p.faturamento)}
@@ -562,9 +547,9 @@ function Relatorios() {
                   </View>
                 </View>
               ))}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 14, borderTopWidth: 1, borderTopColor: C.border }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>Total comissões no período</Text>
-              <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>{formatarMoeda(r.kpis.comissoes)}</SecretText>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.bg }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>Total comissões no período</Text>
+              <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{formatarMoeda(r.kpis.comissoes)}</SecretText>
             </View>
             {notaFechamento}
           </Secao>
@@ -573,7 +558,7 @@ function Relatorios() {
         {/* ── Clientes ── */}
         {aba === 'clientes' && r.kpis && !isError && (
           <>
-            <View style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View style={{ marginHorizontal: 16, marginBottom: 14, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
               <CartaoSimples rotulo="Novas" valor={String(clientes?.novos ?? 0)} secreto={false} />
               <CartaoSimples rotulo="Retornaram" valor={String(clientes?.retornaram ?? 0)} secreto={false} />
               <CartaoSimples rotulo="Sumidas +60d" valor={clientes?.sumidos == null ? '—' : String(clientes.sumidos)} secreto={false} />
@@ -585,7 +570,7 @@ function Relatorios() {
                 ? <Vazio texto="Sem atendimentos no período" />
                 : r.topClientes.map((c, i) => (
                   <LinhaRanking key={c.cliente_id} pos={i + 1} nome={c.nome} valor={formatarMoeda(c.total)}
-                    detalhe={`${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'}`} pct={c.percentual} cor={C.rose}
+                    detalhe={`${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'}`} pct={c.percentual}
                     ultimo={i === r.topClientes.length - 1} />
                 ))}
             </Secao>
@@ -604,15 +589,15 @@ function Relatorios() {
                 ? <Vazio texto="Nenhum material consumido no período" />
                 : (
                   <Secao titulo="Insumos consumidos"
-                    extra={<SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>Custo total: {formatarMoeda(r.insumos.custoTotal)}</SecretText>}>
+                    extra={<SecretText style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>total {formatarMoeda(r.insumos.custoTotal)}</SecretText>}>
                     {r.insumos.ranking.map((e, i) => (
                       <LinhaRanking key={e.produtoId} pos={i + 1} nome={e.nome} valor={formatarMoeda(e.custo)}
-                        detalhe={`${e.qtd % 1 === 0 ? e.qtd : e.qtd.toFixed(2)} un.`} pct={e.pct} cor={C.greenTexto}
+                        detalhe={`${e.qtd % 1 === 0 ? e.qtd : e.qtd.toFixed(2)} un.`} pct={e.pct}
                         ultimo={i === r.insumos.ranking.length - 1} />
                     ))}
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 14, borderTopWidth: 1, borderTopColor: C.border }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>Custo médio / atendimento</Text>
-                      <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.bg }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>Custo médio / atendimento</Text>
+                      <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
                         {r.insumos.custoMedioPorAtendimento == null ? '—' : formatarMoeda(r.insumos.custoMedioPorAtendimento)}
                       </SecretText>
                     </View>
@@ -630,9 +615,9 @@ function Relatorios() {
               ? <Vazio texto="Carregando…" />
               : (
                 <>
-                  <View style={{ marginHorizontal: 24, marginBottom: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    <CartaoSimples rotulo="A pagar" valor={formatarMoeda(r.comissoes.resumo.pendente)} cor={C.amberTexto} />
-                    <CartaoSimples rotulo="Já pago" valor={formatarMoeda(r.comissoes.resumo.pago)} cor={C.greenTexto} />
+                  <View style={{ marginHorizontal: 16, marginBottom: 14, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
+                    <CartaoSimples rotulo="A pagar" valor={formatarMoeda(r.comissoes.resumo.pendente)} cor={r.comissoes.resumo.pendente > 0 ? C.rose : C.text} />
+                    <CartaoSimples rotulo="Já pago" valor={formatarMoeda(r.comissoes.resumo.pago)} />
                     <CartaoSimples rotulo="Comissões no período" valor={String(r.comissoes.resumo.quantidade)} secreto={false} />
                   </View>
                   {r.comissoes.porProfissional.length === 0
@@ -657,30 +642,30 @@ function Relatorios() {
                 ? <Vazio texto="Nenhuma avaliação registrada neste período." />
                 : (
                   <>
-                    <View style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <View style={{ marginHorizontal: 16, marginBottom: 14, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
                       <CartaoSimples rotulo="Nota média" valor={r.avaliacoes.notaMedia != null ? r.avaliacoes.notaMedia.toFixed(1) : '—'} secreto={false} />
                       <CartaoSimples rotulo="Profissionais avaliados" valor={String(r.avaliacoes.ranking.length)} secreto={false} />
                       <CartaoSimples rotulo="Com nota 5" valor={r.avaliacoes.pctNota5 != null ? `${r.avaliacoes.pctNota5}%` : '—'} secreto={false} />
                     </View>
                     <Secao titulo="Nota média por profissional">
                       {r.avaliacoes.ranking.map((p, i, arr) => (
-                        <View key={`${p.nome}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderBottomColor: C.border }}>
-                          <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>{p.nome}</Text>
+                        <View key={`${p.nome}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.bg }}>
+                          <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
                           <Star size={12} color={C.amberTexto} fill={C.amberTexto} />
-                          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>{p.media.toFixed(1)}</Text>
+                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>{p.media.toFixed(1)}</Text>
                           <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>({p.qtd})</Text>
                         </View>
                       ))}
                     </Secao>
                     <Secao titulo="Avaliações recentes">
                       {r.avaliacoesRecentes.map((av, i, arr) => (
-                        <View key={i} style={{ padding: 14, borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderBottomColor: C.border }}>
+                        <View key={i} style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.bg }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>
+                            <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>
                               {av.cliente?.nome ?? 'Cliente'}{av.profissional?.user?.nome ? ` · ${av.profissional.user.nome}` : ''}
                             </Text>
                             <Star size={11} color={C.amberTexto} fill={C.amberTexto} />
-                            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>{av.nota}</Text>
+                            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>{av.nota}</Text>
                           </View>
                           {av.comentario ? (
                             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text2, marginTop: 4 }}>“{av.comentario}”</Text>
