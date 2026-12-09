@@ -1,6 +1,6 @@
 /**
- * Estoque do app — mesma tela do web (`web/app/(app)/estoque/page.tsx`): 4 cartões, abas
- * Produtos | Movimentações, filtros, histórico por produto, movimentação manual pela função
+ * Estoque do app — mesma tela do web (`web/app/(app)/estoque/page.tsx`): abas
+ * Produtos | Movimentações, filtros (os antigos cartões viraram filtros + valor em estoque), histórico por produto, movimentação manual pela função
  * de shared (erro real e saldo novo), movimentações do mês em Brasília com filtros, cartões e
  * exportação, e o ajuste de unidades de medida (`UnidadesEstoqueModal`, só com a migration 088).
  */
@@ -13,18 +13,13 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MotiView } from 'moti';
 import {
-  Package, AlertTriangle, CheckCircle2,
-  ChevronRight, X, ArrowDownCircle, ArrowUpCircle,
-  Search, DollarSign, Wallet, List, CalendarDays, RefreshCw, Ruler,
+  Package, AlertTriangle,
+  ChevronRight, ChevronDown, X, ArrowDownCircle, ArrowUpCircle, ArrowUp, ArrowDown,
+  Search, CalendarDays, Ruler, Pencil,
 } from 'lucide-react-native';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -39,10 +34,11 @@ import { SeletorMes } from '@/components/SeletorMes';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
 import { UnidadesEstoqueModal } from '@/components/UnidadesEstoqueModal';
+import { BarraBusca } from '@/components/BarraBusca';
 import { usePermissoes } from '@/lib/permissions';
 import { definicaoEstoqueProdutos, definicaoEstoqueMovimentacoes } from '@shared/exportacao/estoque';
 import {
-  CATEGORIAS_PRODUTO, rotuloCategoriaProduto, rotuloStatusEstoque, statusEstoque,
+  rotuloCategoriaProduto, rotuloStatusEstoque, statusEstoque,
   resumoMovimentos, parseQuantidadeBR, formatarQuantidadeBR, unidadePedeQtdPorUnidade,
 } from '@shared/estoque';
 import type { MovimentoEstoque } from '@shared/estoque-consultas';
@@ -57,13 +53,12 @@ type Aba = 'produtos' | 'movimentacoes';
 
 /** Itens por "página" das listas (sem virtualização dentro do ScrollView). */
 const PAGINA = 100;
-type FiltroTipoProduto = 'todos' | 'material' | 'venda';
-type FiltroSituacao = 'todos' | 'alertas';
+/** Um filtro só: os 4 cartões de resumo viraram estes filtros (redesign Fichário, 2026-12). */
+type FiltroProduto = 'todos' | 'alertas' | 'material' | 'venda';
 type FiltroTipoMov = 'todos' | 'entrada' | 'saida';
 
 const rotuloSecao = (C: Paleta) => ({
-  fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3,
-  letterSpacing: 1, textTransform: 'uppercase' as const, marginBottom: 8,
+  fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text2, marginBottom: 6,
 });
 
 // ── Banner de erro ───────────────────────────────────────────
@@ -73,45 +68,14 @@ function BannerErro({ mensagem, onTentar }: { mensagem: string; onTentar: () => 
   return (
     <View style={{
       flexDirection: 'row', alignItems: 'center', gap: 10,
-      marginHorizontal: 24, marginBottom: 16, padding: 14,
-      backgroundColor: C.redSoft, borderRadius: 16, borderWidth: 1, borderColor: `${C.redTexto}40`,
+      marginHorizontal: 16, marginBottom: 16, padding: 14,
+      backgroundColor: C.redSoft, borderRadius: 10,
     }}>
-      <AlertTriangle size={18} color={C.redTexto} strokeWidth={2} />
-      <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.redTexto }}>{mensagem}</Text>
+      <AlertTriangle size={16} color={C.redTexto} strokeWidth={2} />
+      <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{mensagem}</Text>
       <TouchableOpacity onPress={onTentar} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
         <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.redTexto }}>Tentar de novo</Text>
       </TouchableOpacity>
-    </View>
-  );
-}
-
-// ── Cartão de KPI ────────────────────────────────────────────
-
-function Cartao({ label, value, sub, Icon, cor, bg }: {
-  label: string; value: string; sub: string;
-  Icon: typeof Package; cor: string; bg: string;
-}) {
-  const { C } = useTema();
-  return (
-    <View style={{
-      width: '48.5%', backgroundColor: C.surface, borderRadius: 18, padding: 14,
-      borderWidth: 1, borderColor: C.border, flexDirection: 'row', alignItems: 'center', gap: 10,
-    }}>
-      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon size={15} color={cor} strokeWidth={2} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
-          style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text, lineHeight: 22 }}>
-          {value}
-        </SecretText>
-        <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10.5, color: C.text3, marginTop: 2 }}>
-          {label}
-        </Text>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 9.5, color: C.text4, marginTop: 1 }}>
-          {sub}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -175,13 +139,11 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
     return (
       <Modal visible transparent animationType="fade">
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <MotiView
-            from={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'timing', duration: 250 }}
-            style={{ backgroundColor: C.surface, borderRadius: 20, padding: 32, alignItems: 'center', gap: 10, width: '100%', maxWidth: 320 }}>
+          <View
+            style={{ backgroundColor: C.surface, borderRadius: 14, padding: 32, alignItems: 'center', gap: 10, width: '100%', maxWidth: 320 }}>
             <SuccessCheck size={64} color={cor} bg={bgCor} />
-            <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: C.text, marginTop: 6 }}>
-              {isEntrada ? 'Entrada registrada!' : 'Saída registrada!'}
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 17, color: C.text, marginTop: 6 }}>
+              {isEntrada ? 'Entrada registrada' : 'Saída registrada'}
             </Text>
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }} numberOfLines={1}>
               {produto.nome}
@@ -189,7 +151,7 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, textAlign: 'center' }}>
               {isEntrada ? '+' : '−'}{formatarQuantidadeBR(sucesso.qtd)} {produto.unidade} · Novo estoque: {formatarQuantidadeBR(sucesso.novoSaldo)} {produto.unidade}
             </Text>
-          </MotiView>
+          </View>
         </View>
       </Modal>
     );
@@ -209,13 +171,13 @@ function ModalMovimentacao({ produto, tipoInicial = 'entrada', onClose, onConfir
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }}
         />
         <View style={{
-          backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+          backgroundColor: C.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16,
           padding: 24, paddingBottom: 36,
         }}>
           {/* Header */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 20, color: C.text }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>
                 Movimentar estoque
               </Text>
               <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
@@ -387,9 +349,9 @@ function ModalEscolherProduto({ produtos, valor, onEscolher, onClose }: {
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-        <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 36, maxHeight: '75%' }}>
+        <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 24, paddingBottom: 36, maxHeight: '75%' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 20, color: C.text }}>Filtrar por produto</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>Filtrar por produto</Text>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
               <X size={20} color={C.text3} />
             </TouchableOpacity>
@@ -437,117 +399,55 @@ function ModalEscolherProduto({ produtos, valor, onEscolher, onClose }: {
   );
 }
 
-// ── Card de produto ──────────────────────────────────────────
+// ── Linha de produto (redesign Fichário, 2026-12) ────────────
+// Nome, categoria e mínimo; quantidade à direita (rosa quando abaixo do mínimo).
+// Tocar abre Entrada, Saída, Histórico e Editar logo abaixo.
 
-function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
-  produto: Produto; onMovimentar: (tipo: 'entrada' | 'saida') => void; onHistorico: () => void; onEdit: () => void;
+function LinhaProduto({ produto, primeira, aberto, onAbrir, onMovimentar, onHistorico, onEdit }: {
+  produto: Produto; primeira: boolean; aberto: boolean; onAbrir: () => void;
+  onMovimentar: (tipo: 'entrada' | 'saida') => void; onHistorico: () => void; onEdit: () => void;
 }) {
   const { C } = useTema();
-  const pct = produto.estoque_minimo > 0
-    ? Math.max(0, Math.min(produto.estoque_atual / produto.estoque_minimo, 1))
-    : 1;
-
-  const statusColor =
-    produto.status === 'critico' ? C.red :
-    produto.status === 'baixo'   ? C.amber : C.green;
-
-  const statusBg =
-    produto.status === 'critico' ? C.redSoft :
-    produto.status === 'baixo'   ? C.amberSoft : C.greenSoft;
-
+  const baixo = produto.status !== 'ok';
   const mostraDentro = unidadePedeQtdPorUnidade(produto.unidade) && produto.qtd_por_unidade > 1;
-
+  const acao = (rotulo: string, Icon: typeof Package, cor: string, onPress: () => void, a11y: string) => (
+    <TouchableOpacity onPress={onPress} accessibilityLabel={a11y}
+      style={{ width: '48.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+      <Icon size={14} color={cor} strokeWidth={2.2} />
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cor }}>{rotulo}</Text>
+    </TouchableOpacity>
+  );
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: C.border }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <TouchableOpacity
-          onPress={() => onMovimentar('entrada')}
-          activeOpacity={0.7}
-          style={{
-            flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12,
-            paddingTop: 14, paddingBottom: 8, paddingLeft: 16, paddingRight: 8,
-          }}
-        >
-          {/* Ícone status */}
-          <View style={{
-            width: 38, height: 38, borderRadius: 12,
-            backgroundColor: statusBg,
-            alignItems: 'center', justifyContent: 'center',
-          }}>
-            {produto.status === 'ok'
-              ? <CheckCircle2 size={17} color={statusColor} strokeWidth={2} />
-              : <AlertTriangle size={17} color={statusColor} strokeWidth={2} />
-            }
-          </View>
-
-          {/* Info */}
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text, marginBottom: 2 }}>
-              {produto.nome}
+    <View style={{ borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg }}>
+      <TouchableOpacity onPress={onAbrir} activeOpacity={0.7} accessibilityState={{ expanded: aberto }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{produto.nome}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+            {rotuloCategoriaProduto(produto.categoria)}{produto.tipo === 'venda' ? ' · PDV' : ''} · mínimo {produto.estoque_minimo > 0 ? formatarQuantidadeBR(produto.estoque_minimo) : '—'}
+          </Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: baixo ? C.rose : C.text }}>
+            {formatarQuantidadeBR(produto.estoque_atual)}
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4 }}> {produto.unidade}</Text>
+          </Text>
+          {mostraDentro && (
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>
+              {Math.round(produto.estoque_atual * produto.qtd_por_unidade)} un
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
-                {rotuloCategoriaProduto(produto.categoria)}
-              </Text>
-              {produto.tipo === 'venda' && (
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.greenTexto,
-                  backgroundColor: C.greenSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, overflow: 'hidden',
-                }}>
-                  PDV
-                </Text>
-              )}
-            </View>
-            {/* Barra de progresso */}
-            <View style={{ height: 3, backgroundColor: C.border, borderRadius: 2 }}>
-              <View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: statusColor, borderRadius: 2 }} />
-            </View>
-          </View>
-
-          {/* Saldo */}
-          <View style={{ alignItems: 'flex-end', gap: 2 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: produto.status === 'critico' ? C.redTexto : produto.status === 'baixo' ? C.amberTexto : C.text }}>
-              {formatarQuantidadeBR(produto.estoque_atual)}
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>
-              {produto.unidade}
-            </Text>
-            {mostraDentro && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text4 }}>
-                ({Math.round(produto.estoque_atual * produto.qtd_por_unidade)} un)
-              </Text>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        {/* Editar / ver produto (inclui excluir) */}
-        <TouchableOpacity
-          onPress={onEdit}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={{ paddingHorizontal: 12, paddingVertical: 14 }}
-        >
-          <ChevronRight size={16} color={C.text4} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Ações: Entrada / Saída / Histórico grandes, na mesma largura (padrão 2026-12) */}
-      <View style={{ flexDirection: 'row', gap: 6, paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
-        <TouchableOpacity onPress={() => onMovimentar('entrada')} accessibilityLabel={`Registrar entrada de ${produto.nome}`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, backgroundColor: C.greenSoft }}>
-          <ArrowUpCircle size={14} color={C.greenTexto} strokeWidth={2.2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.greenTexto }}>Entrada</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => onMovimentar('saida')} accessibilityLabel={`Registrar saída de ${produto.nome}`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, backgroundColor: C.roseSoft }}>
-          <ArrowDownCircle size={14} color={C.rose} strokeWidth={2.2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose }}>Saída</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onHistorico} accessibilityLabel={`Histórico de ${produto.nome}`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 40, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
-          <CalendarDays size={14} color={C.text2} strokeWidth={2} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>Histórico</Text>
-        </TouchableOpacity>
-      </View>
+          )}
+        </View>
+        <ChevronDown size={15} color={C.text4} strokeWidth={2} style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }} />
+      </TouchableOpacity>
+      {aberto && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
+          {acao('Entrada', ArrowUp, C.greenTexto, () => onMovimentar('entrada'), `Registrar entrada de ${produto.nome}`)}
+          {acao('Saída', ArrowDown, C.rose, () => onMovimentar('saida'), `Registrar saída de ${produto.nome}`)}
+          {acao('Histórico', CalendarDays, C.text2, onHistorico, `Histórico de ${produto.nome}`)}
+          {acao('Editar', Pencil, C.text2, onEdit, `Editar ${produto.nome}`)}
+        </View>
+      )}
     </View>
   );
 }
@@ -557,8 +457,8 @@ function ProdutoRow({ produto, onMovimentar, onHistorico, onEdit }: {
 function BotaoMostrarMais({ restantes, onPress }: { restantes: number; onPress: () => void }) {
   const { C } = useTema();
   return (
-    <TouchableOpacity onPress={onPress} style={{ paddingVertical: 14, alignItems: 'center' }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.accent }}>
+    <TouchableOpacity onPress={onPress} style={{ paddingVertical: 14, alignItems: 'center', borderTopWidth: 1, borderTopColor: C.bg }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>
         Mostrar mais ({restantes} restantes)
       </Text>
     </TouchableOpacity>
@@ -567,41 +467,25 @@ function BotaoMostrarMais({ restantes, onPress }: { restantes: number; onPress: 
 
 // ── Linha de movimentação ────────────────────────────────────
 
-function MovimentoRow({ m }: { m: MovimentoEstoque }) {
+function MovimentoRow({ m, primeira }: { m: MovimentoEstoque; primeira: boolean }) {
   const { C } = useTema();
   const isEntrada = m.tipo === 'entrada';
   const isAjuste = m.tipo === 'ajuste';
-  const cor = isEntrada ? C.green : isAjuste ? C.primary : C.red;
-  const bg = isEntrada ? C.greenSoft : isAjuste ? C.primarySoft : C.redSoft;
+  const cor = isEntrada ? C.greenTexto : isAjuste ? C.primaryTexto : C.rose;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.border }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
+        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
           {m.produto?.nome ?? '—'}
         </Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4, marginTop: 2 }}>
-          {rotuloDataHoraBRT(m.created_at)}
-        </Text>
-        {m.agendamento_id ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start', backgroundColor: C.primarySoft, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
-            <CalendarDays size={10} color={C.primaryTexto} strokeWidth={2} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.primaryTexto }}>Via comanda</Text>
-          </View>
-        ) : (
-          <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontStyle: 'italic', fontSize: 11, color: C.text4, marginTop: 3 }}>
-            {m.motivo || 'Registro manual'}
-          </Text>
-        )}
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: cor, backgroundColor: bg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' }}>
-          {isEntrada ? 'Entrada' : isAjuste ? 'Ajuste' : 'Saída'}
-        </Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: cor }}>
-          {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(m.quantidade)}
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}> {m.produto?.unidade ?? ''}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+          {rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}
         </Text>
       </View>
+      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: cor }}>
+        {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(m.quantidade)}
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4 }}> {m.produto?.unidade ?? ''}</Text>
+      </Text>
     </View>
   );
 }
@@ -617,9 +501,9 @@ function EstoqueScreen() {
 
   // Produtos
   const [busca, setBusca] = useState('');
-  const [filtroPorTipo, setFiltroPorTipo] = useState<FiltroTipoProduto>('todos');
-  const [filtroSt, setFiltroSt] = useState<FiltroSituacao>('todos');
-  const [filtroCat, setFiltroCat] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<FiltroProduto>('todos');
+  // Linha aberta com Entrada, Saída, Histórico e Editar.
+  const [abertoId, setAbertoId] = useState<string | null>(null);
   const [produtoSelecionado, setProdutoSelecionado] = useState<Produto | null>(null);
   const [tipoMov, setTipoMov] = useState<'entrada' | 'saida'>('entrada');
   const [modalUnidades, setModalUnidades] = useState(false);
@@ -650,8 +534,6 @@ function EstoqueScreen() {
   const podeAvancar = mes < mesAtual;
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -677,14 +559,10 @@ function EstoqueScreen() {
         p.categoria.toLowerCase().includes(q) ||
         rotuloCategoriaProduto(p.categoria).toLowerCase().includes(q));
     }
-    if (filtroCat) r = r.filter(p => p.categoria === filtroCat);
-    if (filtroSt === 'alertas') r = r.filter(p => p.status !== 'ok');
-    if (filtroPorTipo !== 'todos') r = r.filter(p => p.tipo === filtroPorTipo);
+    if (filtro === 'alertas') r = r.filter(p => p.status !== 'ok');
+    if (filtro === 'material' || filtro === 'venda') r = r.filter(p => p.tipo === filtro);
     return r;
-  }, [produtos, busca, filtroCat, filtroSt, filtroPorTipo]);
-
-  // Categorias que têm ao menos 1 produto (para os chips)
-  const catsComProduto = CATEGORIAS_PRODUTO.filter(c => produtos.some(p => p.categoria === c.key));
+  }, [produtos, busca, filtro]);
 
   // ── Movimentos filtrados ──────────────────────────────────
   const movFiltrados = useMemo(() => {
@@ -710,7 +588,7 @@ function EstoqueScreen() {
   const [limiteMov, setLimiteMov] = useState(PAGINA);
   const [limiteProd, setLimiteProd] = useState(PAGINA);
   useEffect(() => { setLimiteMov(PAGINA); }, [mes, filtroTipo, filtroProdId]);
-  useEffect(() => { setLimiteProd(PAGINA); }, [busca, filtroCat, filtroSt, filtroPorTipo]);
+  useEffect(() => { setLimiteProd(PAGINA); }, [busca, filtro]);
 
   if (!fontsLoaded) return null;
 
@@ -727,26 +605,38 @@ function EstoqueScreen() {
   }
 
   const semValor = isLoading || isError;
-  const cartoesProdutos = [
-    { label: 'Materiais / Insumos', value: semValor ? '—' : String(resumo.materiais), sub: 'para atendimentos', Icon: Package, cor: C.primary, bg: C.primarySoft },
-    { label: 'Para venda (PDV)', value: semValor ? '—' : String(resumo.venda), sub: 'para revenda', Icon: DollarSign, cor: C.green, bg: C.greenSoft },
-    {
-      label: 'Precisam de reposição', value: semValor ? '—' : String(resumo.alertas),
-      sub: semValor ? '' : resumo.alertas > 0 ? 'estoque baixo' : 'tudo OK', Icon: AlertTriangle,
-      cor: !semValor && resumo.alertas > 0 ? C.amber : C.green, bg: !semValor && resumo.alertas > 0 ? C.amberSoft : C.greenSoft,
-    },
-    { label: 'Valor total em estoque', value: semValor ? '—' : formatarMoeda(resumo.valorTotal), sub: 'custo de aquisição', Icon: Wallet, cor: C.accent, bg: C.accentSoft },
+  // Os cartões de resumo viraram estes filtros (e a linha do valor em estoque) no redesign Fichário.
+  const FILTROS: { key: FiltroProduto; label: string; n: number }[] = [
+    { key: 'todos', label: 'Todos', n: produtos.length },
+    { key: 'alertas', label: 'Precisam de reposição', n: resumo.alertas },
+    { key: 'material', label: 'Materiais / Insumos', n: resumo.materiais },
+    { key: 'venda', label: 'Para venda (PDV)', n: resumo.venda },
   ];
 
   const definicaoExport = aba === 'produtos'
     ? null
     : (carregandoMov || erroMov ? null : definicaoEstoqueMovimentacoes(mes));
 
-  const TIPOS_MOV: { key: FiltroTipoMov; label: string; cor: string }[] = [
-    { key: 'todos', label: 'Todos', cor: C.primary },
-    { key: 'entrada', label: '↑ Entradas', cor: C.green },
-    { key: 'saida', label: '↓ Saídas', cor: C.red },
+  const TIPOS_MOV: { key: FiltroTipoMov; label: string }[] = [
+    { key: 'todos', label: 'Todas' },
+    { key: 'entrada', label: 'Entradas' },
+    { key: 'saida', label: 'Saídas' },
   ];
+
+  const chip = (key: string, label: string, on: boolean, onPress: () => void, n?: number, alerta = false) => (
+    <TouchableOpacity key={key} onPress={onPress} accessibilityState={{ selected: on }}
+      style={{
+        flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16,
+        backgroundColor: on ? (alerta ? C.rose : C.primary) : C.surface, borderWidth: 1, borderColor: on ? (alerta ? C.rose : C.primary) : C.border,
+      }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : alerta ? C.rose : C.text2 }}>{label}</Text>
+      {n !== undefined && (
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{n}</Text>
+      )}
+    </TouchableOpacity>
+  );
+
+  const painel = { marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' as const };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -758,8 +648,10 @@ function EstoqueScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Header padrão */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
-          <CabecalhoTela rotulo="Insumos & produtos" titulo="Estoque" marginBottom={14}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+          <CabecalhoTela rotulo="Gestão" titulo="Estoque"
+            apoio={semValor ? undefined : `${produtos.length} ${produtos.length === 1 ? 'produto' : 'produtos'}${alertas.length > 0 ? ` · ${alertas.length} abaixo do mínimo` : ''}`}
+            marginBottom={12}>
             <Espacador />
             {aba === 'produtos' ? (
               <BotaoExportar
@@ -786,13 +678,13 @@ function EstoqueScreen() {
               </TouchableOpacity>
             )}
             {aba === 'produtos' && (
-              <BotaoCriar rotulo="Novo produto" onPress={() => router.push('/(empresa)/novo-produto')} />
+              <BotaoCriar rotulo="Produto" onPress={() => router.push('/(empresa)/novo-produto')} />
             )}
           </CabecalhoTela>
         </View>
 
         {/* Abas */}
-        <View style={{ marginHorizontal: 24, marginBottom: 16 }}>
+        <View style={{ marginHorizontal: 16, marginBottom: 12 }}>
           <SmoothTabs
             variant="segmented"
             tabs={[
@@ -810,148 +702,60 @@ function EstoqueScreen() {
             <BannerErro mensagem={erro ?? 'Não foi possível carregar o estoque.'} onTentar={() => { refetch(); }} />
           ) : (
             <>
-              {/* Cartões do estoque */}
-              <MotiView
-                from={{ opacity: 0, translateY: 8 }}
-                animate={{ opacity: 1, translateY: 0 }}
-                transition={{ type: 'timing', duration: 350 }}
-                style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginHorizontal: 24, marginBottom: 16 }}
-              >
-                {cartoesProdutos.map(k => <Cartao key={k.label} {...k} />)}
-              </MotiView>
+              <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar produto ou categoria"
+                style={{ marginHorizontal: 16, marginBottom: 10 }} />
 
-              {/* Banner de reposição */}
-              {!isLoading && alertas.length > 0 && (
-                <View style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 10,
-                  marginHorizontal: 24, marginBottom: 14, padding: 12,
-                  backgroundColor: C.amberSoft, borderRadius: 16, borderWidth: 1, borderColor: `${C.amberTexto}40`,
-                }}>
-                  <AlertTriangle size={18} color={C.amberTexto} strokeWidth={2} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.amberTexto }}>
-                      {alertas.length} {alertas.length === 1 ? 'produto precisa' : 'produtos precisam'} de reposição
-                    </Text>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.amberTexto, marginTop: 2 }}>
-                      {alertas.slice(0, 3).map(p => p.nome).join(', ')}
-                      {alertas.length > 3 ? ` e mais ${alertas.length - 3}` : ''}
-                    </Text>
-                  </View>
-                  <TouchableOpacity onPress={() => { setFiltroSt('alertas'); setFiltroCat(null); }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.amberTexto }}>Ver todos</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Filtro por tipo — Material vs Venda */}
               {!isLoading && produtos.length > 0 && (
-                <View style={{ marginHorizontal: 24, marginBottom: 12 }}>
-                  <SmoothTabs
-                    variant="pill"
-                    tabs={[
-                      { key: 'todos', label: `Todos (${produtos.length})` },
-                      { key: 'material', label: `Materiais / Insumos (${resumo.materiais})` },
-                      { key: 'venda', label: `Para venda (PDV) (${resumo.venda})` },
-                    ]}
-                    active={filtroPorTipo}
-                    onChange={(k) => { setFiltroPorTipo(k as FiltroTipoProduto); setFiltroCat(null); }}
-                  />
-                </View>
-              )}
-
-              {/* Busca */}
-              <View style={{
-                flexDirection: 'row', alignItems: 'center', gap: 10,
-                marginHorizontal: 24, marginBottom: 12,
-                backgroundColor: C.surface, borderRadius: 12,
-                borderWidth: 1, borderColor: C.border,
-                paddingHorizontal: 12, paddingVertical: 10,
-              }}>
-                <Search size={15} color={C.text3} strokeWidth={2} />
-                <TextInput
-                  value={busca}
-                  onChangeText={setBusca}
-                  placeholder="Buscar produto..."
-                  placeholderTextColor={C.text4}
-                  style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text }}
-                />
-              </View>
-
-              {/* Situação: Todos / Alertas */}
-              <View style={{ marginHorizontal: 24, marginBottom: 12 }}>
-                <SmoothTabs
-                  variant="pill"
-                  activeColor={filtroSt === 'alertas' ? C.amberTexto : undefined}
-                  tabs={[
-                    { key: 'todos', label: 'Todos' },
-                    { key: 'alertas', label: alertas.length > 0 ? `Alertas (${alertas.length})` : 'Alertas' },
-                  ]}
-                  active={filtroSt}
-                  onChange={(k) => setFiltroSt(k as FiltroSituacao)}
-                />
-              </View>
-
-              {/* Filtro por categoria */}
-              {catsComProduto.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 24, marginBottom: 14 }}>
-                  {[{ key: null as string | null, label: 'Todas' }, ...catsComProduto].map((c) => {
-                    const ativo = filtroCat === c.key;
-                    return (
-                      <TouchableOpacity
-                        key={c.key ?? '__todas__'}
-                        onPress={() => setFiltroCat(c.key === null || ativo ? null : c.key)}
-                        style={{
-                          paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20,
-                          backgroundColor: ativo ? C.primarySoft : C.surface,
-                          borderWidth: 1, borderColor: ativo ? C.primaryTexto : C.border,
-                        }}
-                      >
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? C.primaryTexto : C.text3 }}>
-                          {c.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                <>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 10 }}>
+                    {FILTROS.filter(f => f.key !== 'alertas' || f.n > 0 || filtro === 'alertas')
+                      .map(f => chip(f.key, f.label, filtro === f.key, () => setFiltro(f.key), f.n, f.key === 'alertas'))}
+                  </ScrollView>
+                  <Text style={{ marginHorizontal: 16, marginBottom: 12, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.text3 }}>
+                    Valor total em estoque:{' '}
+                    <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text }}>
+                      {formatarMoeda(resumo.valorTotal)}
+                    </SecretText>
+                  </Text>
+                </>
               )}
 
               {/* Lista */}
               {isLoading ? (
-                <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />
+                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 32 }}>
+                  Carregando o estoque...
+                </Text>
               ) : listaFiltrada.length === 0 ? (
-                <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ alignItems: 'center', marginTop: 40, paddingHorizontal: 24 }}>
-                  <Package size={40} color={C.text4} strokeWidth={1.5} />
-                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text3, marginTop: 12, textAlign: 'center' }}>
-                    {busca || filtroCat || filtroSt === 'alertas' || filtroPorTipo !== 'todos'
+                <View style={{ alignItems: 'center', marginTop: 32, paddingHorizontal: 24 }}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center' }}>
+                    {busca || filtro !== 'todos'
                       ? 'Nenhum produto encontrado com esses filtros.'
                       : 'Nenhum produto cadastrado ainda.'}
                   </Text>
-                  {busca || filtroCat || filtroSt === 'alertas' || filtroPorTipo !== 'todos' ? (
-                    <TouchableOpacity onPress={() => { setBusca(''); setFiltroCat(null); setFiltroSt('todos'); setFiltroPorTipo('todos'); }} style={{ marginTop: 10 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.accent }}>Limpar filtros</Text>
+                  {busca || filtro !== 'todos' ? (
+                    <TouchableOpacity onPress={() => { setBusca(''); setFiltro('todos'); }} style={{ marginTop: 10 }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>Limpar filtros</Text>
                     </TouchableOpacity>
                   ) : (
                     <TouchableOpacity onPress={() => router.push('/(empresa)/novo-produto')} style={{ marginTop: 10 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.accent }}>+ Cadastrar primeiro produto</Text>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>+ Cadastrar primeiro produto</Text>
                     </TouchableOpacity>
                   )}
-                </MotiView>
+                </View>
               ) : (
-                <View style={{ backgroundColor: C.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.border }}>
+                <View style={painel}>
                   {listaFiltrada.slice(0, limiteProd).map((produto, i) => (
-                    <MotiView
+                    <LinhaProduto
                       key={produto.id}
-                      from={{ opacity: 0, translateX: -8 }}
-                      animate={{ opacity: 1, translateX: 0 }}
-                      transition={{ type: 'timing', duration: 300, delay: Math.min(i, 12) * 40 }}
-                    >
-                      <ProdutoRow
-                        produto={produto}
-                        onMovimentar={(tipo) => { setTipoMov(tipo); setProdutoSelecionado(produto); }}
-                        onHistorico={() => abrirHistoricoProduto(produto)}
-                        onEdit={() => router.push(`/(empresa)/editar-produto/${produto.id}` as any)}
-                      />
-                    </MotiView>
+                      produto={produto}
+                      primeira={i === 0}
+                      aberto={abertoId === produto.id}
+                      onAbrir={() => setAbertoId(abertoId === produto.id ? null : produto.id)}
+                      onMovimentar={(tipo) => { setTipoMov(tipo); setProdutoSelecionado(produto); }}
+                      onHistorico={() => abrirHistoricoProduto(produto)}
+                      onEdit={() => router.push(`/(empresa)/editar-produto/${produto.id}` as any)}
+                    />
                   ))}
                   {listaFiltrada.length > limiteProd && (
                     <BotaoMostrarMais restantes={listaFiltrada.length - limiteProd} onPress={() => setLimiteProd(l => l + PAGINA)} />
@@ -971,93 +775,69 @@ function EstoqueScreen() {
             )}
 
             {/* Navegação de mês */}
-            <View style={{ marginHorizontal: 24, marginBottom: 14, flexDirection: 'row' }}>
+            <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: 'row' }}>
               <SeletorMes rotulo={rotuloMesAno(mes)} onAnterior={() => navMes(-1)} onSeguinte={podeAvancar ? () => navMes(1) : null} />
             </View>
-
-            {/* Filtro por produto ativo */}
-            {!!filtroProdId && !!produtoFiltradoNome && (
-              <View style={{ alignItems: 'center', marginBottom: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.primarySoft, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 }}>
-                  <Search size={12} color={C.primaryTexto} strokeWidth={2} />
-                  <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.primaryTexto, maxWidth: 220 }}>
-                    Mostrando: {produtoFiltradoNome}
-                  </Text>
-                  <TouchableOpacity onPress={() => setFiltroProdId('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Limpar</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
 
             {erroMov ? (
               <BannerErro mensagem={erroMov} onTentar={() => { movQuery.refetch(); }} />
             ) : (
               <>
-                {/* Cartões do mês */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginHorizontal: 24, marginBottom: 14 }}>
-                  {[
-                    { label: 'Saídas no mês', value: carregandoMov ? '—' : String(resumoMov.saidas), sub: carregandoMov ? '' : `${formatarQuantidadeBR(resumoMov.qtdSaidas)} unid. total`, Icon: ArrowDownCircle, cor: C.rose, bg: C.roseSoft },
-                    { label: 'Entradas no mês', value: carregandoMov ? '—' : String(resumoMov.entradas), sub: carregandoMov ? '' : `${formatarQuantidadeBR(resumoMov.qtdEntradas)} unid. total`, Icon: ArrowUpCircle, cor: C.green, bg: C.greenSoft },
-                    { label: 'Total registros', value: carregandoMov ? '—' : String(resumoMov.total), sub: 'entradas + saídas', Icon: List, cor: C.primary, bg: C.primarySoft },
-                  ].map(k => <Cartao key={k.label} {...k} />)}
-                </View>
-
                 {/* Filtros: tipo + produto */}
-                <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: 24, marginBottom: 10 }}>
-                  {TIPOS_MOV.map(t => {
-                    const ativo = filtroTipo === t.key;
-                    return (
-                      <TouchableOpacity
-                        key={t.key}
-                        onPress={() => setFiltroTipo(t.key)}
-                        style={{
-                          paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20,
-                          backgroundColor: ativo ? t.cor : C.surface,
-                          borderWidth: 1, borderColor: ativo ? t.cor : C.border,
-                        }}
-                      >
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text3 }}>{t.label}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: 16, marginBottom: 10 }}>
+                  {TIPOS_MOV.map(t => chip(t.key, t.label, filtroTipo === t.key, () => setFiltroTipo(t.key)))}
                 </View>
                 <TouchableOpacity
                   onPress={() => setEscolhendoProduto(true)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 10,
-                    marginHorizontal: 24, marginBottom: 14,
-                    backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border,
-                    paddingHorizontal: 12, paddingVertical: 11,
+                    marginHorizontal: 16, marginBottom: 10,
+                    backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border,
+                    paddingHorizontal: 12, height: 42,
                   }}
                 >
                   <Search size={15} color={C.text3} strokeWidth={2} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: filtroProdId ? C.text : C.text4 }}>
+                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13.5, color: filtroProdId ? C.text : C.text4 }}>
                     {produtoFiltradoNome || 'Filtrar por produto...'}
                   </Text>
-                  <ChevronRight size={14} color={C.text4} />
+                  {filtroProdId ? (
+                    <TouchableOpacity onPress={() => setFiltroProdId('')} accessibilityLabel="Limpar filtro de produto" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <X size={15} color={C.text3} strokeWidth={2} />
+                    </TouchableOpacity>
+                  ) : (
+                    <ChevronRight size={14} color={C.text4} />
+                  )}
                 </TouchableOpacity>
+
+                {/* Resumo do mês numa linha (recortado só pelo produto, como no web) */}
+                {!carregandoMov && (
+                  <Text style={{ marginHorizontal: 16, marginBottom: 12, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.text3 }}>
+                    {resumoMov.entradas} {resumoMov.entradas === 1 ? 'entrada' : 'entradas'} ({formatarQuantidadeBR(resumoMov.qtdEntradas)} unid.)
+                    {' · '}{resumoMov.saidas} {resumoMov.saidas === 1 ? 'saída' : 'saídas'} ({formatarQuantidadeBR(resumoMov.qtdSaidas)} unid.)
+                  </Text>
+                )}
 
                 {/* Lista */}
                 {carregandoMov ? (
-                  <ActivityIndicator color={C.accent} style={{ marginTop: 30 }} />
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 24 }}>
+                    Carregando as movimentações...
+                  </Text>
                 ) : movFiltrados.length === 0 ? (
-                  <View style={{ alignItems: 'center', marginTop: 30, paddingHorizontal: 24 }}>
-                    <List size={36} color={C.text4} strokeWidth={1.5} />
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text3, marginTop: 12, textAlign: 'center' }}>
+                  <View style={{ alignItems: 'center', marginTop: 24, paddingHorizontal: 24 }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center' }}>
                       {movimentos.length === 0
                         ? 'Nenhuma movimentação registrada neste mês.'
                         : 'Nenhuma movimentação encontrada com esses filtros.'}
                     </Text>
                     {movimentos.length > 0 && (
                       <TouchableOpacity onPress={() => { setFiltroTipo('todos'); setFiltroProdId(''); }} style={{ marginTop: 10 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.accent }}>Limpar filtros</Text>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>Limpar filtros</Text>
                       </TouchableOpacity>
                     )}
                   </View>
                 ) : (
-                  <View style={{ backgroundColor: C.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.border }}>
-                    {movFiltrados.slice(0, limiteMov).map(m => <MovimentoRow key={m.id} m={m} />)}
+                  <View style={painel}>
+                    {movFiltrados.slice(0, limiteMov).map((m, i) => <MovimentoRow key={m.id} m={m} primeira={i === 0} />)}
                     {movFiltrados.length > limiteMov && (
                       <BotaoMostrarMais restantes={movFiltrados.length - limiteMov} onPress={() => setLimiteMov(l => l + PAGINA)} />
                     )}
