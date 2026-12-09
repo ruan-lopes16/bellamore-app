@@ -769,7 +769,6 @@ function ConfiguracoesConteudo() {
                   onChange={e => setSegmento(e.target.value)}
                   disabled={!isOwner}
                   className={`${inputCls} cursor-pointer`}
-                  style={{ appearance: 'auto' }}
                 >
                   {SEGMENTOS_EMPRESA.map(op => (
                     <option key={op} value={op}>{op}</option>

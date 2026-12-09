@@ -2039,8 +2039,7 @@ function TimelineView({
                   {vesperaCol
                     .map(v => {
                       const { lane: laneV, totalLanes: totalV } = laneMap.get(v.id) ?? { lane: 0, totalLanes: 1 };
-                      const pctV = 100 / totalV;
-                      const { top: topV, height: hV } = posicaoNaTimeline(v.data_hora_inicio, v.data_hora_fim, chaveDia, janela, 26);
+                                      const { top: topV, height: hV } = posicaoNaTimeline(v.data_hora_inicio, v.data_hora_fim, chaveDia, janela, 26);
                       const corV = corDoAg(v, categoriasCustom);
                       const selV = agSel?.id === v.id;
                       return (
@@ -2048,14 +2047,15 @@ function TimelineView({
                           key={`vespera-${v.id}`}
                           onClick={e => { e.stopPropagation(); setAgSel(selV ? null : v); }}
                           style={{
-                            top: topV + 2, height: hV - 4, left: `calc(${laneV * pctV}% + 3px)`, width: `calc(${pctV}% - 6px)`,
+                            top: topV + 2, height: hV - 4,
+                            ['--lane' as string]: laneV, ['--lanes' as string]: totalV, zIndex: selV ? 15 : laneV + 1,
                             borderRadius: 7,
                             border: `1px solid ${suave(corV, 35)}`,
                             borderLeft: `3px solid ${corV}`,
-                            background: suave(corV, 12),
+                            background: `linear-gradient(${suave(corV, 12)}, ${suave(corV, 12)}), var(--color-surface)`,
                             outline: selV ? `2px solid ${corV}` : undefined, outlineOffset: 1,
                           }}
-                          className={`absolute overflow-hidden text-left transition-colors ${selV ? 'z-10' : 'hover:brightness-[0.97] z-0'}`}
+                          className={`bm-ag-bloco absolute overflow-hidden text-left transition-colors ${selV ? '' : 'hover:brightness-[0.97]'}`}
                         >
                           <div className="px-2 py-1 h-full flex flex-col justify-start gap-0.5 min-w-0">
                             <p className="text-[12.5px] font-semibold leading-tight truncate text-text">
@@ -2077,7 +2077,6 @@ function TimelineView({
                   {/* Blocos de agendamento — cor por tipo de serviço, status via borda/ícone */}
                   {colAgs.map(ag => {
                     const { lane, totalLanes } = laneMap.get(ag.id) ?? { lane: 0, totalLanes: 1 };
-                    const pct      = 100 / totalLanes;
                     const { top, height: h } = posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26);
                     const cats     = categoriasDoAg(ag, categoriasCustom);
                     const cor      = infoCategoria(cats[0] ?? 'outros', categoriasCustom).cor;
@@ -2094,8 +2093,9 @@ function TimelineView({
                         style={{
                           top:         top + 2,
                           height:      h - 4,
-                          left:        `calc(${lane * pct}% + 3px)`,
-                          width:       `calc(${pct}% - 6px)`,
+                          // Lado a lado no computador; em cascata no celular (ver .bm-ag-bloco em globals.css).
+                          ['--lane' as string]: lane, ['--lanes' as string]: totalLanes,
+                          zIndex: selecionado ? 15 : lane + 1,
                           borderRadius: 7,
                           border: inativo
                             ? '1px solid var(--color-border)'
@@ -2103,12 +2103,12 @@ function TimelineView({
                           borderLeft: inativo ? undefined : `3px ${aConfirmar ? 'dashed' : 'solid'} ${cor}`,
                           background: inativo
                             ? 'repeating-linear-gradient(135deg, var(--color-surface2) 0 5px, var(--color-bg2) 5px 10px)'
-                            : aConfirmar ? 'var(--color-surface)' : suave(cor, 14),
+                            : aConfirmar ? 'var(--color-surface)' : `linear-gradient(${suave(cor, 14)}, ${suave(cor, 14)}), var(--color-surface)`,
                           outline: selecionado ? `2px solid ${cor}` : undefined,
                           outlineOffset: 1,
                         }}
-                        className={`absolute overflow-hidden text-left transition-colors
-                          ${selecionado ? 'z-10' : 'hover:brightness-[0.97] z-0'}`}
+                        className={`bm-ag-bloco absolute overflow-hidden text-left transition-colors
+                          ${selecionado ? '' : 'hover:brightness-[0.97]'}`}
                       >
                         <div className={`px-2 h-full flex min-w-0 ${h < 40 ? 'flex-row items-center gap-1.5' : 'flex-col justify-start gap-0.5 py-1'}`}>
                           <div className={`flex items-center gap-1 min-w-0 ${h < 40 ? 'flex-shrink' : ''}`}>
