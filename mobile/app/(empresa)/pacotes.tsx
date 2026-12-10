@@ -18,7 +18,7 @@ import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   Alert, Switch, RefreshControl, Modal, ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Edit3, Trash2, X, CalendarPlus, ChevronDown } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,9 +39,8 @@ import {
   usePacotes, usePacotesVendidos, usePacotesRelatorio,
   type PacoteCatalogo, type PacoteVendido,
 } from '@/hooks/usePacotes';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
 import { VenderPacoteSheet } from '@/components/pacotes/VenderPacoteSheet';
 import { definicaoPacotesCatalogo, definicaoPacotesVendidos, definicaoPacotesUtilizacao } from '@shared/exportacao/pacotes';
 import { formatarMoeda } from '@shared/moeda';
@@ -629,7 +628,10 @@ function Pacotes() {
   const acoesVendido = { ...acoesPacoteVendido(pode), excluir: podeExcluirPacoteVendido(podeVender, isOwner ? 'owner' : papel) };
   const qc = useQueryClient();
 
-  const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
+  // Aba pedida pela tela de Serviços (?aba=vendidos|relatorio): Serviços e pacotes são uma tela só.
+  const { aba: abaPedida } = useLocalSearchParams<{ aba?: string }>();
+  const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>(
+    abaPedida === 'vendidos' || abaPedida === 'relatorio' ? abaPedida : 'catalogo');
   const [filtro, setFiltro] = useState<FiltroVendidos>('todos');
   const [busca, setBusca] = useState('');
   // Linha aberta (pacote do catálogo ou vendido) com as ações.
@@ -780,7 +782,7 @@ function Pacotes() {
         keyboardShouldPersistTaps="handled"
       >
         <FaixaTopo>
-          <CabecalhoTela rotulo="Gestão" titulo="Pacotes"
+          <CabecalhoTela rotulo="Gestão" titulo="Serviços e pacotes"
             apoio={catalogo.isSuccess && vend.isSuccess
               ? `${pacotes.filter((p) => p.ativo).length} no catálogo · ${conta('ativo')} em andamento${conta('a_cobrar') > 0 ? ` · ${conta('a_cobrar')} a cobrar` : ''}`
               : undefined}
@@ -815,20 +817,21 @@ function Pacotes() {
               <BotaoCriar rotulo="Pacote" onPress={() => router.push('/(empresa)/novo-pacote' as any)} />
             )}
           </CabecalhoTela>
-        </FaixaTopo>
-
-        <View style={{ marginHorizontal: 16, marginBottom: 12 }}>
-          <SmoothTabs
-            variant="segmented"
+          {/* Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" volta para a tela de serviços. */}
+          <AbasFaixa
             tabs={[
-              { key: 'catalogo', label: 'Catálogo' },
-              { key: 'vendidos', label: `Vendidos (${num(vend.isSuccess, vendidos.length)})` },
+              { key: 'servicos', label: 'Serviços' },
+              { key: 'catalogo', label: 'Pacotes' },
+              { key: 'vendidos', label: 'Pacotes vendidos' },
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active={aba}
-            onChange={(k) => { setAba(k as typeof aba); setAbertoId(null); }}
+            onChange={(k) => {
+              if (k === 'servicos') { router.replace('/(empresa)/servicos' as any); return; }
+              setAba(k as typeof aba); setAbertoId(null);
+            }}
           />
-        </View>
+        </FaixaTopo>
 
         {aba !== 'relatorio' && (
           <BarraBusca valor={busca} onChange={setBusca}

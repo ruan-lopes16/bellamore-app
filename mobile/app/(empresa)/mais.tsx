@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
 import {
   Scissors, Users, DollarSign, Settings, LogOut,
-  ChevronRight, Package, BarChart2, Bell, Gift, ShoppingCart, Receipt,
+  ChevronRight, Package, BarChart2, Bell, ShoppingCart, Receipt,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -226,17 +226,10 @@ function Mais() {
             }}>
               <MenuItem
                 icon={<Scissors size={16} color={C.primaryTexto} strokeWidth={2} />}
-                label="Serviços"
-                sublabel="Gerencie preços e duração"
+                label="Serviços e pacotes"
+                sublabel="Preços, duração e pacotes vendidos"
                 iconBg={C.primarySoft} iconColor={C.primaryTexto}
                 onPress={() => router.push('/(empresa)/servicos' as any)}
-              />
-              <MenuItem
-                icon={<Gift size={16} color={C.accent} strokeWidth={2} />}
-                label="Pacotes"
-                sublabel="Combinações de serviços"
-                iconBg={C.primarySoft} iconColor={C.accent}
-                onPress={() => router.push('/(empresa)/pacotes' as any)}
               />
               {pode('comanda.fechar') && (
                 <MenuItem

@@ -436,5 +436,12 @@ html:has(.bm-modal) { overflow: hidden; }
     color: #fff !important;
   }
   .bm-faixa .bm-criar { background: #fff !important; color: #2C1750 !important; }
+  /* Abas no pé da faixa: lilás, a ativa em branco com o traço branco. */
+  .bm-faixa:has(.bm-faixa-abas) { padding-bottom: 0; }
+  .bm-faixa .bm-faixa-abas > div > div { border-color: rgba(255, 255, 255, .14); }
+  .bm-faixa .bm-faixa-abas button { color: #C9BBE2 !important; padding-left: 8px; padding-right: 8px; font-size: 13px; }
+  .bm-faixa .bm-faixa-abas > div { margin-left: -8px; }
+  .bm-faixa .bm-faixa-abas button[aria-selected="true"] { color: #fff !important; }
+  .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
 }
 

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, Gift, BarChart2,
+  LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
   Bell, Settings, LogOut, Receipt, ShoppingCart, MoreHorizontal, Percent, X,
 } from 'lucide-react';
 import { SETORES_NAV, RODAPE_NAV, rotaAtiva, type ItemNav } from '@/lib/navegacao';
@@ -38,8 +38,7 @@ const MAIS_NAV: (ItemNav & { setor: string })[] = [
   { setor: 'Caixa',   href: '/comissoes',     label: 'Comissões',     icon: Percent },
   { setor: 'Caixa',   href: '/relatorios',    label: 'Relatórios',    icon: BarChart2,    permissao: 'financeiro.ver' },
   { setor: 'Gestão',  href: '/equipe',        label: 'Equipe',        icon: UserCog,      permissao: 'equipe.gerenciar' },
-  { setor: 'Gestão',  href: '/servicos',      label: 'Serviços',      icon: Tag },
-  { setor: 'Gestão',  href: '/pacotes',       label: 'Pacotes',       icon: Gift },
+  { setor: 'Gestão',  href: '/servicos',      label: 'Serviços e pacotes', icon: Tag },
   { setor: 'Gestão',  href: '/estoque',       label: 'Estoque',       icon: Package,      permissao: 'estoque.acessar' },
   { setor: 'Ajustes', href: '/notificacoes',  label: 'Notificações',  icon: Bell },
   { setor: 'Ajustes', href: '/configuracoes', label: 'Configurações', icon: Settings },

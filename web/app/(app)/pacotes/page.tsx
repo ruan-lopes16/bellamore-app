@@ -52,6 +52,7 @@ import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { hojeBRT, somarMeses, somarDias, rotuloMesAno } from '@shared/periodos';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { useRouter } from 'next/navigation';
 import { SeletorMes } from '@/components/SeletorMes';
 import { formatarMoeda } from '@shared/moeda';
 
@@ -100,6 +101,12 @@ export default function PacotesPage() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loading,   setLoading]   = useState(true);
   const [aba,       setAba]       = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
+  const router = useRouter();
+  // Aba pedida pela tela de Serviços (/pacotes?aba=vendidos|relatorio); lida uma vez, sem Suspense.
+  useEffect(() => {
+    const pedida = new URLSearchParams(window.location.search).get('aba');
+    if (pedida === 'vendidos' || pedida === 'relatorio') setAba(pedida);
+  }, []);
 
   const { pode, isOwner, papel } = usePermissoes();
   const podeGerenciarCatalogo = pode('pacotes.gerenciar');
@@ -392,7 +399,7 @@ export default function PacotesPage() {
       )}
 
       {/* Header (redesign Fichário, 2026-12): Exportar no canto; busca e "Novo pacote" na linha 2. */}
-      <CabecalhoTela titulo="Pacotes"
+      <CabecalhoTela titulo="Serviços e pacotes"
         apoio={loading || erroCarga ? undefined : `${stat(totalAtivos)} no catálogo · ${stat(emAndamento)} em andamento`}
         acoesTopo={<>
           {aba === 'catalogo' && pacotes && (
@@ -419,7 +426,21 @@ export default function PacotesPage() {
               getLinhas={() => relatorio?.porPacote ?? []}
             />
           )}
-        </>}>
+        </>}
+        abas={
+          // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" volta para /servicos.
+          <SmoothTabs
+            variant="underline"
+            tabs={[
+              { key: 'servicos',  label: 'Serviços' },
+              { key: 'catalogo',  label: 'Pacotes' },
+              { key: 'vendidos',  label: 'Pacotes vendidos' },
+              { key: 'relatorio', label: 'Relatório' },
+            ]}
+            active={aba}
+            onChange={key => (key === 'servicos' ? router.push('/servicos') : setAba(key as typeof aba))}
+          />
+        }>
         {aba !== 'relatorio' && (
           <div className="relative flex-1 min-w-[200px] sm:max-w-md">
             <BarraBusca valor={buscaPac} onChange={setBuscaPac}
@@ -452,18 +473,6 @@ export default function PacotesPage() {
         )}
       </div>
 
-      {/* Abas */}
-      <SmoothTabs
-        variant="underline"
-        className="mb-4"
-        tabs={[
-          { key: 'catalogo',  label: 'Catálogo' },
-          { key: 'vendidos',  label: `Vendidos (${stat(totalVendidos)})` },
-          { key: 'relatorio', label: 'Relatório' },
-        ]}
-        active={aba}
-        onChange={key => setAba(key as typeof aba)}
-      />
 
       {/* ══════════ TAB: CATÁLOGO ══════════ */}
       {aba === 'catalogo' && (

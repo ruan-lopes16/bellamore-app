@@ -6,7 +6,7 @@
  * - linha 2 (children): seletor de período à esquerda, ações à direita, "+ Criar" por último.
  */
 import { createContext, useContext, type ReactNode } from 'react';
-import { View, Text, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StatusBar, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus } from 'lucide-react-native';
 import { PrivacyToggle } from '@/components/Secret';
@@ -31,6 +31,32 @@ export function FaixaTopo({ children, marginBottom = 12 }: { children: ReactNode
         {children}
       </View>
     </NaFaixa.Provider>
+  );
+}
+
+/**
+ * Abas principais no pé da faixa roxa (protótipo `.mtop .tabs`): texto lilás, a ativa em branco
+ * com traço branco embaixo. Rola na horizontal quando não cabe.
+ */
+export function AbasFaixa({ tabs, active, onChange }: {
+  tabs: { key: string; label: string }[];
+  active: string;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+      style={{ marginTop: 14, marginBottom: -14, marginHorizontal: -16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
+      {tabs.map(t => {
+        const on = t.key === active;
+        return (
+          <TouchableOpacity key={t.key} onPress={() => onChange(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ paddingTop: 6, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: on ? '#fff' : 'transparent' }}>
+            <Text style={{ fontFamily: on ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium', fontSize: 13.5, color: on ? '#fff' : '#C9BBE2' }}>{t.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
   );
 }
 

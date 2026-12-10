@@ -9,7 +9,7 @@ import { PrivacyToggle } from '@/components/privacy';
 import MigalhaSetor from '@/components/MigalhaSetor';
 
 export function CabecalhoTela({
-  titulo, rotulo, apoio, acoesTopo, semOlho = false, children, className = '',
+  titulo, rotulo, apoio, acoesTopo, semOlho = false, children, abas, className = '',
 }: {
   titulo: ReactNode;
   /** Contexto curto ao lado do setor, acima do título (ex.: "Catálogo"). */
@@ -21,6 +21,8 @@ export function CabecalhoTela({
   semOlho?: boolean;
   /** Linha 2: período à esquerda, ações à direita ("+ Criar" por último). */
   children?: ReactNode;
+  /** Abas principais da tela (SmoothTabs underline): no celular ficam no pé da faixa roxa. */
+  abas?: ReactNode;
   className?: string;
 }) {
   return (
@@ -45,6 +47,7 @@ export function CabecalhoTela({
         )}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {abas && <div className="bm-faixa-abas">{abas}</div>}
     </div>
   );
 }

@@ -25,7 +25,7 @@ import {
 } from '@shared/categorias';
 import type { Servico } from '@/types';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
 import { definicaoServicos } from '@shared/exportacao/servicos';
 import { formatarDuracao } from '@shared/dominio';
 import { formatarMoeda } from '@shared/moeda';
@@ -224,7 +224,7 @@ function Servicos() {
       >
         {/* ── Header padrão ── */}
         <FaixaTopo>
-          <CabecalhoTela rotulo="Gestão" titulo="Serviços"
+          <CabecalhoTela rotulo="Gestão" titulo="Serviços e pacotes"
             apoio={isError || isLoading ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
             marginBottom={12}>
             <Espacador />
@@ -245,6 +245,20 @@ function Servicos() {
               <BotaoCriar rotulo="Serviço" onPress={novoServico} />
             )}
           </CabecalhoTela>
+          {/* Serviços e pacotes numa tela só (redesign Fichário, 2026-12): as abas de pacotes ficam na tela de pacotes. */}
+          <AbasFaixa
+            tabs={[
+              { key: 'servicos', label: 'Serviços' },
+              { key: 'catalogo', label: 'Pacotes' },
+              { key: 'vendidos', label: 'Pacotes vendidos' },
+              { key: 'relatorio', label: 'Relatório' },
+            ]}
+            active="servicos"
+            onChange={(k) => {
+              if (k === 'servicos') return;
+              router.replace((k === 'catalogo' ? '/(empresa)/pacotes' : `/(empresa)/pacotes?aba=${k}`) as any);
+            }}
+          />
         </FaixaTopo>
 
         {isError && (

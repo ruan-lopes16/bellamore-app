@@ -5,7 +5,7 @@
  * celular) agrupa por setor, e o cabeçalho das telas mostra "Setor · Tela" a partir da rota.
  */
 import {
-  LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, Gift, BarChart2,
+  LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
   Bell, Settings, Receipt, ShoppingCart, Percent,
 } from 'lucide-react';
 import type { Acesso } from '@/lib/permissions';
@@ -30,8 +30,8 @@ export const SETORES_NAV: SetorNav[] = [
   ] },
   { titulo: 'Gestão', itens: [
     { href: '/equipe',   label: 'Equipe',   icon: UserCog, permissao: 'equipe.gerenciar' },
-    { href: '/servicos', label: 'Serviços', icon: Tag },
-    { href: '/pacotes',  label: 'Pacotes',  icon: Gift },
+    // Serviços e pacotes numa tela só, com abas (redesign Fichário, 2026-12); /pacotes é uma das abas.
+    { href: '/servicos', label: 'Serviços e pacotes', icon: Tag },
     { href: '/estoque',  label: 'Estoque',  icon: Package, permissao: 'estoque.acessar' },
   ] },
 ];
@@ -44,6 +44,7 @@ export const RODAPE_NAV: ItemNav[] = [
 /** Rota ativa: Início só na própria rota; as demais também nas sub-rotas (ex.: /clientes/123). */
 export function rotaAtiva(pathname: string, href: string): boolean {
   if (href === '/dashboard') return pathname === href;
+  if (href === '/servicos' && rotaAtiva(pathname, '/pacotes')) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

@@ -21,6 +21,8 @@ import { definicaoServicos } from '@shared/exportacao/servicos';
 import { CategoriaPicker } from '@/components/CategoriaPicker';
 import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { SmoothTabs } from '@/components/SmoothTabs';
+import { useRouter } from 'next/navigation';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import {
   resolverCategoriaServico,
@@ -657,6 +659,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
 // ── Tela principal ────────────────────────────────────────────
 
 export default function ServicosPage() {
+  const router = useRouter();
   const empresaAtiva = useEmpresaAtiva();
   const [servicos,    setServicos]    = useState<Servico[]>([]);
   const [categorias,  setCategorias]  = useState<CategoriaCustom[]>([]);
@@ -810,7 +813,7 @@ export default function ServicosPage() {
       )}
 
       {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
-      <CabecalhoTela titulo="Serviços"
+      <CabecalhoTela titulo="Serviços e pacotes"
         apoio={loading || erroCarga ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
         acoesTopo={<>
           <ExportButton
@@ -825,7 +828,20 @@ export default function ServicosPage() {
               Categorias
             </button>
           )}
-        </>}>
+        </>}
+        abas={
+          // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): as abas de pacotes ficam em /pacotes.
+          <SmoothTabs variant="underline"
+            tabs={[
+              { key: 'servicos',  label: 'Serviços' },
+              { key: 'catalogo',  label: 'Pacotes' },
+              { key: 'vendidos',  label: 'Pacotes vendidos' },
+              { key: 'relatorio', label: 'Relatório' },
+            ]}
+            active="servicos"
+            onChange={key => { if (key !== 'servicos') router.push(key === 'catalogo' ? '/pacotes' : `/pacotes?aba=${key}`); }}
+          />
+        }>
         {servicos.length > 0 && (
           <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" className="flex-1 min-w-[200px] sm:max-w-md"/>
         )}
