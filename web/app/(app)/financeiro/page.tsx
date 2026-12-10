@@ -1062,9 +1062,18 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
 }
 
 /** Mês (navegação mês a mês) ou Geral (total de um intervalo, do primeiro registro até hoje). */
+/** No celular o seletor vira abas dentro da faixa roxa (mesmo padrão de Serviços e pacotes). */
+function AbasVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (v: 'mes' | 'geral') => void }) {
+  return (
+    <SmoothTabs variant="underline" className="lg:hidden"
+      tabs={[{ key: 'mes', label: 'Mês' }, { key: 'geral', label: 'Geral' }]}
+      active={visao} onChange={k => onChange(k as 'mes' | 'geral')} />
+  );
+}
+
 function SeletorVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (v: 'mes' | 'geral') => void }) {
   return (
-    <div className="inline-flex h-10 p-1 mb-3 rounded-lg border border-border bg-surface" role="group" aria-label="Visão do financeiro">
+    <div className="hidden lg:inline-flex h-10 p-1 mb-3 rounded-lg border border-border bg-surface" role="group" aria-label="Visão do financeiro">
       {([['mes', 'Mês'], ['geral', 'Geral']] as const).map(([k, rotulo]) => (
         <button key={k} type="button" aria-pressed={visao === k} onClick={() => onChange(k)}
           className={`px-4 rounded-md text-[13px] font-medium whitespace-nowrap transition ${visao === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
@@ -1399,7 +1408,7 @@ export default function FinanceiroPage() {
   if (visao === 'geral') {
     return (
       <div className="bm-page">
-        <CabecalhoTela titulo="Financeiro" className="!mb-3" />
+        <CabecalhoTela titulo="Financeiro" className="!mb-3" abas={<AbasVisao visao={visao} onChange={setVisao} />} />
         <SeletorVisao visao={visao} onChange={setVisao} />
         {empresaId && <VisaoGeralFinanceiro empresaId={empresaId} />}
       </div>
@@ -1409,7 +1418,7 @@ export default function FinanceiroPage() {
   return (
     <div className="bm-page">
       {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula + Exportar na linha de baixo. */}
-      <CabecalhoTela titulo="Financeiro" className="!mb-3" />
+      <CabecalhoTela titulo="Financeiro" className="!mb-3" abas={<AbasVisao visao={visao} onChange={setVisao} />} />
       <SeletorVisao visao={visao} onChange={setVisao} />
       <FinanceMonthCalendar
         month={mesRef}
