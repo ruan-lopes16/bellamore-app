@@ -6,6 +6,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronLeft, EyeOff, Eye, Trash2 } from 'lucide-react-native';
 import {
   useFonts,
@@ -275,8 +276,8 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
       <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: insets.top }}>
         <BarraDeStatus />
         <SuccessCheck size={72} />
-        <MotiView from={{ translateY: 12, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
-          transition={{ type: 'timing', duration: 350, delay: 150 }}
+        <MotiView from={{ translateY: 8, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
+          transition={entrada(150)}
           style={{ alignItems: 'center', marginTop: 16 }}>
           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 19, color: C.text, textAlign: 'center' }}>
             {editando ? 'Serviço atualizado' : 'Serviço criado'}
@@ -309,7 +310,7 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
           </Text>
         </View>
 
-        <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350, delay: 60 }} style={{ padding: 24 }}>
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)} style={{ padding: 24 }}>
 
           <Campo label="Nome do serviço *">
             <TextInput value={nome} onChangeText={setNome} placeholder="Ex: Design de Sobrancelha" placeholderTextColor={C.text4} style={inputStyle(C)} />

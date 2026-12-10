@@ -8,6 +8,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronLeft, Package } from 'lucide-react-native';
 import {
   useFonts,
@@ -268,7 +269,7 @@ function NovoProdutoScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 100 }}>
-        <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350 }}>
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada()}>
 
           <TipoSelector value={tipo} onChange={setTipo} />
 

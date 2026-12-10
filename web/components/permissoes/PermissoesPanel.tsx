@@ -124,7 +124,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
   return (
     <div className="max-w-3xl flex flex-col gap-5">
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}

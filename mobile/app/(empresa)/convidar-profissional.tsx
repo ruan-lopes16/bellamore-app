@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronLeft, Mail, User, Phone, Eye, EyeOff, Sparkles, Copy, Check, Lock, Percent } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SENHA_MINIMA, validarSenhaMinima } from '@shared/senha';
@@ -259,7 +260,7 @@ function ConvidarProfissional() {
           </Text>
         </LinearGradient>
 
-        <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350, delay: 60 }} style={{ padding: 24 }}>
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)} style={{ padding: 24 }}>
 
           {/* Info */}
           <View style={{ backgroundColor: C.primarySoft, borderRadius: 14, padding: 14, marginBottom: 24 }}>

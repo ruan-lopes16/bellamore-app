@@ -7,6 +7,9 @@ import { useTema } from '@/lib/tema';
  * Envolve um valor sensível. Modo privado desligado → mostra o filho normal.
  * Ligado → texto transparente com sombra borrada (rabisco ilegível), mantendo
  * a largura. Substitui um `<Text style={x}>{valor}</Text>` já existente.
+ *
+ * Troca direta, sem animação: vários valores ficam dentro de outro `<Text>` (texto
+ * aninhado não aceita opacidade animada no React Native). No web o valor se dissolve.
  */
 export function SecretText({
   children, style, ...rest

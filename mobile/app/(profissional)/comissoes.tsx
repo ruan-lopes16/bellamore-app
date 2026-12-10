@@ -6,6 +6,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   useFonts,
   Fraunces_600SemiBold,
@@ -46,7 +47,7 @@ function ComissaoCard({ item, index }: { item: ComissaoItem; index: number }) {
     <MotiView
       from={{ opacity: 0, translateY: 4 }}
       animate={{ opacity: 1, translateY: 0 }}
-      transition={{ type: 'timing', duration: 280, delay: index * 40 }}
+      transition={entrada(index * 40)}
     >
       <View style={{
         backgroundColor: C.surface,
@@ -197,7 +198,7 @@ function Comissoes() {
         <MotiView
           from={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: 'timing', duration: 400, delay: 100 }}
+          transition={entrada(100)}
           style={{ marginHorizontal: 24, marginBottom: 10 }}
         >
           <LinearGradient
@@ -223,7 +224,7 @@ function Comissoes() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 140 }}
+          transition={entrada(140)}
           style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
         >
           {[

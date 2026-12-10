@@ -97,6 +97,8 @@ import {
   itensTelaACobrar, mesclarItensACobrar, exigeVenderPacote,
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
+import { SucessoCheck } from '@/components/SucessoCheck';
+import { DURACAO } from '@shared/movimento';
 
 const supabase = createClient();
 
@@ -280,6 +282,10 @@ export default function ComandaPage() {
   // Comanda em aberto
   const [clienteSel, setClienteSel] = useState<ClienteComanda | null>(null);
   const [itens,      setItens]      = useState<ComandaItem[]>([]);
+  // Itens que a pessoa acabou de adicionar entram abrindo a linha; os removidos saem fechando.
+  const uidsNovos = useRef<Set<string>>(new Set());
+  const [saindoUids, setSaindoUids] = useState<string[]>([]);
+  const uidNovo = () => { const u = uid(); uidsNovos.current.add(u); return u; };
   // Desconto manual: o que a pessoa digitou + se é % ou R$ (grava-se sempre o valor em reais)
   const [descontoEntrada, setDescontoEntrada] = useState('');
   const [descontoModo,    setDescontoModo]    = useState<ModoDesconto>('percentual');
@@ -1110,25 +1116,34 @@ export default function ComandaPage() {
     const s = servicos.find(x => x.id === servicoId);
     if (!s) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id,
+      uid: uidNovo(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id,
     }]);
   }
   function adicionarPacote(pacoteId: string) {
     const p = pacotesCat.find(x => x.id === pacoteId);
     if (!p) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id,
+      uid: uidNovo(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id,
     }]);
   }
   function adicionarProduto(prodId: string) {
     const p = produtos.find(x => x.id === prodId);
     if (!p) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id,
+      uid: uidNovo(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id,
     }]);
   }
+  /**
+   * Remove o item depois da saída da linha (180ms): a linha fecha a própria altura em vez de
+   * sumir de uma vez. Durante a saída ela não recebe clique (`.bm-linha-sai`).
+   */
   function removerItem(u: string) {
-    setItens(prev => prev.filter(i => i.uid !== u));
+    if (saindoUids.includes(u)) return;
+    setSaindoUids(prev => [...prev, u]);
+    window.setTimeout(() => {
+      setItens(prev => prev.filter(i => i.uid !== u));
+      setSaindoUids(prev => prev.filter(x => x !== u));
+    }, DURACAO.saida);
   }
   /** Vincula um atendimento a uma sessão de um pacote já ativo do cliente — zera o(s) item(ns) daquele atendimento. */
   function vincularPacote(agendamentoId: string, pacoteClienteId: string) {
@@ -1805,7 +1820,7 @@ export default function ComandaPage() {
       <div className={`${!clienteSel ? 'hidden lg:flex' : 'flex'} flex-1 flex-col overflow-hidden bg-surface relative`}>
         {/* Toast de feedback */}
         {toast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
+          <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
             <Check size={15} strokeWidth={3}/>{toast}
           </div>
         )}
@@ -1813,17 +1828,10 @@ export default function ComandaPage() {
         {/* Tela de sucesso — inspirada em cards de transferência, adaptada para o fechamento de comanda */}
         {sucesso && (
           <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface px-6 py-6 overflow-y-auto"
-            style={{ animation: 'bm-screen .35s cubic-bezier(.2,.85,.3,1)' }}>
+            style={{ animation: 'bm-fade var(--bm-dur-estado) ease backwards' }}>
 
-            {/* Ícone com glow de fundo */}
-            <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-              <div className="relative flex items-center justify-center rounded-full"
-                style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-                </svg>
-              </div>
-            </div>
+            {/* Check que se desenha uma vez */}
+            <SucessoCheck icone={32} cor="var(--color-green)" fundo="var(--color-green-soft)" />
 
             <div className="text-center">
               <h2 className="text-[19px] font-semibold text-text">Comanda fechada</h2>
@@ -1991,7 +1999,9 @@ export default function ComandaPage() {
                       const travadoComissao = emEdicao && !!item.comissao_paga;
                       const podeRemover = (!emEdicao || item.tipo === 'servico') && !travadoComissao;
                       return (
-                      <div key={item.uid} className="px-4 py-3 bg-surface">
+                      // Linha que entra (item recém-adicionado) ou sai (removido): abre/fecha a própria altura.
+                      <div key={item.uid} className={`bm-linha${uidsNovos.current.has(item.uid) ? ' bm-linha-entra' : ''}${saindoUids.includes(item.uid) ? ' bm-linha-sai' : ''}`}>
+                      <div className="px-4 py-3 bg-surface">
                         {/* Linha principal */}
                         <div className="flex items-center gap-3">
                           <div className="flex-1 min-w-0">
@@ -2115,6 +2125,7 @@ export default function ComandaPage() {
                             </div>
                           );
                         })()}
+                      </div>
                       </div>
                       );
                     })}

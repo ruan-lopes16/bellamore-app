@@ -26,6 +26,7 @@ import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
 import { COR_TAG_CLIENTE, COR_TAG_CLIENTE_PADRAO } from './corTagCliente';
 import { usePermissoes } from '@/components/PermissoesProvider';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -91,15 +92,7 @@ function NovoClienteModal({ empresaId, onClose }: {
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: 'var(--color-green-soft)' }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
+          <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
           <p className="text-[17px] font-semibold text-text">Cliente cadastrada!</p>
           <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">Indo para a ficha de anamnese...</p>

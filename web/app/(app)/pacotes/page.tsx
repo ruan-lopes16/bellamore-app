@@ -392,7 +392,7 @@ export default function PacotesPage() {
   return (
     <div className="bm-page">
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
           style={{ background: toast.tone === 'green' ? 'var(--color-green)' : 'var(--color-rose)' }}>
           {toast.tone === 'green' ? <Check size={16} strokeWidth={2.5}/> : <AlertCircle size={16} strokeWidth={2.5}/>} {toast.msg}
         </div>

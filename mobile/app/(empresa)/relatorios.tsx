@@ -6,6 +6,7 @@ import {
 import Svg, { Rect, G, Text as SvgText } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronDown, Star } from 'lucide-react-native';
 import {
   useFonts,
@@ -315,7 +316,7 @@ function Relatorios() {
           <MotiView
             from={{ opacity: 0, translateY: -6 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 350 }}
+            transition={entrada()}
           >
             <CabecalhoTela rotulo="Caixa" titulo="Relatórios" marginBottom={12} />
 

@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronLeft, Mail, User, Phone, Percent } from 'lucide-react-native';
 import {
   useFonts,
@@ -275,7 +276,7 @@ function EditarProfissional() {
           </Text>
         </LinearGradient>
 
-        <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350, delay: 60 }} style={{ padding: 24 }}>
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)} style={{ padding: 24 }}>
 
           {erro && !erroEmail ? (
             <View style={{ backgroundColor: C.roseSoft, borderRadius: 12, padding: 12, marginBottom: 16 }}>

@@ -170,15 +170,13 @@ export default function ComissoesGestorView() {
     <div className="bm-page">
       {/* Toast */}
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none"
-          style={{ animation: 'bm-pop .35s cubic-bezier(.2,.85,.3,1)' }}>
+        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
           <CircleCheck size={15} strokeWidth={3}/>{toast}
         </div>
       )}
 
       {toastErro && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center pointer-events-none"
-          style={{ animation: 'bm-pop .35s cubic-bezier(.2,.85,.3,1)' }}>
+        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -454,9 +452,8 @@ export default function ComissoesGestorView() {
         return (
           <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center bg-black/40"
             onClick={() => !salvando && setPagando(null)}>
-            <div className="bg-surface rounded-[12px] p-5 w-full max-w-sm shadow-xl mx-4"
-              onClick={e => e.stopPropagation()}
-              style={{ animation: 'bm-pop .3s cubic-bezier(.2,.85,.3,1)' }}>
+            <div className="bm-entra-modal bg-surface rounded-[12px] p-5 w-full max-w-sm shadow-xl mx-4"
+              onClick={e => e.stopPropagation()}>
               <div className="flex items-start justify-between mb-4">
                 <div>
                   <p className="text-[12.5px] text-text-3">Confirmar pagamento</p>

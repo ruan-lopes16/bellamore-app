@@ -11,11 +11,12 @@ import { createClient } from '@/lib/supabase/client';
 import { carregarContagensSino, contarAvisosNaoLidos } from '@shared/notificacoes-consultas';
 import { badgesDoMenu, EVENTO_SINO } from '@/lib/sino';
 import { useScrollLock } from '@/lib/useScrollLock';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import Image from 'next/image';
 import { pode, type Acesso, type PermissoesUsuario } from '@/lib/permissions';
 import SeletorEmpresa, { type OpcaoEmpresa } from '@/components/SeletorEmpresa';
 import { desinscreverPushDoNavegador } from '@/components/SwRegister';
+import { DURACAO, sentidoTroca } from '@shared/movimento';
 
 const supabase = createClient();
 
@@ -45,6 +46,12 @@ const MAIS_NAV: (ItemNav & { setor: string })[] = [
 ];
 
 const SETORES_MAIS = ['Caixa', 'Gestão', 'Ajustes'];
+
+/** Ordem do menu (setores + rodapé): decide o sentido da troca de tela. */
+const ORDEM_MENU = [...SETORES_NAV.flatMap(s => s.itens.map(i => i.href)), ...RODAPE_NAV.map(i => i.href)];
+
+/** No navegador roda antes da pintura (sem quadro com o marcador no lugar antigo); no servidor vira useEffect. */
+const useLayoutEffectSeguro = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Contador pequeno do menu: rosa = pede ação, âmbar = atenção. */
 function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: number; title?: string }) {
@@ -79,6 +86,33 @@ export default function Sidebar({
   const [comissoesCount, setComissoesCount] = useState(0);
   const [comandasAbertasCount, setComandasAbertasCount] = useState(0);
   const [maisAberto,     setMaisAberto]     = useState(false);
+  const [maisSaindo,     setMaisSaindo]     = useState(false);
+  const saidaMais = useRef<number | undefined>(undefined);
+  /** Fecha a gaveta "Mais" com a saída (180ms) antes de desmontar. */
+  const fecharMais = useCallback(() => {
+    if (saidaMais.current) return;
+    setMaisSaindo(true);
+    saidaMais.current = window.setTimeout(() => {
+      saidaMais.current = undefined;
+      setMaisSaindo(false);
+      setMaisAberto(false);
+    }, DURACAO.saida);
+  }, []);
+  useEffect(() => () => { if (saidaMais.current) window.clearTimeout(saidaMais.current); }, []);
+
+  /*
+   * Folhear o fichário: a divisória ativa da lateral desliza até o novo item e a tela nova entra
+   * no sentido da troca (--bm-dir lido pelo .bm-page). O sentido vem antes da medida do marcador:
+   * a leitura de offsetTop força o cálculo de estilo e a animação da tela já sairia com o valor.
+   */
+  const navRef = useRef<HTMLElement>(null);
+  const rotaAnterior = useRef<string | null>(null);
+  const marcaRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffectSeguro(() => {
+    const sentido = sentidoTroca(ORDEM_MENU, rotaAnterior.current, pathname);
+    document.documentElement.style.setProperty('--bm-dir', sentido === -1 ? '-1' : '1');
+    rotaAnterior.current = pathname;
+  }, [pathname]);
   // O drawer "Mais" e lg:hidden — so existe no mobile/tablet.
   useScrollLock(maisAberto, { apenasMobile: true });
 
@@ -127,6 +161,32 @@ export default function Sidebar({
 
   const isActive = (href: string) => rotaAtiva(pathname, href);
 
+  const chaveMenu = setoresFiltrados.map(s => s.itens.map(i => i.href).join(',')).join('|');
+  // Medida direto no elemento (sem estado): a primeira posição entra sem deslizar; as seguintes
+  // deslizam. Com o marcador posto, `nav[data-marca]` tira o fundo próprio do item ativo (CSS).
+  useLayoutEffectSeguro(() => {
+    const nav = navRef.current;
+    const marcaEl = marcaRef.current;
+    if (!nav || !marcaEl) return;
+    const ativo = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!ativo) {
+      delete nav.dataset.marca;
+      marcaEl.style.opacity = '0';
+      marcaEl.dataset.instantaneo = '';
+      return;
+    }
+    const primeira = marcaEl.dataset.instantaneo !== undefined;
+    marcaEl.style.height = `${ativo.offsetHeight}px`;
+    marcaEl.style.transform = `translateY(${ativo.offsetTop}px)`;
+    marcaEl.style.opacity = '1';
+    nav.dataset.marca = '';
+    if (primeira) {
+      // Depois de pintar no lugar, as próximas trocas deslizam.
+      const id = requestAnimationFrame(() => { delete marcaEl.dataset.instantaneo; });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [pathname, chaveMenu]);
+
   /** Contador de cada item do menu (null = sem contador). */
   function contadorDe(href: string) {
     if (href === '/comanda' && comandasAbertasCount > 0)
@@ -143,7 +203,7 @@ export default function Sidebar({
     const active = isActive(href);
     return (
       <Link key={href} href={href} aria-current={active ? 'page' : undefined}
-        className={`bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] rounded-l-lg${active ? ' is-active' : ''}`}
+        className={`bm-rail-item relative z-[1] flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] rounded-l-lg${active ? ' is-active' : ''}`}
         style={{
           color:      active ? 'var(--color-ink)' : 'var(--color-rail-ink)',
           background: active ? 'var(--color-bg)' : undefined,
@@ -189,7 +249,11 @@ export default function Sidebar({
         </div>
 
         {/* Setores */}
-        <nav className="flex-1 overflow-y-auto pl-3 pb-4 flex flex-col" aria-label="Menu principal">
+        <nav ref={navRef} className="bm-rail-nav relative flex-1 overflow-y-auto pl-3 pb-4 flex flex-col" aria-label="Menu principal">
+          {/* Divisória ativa que desliza; posição e altura postas pelo efeito acima. */}
+          <span ref={marcaRef} aria-hidden data-instantaneo=""
+            className="bm-rail-marca absolute left-3 right-0 top-0 h-9 rounded-l-lg pointer-events-none"
+            style={{ background: 'var(--color-bg)', opacity: 0 }} />
           {setoresFiltrados.map((setor, i) => (
             <div key={setor.titulo ?? 'inicio'} className={i === 0 ? '' : 'mt-4'}>
               {setor.titulo && (
@@ -264,18 +328,18 @@ export default function Sidebar({
       {/* ── Drawer "Mais" mobile, agrupado por setor ───────────── */}
       {maisAberto && (
         <>
-          <div className="lg:hidden bm-modal fixed inset-0 z-50 bg-black/40"
-            onClick={() => setMaisAberto(false)} />
+          <div className={`lg:hidden bm-modal fixed inset-0 z-50 bg-black/40 ${maisSaindo ? 'bm-sai-fundo' : 'bm-entra-fundo'}`}
+            onClick={fecharMais} />
           <div role="dialog" aria-label="Mais opções"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto"
-            style={{ background: '#2C1750', animation: 'bm-sheet .28s cubic-bezier(.2,.85,.3,1) both' }}>
+            className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
+            style={{ background: '#2C1750' }}>
             {/* Topo na faixa ameixa (redesign Fichário, 2026-12): estúdio em lilás e "Mais" em branco. */}
             <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4" style={{ background: '#2C1750' }}>
               <div className="min-w-0">
                 <p className="text-[12.5px] font-medium break-words" style={{ color: '#B9A9D6' }}>{empresaNome}</p>
                 <p className="text-[20px] font-bold" style={{ color: '#fff', letterSpacing: '-0.015em' }}>Mais</p>
               </div>
-              <button onClick={() => setMaisAberto(false)} aria-label="Fechar"
+              <button onClick={fecharMais} aria-label="Fechar"
                 className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(255,255,255,.1)' }}>
                 <X size={16} style={{ color: '#fff' }} strokeWidth={2.2}/>
@@ -300,7 +364,7 @@ export default function Sidebar({
                       const active = isActive(href);
                       const contador = contadorDe(href);
                       return (
-                        <Link key={href} href={href} onClick={() => setMaisAberto(false)}
+                        <Link key={href} href={href} onClick={fecharMais}
                           aria-current={active ? 'page' : undefined}
                           className="flex items-center gap-3 px-4 min-h-12 py-2.5 press"
                           style={{ background: active ? 'var(--color-primary-soft)' : undefined, ...linha(idx) }}>

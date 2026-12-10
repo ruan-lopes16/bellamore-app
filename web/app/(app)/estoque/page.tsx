@@ -58,6 +58,7 @@ import { parseValorBR } from '@shared/comanda-fechamento';
 import { chaveMesBRT, somarMeses, rotuloMesAno, rotuloDataHoraBRT } from '@shared/periodos';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { UnidadesModal } from './UnidadesModal';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -485,15 +486,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-3 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: bg }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: bg, animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
+          <SucessoCheck icone={28} cor={cor} fundo={bg} />
           <p className="text-[17px] font-semibold text-text">
             {sucesso.tipo === 'entrada' ? 'Entrada registrada' : 'Saída registrada'}
           </p>
@@ -801,7 +794,7 @@ export default function EstoquePage() {
     <div className="bm-page">
       {/* Toast de feedback */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
           style={{ background: 'var(--color-green)' }}>
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>

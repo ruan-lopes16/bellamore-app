@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   Plus, Ban, X,
 } from 'lucide-react-native';
@@ -120,7 +121,7 @@ function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number
     <MotiView
       from={{ opacity: 0, translateX: -6 }}
       animate={{ opacity: 1, translateX: 0 }}
-      transition={{ type: 'timing', duration: 280, delay: index * 50 }}
+      transition={entrada(index * 50)}
     >
       <TouchableOpacity
         onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}

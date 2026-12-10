@@ -10,7 +10,7 @@
  * antigo, gravando também a venda (`venderPacoteSem096`). Contrato: docs/superpowers/notes/2026-10-23-contrato-pacotes.md.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, AlertCircle, Clock, Tag, Check } from 'lucide-react';
+import { X, AlertCircle, Clock, Tag } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
@@ -33,6 +33,7 @@ import { dataValidade, subtotalVendaPacote } from '@shared/pacotes';
 import { hojeBRT } from '@shared/periodos';
 import { novoUuid } from '@shared/uuid';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -255,10 +256,7 @@ export function VenderPacoteModal({
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
-          <div className="relative flex items-center justify-center rounded-full"
-            style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-            <Check size={28} strokeWidth={2.5} style={{ color: 'var(--color-green)' }}/>
-          </div>
+          <SucessoCheck icone={28} />
           <p className="text-[17px] font-semibold text-text">
             {sucesso.jaGravada ? MSG_VENDA_JA_GRAVADA : tituloSucessoVendaPacote(sucesso.cobranca)}
           </p>

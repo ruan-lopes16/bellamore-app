@@ -143,15 +143,9 @@ describe('Modal Novo/Editar agendamento (web) — não recortado pelo <main>', (
 
 // ── Dashboard: card Receita com centavos, sem arredondar pra cima ──
 
-describe('CountUp — casas decimais e truncamento', () => {
-  const src = read('components/CountUp.tsx');
-  it('aceita a prop decimals', () => {
-    expect(src).toContain('decimals = 0');
-    expect(src).toContain('minimumFractionDigits: decimals');
-  });
-  it('trunca (Math.floor), nunca arredonda pra cima', () => {
-    expect(src).toContain('Math.floor(n * factor');
-    expect(src).not.toContain('Math.round(from + (value - from)');
+describe('Painel Receita do Início — sem número animado (CountUp removido em 2026-12-09)', () => {
+  it('o componente CountUp não existe mais', () => {
+    expect(() => read('components/CountUp.tsx')).toThrow();
   });
   it('o painel Receita do Início mostra os centavos (moeda completa, sem animação)', () => {
     // Mês futuro mostra a receita prevista no mesmo painel (2026-11-30). Redesign Fichário (2026-12):

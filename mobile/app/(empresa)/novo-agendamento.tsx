@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada, estado } from '@/lib/movimento';
 import {
   ChevronLeft, User, Clock, DollarSign, Check, Search, X, UserPlus,
 } from 'lucide-react-native';
@@ -820,8 +821,8 @@ function NovoAgendamento() {
       <View style={{ flex: 1, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: insets.top }}>
         <StatusBar barStyle={escuro ? 'light-content' : 'dark-content'} />
         <SuccessCheck size={72} />
-        <MotiView from={{ translateY: 12, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
-          transition={{ type: 'timing', duration: 350, delay: 150 }}
+        <MotiView from={{ translateY: 8, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
+          transition={entrada(150)}
           style={{ alignItems: 'center', marginTop: 16 }}>
           <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 22, color: C.text, textAlign: 'center' }}>
             {editId ? 'Agendamento atualizado!' : 'Agendamento criado!'}
@@ -921,7 +922,7 @@ function NovoAgendamento() {
                     {clienteSelecionado.nome}
                   </Text>
                   {clienteCriadoFlash ? (
-                    <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 200 }}
+                    <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={estado()}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
                       <Check size={11} color={C.greenTexto} strokeWidth={3} />
                       <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.greenTexto }}>
@@ -1228,7 +1229,7 @@ function NovoAgendamento() {
           {inicioIso && montado.duracaoMin > 0 && (
             <MotiView
               from={{ opacity: 0 }} animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 250 }}
+              transition={entrada()}
               style={{
                 marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6,
                 backgroundColor: C.accentSoft, borderRadius: 10, padding: 10,
@@ -1427,7 +1428,7 @@ function NovoAgendamento() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 250 }}
+          transition={entrada()}
           style={{ marginBottom: 10 }}
         >
           <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: podeSalvar ? C.text3 : C.redTexto, textAlign: 'center' }}>

@@ -7,6 +7,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { router } from 'expo-router';
 import Svg, { Rect, Line, Text as SvgText, G } from 'react-native-svg';
 import {
@@ -1758,7 +1759,7 @@ function Financeiro() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 140 }}
+          transition={entrada(140)}
           style={{ marginHorizontal: 24, marginBottom: 20 }}
         >
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
@@ -1793,7 +1794,7 @@ function Financeiro() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 180 }}
+          transition={entrada(180)}
           style={{ marginHorizontal: 24, marginBottom: 20 }}
         >
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
@@ -1839,7 +1840,7 @@ function Financeiro() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 260 }}
+          transition={entrada(260)}
           style={{ marginHorizontal: 24 }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1912,7 +1913,7 @@ function Financeiro() {
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380, delay: 300 }}
+            transition={entrada(300)}
             style={{ marginHorizontal: 24, marginTop: 20 }}
           >
             <View style={{
@@ -1943,7 +1944,7 @@ function Financeiro() {
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380, delay: 320 }}
+            transition={entrada(320)}
             style={{ marginHorizontal: 24, marginTop: 20 }}
           >
             <View style={{
@@ -1973,7 +1974,7 @@ function Financeiro() {
           <MotiView
             from={{ opacity: 0, translateY: 6 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380, delay: 360 }}
+            transition={entrada(360)}
             style={{ marginHorizontal: 24, marginTop: 20 }}
           >
             <View style={{

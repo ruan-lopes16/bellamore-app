@@ -8,6 +8,7 @@ import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react-native';
 import {
   useFonts,
@@ -135,9 +136,9 @@ function Login() {
           }} />
 
           <MotiView
-            from={{ opacity: 0, translateY: -12 }}
+            from={{ opacity: 0, translateY: -8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 500 }}
+            transition={entrada()}
           >
             <View style={{
               width: 56, height: 56, borderRadius: 18,
@@ -166,9 +167,9 @@ function Login() {
 
         {/* ── Formulário ── */}
         <MotiView
-          from={{ opacity: 0, translateY: 16 }}
+          from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 420, delay: 100 }}
+          transition={entrada(100)}
           style={{
             flex: 1, paddingHorizontal: 24,
             paddingTop: 32, paddingBottom: insets.bottom + 24,

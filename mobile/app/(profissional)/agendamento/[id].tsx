@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft, Phone, MessageCircle,
@@ -207,7 +208,7 @@ function AgendamentoProfissional() {
           <MotiView
             from={{ opacity: 0, translateY: -8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380 }}
+            transition={entrada()}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 }}
           >
             <LinearGradient
@@ -262,7 +263,7 @@ function AgendamentoProfissional() {
         <MotiView
           from={{ opacity: 0, translateY: -8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 350 }}
+          transition={entrada()}
           style={{ marginHorizontal: 24, marginTop: -16, flexDirection: 'row', gap: 8 }}
         >
           {[
@@ -290,7 +291,7 @@ function AgendamentoProfissional() {
         <MotiView
           from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 350, delay: 80 }}
+          transition={entrada(80)}
           style={{ marginHorizontal: 24, marginTop: 16 }}
         >
           <View style={{
@@ -340,7 +341,7 @@ function AgendamentoProfissional() {
           <MotiView
             from={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'timing', duration: 350, delay: 100 }}
+            transition={entrada(100)}
             style={{ marginHorizontal: 24, marginTop: 14 }}
           >
             <LinearGradient
@@ -394,7 +395,7 @@ function AgendamentoProfissional() {
           <MotiView
             from={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ type: 'timing', duration: 300, delay: 100 }}
+            transition={entrada(100)}
             style={{ marginHorizontal: 24, marginTop: 16 }}
           >
             <View style={{

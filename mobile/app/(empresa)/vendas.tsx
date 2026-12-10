@@ -26,6 +26,7 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft, ChevronRight, Check, X, Trash2, Plus, Minus, Search, Package,
@@ -393,7 +394,7 @@ function VendasScreen() {
         <BarraDeStatus />
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 24, paddingBottom: insets.bottom + 32 }}>
           <SuccessCheck size={84} />
-          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 350, delay: 200 }}>
+          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(200)}>
             <Text style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 16 }}>Venda finalizada</Text>
             <Text style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>{formatarMoeda(s.total)}</Text>
             <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 2 }}>

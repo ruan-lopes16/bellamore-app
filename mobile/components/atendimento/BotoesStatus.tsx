@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { Check, X, AlertTriangle, RotateCcw, Calendar } from 'lucide-react-native';
 import { statusPermitidos, MSG_CONCLUIDO_COM_COMANDA, type StatusAg } from '@shared/agenda';
 
@@ -41,7 +42,7 @@ export function BotoesStatus({ status, comandaFechada, atualizando, onEscolher }
     <MotiView
       from={{ opacity: 0, translateY: 8 }}
       animate={{ opacity: 1, translateY: 0 }}
-      transition={{ type: 'timing', duration: 350, delay: 120 }}
+      transition={entrada(120)}
       style={{ marginHorizontal: 24, marginTop: 16, marginBottom: 14 }}
     >
       <Text style={{

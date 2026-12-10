@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   ChevronLeft, User, Phone, Mail, MapPin, FileText,
 } from 'lucide-react-native';
@@ -220,9 +221,9 @@ function NovoCliente() {
 
         {/* ── Formulário ── */}
         <MotiView
-          from={{ opacity: 0, translateY: 10 }}
+          from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 60 }}
+          transition={entrada(60)}
           style={{ padding: 24 }}
         >
           {/* Dados pessoais */}

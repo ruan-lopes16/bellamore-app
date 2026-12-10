@@ -190,39 +190,108 @@ html { scrollbar-gutter: stable; }
   border-radius: 0.5rem;
 }
 
-/* ── Animações Bellamore ───────────────────────────────────── */
-@keyframes bm-fade    { from { opacity:0 } to { opacity:1 } }
-@keyframes bm-sheet   { from { transform:translateY(100%) } to { transform:translateY(0) } }
-@keyframes bm-toast   { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-@keyframes bm-screen  { from { opacity:0; transform:translateY(6px) scale(.985) } to { opacity:1; transform:translateY(0) scale(1) } }
-@keyframes bm-pop     { 0% { transform:scale(.5); opacity:0 } 60% { transform:scale(1.1) } 100% { transform:scale(1); opacity:1 } }
-@keyframes bm-stagger { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:translateY(0) } }
-@keyframes bm-grow    { from { transform:scaleY(0) } to { transform:scaleY(1) } }
+/* ── Movimento Bellamore ("folhear o fichário", 2026-12-09) ──────
+   Tempos e curvas iguais a shared/movimento.ts; o teste movimento-paridade trava os dois.
+   --bm-move zera os deslocamentos com "reduzir movimento" (fica o esmaecer e a cor);
+   --bm-dir é o sentido da troca de tela (1 desce no menu, -1 sobe), posto pela Sidebar. */
+:root {
+  --bm-dur-resposta: 120ms;
+  --bm-dur-estado:   200ms;
+  --bm-dur-tela:     260ms;
+  --bm-dur-gaveta:   320ms;
+  --bm-dur-saida:    180ms;
+  --bm-dur-check:    320ms;
+  --bm-curva-chegada: cubic-bezier(0.16, 1, 0.3, 1);
+  --bm-curva-gaveta:  cubic-bezier(0.32, 0.72, 0, 1);
+  --bm-curva-saida:   cubic-bezier(0.4, 0, 1, 1);
+  --bm-desloc: 8px;
+  --bm-move: 1;
+  --bm-dir: 1;
+}
+
+@keyframes bm-fade     { from { opacity:0 } to { opacity:1 } }
+@keyframes bm-fade-out { to { opacity:0 } }
+/* Gaveta: desliza com movimento; com "reduzir movimento" só esmaece (opacity parte de --bm-move). */
+@keyframes bm-sheet     { from { transform:translateY(calc(100% * var(--bm-move))); opacity:var(--bm-move) } to { transform:none; opacity:1 } }
+@keyframes bm-sheet-out { to   { transform:translateY(calc(100% * var(--bm-move))); opacity:var(--bm-move) } }
+@keyframes bm-toast  { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * 1.5 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-toast-topo { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * -1.5 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-screen { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * var(--bm-dir) * var(--bm-move))) } to { opacity:1; transform:none } }
+/* Sem passar de 100%: entra com 4% de escala e para (o antigo ia a 110% e voltava). */
+@keyframes bm-pop     { from { opacity:0; transform:scale(calc(1 - 0.04 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-stagger { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-grow    { from { transform:scaleY(calc(1 - var(--bm-move))) } to { transform:scaleY(1) } }
 @keyframes bm-draw    { to { stroke-dashoffset:0 } }
-@keyframes bm-glow    { 0% { opacity:0 } 50% { opacity:1 } 100% { opacity:.75 } }
+/* Linha de lista: abre a própria altura (o resto da lista desliza para o lugar). */
+@keyframes bm-linha-entra { from { grid-template-rows:0fr; opacity:0 } to { grid-template-rows:1fr; opacity:1 } }
+@keyframes bm-linha-sai   { from { grid-template-rows:1fr; opacity:1 } to { grid-template-rows:0fr; opacity:0 } }
 
 /* fill-mode backwards: não retém transform após animação — transform residual faz
    <main> virar containing block de position:fixed, quebrando modais e dropdowns. */
-.bm-page { animation: bm-screen 340ms cubic-bezier(.2,.85,.3,1) backwards; }
+.bm-page { animation: bm-screen var(--bm-dur-tela) var(--bm-curva-chegada) backwards; }
 
 /* Stagger: fill-mode backwards (não forwards/both) para não manter
    transform após a animação — transform persistente cria stacking context
-   que faz dropdowns absolute ficarem atrás de overlays fixed. */
+   que faz dropdowns absolute ficarem atrás de overlays fixed.
+   Atraso com teto de 180ms: a lista nunca faz esperar. */
 .bm-stagger {
-  animation: bm-stagger .45s cubic-bezier(.2,.85,.3,1) backwards;
-  animation-delay: calc(var(--bm-i, 0) * var(--bm-step, 60ms));
+  animation: bm-stagger var(--bm-dur-tela) var(--bm-curva-chegada) backwards;
+  animation-delay: min(calc(var(--bm-i, 0) * 30ms), 180ms);
 }
-.bm-pop  { animation: bm-pop .32s cubic-bezier(.2,.9,.3,1); }
-.bm-glow { animation: bm-glow 1.5s cubic-bezier(.22,1,.36,1) both; }
+.bm-pop         { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-entra-modal { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-entra-aviso { animation: bm-toast 260ms var(--bm-curva-chegada) backwards; }
+/* Aviso no topo da tela desce em vez de subir. */
+.bm-entra-aviso-topo { animation: bm-toast-topo 260ms var(--bm-curva-chegada) backwards; }
+.bm-sai-aviso   { animation: bm-fade-out 160ms var(--bm-curva-saida) forwards; }
+.bm-entra-gaveta { animation: bm-sheet var(--bm-dur-gaveta) var(--bm-curva-gaveta) backwards; }
+.bm-sai-gaveta   { animation: bm-sheet-out var(--bm-dur-saida) var(--bm-curva-saida) forwards; }
+.bm-entra-fundo  { animation: bm-fade var(--bm-dur-estado) ease backwards; }
+.bm-sai-fundo    { animation: bm-fade-out var(--bm-dur-saida) ease forwards; }
 .bm-grow {
   transform-origin: bottom;
-  animation: bm-grow .7s cubic-bezier(.2,.9,.3,1) both;
-  animation-delay: calc(var(--bm-i, 0) * 70ms);
+  animation: bm-grow .5s var(--bm-curva-chegada) both;
+  animation-delay: min(calc(var(--bm-i, 0) * 30ms), 180ms);
 }
+
+/* Linha que entra/sai: o filho direto precisa de overflow:hidden e min-height:0. */
+.bm-linha { display:grid; grid-template-rows:1fr; }
+.bm-linha > * { min-height:0; overflow:hidden; }
+.bm-linha-entra { animation: bm-linha-entra 240ms var(--bm-curva-chegada) backwards; }
+.bm-linha-sai   { animation: bm-linha-sai var(--bm-dur-saida) var(--bm-curva-saida) forwards; pointer-events:none; }
+
+/* Check ao concluir: o círculo entra e o traço se desenha uma vez. */
+.bm-sucesso { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-sucesso-traco {
+  stroke-dasharray: 30; stroke-dashoffset: 30;
+  animation: bm-draw var(--bm-dur-check) var(--bm-curva-chegada) 60ms forwards;
+}
+
+/* Olho de privacidade: o valor se dissolve no lugar (sem trocar o layout). */
+.bm-secret { transition: filter var(--bm-dur-estado) ease, opacity var(--bm-dur-estado) ease; }
+/* html[data-privacy] vem do script sem flash: cobre o valor já no primeiro quadro. */
+.bm-secret[data-oculto], html[data-privacy='on'] .bm-secret {
+  filter: blur(0.3em);
+  opacity: 0.55;
+  white-space: nowrap;
+  -webkit-user-select: none; user-select: none;
+  cursor: default;
+}
+
+/* Marcador da lateral: a divisória ativa desliza até o novo item. */
+.bm-rail-marca {
+  transition: transform var(--bm-dur-tela) var(--bm-curva-chegada), height var(--bm-dur-tela) var(--bm-curva-chegada);
+}
+.bm-rail-marca[data-instantaneo] { transition: none; }
+/* Com o marcador posto, ele pinta a divisória; o item ativo fica sem fundo próprio. */
+.bm-rail-nav[data-marca] .bm-rail-item.is-active { background: transparent !important; }
+
+/* Status do bloco da agenda e chips: troca de cor sem piscar. */
+.bm-cor-suave { transition: background-color var(--bm-dur-estado) ease, border-color var(--bm-dur-estado) ease, color var(--bm-dur-estado) ease; }
 
 /* ── Utilitários de press / toque ──────────────────────────── */
 .press { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.press:active { transform: scale(0.98); transition: transform 140ms cubic-bezier(.2,.8,.3,1); }
+.press:active { transform: scale(calc(1 - 0.02 * var(--bm-move))); transition: transform var(--bm-dur-resposta) var(--bm-curva-chegada); }
 
 /* Comanda usa painéis com scroll próprio; no mobile, respeita a bottom nav. */
 .bm-comanda-shell {
@@ -287,6 +356,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
 .bm-ag-bloco {
   left: calc(var(--lane, 0) * (100% / var(--lanes, 1)) + 3px);
   width: calc(100% / var(--lanes, 1) - 6px);
+  /* Mudança de status (em aberto → concluído) troca a cor sem piscar. */
+  transition-duration: var(--bm-dur-estado);
 }
 @media (max-width: 1023px) {
   .bm-ag-bloco {
@@ -337,9 +408,11 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
 }
 
 /* ── Acessibilidade de movimento ───────────────────────────── */
+/* Reduzir movimento: some o deslocamento, fica o esmaecer, a cor e o desfoque do olho. */
 @media (prefers-reduced-motion: reduce) {
-  .bm-stagger, .bm-pop, .bm-grow, .bm-page { animation: none !important; }
-  .bm-tilt { transform: none !important; }
+  :root { --bm-move: 0; }
+  .bm-rail-marca { transition: none; }
+  .sk { animation: none; }
 }
 
 /* ── Escala tipográfica responsiva ─────────────────────────── */
@@ -444,4 +517,3 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa .bm-faixa-abas button[aria-selected="true"] { color: #fff !important; }
   .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
 }
-

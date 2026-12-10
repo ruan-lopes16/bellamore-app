@@ -96,6 +96,7 @@ import { DetalheAtendimento, ClientesAgendadasFaixa, useDetalheComanda } from '.
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { carregarResumoAgendadas, limitesSemanaDe, type ResumoAgendadas } from '@shared/clientes-agendadas';
 import { filtrarPorBusca } from '@shared/busca';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -978,15 +979,7 @@ function NovoAgModal({
       <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: 'var(--color-green-soft)' }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
+          <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
           <p className="font-serif text-lg text-text">{agEditar ? 'Agendamento atualizado!' : 'Agendamento criado!'}</p>
           <p className="text-sm text-text-2 truncate max-w-full">{sucesso.clienteNome}</p>
           <p className="text-xs text-text-4">{sucesso.servicosNomes.join(' + ')} · {sucesso.profNome}</p>
@@ -2731,7 +2724,7 @@ export default function AgendaPage() {
     <div className="bm-page">
       {/* Toast de erro */}
       {toastErro && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -3047,7 +3040,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
     <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm p-6 flex flex-col gap-5"
-        style={{ animation: 'bm-screen .3s cubic-bezier(.2,.85,.3,1)' }}>
+        style={{ animation: 'bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards' }}>
 
         <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3">
           <X size={15}/>

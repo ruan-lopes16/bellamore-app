@@ -598,8 +598,8 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={onFechar}>
-      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
-        onClick={e => e.stopPropagation()} style={{ animation: 'bm-pop .3s cubic-bezier(.2,.85,.3,1)' }}>
+      <div className="bm-entra-modal relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
+        onClick={e => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="flex items-start gap-3 p-5 pb-4">
           <Avatar nome={prof.user.nome} ativo={prof.ativo} tamanho={44}/>
@@ -1032,7 +1032,7 @@ export default function EquipePage() {
     <div className="bm-page">
       {/* Toast de feedback */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-4 py-2.5 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-4 py-2.5 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none">
           <CheckCircle2 size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}

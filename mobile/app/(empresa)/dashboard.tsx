@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   Bell, Calendar, FileText, User, DollarSign,
   TrendingUp, AlertTriangle, ChevronRight, Receipt,
@@ -33,7 +34,6 @@ import { SecretText, PrivacyToggle } from '@/components/Secret';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useSino } from '@/hooks/useNotificacoes';
 import { usePermissoes } from '@/lib/permissions';
-import TiltCard from '@/components/TiltCard';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
 import { SeletorMes } from '@/components/SeletorMes';
@@ -170,7 +170,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: -8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400 }}
+          transition={entrada()}
           style={{
             // Faixa roxa do topo (redesign Fichário, 2026-12)
             backgroundColor: COR_FAIXA,
@@ -263,7 +263,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: -4 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 60 }}
+          transition={entrada(60)}
           style={{ marginHorizontal: 24, marginBottom: 16 }}
         >
           <TouchableOpacity
@@ -349,10 +349,9 @@ function Dashboard() {
           <MotiView
             from={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: opacidadeMes, scale: 1 }}
-            transition={{ type: 'timing', duration: 450, delay: 100 }}
+            transition={entrada(100)}
             style={{ marginHorizontal: 24, marginBottom: 12 }}
           >
-            <TiltCard>
             <TouchableOpacity
               onPress={() => router.push('/(empresa)/financeiro' as any)}
               activeOpacity={0.92}
@@ -452,7 +451,6 @@ function Dashboard() {
                 )}
               </LinearGradient>
             </TouchableOpacity>
-            </TiltCard>
           </MotiView>
         )}
 
@@ -499,7 +497,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 160 }}
+          transition={entrada(160)}
           style={{
             marginHorizontal: 24,
             marginBottom: 20,
@@ -688,7 +686,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 200 }}
+          transition={entrada(200)}
         >
           <Text style={{
             fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -761,7 +759,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 240 }}
+          transition={entrada(240)}
         >
           <View style={{
             flexDirection: 'row',
@@ -820,7 +818,7 @@ function Dashboard() {
                     key={ag.id}
                     from={{ opacity: 0, translateX: -8 }}
                     animate={{ opacity: 1, translateX: 0 }}
-                    transition={{ type: 'timing', duration: 350, delay: 260 + i * 60 }}
+                    transition={entrada(260 + i * 60)}
                   >
                     <TouchableOpacity
                       onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
@@ -1004,7 +1002,7 @@ function Dashboard() {
           <MotiView
             from={{ opacity: 0, translateY: 8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 400, delay: 320 }}
+            transition={entrada(320)}
           >
             <View style={{
               flexDirection: 'row',

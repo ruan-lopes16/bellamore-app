@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
 import { MotiView } from 'moti';
+import Animated from 'react-native-reanimated';
+import { entrada, ENTRADA_LINHA, SAIDA_LINHA, LAYOUT_LINHA } from '@/lib/movimento';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ChevronLeft, ChevronRight, Check, Trash2, User,
@@ -187,6 +189,9 @@ function avatarHue(nome: string) {
 }
 let uidCount = 0;
 function uid() { return `tmp_${++uidCount}`; }
+/** Itens que a pessoa acabou de adicionar: só eles entram com animação (a carga da comanda não). */
+const UIDS_NOVOS = new Set<string>();
+function uidNovo() { const u = uid(); UIDS_NOVOS.add(u); return u; }
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -815,15 +820,15 @@ function NovaComandaScreen() {
   }
 
   function adicionarServico(s: { id: string; nome: string; preco: number }) {
-    setItens(prev => [...prev, { uid: uid(), novo_item_id: novoUuid(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id }]);
+    setItens(prev => [...prev, { uid: uidNovo(), novo_item_id: novoUuid(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id }]);
     setShowExtras(false);
   }
   function adicionarProduto(p: { id: string; nome: string; preco_venda: number }) {
-    setItens(prev => [...prev, { uid: uid(), novo_item_id: novoUuid(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id }]);
+    setItens(prev => [...prev, { uid: uidNovo(), novo_item_id: novoUuid(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id }]);
     setShowExtras(false);
   }
   function adicionarPacote(p: { id: string; nome: string; preco: number }) {
-    setItens(prev => [...prev, { uid: uid(), novo_item_id: novoUuid(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id }]);
+    setItens(prev => [...prev, { uid: uidNovo(), novo_item_id: novoUuid(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id }]);
     setShowExtras(false);
   }
   /**
@@ -1516,8 +1521,8 @@ function NovaComandaScreen() {
           <View style={{ marginBottom: 16 }}>
             <SuccessCheck size={84} />
           </View>
-          <MotiView from={{ translateY: 16, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
-            transition={{ type: 'timing', duration: 400, delay: 200 }}
+          <MotiView from={{ translateY: 8, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
+            transition={entrada(200)}
             style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textAlign: 'center' }}>
               Comanda fechada!
@@ -1529,8 +1534,8 @@ function NovaComandaScreen() {
 
           {/* Cards conectados: Cliente → Pagamento */}
           <MotiView
-            from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 350, delay: 320 }}
+            from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }}
+            transition={entrada(320)}
             style={{ width: '100%', maxWidth: 320, marginTop: 20 }}>
             <View style={{
               backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderBottomWidth: 0,
@@ -1588,7 +1593,7 @@ function NovaComandaScreen() {
             </View>
           </MotiView>
 
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 300, delay: 450 }}>
+          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(450)}>
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, textAlign: 'center', marginTop: 10 }}>
               {sucessoData.itensCount} {sucessoData.itensCount === 1 ? 'item' : 'itens'}
               {sucessoData.descontoReserva > 0 && ` · Taxa de reserva paga ${formatarMoeda(sucessoData.descontoReserva)}`}
@@ -1864,9 +1869,9 @@ function NovaComandaScreen() {
                   </Text>
                 )}
                 <MotiView
-                  from={{ opacity: 0, translateY: 12 }}
+                  from={{ opacity: 0, translateY: 8 }}
                   animate={{ opacity: 1, translateY: 0 }}
-                  transition={{ type: 'timing', duration: 300, delay: idx * 60 }}>
+                  transition={entrada(idx * 60)}>
                   <TouchableOpacity
                     onPress={() => { if (travado) return; if (jaFeita) abrirComandaFechada(cliente); else abrirComanda(cliente); }}
                     disabled={travado}
@@ -1986,7 +1991,11 @@ function NovaComandaScreen() {
               const podeRemover = (!emEdicao || item.tipo === 'servico') && !travadoComissao;
               const mostrarLixeira = podeRemover && (item.tipo !== 'agendamento' || (podeTirarAtendimento && !!item.agendamento_id));
               return (
-              <View key={item.uid} style={{
+              <Animated.View key={item.uid}
+                // Linha que entra (item recém-adicionado) e sai; as de baixo deslizam para o lugar.
+                entering={UIDS_NOVOS.has(item.uid) ? ENTRADA_LINHA : undefined}
+                exiting={SAIDA_LINHA} layout={LAYOUT_LINHA}
+                style={{
                 backgroundColor: C.surface,
                 borderRadius: 12, padding: 14, marginBottom: 8,
                 borderWidth: 1, borderColor: C.border,
@@ -2144,7 +2153,7 @@ function NovaComandaScreen() {
                     </View>
                   );
                 })()}
-              </View>
+              </Animated.View>
               );
             })}
 

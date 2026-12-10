@@ -1419,7 +1419,7 @@ export default function ClientePerfilPage() {
 
       {/* Toast de erro ao tentar excluir */}
       {erroExcluir && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] max-w-sm bg-rose text-white text-sm px-5 py-3 rounded-2xl shadow-lg flex items-start gap-2">
+        <div className="bm-entra-aviso fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] max-w-sm bg-rose text-white text-sm px-5 py-3 rounded-2xl shadow-lg flex items-start gap-2">
           <AlertCircle size={16} className="flex-shrink-0 mt-0.5"/>
           <p className="flex-1">{erroExcluir}</p>
           <button onClick={() => setErroExcluir('')} className="flex-shrink-0"><X size={14}/></button>

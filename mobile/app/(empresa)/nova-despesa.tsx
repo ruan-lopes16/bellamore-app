@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { ChevronLeft, DollarSign, FileText, RefreshCw, Calendar, Check } from 'lucide-react-native';
 import {
   useFonts,
@@ -208,9 +209,9 @@ function NovaDespesa() {
         </LinearGradient>
 
         <MotiView
-          from={{ opacity: 0, translateY: 10 }}
+          from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 350, delay: 60 }}
+          transition={entrada(60)}
           style={{ padding: 24 }}
         >
           {/* Descrição */}
@@ -304,7 +305,7 @@ function NovaDespesa() {
           </TouchableOpacity>
 
           {recorrente && (
-            <MotiView from={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ type: 'timing', duration: 250 }}>
+            <MotiView from={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={entrada()}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                 {PERIODICIDADES.map((p) => (
                   <TouchableOpacity
