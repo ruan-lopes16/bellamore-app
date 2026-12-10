@@ -438,3 +438,25 @@ export function horaBRT(ts: string): string {
 export function rotuloDataHoraBRT(ts: string): string {
   return `${ddmm(chaveDiaBRT(ts))} às ${horaBRT(ts)}`;
 }
+
+/** Atalho de intervalo da visão Geral (Financeiro): rótulo e datas 'yyyy-MM-dd'. */
+export type AtalhoVisaoGeral = { key: string; rotulo: string; ini: string; fim: string };
+
+/**
+ * Filtros prontos da visão Geral (pedido do dono, 2026-12): Desde o início, Este ano, Ano anterior,
+ * Últimos 12 meses, Últimos 6 meses e Mês anterior. "Desde o início" só aparece com `inicio` conhecido.
+ * Mesma lista no web e no app.
+ */
+export function atalhosVisaoGeral(hoje: string, inicio: string | null): AtalhoVisaoGeral[] {
+  const ano = Number(hoje.slice(0, 4));
+  const mes = hoje.slice(0, 7);
+  const mesAnterior = somarMeses(mes, -1);
+  return [
+    ...(inicio ? [{ key: 'inicio', rotulo: 'Desde o início', ini: inicio, fim: hoje }] : []),
+    { key: 'ano', rotulo: 'Este ano', ini: `${ano}-01-01`, fim: hoje },
+    { key: 'ano_anterior', rotulo: 'Ano anterior', ini: `${ano - 1}-01-01`, fim: `${ano - 1}-12-31` },
+    { key: '12m', rotulo: 'Últimos 12 meses', ini: `${somarMeses(mes, -11)}-01`, fim: hoje },
+    { key: '6m', rotulo: 'Últimos 6 meses', ini: `${somarMeses(mes, -5)}-01`, fim: hoje },
+    { key: 'mes_anterior', rotulo: 'Mês anterior', ini: `${mesAnterior}-01`, fim: ultimoDiaDoMes(mesAnterior) },
+  ];
+}

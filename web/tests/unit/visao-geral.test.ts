@@ -78,3 +78,22 @@ describe('carregarInicioDosRegistros', () => {
     expect(await carregarInicioDosRegistros(dbFake({}), 'e', '2026-12-10')).toBe('2026-12-10');
   });
 });
+
+describe('atalhosVisaoGeral (filtros prontos)', () => {
+  it('monta os intervalos a partir de hoje', async () => {
+    const { atalhosVisaoGeral } = await import('@shared/periodos');
+    const a = Object.fromEntries(atalhosVisaoGeral('2026-12-10', '2025-03-04').map(x => [x.key, [x.ini, x.fim]]));
+    expect(a.inicio).toEqual(['2025-03-04', '2026-12-10']);
+    expect(a.ano).toEqual(['2026-01-01', '2026-12-10']);
+    expect(a.ano_anterior).toEqual(['2025-01-01', '2025-12-31']);
+    expect(a['12m']).toEqual(['2026-01-01', '2026-12-10']);
+    expect(a['6m']).toEqual(['2026-07-01', '2026-12-10']);
+    expect(a.mes_anterior).toEqual(['2026-11-01', '2026-11-30']);
+  });
+  it('sem início conhecido não oferece "Desde o início"; janeiro volta para dezembro do ano anterior', async () => {
+    const { atalhosVisaoGeral } = await import('@shared/periodos');
+    const lista = atalhosVisaoGeral('2027-01-15', null);
+    expect(lista.some(x => x.key === 'inicio')).toBe(false);
+    expect(lista.find(x => x.key === 'mes_anterior')).toMatchObject({ ini: '2026-12-01', fim: '2026-12-31' });
+  });
+});

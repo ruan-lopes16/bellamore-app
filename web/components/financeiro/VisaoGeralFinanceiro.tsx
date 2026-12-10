@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Secret } from '@/components/privacy';
 import { Sk } from '@/components/Skeleton';
 import { formatarMoeda } from '@shared/moeda';
-import { hojeBRT, limitesDias } from '@shared/periodos';
+import { atalhosVisaoGeral, hojeBRT, limitesDias } from '@shared/periodos';
 import { DADOS_VAZIOS, visaoGeralFinanceira, type DadosFinanceiros } from '@shared/kpis-financeiros';
 import { carregarDadosFinanceiros, carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
 
@@ -34,6 +34,8 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
       .catch(() => { if (ativo) { const d = `${hojeBRT().slice(0, 4)}-01-01`; setInicio(d); setIni(d); } });
     return () => { ativo = false; };
   }, [empresaId]);
+
+  const atalhos = atalhosVisaoGeral(hoje, inicio || null);
 
   const limites = useMemo(() => (ini ? limitesDias(ini, fim) : null), [ini, fim]);
 
@@ -63,19 +65,25 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Intervalo: padrão do primeiro registro até hoje; as duas datas se ajustam. */}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <input type="date" value={ini} min={inicio || undefined} max={fim} aria-label="Data inicial"
+      {/* Filtros prontos (Desde o início, Este ano, Ano anterior…) e, abaixo, as datas livres. */}
+      <div className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface overflow-x-auto no-scrollbar max-w-full self-start" role="group" aria-label="Filtros prontos">
+        {atalhos.map(a => {
+          const on = a.ini === ini && a.fim === fim;
+          return (
+            <button key={a.key} type="button" aria-pressed={on} onClick={() => { setIni(a.ini); setFim(a.fim); }}
+              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${on ? 'text-white' : 'text-text-3 hover:text-text'}`}
+              style={on ? { background: 'var(--color-primary)' } : undefined}>
+              {a.rotulo}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-1.5 flex-wrap -mt-1">
+        <input type="date" value={ini} max={fim} aria-label="Data inicial"
           onChange={e => { const v = e.target.value; if (!v) return; setIni(v); if (v > fim) setFim(v); }} className={CAMPO}/>
         <span className="text-text-4 text-[12.5px]">até</span>
         <input type="date" value={fim} min={ini} max={hoje} aria-label="Data final"
           onChange={e => { const v = e.target.value; if (!v) return; setFim(v > hoje ? hoje : v); }} className={CAMPO}/>
-        {inicio && (ini !== inicio || fim !== hoje) && (
-          <button type="button" onClick={() => { setIni(inicio); setFim(hoje); }}
-            className="h-10 px-2 text-[13px] font-semibold" style={{ color: 'var(--color-primary)' }}>
-            Desde o início
-          </button>
-        )}
       </div>
       {inicio && (
         <p className="text-[12.5px] text-text-3 -mt-2">Primeiro registro do estúdio em {ddmmaaaa(inicio)}.</p>

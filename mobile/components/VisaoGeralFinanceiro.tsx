@@ -4,7 +4,7 @@
  * Mesma conta do web (`visaoGeralFinanceira`, shared).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
@@ -12,7 +12,7 @@ import { useTema } from '@/lib/tema';
 import { SecretText } from '@/components/Secret';
 import { useInicioDosRegistros } from '@/hooks/useRelatorios';
 import { formatarMoeda } from '@shared/moeda';
-import { hojeBRT, limitesDias } from '@shared/periodos';
+import { atalhosVisaoGeral, hojeBRT, limitesDias } from '@shared/periodos';
 import { visaoGeralFinanceira } from '@shared/kpis-financeiros';
 import { carregarDadosFinanceiros } from '@shared/kpis-financeiros-consultas';
 
@@ -75,6 +75,7 @@ export function VisaoGeralFinanceiro() {
   const cartao = { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' as const };
   const titulo = { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: C.text, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 };
 
+  const atalhos = atalhosVisaoGeral(hoje, inicio);
   const k = visao?.kpis;
   const linhas = k ? [
     { rotulo: 'Faturamento bruto',  valor: k.bruto,            forte: false },
@@ -87,7 +88,21 @@ export function VisaoGeralFinanceiro() {
 
   return (
     <View style={{ marginHorizontal: 24, gap: 14 }}>
-      {/* Intervalo: padrão do primeiro registro até hoje */}
+      {/* Filtros prontos (mesma lista do web) e, abaixo, as datas livres */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ marginHorizontal: -24 }}>
+        <View style={{ width: 18 }} />
+        {atalhos.map(a => {
+          const on = paraIsoBR(iniStr) === a.ini && paraIsoBR(fimStr) === a.fim;
+          return (
+            <TouchableOpacity key={a.key} onPress={() => { setIniStr(isoParaBR(a.ini)); setFimStr(isoParaBR(a.fim)); }}
+              accessibilityRole="button" accessibilityState={{ selected: on }}
+              style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: on ? C.primary : C.border, backgroundColor: on ? C.primary : C.surface }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: on ? '#fff' : C.text2 }}>{a.rotulo}</Text>
+            </TouchableOpacity>
+          );
+        })}
+        <View style={{ width: 18 }} />
+      </ScrollView>
       <View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <View style={campo}>
@@ -99,11 +114,6 @@ export function VisaoGeralFinanceiro() {
             <TextInput value={fimStr} onChangeText={v => setFimStr(mascaraData(v))} placeholder="DD/MM/AAAA"
               placeholderTextColor={C.text4} keyboardType="numeric" maxLength={10} style={txtCampo} accessibilityLabel="Data final" />
           </View>
-          {inicio && (iniStr !== isoParaBR(inicio) || fimStr !== isoParaBR(hoje)) && (
-            <TouchableOpacity onPress={() => { setIniStr(isoParaBR(inicio)); setFimStr(isoParaBR(hoje)); }} style={{ paddingHorizontal: 6, height: 38, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.primaryTexto }}>Desde o início</Text>
-            </TouchableOpacity>
-          )}
         </View>
         {(invalida(iniStr) || invalida(fimStr)) ? (
           <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.rose, marginTop: 6 }}>
