@@ -12,9 +12,9 @@ export default function MigalhaSetor({ rotulo }: { rotulo?: ReactNode }) {
   const setor = setorDaRota(usePathname() ?? '');
   if (!setor && !rotulo) return null;
   return (
-    <p className="text-[12.5px] font-medium mb-1" style={{ color: 'var(--color-ink3)' }}>
+    <p className="bm-faixa-migalha text-[12.5px] font-medium mb-1">
       {setor}
-      {setor && rotulo ? <span aria-hidden style={{ color: 'var(--color-ink4)' }}> · </span> : null}
+      {setor && rotulo ? <span aria-hidden className="bm-faixa-sep"> · </span> : null}
       {typeof rotulo === 'string' ? rotulo.charAt(0).toUpperCase() + rotulo.slice(1) : rotulo}
     </p>
   );

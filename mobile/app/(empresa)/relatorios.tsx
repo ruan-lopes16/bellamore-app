@@ -29,7 +29,7 @@ import { notaAvulsasNoFechamento, variacaoPercentual } from '@shared/kpis-financ
 import { SecretText } from '@/components/Secret';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { SeletorMes } from '@/components/SeletorMes';
 import { definicaoRelatorio } from '@shared/exportacao/relatorios';
 import { formatarMoeda } from '@shared/moeda';
@@ -311,7 +311,7 @@ function Relatorios() {
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Cabeçalho padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <MotiView
             from={{ opacity: 0, translateY: -6 }}
             animate={{ opacity: 1, translateY: 0 }}
@@ -406,7 +406,7 @@ function Relatorios() {
               </View>
             </View>
           </MotiView>
-        </View>
+        </FaixaTopo>
 
         {isError && (
           <View style={{ marginHorizontal: 16, marginTop: 14, backgroundColor: C.redSoft, borderRadius: 10, padding: 12 }}>

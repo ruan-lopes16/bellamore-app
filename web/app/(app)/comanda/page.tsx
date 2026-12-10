@@ -1563,19 +1563,19 @@ export default function ComandaPage() {
   // ── Render ────────────────────────────────────────────────────
 
   return (
-    <div className="bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell">
+    <div className={`bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell ${clienteSel ? '' : 'bm-comanda-com-faixa'}`}>
 
       {/* ════ PAINEL ESQUERDO — clientes do dia ════ */}
       <div className={`${clienteSel ? 'hidden lg:flex' : 'flex'} lg:w-[20rem] xl:w-[21rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
         {/* Header — título + toggle + week strip */}
         <div className="px-3 pt-3 pb-2 border-b border-border flex-shrink-0">
           {/* Linha 1: título + olho no canto (padrão do dono, 2026-12) */}
-          <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="bm-faixa-comanda flex items-start justify-between gap-3 mb-2">
             <div className="min-w-0">
               <MigalhaSetor rotulo={format(dataComanda, "EEE, d 'de' MMMM", { locale: ptBR })} />
-              <h1 className="text-[22px] lg:text-[24px]" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>Comandas</h1>
+              <h1 className="bm-faixa-titulo text-[22px] lg:text-[24px]" style={{ fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.15 }}>Comandas</h1>
             </div>
-            <PrivacyToggle />
+            <span className="bm-faixa-acoes"><PrivacyToggle /></span>
           </div>
           {/* Linha 2: Semana/Mês no seletor segmentado padrão */}
           <div className="bm-comanda-view-toggle mb-2">

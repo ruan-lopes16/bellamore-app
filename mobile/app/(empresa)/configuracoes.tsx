@@ -22,7 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
-import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { PermissoesPanel } from '@/components/PermissoesPanel';
 import { supabase } from '@/lib/supabase';
 import { comTemaDoUsuario, useTema, TemaClaroFixo, PALETA_CLARA, BarraDeStatus } from '@/lib/tema';
@@ -521,9 +521,9 @@ function Configuracoes() {
           contentContainerStyle={{ paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+          <FaixaTopo>
             <CabecalhoTela rotulo="Ajustes" titulo="Configurações" marginBottom={8} />
-          </View>
+          </FaixaTopo>
 
           {noIndice ? (
             // ── Índice: Estúdio, Cobrança, Pessoas e Você ──

@@ -24,19 +24,21 @@ export function CabecalhoTela({
   className?: string;
 }) {
   return (
-    <div className={`flex flex-col gap-3 mb-5 ${className}`}>
+    // bm-faixa: no celular/PWA (< 1024 px) o topo vira a faixa ameixa do protótipo, de ponta a ponta;
+    // no computador o roxo fica na barra lateral e o cabeçalho segue sobre o fundo claro.
+    <div className={`bm-faixa flex flex-col gap-3 mb-5 ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <MigalhaSetor rotulo={rotulo} />
-          <h1 className="text-[22px] lg:text-[26px]" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
+          <h1 className="bm-faixa-titulo text-[22px] lg:text-[26px]" style={{ fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.15 }}>
             {titulo}
           </h1>
           {apoio && (
-            <p style={{ fontSize: 13.5, color: 'var(--color-ink3)', marginTop: 4 }}>{apoio}</p>
+            <p className="bm-faixa-apoio" style={{ fontSize: 13.5, marginTop: 4 }}>{apoio}</p>
           )}
         </div>
         {(acoesTopo || !semOlho) && (
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="bm-faixa-acoes flex items-center gap-2 flex-shrink-0">
             {acoesTopo}
             {!semOlho && <PrivacyToggle />}
           </div>
@@ -51,7 +53,7 @@ export function CabecalhoTela({
 export function BotaoCriar({ rotulo, onClick, disabled }: { rotulo: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold flex-shrink-0 disabled:opacity-50"
+      className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold flex-shrink-0 disabled:opacity-50"
       style={{ background: 'var(--color-primary)' }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14"/></svg>
       {rotulo}

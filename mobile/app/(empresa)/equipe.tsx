@@ -28,7 +28,7 @@ import { usePermissoes, podeAtribuirRole } from '@/lib/permissions';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoEquipe } from '@shared/exportacao/equipe';
 import { supabase } from '@/lib/supabase';
 import { configVazia, contarExcecoes, rotulosExcecoes, podeGerenciarMembro } from '@shared/permissoes';
@@ -413,7 +413,7 @@ function Equipe() {
         refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Header padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Gestão" titulo="Equipe" apoio={`${mesNome} · ${ativos} ${ativos === 1 ? 'profissional ativa' : 'profissionais ativas'}`} marginBottom={12}>
             <Espacador />
             <BotaoExportar
@@ -431,7 +431,7 @@ function Equipe() {
               <BotaoCriar rotulo="Convidar" onPress={() => router.push('/(empresa)/convidar-profissional' as any)} />
             )}
           </CabecalhoTela>
-        </View>
+        </FaixaTopo>
 
         {/* ── Erro de carga ── */}
         {erroCarga ? (

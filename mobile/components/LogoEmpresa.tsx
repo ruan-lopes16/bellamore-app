@@ -6,7 +6,7 @@
 import { View, Text, Image } from 'react-native';
 import { useTema } from '@/lib/tema';
 
-export function LogoEmpresa({ nome, logoUrl, tamanho = 40 }: { nome: string; logoUrl: string | null | undefined; tamanho?: number }) {
+export function LogoEmpresa({ nome, logoUrl, tamanho = 40, claro = false }: { nome: string; logoUrl: string | null | undefined; tamanho?: number; /** Sobre a faixa roxa: nome em branco. */ claro?: boolean }) {
   const { C } = useTema();
   const iniciais = nome.trim().split(/\s+/).slice(0, 2).map(p => p[0] ?? '').join('').toUpperCase() || 'B';
   return (
@@ -15,11 +15,11 @@ export function LogoEmpresa({ nome, logoUrl, tamanho = 40 }: { nome: string; log
         <Image source={{ uri: logoUrl }} accessibilityIgnoresInvertColors
           style={{ width: tamanho, height: tamanho, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border }} />
       ) : (
-        <View style={{ width: tamanho, height: tamanho, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: Math.round(tamanho * 0.42), color: '#fff' }}>{iniciais}</Text>
+        <View style={{ width: tamanho, height: tamanho, borderRadius: 12, backgroundColor: claro ? 'rgba(255,255,255,0.14)' : C.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: Math.round(tamanho * 0.4), color: '#fff' }}>{iniciais}</Text>
         </View>
       )}
-      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{nome}</Text>
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: claro ? '#fff' : C.text }}>{nome}</Text>
     </View>
   );
 }

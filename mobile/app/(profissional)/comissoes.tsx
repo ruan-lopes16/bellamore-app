@@ -24,7 +24,7 @@ import { FILTROS_COMISSAO, filtrarComissoes, type FiltroComissao } from '@shared
 
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
-import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { SeletorMes } from '@/components/SeletorMes';
 import {
   useComissoesProfissional, useResumoComissoes,
@@ -152,9 +152,9 @@ function Comissoes() {
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Header padrão (2026-12) ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Minha conta" titulo="Minhas comissões" marginBottom={12} />
-        </View>
+        </FaixaTopo>
 
         {/* ── Período ── */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }}

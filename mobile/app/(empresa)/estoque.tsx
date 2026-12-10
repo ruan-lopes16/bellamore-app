@@ -29,7 +29,7 @@ import {
 import { useEstoque, useMovimentosMes, type Produto } from '@/hooks/useEstoque';
 import SuccessCheck from '@/components/SuccessCheck';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { SeletorMes } from '@/components/SeletorMes';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
@@ -648,7 +648,7 @@ function EstoqueScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Header padrão */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Gestão" titulo="Estoque"
             apoio={semValor ? undefined : `${produtos.length} ${produtos.length === 1 ? 'produto' : 'produtos'}${alertas.length > 0 ? ` · ${alertas.length} abaixo do mínimo` : ''}`}
             marginBottom={12}>
@@ -681,7 +681,7 @@ function EstoqueScreen() {
               <BotaoCriar rotulo="Produto" onPress={() => router.push('/(empresa)/novo-produto')} />
             )}
           </CabecalhoTela>
-        </View>
+        </FaixaTopo>
 
         {/* Abas */}
         <View style={{ marginHorizontal: 16, marginBottom: 12 }}>

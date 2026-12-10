@@ -52,7 +52,7 @@ import {
 } from '@shared/retiradas-socia';
 import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import type { OcorrenciaHistorico } from '@shared/despesas';
 import { formatarMoeda } from '@shared/moeda';
@@ -1552,7 +1552,7 @@ function Financeiro() {
         }
       >
         {/* ── Header padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Visão geral" titulo="Financeiro" marginBottom={14}>
             <Espacador />
             <BotaoExportar
@@ -1565,7 +1565,7 @@ function Financeiro() {
               <BotaoCriar rotulo="Nova despesa" onPress={() => router.push('/(empresa)/nova-despesa' as any)} />
             )}
           </CabecalhoTela>
-        </View>
+        </FaixaTopo>
 
         {/* ── Seletor de mês + calendário (mesma grade do web) ── */}
         <CalendarioMesFinanceiro

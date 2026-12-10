@@ -81,6 +81,7 @@ import {
   itensTelaACobrar, mesclarItensACobrar, exigeVenderPacote,
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
+import { FaixaTopo } from '@/components/CabecalhoTela';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { SecretText } from '@/components/Secret';
@@ -1644,20 +1645,22 @@ function NovaComandaScreen() {
   // ── Lista de clientes ──
   if (etapa === 'lista') {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
         <BarraDeStatus />
-        {/* Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
-          <TouchableOpacity onPress={() => router.back()} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-            <ChevronLeft size={20} color={C.text3} />
+        {/* Header na faixa roxa (redesign Fichário, 2026-12) */}
+        <FaixaTopo marginBottom={0}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+            <ChevronLeft size={20} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>Atendimento · Comandas</Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textTransform: 'capitalize' }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: '#B9A9D6' }}>Atendimento · Comandas</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: '#fff', textTransform: 'capitalize' }}>
               {chaveDiaExibido(dataComanda) === hojeBRT() ? 'Hoje' : format(dataComanda, "EEEE, d 'de' MMM", { locale: ptBR })}
             </Text>
           </View>
         </View>
+        </FaixaTopo>
 
         {/* Escolha do dia: semana / mês, "Hoje" e aviso de comandas abertas */}
         <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, borderBottomWidth: 1, borderColor: C.border, gap: 8 }}>

@@ -24,7 +24,7 @@ import {
 } from '@shared/comissoes';
 import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { SeletorMes } from '@/components/SeletorMes';
 import { definicaoComissoes } from '@shared/exportacao/comissoes';
 import { formatarMoeda } from '@shared/moeda';
@@ -160,7 +160,7 @@ function Comissoes() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => refetch()} tintColor={C.accent} />}
       >
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Caixa" titulo="Comissões" marginBottom={12}
             acoesTopo={
               <BotaoExportar
@@ -170,7 +170,7 @@ function Comissoes() {
                 cor={C.text2}
               />
             } />
-        </View>
+        </FaixaTopo>
 
         {/* Período: seletor compacto + navegação (nunca o futuro) */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}

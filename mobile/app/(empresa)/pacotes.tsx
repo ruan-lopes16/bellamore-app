@@ -41,7 +41,7 @@ import {
 } from '@/hooks/usePacotes';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { VenderPacoteSheet } from '@/components/pacotes/VenderPacoteSheet';
 import { definicaoPacotesCatalogo, definicaoPacotesVendidos, definicaoPacotesUtilizacao } from '@shared/exportacao/pacotes';
 import { formatarMoeda } from '@shared/moeda';
@@ -779,7 +779,7 @@ function Pacotes() {
         refreshControl={<RefreshControl refreshing={catalogo.isFetching || vend.isFetching} onRefresh={onRefresh} tintColor={C.accent} />}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Gestão" titulo="Pacotes"
             apoio={catalogo.isSuccess && vend.isSuccess
               ? `${pacotes.filter((p) => p.ativo).length} no catálogo · ${conta('ativo')} em andamento${conta('a_cobrar') > 0 ? ` · ${conta('a_cobrar')} a cobrar` : ''}`
@@ -815,7 +815,7 @@ function Pacotes() {
               <BotaoCriar rotulo="Pacote" onPress={() => router.push('/(empresa)/novo-pacote' as any)} />
             )}
           </CabecalhoTela>
-        </View>
+        </FaixaTopo>
 
         <View style={{ marginHorizontal: 16, marginBottom: 12 }}>
           <SmoothTabs

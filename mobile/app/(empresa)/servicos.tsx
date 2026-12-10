@@ -25,7 +25,7 @@ import {
 } from '@shared/categorias';
 import type { Servico } from '@/types';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoServicos } from '@shared/exportacao/servicos';
 import { formatarDuracao } from '@shared/dominio';
 import { formatarMoeda } from '@shared/moeda';
@@ -223,7 +223,7 @@ function Servicos() {
         keyboardShouldPersistTaps="handled"
       >
         {/* ── Header padrão ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Gestão" titulo="Serviços"
             apoio={isError || isLoading ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
             marginBottom={12}>
@@ -245,7 +245,7 @@ function Servicos() {
               <BotaoCriar rotulo="Serviço" onPress={novoServico} />
             )}
           </CabecalhoTela>
-        </View>
+        </FaixaTopo>
 
         {isError && (
           <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: C.redSoft, borderRadius: 10, padding: 14, alignItems: 'center', gap: 10 }}>

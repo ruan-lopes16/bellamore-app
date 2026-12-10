@@ -17,7 +17,7 @@ import {
 
 import { usePermissoes } from '@/lib/permissions';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
 import { SecretText } from '@/components/Secret';
 import { useClientes } from '@/hooks/useClientes';
@@ -143,7 +143,7 @@ function Clientes() {
         // tecla da busca, fechando o teclado.
         ListHeaderComponent={(
           <>
-            <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
+            <FaixaTopo>
               <CabecalhoTela rotulo="Atendimento" titulo="Clientes" marginBottom={12}>
                 <Espacador />
                 <BotaoExportar
@@ -175,7 +175,7 @@ function Clientes() {
                   }}
                 />
               </View>
-            </View>
+            </FaixaTopo>
 
             {/* Filtros com contagem */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"

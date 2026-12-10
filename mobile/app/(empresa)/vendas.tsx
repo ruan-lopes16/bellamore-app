@@ -42,7 +42,7 @@ import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import SuccessCheck from '@/components/SuccessCheck';
 import { statusEstoque, formatarQuantidadeBR } from '@shared/estoque';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoVendas, linhasVendas } from '@shared/exportacao/vendas';
 import PagamentosEditor, { METODOS_PAGAMENTO, type SplitEditavel } from '@/components/comanda/PagamentosEditor';
 import { calcularDesconto, resumoComanda, parseValorBR, type ModoDesconto } from '@shared/comanda-fechamento';
@@ -470,18 +470,20 @@ function VendasScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
         <BarraDeStatus />
-        {/* Header padrão (com voltar, pois Vendas abre por cima do menu) */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingTop: 12 }}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar"
-            style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-            <ChevronLeft size={20} color={C.text2} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <CabecalhoTela rotulo="Caixa" titulo="Vendas" marginBottom={12} />
+        {/* Header padrão na faixa roxa (com voltar, pois Vendas abre por cima do menu) */}
+        <FaixaTopo marginBottom={10}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar"
+              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+              <ChevronLeft size={20} color="#fff" />
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <CabecalhoTela rotulo="Caixa" titulo="Vendas" />
+            </View>
           </View>
-        </View>
+        </FaixaTopo>
         <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
           <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 3 }}>
             {([['nova', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (

@@ -402,3 +402,39 @@ html:has(.bm-modal) { overflow: hidden; }
 .bm-rail-item:focus-visible { outline: 2px solid #C9B3FF; outline-offset: -2px; }
 .bm-linha-pendencia { transition: background-color 120ms ease; }
 .bm-linha-pendencia:hover { background: var(--color-surface2); }
+
+/* ── Faixa do topo (redesign Fichário, 2026-12) ────────────────
+   Cores do cabeçalho padrão; no celular/PWA (< 1024 px) ele vira a faixa ameixa do
+   protótipo, de ponta a ponta e por baixo da barra de status. No computador o roxo é a lateral. */
+.bm-faixa-titulo { color: var(--color-ink); }
+.bm-faixa-apoio, .bm-faixa-migalha { color: var(--color-ink3); }
+.bm-faixa-sep { color: var(--color-ink4); }
+@media (max-width: 1023.98px) {
+  .bm-faixa {
+    background: #2C1750;
+    margin: calc(-1 * var(--bm-mobile-content-top)) -1rem 1rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 18px) 1rem 16px;
+  }
+  /* Comanda: a lista ocupa a altura da tela; só a linha do título vira faixa. */
+  .bm-comanda-shell.bm-comanda-com-faixa {
+    margin-top: calc(-1 * var(--bm-mobile-content-top));
+    height: calc(100dvh - var(--bm-mobile-nav-space));
+  }
+  .bm-faixa-comanda {
+    background: #2C1750;
+    margin: -0.75rem -0.75rem 0.75rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 16px) 0.75rem 14px;
+  }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-titulo { color: #fff; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-apoio { color: #C9BBE2; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-migalha { color: #B9A9D6; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-sep { color: #8F7DB3; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes button,
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes a {
+    background: rgba(255, 255, 255, .1) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+  }
+  .bm-faixa .bm-criar { background: #fff !important; color: #2C1750 !important; }
+}
+

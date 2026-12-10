@@ -244,15 +244,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {/* ── Cabeçalho: saudação + dia; à direita o mês, o olho e "Agendar". Logo do estúdio só no
            celular (no computador ela já está na capa do menu). ── */}
-      <div className="mb-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3 lg:hidden">
+      <div className="bm-faixa mb-5 flex flex-col gap-4">
+        <div className="bm-faixa-acoes flex items-center justify-between gap-3 lg:hidden">
           <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url} tamanho={36} />
           <PrivacyToggle />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[12.5px] font-medium mb-1" style={{ color: 'var(--color-ink3)' }}>{diaCapitalizado}</p>
-            <h1 className="text-[22px] lg:text-[26px] font-bold" style={{ color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
+            <p className="bm-faixa-migalha text-[12.5px] font-medium mb-1">{diaCapitalizado}</p>
+            <h1 className="bm-faixa-titulo text-[22px] lg:text-[26px] font-bold" style={{ letterSpacing: '-0.015em', lineHeight: 1.15 }}>
               {textoSaudacao}
             </h1>
           </div>
@@ -261,7 +261,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <NavegacaoMes />
             <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
             <Link href="/agenda"
-              className="press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
+              className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
               style={{ background: 'var(--color-primary)' }}>
               <CalendarPlus size={16} strokeWidth={2} />
               Agendar

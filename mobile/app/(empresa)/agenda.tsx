@@ -33,7 +33,7 @@ import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
 import { motivoBloqueioLabel } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { rotuloMesAno } from '@shared/periodos';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
@@ -422,7 +422,7 @@ function Agenda() {
         {/* ── Header sticky ── */}
         <View style={{ backgroundColor: C.bg }}>
           {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
-          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <FaixaTopo>
             <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
               acoesTopo={
                 <BotaoExportar
@@ -452,7 +452,7 @@ function Agenda() {
                 Erro ao carregar pendentes
               </Text>
             )}
-          </View>
+          </FaixaTopo>
 
           {/* Dia / Mês */}
           <AlternarVisao
