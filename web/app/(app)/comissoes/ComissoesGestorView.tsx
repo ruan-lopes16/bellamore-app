@@ -205,7 +205,7 @@ export default function ComissoesGestorView() {
               return (
                 <button key={d} onClick={() => !fut && setDeslocamento(diasEntre(hoje, d))} disabled={fut}
                   aria-pressed={sel} aria-label={rotuloDataBR(d)}
-                  className={`h-8 px-2 rounded-md text-[12.5px] font-medium whitespace-nowrap transition disabled:opacity-30 flex-shrink-0 ${sel ? 'text-white' : d === hoje ? 'text-primary' : 'text-text-2 hover:text-text'}`}
+                  className={`h-8 px-2 min-w-[52px] text-center tabular-nums rounded-md text-[12.5px] font-medium whitespace-nowrap transition disabled:opacity-30 flex-shrink-0 ${sel ? 'text-white' : d === hoje ? 'text-primary' : 'text-text-2 hover:text-text'}`}
                   style={sel ? { background: 'var(--color-primary)' } : undefined}>
                   {DIAS_SEMANA_ABREV[diaDaSemana(d)]} {Number(d.slice(8, 10))}
                 </button>

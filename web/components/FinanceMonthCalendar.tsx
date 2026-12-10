@@ -58,9 +58,9 @@ export function FinanceMonthCalendar({
           aria-expanded={isOpen}
           aria-controls="finance-month-calendar-grid"
           aria-label={`${isOpen ? 'Fechar' : 'Abrir'} calendário de ${labelTitle} (${rangeLabel})`}
-          className="h-[34px] min-w-[120px] px-2 rounded-full text-center hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
+          className="h-[34px] w-[150px] px-2 rounded-full text-center hover:bg-bg focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
         >
-          <span className="flex items-center justify-center gap-1 text-[13.5px] font-bold capitalize text-text whitespace-nowrap">
+          <span className="flex items-center justify-center gap-1 text-[13.5px] font-bold capitalize text-text whitespace-nowrap tabular-nums">
             {labelTitle}
             <ChevronDown
               size={13}
