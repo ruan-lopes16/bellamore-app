@@ -45,6 +45,7 @@ import {
 import {
   carregarDadosFinanceiros, carregarClientesComHistoricoAntes, carregarRetiradas,
 } from '@shared/kpis-financeiros-consultas';
+import { carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
 import {
   ABAS_RELATORIO, cartoesKpiRelatorio, linhasResumoFinanceiro, linhasAtendimentosRelatorio, rankingDespesasPorCategoria, comissaoPorProfissional,
   resumoInsumos, resumoAvaliacoes, type AbaRelatorio, type ItemInsumo, type CartaoKpiRelatorio, type MovEstoqueRow, type AvaliacaoRow,
@@ -222,6 +223,17 @@ export default function RelatoriosPage() {
   const [customIni, setCustomIni] = useState(() => hojeBRT().replace(/\d{2}$/, '01'));
   const [customFim, setCustomFim] = useState(() => hojeBRT());
 
+  // Visão Geral: do primeiro registro (carregado ao abrir) até hoje, com as datas ajustáveis.
+  const [geralIni, setGeralIni] = useState('');
+  const [geralFim, setGeralFim] = useState(() => hojeBRT());
+  const [inicioRegistros, setInicioRegistros] = useState('');
+  useEffect(() => {
+    if (periodo !== 'geral' || !empresaId || inicioRegistros) return;
+    carregarInicioDosRegistros(supabase, empresaId, hojeBRT())
+      .then(d => { setInicioRegistros(d); setGeralIni(d); })
+      .catch(() => { const d = `${hojeBRT().slice(0, 4)}-01-01`; setInicioRegistros(d); setGeralIni(d); });
+  }, [periodo, empresaId, inicioRegistros]);
+
   function atualizarCustomIni(v: string) {
     setCustomIni(v);
     if (v > customFim) setCustomFim(v);
@@ -318,8 +330,8 @@ export default function RelatoriosPage() {
   // Opções que parametrizam o período selecionado — memoizado para não recriar o objeto
   // a cada render (evitaria re-disparar os efeitos abaixo, que o têm como dependência).
   const periodoOpts = useMemo<OpcoesPeriodo>(
-    () => ({ semanaOffset, anoOffset, custom: { ini: customIni, fim: customFim } }),
-    [semanaOffset, anoOffset, customIni, customFim],
+    () => ({ semanaOffset, anoOffset, custom: { ini: customIni, fim: customFim }, geral: { ini: geralIni, fim: geralFim } }),
+    [semanaOffset, anoOffset, customIni, customFim, geralIni, geralFim],
   );
 
   // ── Período (Brasília) e comparação
@@ -330,8 +342,9 @@ export default function RelatoriosPage() {
   const labelPeriodo = rotuloDoPeriodo(periodo, atual);
 
   useEffect(() => {
-    if (empresaId) carregar(empresaId, periodo, periodoOpts);
-  }, [empresaId, periodo, periodoOpts, carregar]);
+    // Geral só carrega depois de saber a data do primeiro registro.
+    if (empresaId && !(periodo === 'geral' && !geralIni)) carregar(empresaId, periodo, periodoOpts);
+  }, [empresaId, periodo, periodoOpts, carregar, geralIni]);
 
   // Retiradas/empréstimos da dona (owner-only). O total do período sai de retiradasDoPeriodo.
   useEffect(() => {
@@ -349,7 +362,7 @@ export default function RelatoriosPage() {
   // ── Aba Estoque: carrega sob demanda (sai da query principal)
   useEffect(() => {
     if (aba !== 'estoque' || !empresaId) return;
-    const chave = `${empresaId}-${periodo}-${semanaOffset}-${anoOffset}-${customIni}-${customFim}`;
+    const chave = `${empresaId}-${periodo}-${semanaOffset}-${anoOffset}-${customIni}-${customFim}-${geralIni}-${geralFim}`;
     if (estoqueChave === chave) return;
     // Guarda: resposta de período/aba antigo não pode sobrescrever o estado atual.
     let ativo = true;
@@ -368,12 +381,12 @@ export default function RelatoriosPage() {
       if (ativo) setLoadingAba(false);
     })();
     return () => { ativo = false; };
-  }, [aba, empresaId, periodo, semanaOffset, anoOffset, customIni, customFim, periodoOpts, estoqueChave, atual]);
+  }, [aba, empresaId, periodo, semanaOffset, anoOffset, customIni, customFim, geralIni, geralFim, periodoOpts, estoqueChave, atual]);
 
   // ── Aba Avaliações: carrega sob demanda (sai da query principal)
   useEffect(() => {
     if (aba !== 'avaliacoes' || !empresaId) return;
-    const chave = `${empresaId}-${periodo}-${semanaOffset}-${anoOffset}-${customIni}-${customFim}`;
+    const chave = `${empresaId}-${periodo}-${semanaOffset}-${anoOffset}-${customIni}-${customFim}-${geralIni}-${geralFim}`;
     if (avalChave === chave) return;
     // Guarda: resposta de período/aba antigo não pode sobrescrever o estado atual.
     let ativo = true;
@@ -392,7 +405,7 @@ export default function RelatoriosPage() {
       if (ativo) setLoadingAba(false);
     })();
     return () => { ativo = false; };
-  }, [aba, empresaId, periodo, semanaOffset, anoOffset, customIni, customFim, periodoOpts, avalChave, atual]);
+  }, [aba, empresaId, periodo, semanaOffset, anoOffset, customIni, customFim, geralIni, geralFim, periodoOpts, avalChave, atual]);
 
   // ── Números únicos (mesmas funções do Financeiro, Dashboard e app mobile)
   const dadosPeriodo = useMemo(() => recortarDados(dados, atual), [dados, atual]);
@@ -549,7 +562,23 @@ export default function RelatoriosPage() {
             </button>
           ))}
         </div>
-        {periodo === 'custom' ? (
+        {periodo === 'geral' ? (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <input type="date" value={geralIni} min={inicioRegistros || undefined} max={geralFim} onChange={e => { setGeralIni(e.target.value); if (e.target.value > geralFim) setGeralFim(e.target.value); }}
+              aria-label="Data inicial da visão geral"
+              className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+            <span className="text-text-4 text-[12.5px]">até</span>
+            <input type="date" value={geralFim} min={geralIni} max={hojeBRT()} onChange={e => setGeralFim(e.target.value > hojeBRT() ? hojeBRT() : e.target.value)}
+              aria-label="Data final da visão geral"
+              className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+            {(geralIni !== inicioRegistros || geralFim !== hojeBRT()) && inicioRegistros && (
+              <button type="button" onClick={() => { setGeralIni(inicioRegistros); setGeralFim(hojeBRT()); }}
+                className="h-10 px-2 text-[13px] font-semibold" style={{ color: 'var(--color-primary)' }}>
+                Desde o início
+              </button>
+            )}
+          </div>
+        ) : periodo === 'custom' ? (
           <div className="flex items-center gap-1.5 flex-wrap">
             <input type="date" value={customIni} max={customFim} onChange={e => atualizarCustomIni(e.target.value)}
               aria-label="Data inicial"

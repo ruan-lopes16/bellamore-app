@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { VisaoGeralFinanceiro } from '@/components/financeiro/VisaoGeralFinanceiro';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import { FinanceMonthCalendar } from '@/components/FinanceMonthCalendar';
@@ -1060,11 +1061,27 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
   );
 }
 
+/** Mês (navegação mês a mês) ou Geral (total de um intervalo, do primeiro registro até hoje). */
+function SeletorVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (v: 'mes' | 'geral') => void }) {
+  return (
+    <div className="inline-flex h-10 p-1 mb-3 rounded-lg border border-border bg-surface" role="group" aria-label="Visão do financeiro">
+      {([['mes', 'Mês'], ['geral', 'Geral']] as const).map(([k, rotulo]) => (
+        <button key={k} type="button" aria-pressed={visao === k} onClick={() => onChange(k)}
+          className={`px-4 rounded-md text-[13px] font-medium whitespace-nowrap transition ${visao === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
+          style={visao === k ? { background: 'var(--color-primary)' } : undefined}>
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── Tela principal ────────────────────────────────────────────
 
 export default function FinanceiroPage() {
   const empresaAtiva = useEmpresaAtiva();
   const [mesRef,   setMesRef]   = useState(new Date());
+  const [visao,    setVisao]    = useState<'mes' | 'geral'>('mes');
   const [empresaId,setEmpresaId]= useState<string | null>(null);
   // As permissões já vêm resolvidas do servidor (contexto), então a 1ª carga não precisa esperar.
   const permissoes = usePermissoes();
@@ -1379,10 +1396,21 @@ export default function FinanceiroPage() {
   const retiradasMes   = retiradasDoPeriodo(retiradasTodas, retiradasDevs, retiradaBounds);
   const aposRetiradas  = resultadoAposRetiradas(lucro, retiradasMes);
 
+  if (visao === 'geral') {
+    return (
+      <div className="bm-page">
+        <CabecalhoTela titulo="Financeiro" className="!mb-3" />
+        <SeletorVisao visao={visao} onChange={setVisao} />
+        {empresaId && <VisaoGeralFinanceiro empresaId={empresaId} />}
+      </div>
+    );
+  }
+
   return (
     <div className="bm-page">
       {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula + Exportar na linha de baixo. */}
       <CabecalhoTela titulo="Financeiro" className="!mb-3" />
+      <SeletorVisao visao={visao} onChange={setVisao} />
       <FinanceMonthCalendar
         month={mesRef}
         isOpen={calendarioAberto}

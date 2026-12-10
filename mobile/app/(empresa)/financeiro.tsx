@@ -53,7 +53,8 @@ import {
 } from '@shared/retiradas-socia';
 import { SecretText } from '@/components/Secret';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
+import { VisaoGeralFinanceiro } from '@/components/VisaoGeralFinanceiro';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import type { OcorrenciaHistorico } from '@shared/despesas';
 import { formatarMoeda } from '@shared/moeda';
@@ -1413,6 +1414,8 @@ function ModalEditarDespesa({
 
 // ── Tela principal ───────────────────────────────────────────
 
+const ABAS_VISAO = [{ key: 'mes', label: 'Mês' }, { key: 'geral', label: 'Geral' }];
+
 function Financeiro() {
   const { C, escuro } = useTema();
   const METODO_CONFIG = configMetodos(escuro);
@@ -1425,6 +1428,8 @@ function Financeiro() {
   const podeMarcarTaxas = pode('taxas.marcar_pagas');
   const ehDona = pode('dona');
   const [mesRef, setMesRef] = useState(new Date());
+  // Mês (navegação mês a mês) ou Geral (total do primeiro registro até hoje, ajustável).
+  const [visao, setVisao] = useState<'mes' | 'geral'>('mes');
   const [calendarioAberto, setCalendarioAberto] = useState(false);
   const [aba, setAba] = useState<'resumo' | 'despesas' | 'retiradas' | 'taxas'>('resumo');
   const isHoje = isSameMonth(mesRef, new Date());
@@ -1541,6 +1546,20 @@ function Financeiro() {
   // Barra proporcional de métodos
   const totalMetodos = metodos.reduce((s, m) => s + m.valor, 0);
 
+  if (visao === 'geral') {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
+          <FaixaTopo>
+            <CabecalhoTela rotulo="Visão geral" titulo="Financeiro" marginBottom={14} />
+            <AbasFaixa tabs={ABAS_VISAO} active={visao} onChange={k => setVisao(k as 'mes' | 'geral')} />
+          </FaixaTopo>
+          <VisaoGeralFinanceiro />
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
@@ -1566,6 +1585,7 @@ function Financeiro() {
               <BotaoCriar rotulo="Nova despesa" onPress={() => router.push('/(empresa)/nova-despesa' as any)} />
             )}
           </CabecalhoTela>
+          <AbasFaixa tabs={ABAS_VISAO} active={visao} onChange={k => setVisao(k as 'mes' | 'geral')} />
         </FaixaTopo>
 
         {/* ── Seletor de mês + calendário (mesma grade do web) ── */}

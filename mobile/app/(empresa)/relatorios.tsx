@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   RefreshControl, TextInput, useWindowDimensions, Alert,
@@ -16,7 +16,7 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { useRelatorios } from '@/hooks/useRelatorios';
+import { useRelatorios, useInicioDosRegistros } from '@/hooks/useRelatorios';
 import { usePermissoes } from '@/lib/permissions';
 import { avisoExtrasSoProprias } from '@shared/permissoes';
 import {
@@ -249,15 +249,24 @@ function Relatorios() {
   const hoje = hojeBRT();
   const [customIniStr, setCustomIniStr] = useState(() => `01/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`);
   const [customFimStr, setCustomFimStr] = useState(() => `${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`);
+  // Visão Geral (pedido do dono, 2026-12): do primeiro registro até hoje, com as datas ajustáveis.
+  const isoParaBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  const inicioQ = useInicioDosRegistros(periodo === 'geral');
+  const inicioRegistros = inicioQ.data ?? (inicioQ.isError ? `${hoje.slice(0, 4)}-01-01` : null);
+  const [geralIniStr, setGeralIniStr] = useState('');
+  const [geralFimStr, setGeralFimStr] = useState(() => isoParaBR(hoje));
+  useEffect(() => { if (inicioRegistros && !geralIniStr) setGeralIniStr(isoParaBR(inicioRegistros)); }, [inicioRegistros, geralIniStr]);
   const opcoes = useMemo(() => ({
     semanaOffset,
     anoOffset,
     custom: { ini: paraIsoBR(customIniStr) ?? `${hoje.slice(0, 7)}-01`, fim: paraIsoBR(customFimStr) ?? hoje },
-  }), [semanaOffset, anoOffset, customIniStr, customFimStr, hoje]);
+    geral: { ini: paraIsoBR(geralIniStr) ?? inicioRegistros ?? '', fim: paraIsoBR(geralFimStr) ?? hoje },
+  }), [semanaOffset, anoOffset, customIniStr, customFimStr, geralIniStr, geralFimStr, inicioRegistros, hoje]);
 
   // Data completa (10 caracteres) mas inexistente: avisa e mantém o último intervalo válido.
-  const dataCustomInvalida = periodo === 'custom'
-    && ((customIniStr.length === 10 && !paraIsoBR(customIniStr)) || (customFimStr.length === 10 && !paraIsoBR(customFimStr)));
+  const invalida = (a: string, b: string) => (a.length === 10 && !paraIsoBR(a)) || (b.length === 10 && !paraIsoBR(b));
+  const dataCustomInvalida = (periodo === 'custom' && invalida(customIniStr, customFimStr))
+    || (periodo === 'geral' && invalida(geralIniStr, geralFimStr));
 
   const [aba, setAba] = useState<AbaRelatorio>('financeiro');
   const r = useRelatorios(periodo, opcoes, aba);
@@ -300,7 +309,8 @@ function Relatorios() {
     aba === 'comissoes' ? r.comissoes.porProfissional.flatMap(p => p.itens).map(c => ({ profissional: c.profissionalNome, dia: chaveDiaBRT(c.dataAtendimento ?? c.criadaEm), cliente: c.clienteNome, servico: c.servicoNome, valorAtendimento: c.valorAtendimento, percentual: c.percentual, comissao: c.valorComissao, pago: c.status === 'pago' })) :
     r.concluidos;
 
-  const dFat    = resumo ? variacaoPercentual(resumo.faturamento, resumo.faturamentoAnterior) : null;
+  // Geral não tem período anterior: sem variação.
+  const dFat    = resumo && periodo !== 'geral' ? variacaoPercentual(resumo.faturamento, resumo.faturamentoAnterior) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -335,12 +345,12 @@ function Relatorios() {
 
             {/* Linha 2: período à esquerda, exportar à direita */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-              {periodo === 'custom' ? (
+              {periodo === 'custom' || periodo === 'geral' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                   <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, height: 38, justifyContent: 'center' }}>
                     <TextInput
-                      value={customIniStr}
-                      onChangeText={v => setCustomIniStr(mascaraData(v))}
+                      value={periodo === 'geral' ? geralIniStr : customIniStr}
+                      onChangeText={v => (periodo === 'geral' ? setGeralIniStr : setCustomIniStr)(mascaraData(v))}
                       placeholder="DD/MM/AAAA"
                       placeholderTextColor={C.text4}
                       keyboardType="numeric"
@@ -351,8 +361,8 @@ function Relatorios() {
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>até</Text>
                   <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, height: 38, justifyContent: 'center' }}>
                     <TextInput
-                      value={customFimStr}
-                      onChangeText={v => setCustomFimStr(mascaraData(v))}
+                      value={periodo === 'geral' ? geralFimStr : customFimStr}
+                      onChangeText={v => (periodo === 'geral' ? setGeralFimStr : setCustomFimStr)(mascaraData(v))}
                       placeholder="DD/MM/AAAA"
                       placeholderTextColor={C.text4}
                       keyboardType="numeric"
