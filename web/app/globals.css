@@ -517,3 +517,11 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa .bm-faixa-abas button[aria-selected="true"] { color: #fff !important; }
   .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
 }
+
+/* Barra de status do PWA (iOS 26 tinge pela cor do elemento fixo no topo). */
+.bm-barra-status {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 45;
+  height: env(safe-area-inset-top, 0px);
+  background: #2C1750;
+  pointer-events: none;
+}

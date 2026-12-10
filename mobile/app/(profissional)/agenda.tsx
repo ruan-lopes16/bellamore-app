@@ -360,9 +360,10 @@ function AgendaProfissional() {
           <TouchableOpacity
             onPress={() => setModalBloqueio(true)}
             style={{
-              height: 42, borderRadius: 12, borderWidth: 1, borderColor: C.border,
+              // Levemente vermelho (pedido do dono, 2026-12).
+              height: 42, borderRadius: 12, borderWidth: 1, borderColor: `${escuro ? '#E8729A' : '#C9527F'}4D`,
               flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-              gap: 8, backgroundColor: C.surface,
+              gap: 8, backgroundColor: C.roseSoft,
             }}
           >
             <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />

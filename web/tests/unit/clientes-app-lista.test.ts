@@ -33,8 +33,8 @@ describe('Clientes app: lista com segmentos únicos', () => {
     expect(tela).toContain('FILTROS_CLIENTES'); // ordem e rótulos dos filtros em shared
   });
 
-  it('linha mostra tags, total gasto escondível e última visita; erro vira aviso', () => {
-    expect(tela).toMatch(/<SecretText[\s\S]{0,300}totalGasto/);
+  it('linha mostra tags e última visita, sem valor (fica no perfil); erro vira aviso', () => {
+    expect(tela).not.toContain('totalGasto');
     expect(tela).toContain('ultimaVisita');
     expect(tela).toMatch(/isError/);
     expect(tela).toContain('Não foi possível carregar');

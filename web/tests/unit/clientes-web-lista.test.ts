@@ -24,11 +24,9 @@ describe('Clientes web: lista com segmentos únicos', () => {
     expect(pagina).toContain('FILTROS_CLIENTES'); // ordem e rótulos dos filtros em shared
   });
 
-  it('linha mostra tags, total gasto escondível e última visita; erro vira aviso', () => {
-    expect(pagina).toContain("from '@/components/privacy'");
-    expect(pagina).toMatch(/<Secret>/);
+  it('linha mostra tags e última visita, sem valor (fica no perfil); erro vira aviso', () => {
     expect(pagina).toContain('ultimaVisita');
-    expect(pagina).toContain('totalGasto');
+    expect(pagina).not.toContain('totalGasto');
     expect(pagina).toMatch(/erroCarga/);
     expect(pagina).toContain('role="alert"');
   });

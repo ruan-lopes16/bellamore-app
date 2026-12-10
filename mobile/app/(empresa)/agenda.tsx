@@ -441,7 +441,8 @@ function Agenda() {
                 />
               }>
               <TouchableOpacity onPress={() => setModalBloqueio(true)}
-                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                // Levemente vermelho (pedido do dono, 2026-12): fundo rosado e texto rosa.
+                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: `${escuro ? '#E8729A' : '#C9527F'}4D`, backgroundColor: C.roseSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>Bloquear</Text>
               </TouchableOpacity>

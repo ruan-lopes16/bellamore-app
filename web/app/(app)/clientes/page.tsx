@@ -17,8 +17,6 @@ import {
 } from '@shared/clientes-segmentos';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
 import { hojeBRT } from '@shared/periodos';
-import { formatarMoeda } from '@shared/moeda';
-import { Secret } from '@/components/privacy';
 import { mensagemErroBanco } from '@shared/erros';
 import { avancarComEnter } from '@/lib/formNav';
 import { ExportButton } from '@/components/ExportButton';
@@ -221,9 +219,10 @@ function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
   );
 }
 
-/** Colunas da tabela (desktop): cliente, última visita, atendimentos, total gasto, situação, seta. */
+/** Colunas da tabela (desktop): cliente, última visita, atendimentos, situação, seta.
+ *  Sem valores na lista (pedido do dono, 2026-12): o total gasto fica no perfil/histórico da cliente. */
 // Telas médias (lg) sem a coluna Atendimentos, para o nome não ficar cortado.
-const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_96px_112px_minmax(0,1.2fr)_16px] xl:grid-cols-[minmax(0,2.2fr)_104px_104px_124px_minmax(0,1.3fr)_16px] items-center gap-4';
+const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_112px_minmax(0,1.2fr)_16px] xl:grid-cols-[minmax(0,2.2fr)_112px_104px_minmax(0,1.3fr)_16px] items-center gap-4';
 
 export default function ClientesPage() {
   const empresaAtiva = useEmpresaAtiva();
@@ -349,7 +348,6 @@ export default function ClientesPage() {
             <span>Cliente</span>
             <span>Última visita</span>
             <span className="hidden xl:block text-right">Atendimentos</span>
-            <span className="text-right">Total gasto</span>
             <span>Situação</span>
             <span/>
           </div>
@@ -357,7 +355,6 @@ export default function ClientesPage() {
             {visiveis.map(c => {
               const ag = agregados.get(c.id);
               const ultimaVisita = ag?.ultimaVisita;
-              const totalGasto = ag?.totalGasto ?? 0;
               return (
                 <button key={c.id} type="button" onClick={() => abrir(c.id)}
                   className="w-full text-left px-4 py-2.5 hover:bg-[var(--color-bg)] transition-colors">
@@ -372,21 +369,17 @@ export default function ClientesPage() {
                     </div>
                     <span className="text-[13px] text-text-2 tabular-nums">{dataUltimaVisita(ultimaVisita)}</span>
                     <span className="hidden xl:block text-[13px] text-text-2 tabular-nums text-right">{ag?.atendimentos ?? 0}</span>
-                    <span className="text-[13px] text-text text-right whitespace-nowrap"><Secret>{formatarMoeda(totalGasto)}</Secret></span>
                     <div className="flex items-center gap-1 flex-wrap min-w-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave}/></div>
                     <ChevronRight size={15} className="text-text-4" strokeWidth={2}/>
                   </div>
-                  {/* Celular: nome e última visita à esquerda, gasto e situação à direita */}
+                  {/* Celular: nome e última visita à esquerda, situação à direita */}
                   <div className="lg:hidden flex items-center gap-3">
                     <Avatar nome={c.nome} tam={36}/>
                     <div className="flex-1 min-w-0">
                       <p className="text-[14px] font-semibold text-text break-words">{c.nome}</p>
                       <p className="text-[12px] text-text-3 break-words">{textoUltimaVisita(ultimaVisita)}</p>
                     </div>
-                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                      <span className="text-[13px] font-semibold text-text whitespace-nowrap"><Secret>{formatarMoeda(totalGasto)}</Secret></span>
-                      <div className="flex gap-1"><Tags cliente={c} agregado={ag} hojeChave={hojeChave} max={1} vazio={false}/></div>
-                    </div>
+                    <div className="flex gap-1 flex-shrink-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave} max={1} vazio={false}/></div>
                   </div>
                 </button>
               );

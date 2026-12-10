@@ -19,9 +19,7 @@ import { usePermissoes } from '@/lib/permissions';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
-import { SecretText } from '@/components/Secret';
 import { useClientes } from '@/hooks/useClientes';
-import { formatarMoeda } from '@shared/moeda';
 import { hojeBRT } from '@shared/periodos';
 import {
   contarFiltros, filtrarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
@@ -78,9 +76,6 @@ function ClienteItem({ item, agregado, hoje, primeira, ultima }: {
       </View>
 
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
-          {formatarMoeda(agregado?.totalGasto ?? 0)}
-        </SecretText>
         {tag && cfg && (
           <View style={{ backgroundColor: cfg.bg, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: cfg.color }}>{tag}</Text>

@@ -2777,8 +2777,9 @@ export default function AgendaPage() {
           )}
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <button type="button" onClick={() => setModalBloq(true)}
-              className="press flex items-center gap-1.5 px-3 h-10 rounded-lg text-sm font-semibold border border-border bg-surface transition hover:bg-bg"
-              style={{ color: 'var(--color-ink2)' }}
+              className="press flex items-center gap-1.5 px-3 h-10 rounded-lg text-sm font-semibold border transition hover:brightness-[0.97]"
+              // Levemente vermelho (pedido do dono, 2026-12): fundo rosado e texto rosa.
+              style={{ color: 'var(--color-rose)', background: 'var(--color-rose-soft)', borderColor: 'color-mix(in srgb, var(--color-rose) 30%, transparent)' }}
               title="Bloquear horário">
               <Ban size={15} strokeWidth={2}/><span>Bloquear</span>
             </button>

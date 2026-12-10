@@ -30,6 +30,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen" style={{ background: 'var(--color-bg)' }}>
+      {/* Barra de status ameixa no celular/PWA: o iOS 26 ignora theme-color e tinge a barra pela cor
+          do elemento fixo no topo; sem isto ela ficava com um véu branco sobre a faixa roxa. */}
+      <div aria-hidden className="bm-barra-status lg:hidden" />
       <Sidebar
         empresaId={empresaId}
         empresaNome={empresa.nome}
