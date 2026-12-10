@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
-  Bell, Settings, LogOut, Receipt, ShoppingCart, MoreHorizontal, Percent, X,
+  Bell, Settings, LogOut, Receipt, ShoppingCart, MoreHorizontal, Percent, X, ChevronRight,
 } from 'lucide-react';
 import { SETORES_NAV, RODAPE_NAV, rotaAtiva, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
@@ -269,54 +269,61 @@ export default function Sidebar({
           <div role="dialog" aria-label="Mais opções"
             className="lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto"
             style={{ background: 'var(--color-surface)', paddingBottom: 'env(safe-area-inset-bottom)', animation: 'bm-sheet .28s cubic-bezier(.2,.85,.3,1) both' }}>
-            <div className="flex items-center justify-between px-5 pt-4 pb-2">
-              <p className="text-[16px] font-bold" style={{ color: 'var(--color-ink)' }}>Mais</p>
+            {/* Topo na faixa ameixa (redesign Fichário, 2026-12): estúdio em lilás e "Mais" em branco. */}
+            <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4" style={{ background: '#2C1750' }}>
+              <div className="min-w-0">
+                <p className="text-[12.5px] font-medium break-words" style={{ color: '#B9A9D6' }}>{empresaNome}</p>
+                <p className="text-[20px] font-bold" style={{ color: '#fff', letterSpacing: '-0.015em' }}>Mais</p>
+              </div>
               <button onClick={() => setMaisAberto(false)} aria-label="Fechar"
-                className="w-9 h-9 rounded-lg flex items-center justify-center"
-                style={{ background: 'var(--color-bg)' }}>
-                <X size={16} style={{ color: 'var(--color-ink2)' }} strokeWidth={2.2}/>
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
+                style={{ background: 'rgba(255,255,255,.1)' }}>
+                <X size={16} style={{ color: '#fff' }} strokeWidth={2.2}/>
               </button>
             </div>
+            <div className="pt-2" style={{ background: 'var(--color-bg)' }}>
             {vinculos.length >= 2 && (
-              <div className="px-4 pb-2"><SeletorEmpresa vinculos={vinculos} empresaId={empresaId} /></div>
+              <div className="px-4 pt-2"><SeletorEmpresa vinculos={vinculos} empresaId={empresaId} /></div>
             )}
+            {/* Mesmos setores do menu do computador; Ajustes sem título, com "Sair" no fim da lista. */}
             {SETORES_MAIS.map(setor => {
               const itens = maisNavFiltrado.filter(i => i.setor === setor);
-              if (itens.length === 0) return null;
+              const ehAjustes = setor === 'Ajustes';
+              if (itens.length === 0 && !ehAjustes) return null;
+              const linha = (idx: number) => ({ borderTop: idx === 0 ? undefined : '1px solid var(--color-border-soft)' });
               return (
-                <div key={setor} className="px-4 pt-2 pb-1">
-                  <p className="px-1 pb-1 text-[12px] font-semibold" style={{ color: 'var(--color-ink3)' }}>{setor}</p>
-                  <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--color-border)' }}>
+                <div key={setor} className="px-4 pt-3">
+                  {!ehAjustes && <p className="px-1 pb-1.5 text-[13px] font-semibold" style={{ color: 'var(--color-ink3)' }}>{setor}</p>}
+                  <div className="rounded-[10px] overflow-hidden" style={{ border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
                     {itens.map(({ href, label, icon: Icon }, idx) => {
                       const active = isActive(href);
+                      const contador = contadorDe(href);
                       return (
                         <Link key={href} href={href} onClick={() => setMaisAberto(false)}
                           aria-current={active ? 'page' : undefined}
-                          className="flex items-center gap-3 px-3.5 h-12 press"
-                          style={{
-                            background: active ? 'var(--color-primary-soft)' : 'var(--color-surface)',
-                            borderTop: idx === 0 ? undefined : '1px solid var(--color-border-soft)',
-                          }}>
-                          <Icon size={18} strokeWidth={active ? 2.2 : 1.8}
-                            style={{ color: active ? 'var(--color-primary)' : 'var(--color-ink3)' }} />
-                          <span className="text-[14px]" style={{ color: 'var(--color-ink)', fontWeight: active ? 650 : 500 }}>
+                          className="flex items-center gap-3 px-4 min-h-12 py-2.5 press"
+                          style={{ background: active ? 'var(--color-primary-soft)' : undefined, ...linha(idx) }}>
+                          <Icon size={18} strokeWidth={active ? 2.2 : 1.8} style={{ color: 'var(--color-primary)' }} />
+                          <span className="text-[14px] break-words" style={{ color: 'var(--color-ink)', fontWeight: active ? 650 : 500 }}>
                             {label}
                           </span>
-                          {contadorDe(href)}
+                          {contador ?? <ChevronRight size={16} className="ml-auto flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />}
                         </Link>
                       );
                     })}
+                    {ehAjustes && (
+                      <button onClick={() => { setMaisAberto(false); sair(); }}
+                        className="w-full flex items-center gap-3 px-4 min-h-12 py-2.5 press text-left"
+                        style={linha(itens.length)}>
+                        <LogOut size={18} strokeWidth={1.8} style={{ color: 'var(--color-rose)' }}/>
+                        <span className="text-[14px] font-medium" style={{ color: 'var(--color-rose)' }}>Sair</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
-            <div className="px-4 pt-3 pb-4">
-              <button onClick={() => { setMaisAberto(false); sair(); }}
-                className="w-full flex items-center justify-center gap-2 h-11 rounded-xl press"
-                style={{ border: '1px solid var(--color-border)', color: 'var(--color-rose)' }}>
-                <LogOut size={16} strokeWidth={2}/>
-                <span className="text-[14px] font-semibold">Sair</span>
-              </button>
+            <div className="pb-4" />
             </div>
           </div>
         </>
