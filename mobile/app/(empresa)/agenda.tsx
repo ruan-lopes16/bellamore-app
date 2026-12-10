@@ -1,8 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, Pressable, Alert, ActivityIndicator,
-} from 'react-native';
+  RefreshControl, Pressable, Alert, } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -57,6 +56,7 @@ import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio'
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
+import { Sk, SkTela, SkGradeDia } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -328,9 +328,12 @@ function Agenda() {
   if (!fontsLoaded) return null;
   if (aguardandoFiltro) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.accent} />
-      </View>
+      <SkTela titulo="Agenda" linha2={<><Sk w="62%" h={40} r={10} /><Sk w={110} h={40} r={10} style={{ marginLeft: 'auto' }} /></>}>
+        <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginBottom: 12 }}>
+          {[1, 2, 3, 4, 5, 6, 7].map(i => <View key={i} style={{ flex: 1 }}><Sk h={52} r={8} /></View>)}
+        </View>
+        <SkGradeDia />
+      </SkTela>
     );
   }
 

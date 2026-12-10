@@ -28,6 +28,7 @@ import {
 } from '@shared/clientes-segmentos';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { corTagCliente, corTagClientePadrao } from '@/lib/corTagCliente';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -222,7 +223,7 @@ function Clientes() {
             {clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'}
           </Text>
         ) : null}
-        ListEmptyComponent={() => (isError || isLoading) ? null : (
+        ListEmptyComponent={() => isError ? null : isLoading ? <SkLista linhas={8} style={{ marginHorizontal: 20 }} /> : (
           <View style={{
             marginHorizontal: 20, backgroundColor: C.surface,
             borderWidth: 1, borderColor: C.border,

@@ -233,7 +233,7 @@ export function GerenciarSessoes({
           )}
 
           {loading ? (
-            <div className="flex flex-col gap-2">{[1,2,3].map(i => <Sk key={i} className="h-12 rounded-xl"/>)}</div>
+            <div className="flex flex-col gap-2">{[1,2,3].map(i => <Sk key={i} className="h-12 rounded-[10px]"/>)}</div>
           ) : erroCarga ? null : sessoes.length === 0 ? (
             <p className="text-sm text-text-4 text-center py-2">Nenhuma sessão registrada.</p>
           ) : (

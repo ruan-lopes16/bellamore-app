@@ -69,6 +69,7 @@ import { avisoVendaPacoteAgenda, type ResultadoVendaPacote } from '@shared/pacot
 // ── Constantes ───────────────────────────────────────────────
 
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { Sk } from '@/components/Esqueleto';
 
 const AVATAR_COLORS: [string, string][] = [
   ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
@@ -1665,7 +1666,7 @@ function NovoAgendamento() {
                     </TouchableOpacity>
                   </>
                 ) : carregandoClientes ? (
-                  <ActivityIndicator color={C.primaryTexto} />
+                  <View style={{ alignSelf: 'stretch', gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={44} r={10} />)}</View>
                 ) : (
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
                     Nenhuma cliente encontrada

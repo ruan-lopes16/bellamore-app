@@ -24,6 +24,7 @@
  * - `fetchMes()`: busca contagem por dia para o calendário mensal (só quando view = 'mes')
  */
 
+import AgendaLoading from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -1851,11 +1852,8 @@ function TimelineView({
   const agoraTop = topoAgora(new Date().toISOString(), chaveDia, janela);
 
   if (loading) {
-    return (
-      <div className="bm-page flex flex-col gap-3">
-        {[1, 2, 3].map(i => <Sk key={i} className="h-28 rounded-2xl"/>)}
-      </div>
-    );
+    // Mesmo skeleton da navegação (cabeçalho real + semana + grade do dia).
+    return <AgendaLoading />;
   }
 
   if (profissionais.length === 0) {

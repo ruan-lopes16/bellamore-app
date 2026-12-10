@@ -45,6 +45,7 @@ import type { MovimentoEstoque } from '@shared/estoque-consultas';
 import { formatarMoeda } from '@shared/moeda';
 import { chaveMesBRT, somarMeses, rotuloMesAno, rotuloDataHoraBRT } from '@shared/periodos';
 import { type Paleta, useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -723,9 +724,7 @@ function EstoqueScreen() {
 
               {/* Lista */}
               {isLoading ? (
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 32 }}>
-                  Carregando o estoque...
-                </Text>
+                <SkLista linhas={7} />
               ) : listaFiltrada.length === 0 ? (
                 <View style={{ alignItems: 'center', marginTop: 32, paddingHorizontal: 24 }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center' }}>
@@ -819,9 +818,7 @@ function EstoqueScreen() {
 
                 {/* Lista */}
                 {carregandoMov ? (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 24 }}>
-                    Carregando as movimentações...
-                  </Text>
+                  <SkLista linhas={6} />
                 ) : movFiltrados.length === 0 ? (
                   <View style={{ alignItems: 'center', marginTop: 24, paddingHorizontal: 24 }}>
                     <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center' }}>

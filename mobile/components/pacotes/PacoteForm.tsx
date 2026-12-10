@@ -33,6 +33,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { rotuloValidade, validarPacote, MSG_VENDIDO_NAO_CONFERIDO } from '@shared/pacotes';
 import { sincronizarServicosPacote } from '@shared/pacotes-consultas';
 import { type Paleta, useTema } from '@/lib/tema';
+import { SkFormulario } from '@/components/Esqueleto';
 
 
 /** Atalhos de validade (dias); qualquer número inteiro positivo vale. */
@@ -282,7 +283,7 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
         </LinearGradient>
 
         {carregando ? (
-          <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 40 }} />
+          <SkFormulario campos={5} style={{ paddingTop: 24, paddingHorizontal: 24 }} />
         ) : erroCarga ? (
           <View style={{ margin: 24, backgroundColor: C.redSoft, borderRadius: 14, padding: 16, gap: 10 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{erroCarga}</Text>

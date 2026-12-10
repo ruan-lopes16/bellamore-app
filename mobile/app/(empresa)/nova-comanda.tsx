@@ -88,6 +88,7 @@ import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tem
 import { BarraBusca } from '@/components/BarraBusca';
 import { SecretText } from '@/components/Secret';
 import { filtrarPorBusca } from '@shared/busca';
+import { Sk, SkCartoes } from '@/components/Esqueleto';
 
 
 const statusCor = (C: Paleta): Record<string, { bg: string; text: string }> => ({
@@ -1816,8 +1817,8 @@ function NovaComandaScreen() {
             </View>
           </ScrollView>
         ) : loading ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator size="large" color={C.primaryTexto} />
+          <View style={{ flex: 1, paddingTop: 12 }}>
+            <SkCartoes n={6} altura={64} />
           </View>
         ) : erroDia ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10 }}>
@@ -1971,8 +1972,8 @@ function NovaComandaScreen() {
               Itens
             </Text>
             {carregandoComanda && (
-              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-                <ActivityIndicator color={C.primaryTexto} />
+              <View style={{ gap: 8, marginBottom: 8 }}>
+                {[1, 2, 3].map(i => <Sk key={i} h={58} r={10} />)}
               </View>
             )}
             {itens.map((item, idxItem) => {

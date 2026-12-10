@@ -62,6 +62,7 @@ import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda } from '@shared/moeda';
 import { limitesDias, chaveDiaExibido, horaBRT, rotuloDiaExtenso } from '@shared/periodos';
 import { useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
+import { Sk, SkTela, SkLista } from '@/components/Esqueleto';
 
 
 // ── Tipos ─────────────────────────────────────────────────────
@@ -366,9 +367,14 @@ function VendasScreen() {
   // Permissões ainda carregando: não mostrar "Sem permissão" por um instante.
   if (!permissoesCarregadas) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkTela rotulo="Caixa" titulo="Vendas" abas={['Vender', 'Histórico']}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 10 }}>
+          <Sk h={44} r={10} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} w="48.5%" h={96} r={10} />)}
+          </View>
+        </View>
+      </SkTela>
     );
   }
 
@@ -514,7 +520,9 @@ function VendasScreen() {
                     style={{ flex: 1, marginLeft: 8, fontFamily: fonte('500'), fontSize: 15, color: C.text }} />
                 </View>
                 {loading ? (
-                  <ActivityIndicator color={C.primaryTexto} style={{ marginVertical: 20 }} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} w="48.5%" h={96} r={10} />)}
+                  </View>
                 ) : produtosFiltrados.length === 0 ? (
                   <View style={{ alignItems: 'center', paddingVertical: 24, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border }}>
                     <Package size={22} color={C.text4} />
@@ -789,7 +797,7 @@ function VendasScreen() {
             )}
 
             {loadingVendas ? (
-              <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 30 }} />
+              <SkLista linhas={5} style={{ marginHorizontal: 0 }} />
             ) : erroVendas ? (
               <TouchableOpacity onPress={carregarVendas} style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
                 <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto }}>{erroVendas} — toque para tentar de novo.</Text>

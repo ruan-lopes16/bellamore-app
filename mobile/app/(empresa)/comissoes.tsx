@@ -31,6 +31,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
+import { SkLista } from '@/components/Esqueleto';
 
 const F = {
   r: 'PlusJakartaSans_400Regular',
@@ -224,7 +225,7 @@ function Comissoes() {
         </View>
 
         {!pronto || isError ? (
-          !isError ? <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 24 }} /> : null
+          !isError ? <SkLista linhas={4} style={{ marginHorizontal: 0 }} /> : null
         ) : profissionais.length === 0 ? (
           <View style={[painel, { alignItems: 'center', paddingVertical: 32 }]}>
             <Banknote size={22} color={C.text4} />

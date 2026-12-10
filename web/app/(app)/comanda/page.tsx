@@ -1725,7 +1725,7 @@ export default function ComandaPage() {
             </div>
           ) : loading ? (
             <div className="p-3 flex flex-col gap-2">
-              {[1, 2, 3, 4].map(i => <Sk key={i} className="h-16 rounded-xl" />)}
+              {[1, 2, 3, 4].map(i => <Sk key={i} className="h-16 rounded-[10px]" />)}
             </div>
           ) : clientesVisiveis.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">

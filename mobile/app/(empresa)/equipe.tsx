@@ -39,6 +39,7 @@ import { ConvitesPendentesSecao, HistoricoEquipeSecao } from '@/components/Equip
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -448,9 +449,7 @@ function Equipe() {
         ) : null}
 
         {carregando && (
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 32 }}>
-            Carregando a equipe...
-          </Text>
+          <SkLista linhas={4} />
         )}
 
         {/* ── Convites pendentes (migration 092; some sem ela) ── */}

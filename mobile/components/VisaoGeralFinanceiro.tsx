@@ -4,7 +4,7 @@
  * Mesma conta do web (`visaoGeralFinanceira`, shared).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
@@ -15,6 +15,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { atalhosVisaoGeral, hojeBRT, limitesDias } from '@shared/periodos';
 import { visaoGeralFinanceira } from '@shared/kpis-financeiros';
 import { carregarDadosFinanceiros } from '@shared/kpis-financeiros-consultas';
+import { SkNumeros, SkLista } from '@/components/Esqueleto';
 
 const isoParaBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
@@ -134,7 +135,7 @@ export function VisaoGeralFinanceiro() {
           </Text>
         </TouchableOpacity>
       ) : carregando ? (
-        <View style={{ paddingVertical: 32, alignItems: 'center' }}><ActivityIndicator color={C.accent} /></View>
+        <View style={{ gap: 12, paddingVertical: 8 }}><SkNumeros n={2} style={{ marginHorizontal: 0 }} /><SkLista linhas={6} avatar={false} style={{ marginHorizontal: 0 }} /></View>
       ) : (
         <>
           {/* Demonstrativo do período */}

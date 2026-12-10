@@ -35,6 +35,7 @@ import { mensagemErroBanco } from '@shared/erros';
 // ── Constantes ───────────────────────────────────────────────
 
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
 // ── Campo de input ───────────────────────────────────────────
 
@@ -125,9 +126,7 @@ function NovoCliente() {
 
   if (!permissoesCarregadas) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>
     );
   }
 

@@ -1,6 +1,6 @@
 // mobile/components/PermissoesPanel.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { usePermissoes } from '@/lib/permissions';
 import { SmoothTabs } from '@/components/SmoothTabs';
@@ -12,6 +12,7 @@ import {
 import { carregarConfigPermissoes, carregarHistoricoPermissoes, salvarPermissoes } from '@shared/permissoes-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { useTema } from '@/lib/tema';
+import { Sk, SkLista } from '@/components/Esqueleto';
 
 type Membro = { user_id: string; nome: string; role: 'owner' | 'gestor' | 'profissional' };
 type SubAba = 'papel' | 'pessoa' | 'historico';
@@ -97,7 +98,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
     await carregar();
   }
 
-  if (loading) return <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 24 }}/>;
+  if (loading) return <View style={{ gap: 12, marginTop: 8 }}><Sk h={40} r={10} /><SkLista linhas={6} avatar={false} style={{ marginHorizontal: 0 }} /></View>;
 
   const tituloGrupo = (g: string) => (
     <Text style={{ fontFamily: F.b, fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2, marginTop: 18, marginBottom: 8 }}>{g}</Text>

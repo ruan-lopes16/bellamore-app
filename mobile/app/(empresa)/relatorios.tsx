@@ -35,6 +35,7 @@ import { SeletorMes } from '@/components/SeletorMes';
 import { definicaoRelatorio } from '@shared/exportacao/relatorios';
 import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema, BarraDeStatus } from '@/lib/tema';
+import { SkNumeros, SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -449,7 +450,7 @@ function Relatorios() {
         {/* Abas calculadas da carga principal: nada é desenhado com erro ou sem dados. */}
         {/* Erro geral: só o banner do topo avisa (sem repetir a mensagem dentro da aba). */}
         {(aba === 'financeiro' || aba === 'servicos' || aba === 'equipe' || aba === 'clientes') && !r.kpis && !isError && (
-          <Vazio texto="Carregando…" />
+          <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
         )}
 
         {/* ── Financeiro ── */}
@@ -595,7 +596,7 @@ function Relatorios() {
             : r.insumosErro
             ? <Vazio texto="Não foi possível carregar o estoque." />
             : !r.insumosPronto || !r.kpis
-              ? <Vazio texto="Carregando…" />
+              ? <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
               : r.insumos.ranking.length === 0
                 ? <Vazio texto="Nenhum material consumido no período" />
                 : (
@@ -623,7 +624,7 @@ function Relatorios() {
             : r.comissoes.isError
             ? <Vazio texto="Não foi possível carregar as comissões." />
             : !r.comissoes.pronto
-              ? <Vazio texto="Carregando…" />
+              ? <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
               : (
                 <>
                   <View style={{ marginHorizontal: 16, marginBottom: 14, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
@@ -648,7 +649,7 @@ function Relatorios() {
             : r.avaliacoesErro
             ? <Vazio texto="Não foi possível carregar as avaliações." />
             : !r.avaliacoesPronto
-              ? <Vazio texto="Carregando…" />
+              ? <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
               : r.avaliacoes.total === 0
                 ? <Vazio texto="Nenhuma avaliação registrada neste período." />
                 : (

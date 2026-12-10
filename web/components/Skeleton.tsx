@@ -59,7 +59,7 @@ export function SkStatGrid({ cols = 3 }: { cols?: number }) {
   return (
     <div className={`grid ${colClass} gap-3 sm:gap-4 mb-6`}>
       {Array.from({ length: cols }).map((_, i) => (
-        <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm">
+        <div key={i} className="bg-surface border border-border rounded-[10px] p-4">
           <Sk className="h-7 w-1/3 mb-2 max-w-[60px]" />
           <Sk className="h-3 w-2/3 max-w-[80px]" />
         </div>
@@ -75,7 +75,7 @@ export function SkStatGrid({ cols = 3 }: { cols?: number }) {
  */
 export function SkTableRows({ count = 5 }: { count?: number }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
+    <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
@@ -107,9 +107,9 @@ export function SkCardList({ count = 3, height = 'h-[88px]' }: {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className={`bg-surface border border-border rounded-2xl ${height} flex items-center gap-3 px-4 shadow-sm`}
+          className={`bg-surface border border-border rounded-[10px] ${height} flex items-center gap-3 px-4`}
         >
-          <Sk className="w-9 h-9 rounded-xl flex-shrink-0" />
+          <Sk className="w-9 h-9 rounded-full flex-shrink-0" />
           <div className="flex-1 min-w-0 flex flex-col gap-2">
             <Sk className="h-3.5 w-2/3" />
             <Sk className="h-3 w-1/3" />

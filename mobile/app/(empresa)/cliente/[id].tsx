@@ -40,6 +40,7 @@ import {
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { corTagCliente, corTagClientePadrao } from '@/lib/corTagCliente';
+import { SkDetalhe } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -305,7 +306,8 @@ function ClientePerfil() {
     PlusJakartaSans_700Bold,
   });
 
-  if (!fontsLoaded || isLoading) return null;
+  if (!fontsLoaded) return null;
+  if (isLoading) return <SkDetalhe />;
 
   if (!cliente) {
     return (

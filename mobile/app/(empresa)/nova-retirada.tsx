@@ -26,6 +26,7 @@ import {
   type RetiradaSociaTipo, type MetodoPagamentoRetirada,
 } from '@shared/retiradas-socia';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { SkFormulario } from '@/components/Esqueleto';
 
 const METODOS: { key: MetodoPagamentoRetirada; label: string }[] = [
   { key: 'dinheiro', label: 'Dinheiro' },
@@ -175,7 +176,7 @@ function NovaRetirada() {
         </LinearGradient>
 
         {carregando ? (
-          <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 40 }} />
+          <SkFormulario campos={4} style={{ paddingTop: 24, paddingHorizontal: 24 }} />
         ) : (
           <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)} style={{ padding: 24 }}>
             <Campo label="Tipo">

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StatusBar, Alert, ActivityIndicator, Linking,
+  StatusBar, Alert, Linking,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +53,7 @@ import { AvaliacaoAtendimento } from '@/components/atendimento/AvaliacaoAtendime
 type AcaoRapida = { icon: ReactNode; label: string; onPress: () => void };
 
 import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { SkDetalhe } from '@/components/Esqueleto';
 
 const AVATAR_COLORS: [string, string][] = [
   ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
@@ -371,9 +372,7 @@ function AgendamentoDetalhe() {
 
   if (!fontsLoaded || (!modoComanda && (isLoading || !ag))) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe />
     );
   }
 

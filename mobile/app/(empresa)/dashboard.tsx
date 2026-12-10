@@ -43,6 +43,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { COR_FAIXA } from '@/components/CabecalhoTela';
+import { Sk } from '@/components/Esqueleto';
 
 // ── Helpers ─────────────────────────────────────────────────
 
@@ -787,7 +788,9 @@ function Dashboard() {
           </View>
 
           <View style={{ marginHorizontal: 24, gap: 6 }}>
-            {agendamentosHoje.length === 0 ? (
+            {!hojePronto && !isError ? (
+              [1, 2, 3].map(i => <Sk key={i} h={60} r={10} />)
+            ) : agendamentosHoje.length === 0 ? (
               <View style={{
                 backgroundColor: C.surface,
                 borderWidth: 1,

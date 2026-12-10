@@ -16,8 +16,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  Alert, Switch, RefreshControl, Modal, ActivityIndicator,
-} from 'react-native';
+  Alert, Switch, RefreshControl, Modal, } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Edit3, Trash2, X, CalendarPlus, ChevronDown } from 'lucide-react-native';
@@ -60,6 +59,8 @@ import { acoesPacoteVendido, atendimentosVinculaveis } from '@shared/permissoes'
 import { type Paleta, useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
+import { Sk } from '@/components/Esqueleto';
+import { SkLista, SkChips, SkNumeros } from '@/components/Esqueleto';
 
 // ── Constantes ────────────────────────────────────────────────
 
@@ -477,7 +478,7 @@ function SessoesModal({ pc, empresaId, podeLancarAvulsa, vincularDeOutras, onClo
 
             {/* Lista de sessões */}
             {loading ? (
-              <ActivityIndicator color={C.primaryTexto} style={{ marginVertical: 12 }} />
+              <View style={{ gap: 6, marginVertical: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={40} r={8} />)}</View>
             ) : sessoes.length === 0 ? (
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text4, textAlign: 'center', paddingVertical: 4 }}>
                 Nenhuma sessão registrada.
@@ -842,9 +843,7 @@ function Pacotes() {
         {/* ══ CATÁLOGO ══ */}
         {aba === 'catalogo' && (
           erroCatalogo ? <Aviso texto={erroCatalogo} onTentar={() => catalogo.refetch()} /> : catalogo.isPending ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 32 }}>
-              Carregando os pacotes...
-            </Text>
+            <View style={{ gap: 10 }}><SkChips /><SkLista linhas={5} avatar={false} /></View>
           ) : (
             <>
               {pacotes.length > 0 && (
@@ -911,9 +910,7 @@ function Pacotes() {
               </ScrollView>
 
               {vend.isPending ? (
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 24 }}>
-                  Carregando os pacotes vendidos...
-                </Text>
+                <SkLista linhas={5} />
               ) : vendidosFiltrados.length === 0 ? (
                 <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center', marginTop: 24, marginHorizontal: 24 }}>
                   {buscando ? `Nenhum pacote vendido encontrado para “${busca.trim()}”.` : textoVendidosVazio(filtro)}
@@ -943,7 +940,7 @@ function Pacotes() {
         {/* ══ RELATÓRIO ══ */}
         {aba === 'relatorio' && (
           erroRelatorio ? <Aviso texto={erroRelatorio} onTentar={() => rel.refetch()} /> : (rel.isPending || !relatorio) ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 24 }}>Carregando o relatório...</Text>
+            <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
           ) : (
             <View style={{ marginHorizontal: 16, gap: 10 }}>
               <View style={{ flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>

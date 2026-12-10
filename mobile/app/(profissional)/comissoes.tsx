@@ -33,6 +33,7 @@ import {
 } from '@/hooks/useProfissional';
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -267,7 +268,7 @@ function Comissoes() {
             </Text>
           </View>
 
-          {semNumero ? (isLoading && !erro ? <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Carregando…</Text> : null) : comissoes.length === 0 ? (
+          {semNumero ? (isLoading && !erro ? <SkLista linhas={4} avatar={false} style={{ marginHorizontal: 0 }} /> : null) : comissoes.length === 0 ? (
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 24, alignItems: 'center' }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
                 Nenhuma comissão neste período.

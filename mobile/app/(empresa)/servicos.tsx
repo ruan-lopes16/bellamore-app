@@ -34,6 +34,7 @@ import { definirAtivoServico } from '@/components/servicos/servicos-gravacao';
 import { useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
+import { SkLista, SkChips } from '@/components/Esqueleto';
 
 /** Cor/fundo/label/ícone de uma chave de categoria resolvida (built-in ou id de personalizada). */
 function infoChave(chave: string, customs: CategoriaCustom[]): {
@@ -273,9 +274,7 @@ function Servicos() {
         )}
 
         {isLoading && (
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, textAlign: 'center', marginTop: 32 }}>
-            Carregando os serviços...
-          </Text>
+          <View style={{ gap: 10 }}><SkChips /><SkLista linhas={6} /></View>
         )}
 
         {servicos.length > 0 && (

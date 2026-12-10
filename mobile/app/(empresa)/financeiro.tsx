@@ -64,6 +64,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
+import { Sk } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -1891,7 +1892,16 @@ function Financeiro() {
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
             borderRadius: 12, overflow: 'hidden',
           }}>
-            {despesas.length === 0 ? (
+            {isLoading ? (
+              <View style={{ padding: 14, gap: 14 }}>
+                {[1, 2, 3, 4].map(i => (
+                  <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flex: 1, gap: 7 }}><Sk w="55%" h={12} /><Sk w="35%" h={10} /></View>
+                    <Sk w={64} h={14} />
+                  </View>
+                ))}
+              </View>
+            ) : despesas.length === 0 ? (
               <View style={{ padding: 20, alignItems: 'center' }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
                   Nenhuma despesa registrada

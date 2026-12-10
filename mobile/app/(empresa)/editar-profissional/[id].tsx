@@ -29,6 +29,7 @@ import { maskPhone } from '@shared/mascaras';
 import { mensagemErroBanco } from '@shared/erros';
 import { podeGerenciarMembro } from '@shared/permissoes';
 import { rotuloContrato, normalizarComissao, type TipoContrato } from '@shared/equipe';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -247,9 +248,7 @@ function EditarProfissional() {
   if (permissoesCarregadas && !podeEquipe) return <Aviso texto="Sem permissão para gerenciar a equipe" />;
   if (isLoading || !permissoesCarregadas) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe><SkFormulario campos={5} /></SkDetalhe>
     );
   }
   if (isError) return <Aviso texto={error instanceof Error ? error.message : 'Não foi possível carregar esta pessoa.'} tentar />;

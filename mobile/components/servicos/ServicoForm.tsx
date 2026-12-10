@@ -38,6 +38,7 @@ import {
   type InsumoItem, type ProdutoInsumo,
 } from './servicos-gravacao';
 import { type Paleta, useTema, BarraDeStatus } from '@/lib/tema';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
 
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
@@ -251,9 +252,7 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
 
   if (carregando) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>
     );
   }
 

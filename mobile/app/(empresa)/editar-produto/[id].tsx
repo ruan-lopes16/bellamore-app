@@ -33,6 +33,7 @@ import {
   type TipoProduto, type OriginalProduto,
 } from '@shared/estoque';
 import { useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
 // ── Constantes (iguais ao novo-produto) ────────────────────────
 
@@ -257,7 +258,8 @@ function EditarProdutoScreen() {
     return () => { ativo = false; };
   }, [id, empresaAtiva]);
 
-  if (!fontsLoaded || carregando) return null;
+  if (!fontsLoaded) return null;
+  if (carregando) return <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>;
 
   if (erroCarga || !original) {
     return (
