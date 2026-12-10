@@ -2,7 +2,7 @@ import { Sk } from '@/components/Skeleton';
 
 /**
  * Skeleton do Início — espelha o layout real de `page.tsx`:
- * cabeçalho (dia + saudação; mês, olho e Agendar) + painel da Receita com a meta e o gráfico +
+ * cabeçalho na faixa (dia + saudação; mês, olho e Agendar) + painel da Receita com a meta e o gráfico +
  * painel Hoje + faixa de números do mês + Agenda de hoje / Pendências.
  *
  * "Contatar esta semana" fica de fora de propósito — some com frequência e desenhá-lo causaria
@@ -13,15 +13,22 @@ const PAINEL = 'rounded-[10px] border border-[var(--color-border)] bg-[var(--col
 export default function DashboardLoading() {
   return (
     <div className="max-w-6xl mx-auto w-full">
-      {/* Cabeçalho */}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Sk className="h-3 w-36 mb-2" />
-          <Sk className="h-7 w-52" />
+      {/* Cabeçalho — mesma faixa da tela (roxa no celular): logo, "Agendar" e olho em cima; dia,
+          saudação e o mês abaixo. No computador o "Agendar" fica ao lado do mês. */}
+      <div className="bm-faixa mb-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3 lg:hidden">
+          <Sk className="w-9 h-9 rounded-lg" />
+          <div className="flex items-center gap-2"><Sk className="h-10 w-28 rounded-lg" /><Sk className="h-9 w-9 rounded-lg" /></div>
         </div>
-        <div className="flex items-center gap-2">
-          <Sk className="h-10 w-44 rounded-lg" />
-          <Sk className="h-10 w-28 rounded-lg" />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <Sk className="h-3 w-36 mb-2" />
+            <Sk className="h-7 w-52" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Sk className="h-10 w-[200px] rounded-full" />
+            <Sk className="hidden lg:block h-10 w-28 rounded-lg" />
+          </div>
         </div>
       </div>
 

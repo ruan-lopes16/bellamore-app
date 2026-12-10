@@ -247,7 +247,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="bm-faixa mb-5 flex flex-col gap-4">
         <div className="bm-faixa-acoes flex items-center justify-between gap-3 lg:hidden">
           <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url} tamanho={36} />
-          <PrivacyToggle />
+          {/* No celular "Agendar" fica nesta linha: ao trocar de mês o "Hoje" aparece e, na linha do
+              mês, o botão descia para baixo em telas estreitas. */}
+          <div className="flex items-center gap-2">
+            <Link href="/agenda"
+              className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-sm font-semibold">
+              <CalendarPlus size={16} strokeWidth={2} />
+              Agendar
+            </Link>
+            <PrivacyToggle />
+          </div>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -261,7 +270,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <NavegacaoMes />
             <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
             <Link href="/agenda"
-              className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
+              className="hidden lg:inline-flex bm-criar press items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
               style={{ background: 'var(--color-primary)' }}>
               <CalendarPlus size={16} strokeWidth={2} />
               Agendar

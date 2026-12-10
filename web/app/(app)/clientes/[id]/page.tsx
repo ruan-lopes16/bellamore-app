@@ -13,6 +13,7 @@ import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
 import { ptBR } from 'date-fns/locale';
 import { Sk } from '@/components/Skeleton';
+import PerfilClienteSkeleton from './PerfilClienteSkeleton';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -735,30 +736,7 @@ export default function ClientePerfilPage() {
     router.push('/clientes');
   }
 
-  if (loading) return (
-    <div className="bm-page">
-      <Sk className="h-3.5 w-40 mb-2" />
-      <div className="flex items-start justify-between gap-3 mb-5">
-        <div className="flex items-center gap-3">
-          <Sk className="w-11 h-11 rounded-full" />
-          <div className="flex flex-col gap-2"><Sk className="h-6 w-48" /><Sk className="h-3.5 w-64" /></div>
-        </div>
-        <Sk className="h-10 w-28 rounded-lg" />
-      </div>
-      <div className="rounded-[10px] border border-border bg-surface grid grid-cols-2 md:grid-cols-4 mb-5">
-        {[1,2,3,4].map(i => <div key={i} className="p-4"><Sk className="h-3 w-20 mb-2" /><Sk className="h-6 w-24" /></div>)}
-      </div>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-4">
-        <div className="rounded-[10px] border border-border bg-surface p-4 flex flex-col gap-3">
-          <Sk className="h-8 w-72" />
-          {[1,2,3,4].map(i => <Sk key={i} className="h-10 w-full" />)}
-        </div>
-        <div className="rounded-[10px] border border-border bg-surface p-4 flex flex-col gap-2">
-          <Sk className="h-4 w-20" /><Sk className="h-8 w-full" />
-        </div>
-      </div>
-    </div>
-  );
+  if (loading) return <PerfilClienteSkeleton />;
   if (!cliente) return (
     <div className="text-center py-16 text-text-3">
       {erroCarga

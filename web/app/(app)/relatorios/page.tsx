@@ -567,7 +567,7 @@ export default function RelatoriosPage() {
             <input type="date" value={geralIni} min={inicioRegistros || undefined} max={geralFim} onChange={e => { setGeralIni(e.target.value); if (e.target.value > geralFim) setGeralFim(e.target.value); }}
               aria-label="Data inicial da visão geral"
               className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
-            <span className="text-text-4 text-[12.5px]">até</span>
+            <span className="bm-faixa-apoio text-text-4 text-[12.5px]">até</span>
             <input type="date" value={geralFim} min={geralIni} max={hojeBRT()} onChange={e => setGeralFim(e.target.value > hojeBRT() ? hojeBRT() : e.target.value)}
               aria-label="Data final da visão geral"
               className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
@@ -583,7 +583,7 @@ export default function RelatoriosPage() {
             <input type="date" value={customIni} max={customFim} onChange={e => atualizarCustomIni(e.target.value)}
               aria-label="Data inicial"
               className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
-            <span className="text-text-4 text-[12.5px]">até</span>
+            <span className="bm-faixa-apoio text-text-4 text-[12.5px]">até</span>
             <input type="date" value={customFim} min={customIni} max={hojeBRT()} onChange={e => atualizarCustomFim(e.target.value)}
               aria-label="Data final"
               className="h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20" />
@@ -597,7 +597,7 @@ export default function RelatoriosPage() {
             onAnterior={() => setAnoOffset(o => o - 1)}
             onSeguinte={anoOffset >= 0 ? null : () => setAnoOffset(o => Math.min(o + 1, 0))}/>
         ) : (
-          <span className="inline-flex items-center h-10 px-1 text-[13.5px] font-semibold text-text capitalize">{labelPeriodo}</span>
+          <span className="bm-faixa-texto inline-flex items-center h-10 px-1 text-[13.5px] font-semibold text-text capitalize">{labelPeriodo}</span>
         )}
       </CabecalhoTela>
 

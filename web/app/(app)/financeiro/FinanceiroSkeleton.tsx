@@ -1,4 +1,5 @@
 import { Sk } from '@/components/Skeleton';
+import { SkCabecalho } from '@/components/SkCabecalho';
 
 /**
  * Skeletons do Financeiro — uma definição só, compartilhada pelo `loading.tsx`
@@ -63,14 +64,16 @@ export function GraficosDespesasSkeleton() {
  */
 export default function FinanceiroSkeleton() {
   return (
-    <div>
-      <div className="mb-3">
-        <Sk className="h-3 w-24 mb-2" />
-        <Sk className="h-7 w-36" />
+    <div className="bm-page">
+      {/* Cabeçalho real: no celular a faixa roxa com as abas Mês | Geral; no computador o seletor abaixo */}
+      <SkCabecalho titulo="Financeiro" className="!mb-3" abas={['Mês', 'Geral']} />
+      <Sk className="hidden lg:block h-10 w-[120px] rounded-lg mb-3" />
+      <div className="flex items-center justify-between gap-2 mb-5">
+        <Sk className="h-10 w-[226px] rounded-full" />
+        <Sk className="h-9 w-9 rounded-lg" />
       </div>
-      <Sk className="h-9 w-56 rounded-lg mb-4" />
       <div className="flex gap-6 mb-4 border-b border-border pb-2.5">
-        {[64, 72, 120, 200].map((w, i) => <Sk key={i} className="h-4" style={{ width: w }} />)}
+        {[64, 72, 80, 48].map((w, i) => <Sk key={i} className="h-4" style={{ width: w }} />)}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
         <KpisFinanceiroSkeleton />

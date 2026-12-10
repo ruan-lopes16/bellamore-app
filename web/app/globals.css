@@ -183,11 +183,15 @@ html { scrollbar-gutter: stable; }
   0%   { background-position: -200% 0; }
   100% { background-position:  200% 0; }
 }
-.sk {
-  background: linear-gradient(90deg, var(--color-bg2) 25%, var(--color-surface2) 50%, var(--color-bg2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-  border-radius: 0.5rem;
+/* Na camada de componentes: as classes de canto (rounded-full, rounded-lg…) de cada bloco vencem
+   o canto padrão — fora da camada, o .sk vencia e os avatares saíam quadrados. */
+@layer components {
+  .sk {
+    background: linear-gradient(90deg, var(--color-bg2) 25%, var(--color-surface2) 50%, var(--color-bg2) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+    border-radius: 0.5rem;
+  }
 }
 
 /* ── Movimento Bellamore ("folhear o fichário", 2026-12-09) ──────
@@ -500,6 +504,13 @@ html:has(.bm-modal) { overflow: hidden; }
   }
   :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-titulo { color: #fff; }
   :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-apoio { color: #C9BBE2; }
+  /* Texto solto na linha do período (ex.: "Dezembro 2026" nos Relatórios). */
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-texto { color: #fff; }
+  /* Skeleton dentro da faixa roxa: blocos claros e translúcidos (o cinza some no roxo). */
+  :is(.bm-faixa, .bm-faixa-comanda) .sk {
+    background: linear-gradient(90deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.20) 50%, rgba(255,255,255,.10) 100%);
+    background-size: 200% 100%;
+  }
   :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-migalha { color: #B9A9D6; }
   :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-sep { color: #8F7DB3; }
   :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes button,
@@ -508,7 +519,8 @@ html:has(.bm-modal) { overflow: hidden; }
     border-color: transparent !important;
     color: #fff !important;
   }
-  .bm-faixa .bm-criar { background: #fff !important; color: #2C1750 !important; }
+  .bm-faixa .bm-criar,
+  .bm-faixa .bm-faixa-acoes .bm-criar { background: #fff !important; color: #2C1750 !important; }
   /* Abas no pé da faixa: lilás, a ativa em branco com o traço branco. */
   .bm-faixa:has(.bm-faixa-abas) { padding-bottom: 0; }
   .bm-faixa .bm-faixa-abas > div > div { border-color: rgba(255, 255, 255, .14); }
