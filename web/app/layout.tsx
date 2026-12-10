@@ -38,6 +38,9 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
+  // Cor da barra de status (redesign Fichário, 2026-12): o iOS recente pinta o topo pela theme-color
+  // e ignora o black-translucent; sem ela, o topo roxo ficava esbranquiçado no PWA.
+  themeColor: '#2C1750',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
