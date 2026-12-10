@@ -23,7 +23,7 @@ export function ContinuacaoAtendimento({ nome, fim, cor, onPress }: {
       onPress={onPress}
       activeOpacity={0.7}
       style={{
-        borderWidth: 1, borderStyle: 'dashed', borderColor: cor, borderRadius: 10,
+        borderWidth: 1, borderColor: cor, borderRadius: 10,
         paddingHorizontal: 10, paddingVertical: 6, marginBottom: 6, backgroundColor: C.surface,
       }}
     >

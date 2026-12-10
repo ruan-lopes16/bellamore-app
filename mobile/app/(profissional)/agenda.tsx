@@ -45,7 +45,7 @@ import {
 import { ContinuacaoAtendimento } from '@/components/agenda/ContinuacaoAtendimento';
 import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
-import { fundoCategoriaNoTema } from '@shared/tema';
+import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -76,9 +76,12 @@ function AgendamentoCard({ ag, index }: {
   ag: AgendamentoCompleto; index: number;
 }) {
   const { C, escuro } = useTema();
-  const cfg       = CATEGORIA_CONFIG[ag.categoria];
+  const base      = CATEGORIA_CONFIG[ag.categoria];
+  // Em aberto: cartão todo na cor da categoria; concluído com comanda fechada: a cor um pouco acinzentada.
+  const cores     = coresCartaoAgendamento(base.border, ag.status === 'concluido' && !!ag.comanda_id, escuro);
+  const cfg       = { ...base, border: cores.borda };
   // Escuro: o pastel claro com o texto claro do tema ficaria ilegível — usa a cor translúcida.
-  const fundoCard = fundoCategoriaNoTema(cfg.border, cfg.bg, escuro) ?? C.surface;
+  const fundoCard = cores.fundo ?? fundoCategoriaNoTema(cfg.border, cfg.bg, escuro) ?? C.surface;
   const statusCfg = statusConfig(C)[ag.status] ?? statusConfig(C).agendado;
 
   return (
@@ -96,7 +99,7 @@ function AgendamentoCard({ ag, index }: {
           borderLeftWidth: 3,
           borderLeftColor: cfg.border,
           borderWidth: 1,
-          borderColor: `${cfg.border}25`,
+          borderColor: cores.contorno,
           padding: 11,
           marginBottom: 6,
         }}
@@ -147,7 +150,7 @@ function SlotVazio({ hora, dia, profissionalId }: { hora: number; dia: string; p
       onPress={() => router.push(`/(profissional)/novo-agendamento?data=${dia}&hora=${String(hora).padStart(2, '0')}:00&profissional=${profissionalId}` as any)}
       style={{
         height: 48, borderRadius: 10,
-        borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C4BAD4',
+        borderWidth: 1, borderColor: '#D9D0E6',
         marginBottom: 6, flexDirection: 'row',
         alignItems: 'center', justifyContent: 'center', gap: 6,
         backgroundColor: 'rgba(155,111,232,0.03)',

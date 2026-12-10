@@ -55,7 +55,7 @@ import { definicaoAgenda } from '@shared/exportacao/agenda';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
-import { fundoCategoriaNoTema } from '@shared/tema';
+import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -101,10 +101,16 @@ function nomesServicos(ag: AgendamentoCompleto): string {
 function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number }) {
   const { C, escuro } = useTema();
   const cfgBase    = CATEGORIA_CONFIG[ag.categoria];
-  const border     = ag.categoriaResolvida?.cor ?? cfgBase.border;
+  const corCat     = ag.categoriaResolvida?.cor ?? cfgBase.border;
+  // Pedido do dono (2026-12): em aberto, o cartão todo pintado na cor da categoria; concluído com a
+  // comanda fechada, a mesma cor um pouco acinzentada e mais clara (igual ao web).
+  const fechado    = ag.status === 'concluido' && !!ag.comanda_id;
+  const cores      = coresCartaoAgendamento(corCat, fechado, escuro);
+  const border     = cores.borda;
+  const bgPintado  = cores.fundo;
   // Escuro: o pastel claro com o texto claro do tema ficaria ilegível — usa a cor translúcida.
   const cfg        = {
-    bg:     fundoCategoriaNoTema(border, ag.categoriaResolvida?.bg ?? cfgBase.bg, escuro) ?? C.surface,
+    bg:     bgPintado ?? fundoCategoriaNoTema(border, ag.categoriaResolvida?.bg ?? cfgBase.bg, escuro) ?? C.surface,
     border,
   };
   const statusCfg  = statusConfig(C)[ag.status] ?? statusConfig(C).agendado;
@@ -125,7 +131,7 @@ function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number
           borderLeftWidth: 3,
           borderLeftColor: cfg.border,
           borderWidth: 1,
-          borderColor: `${cfg.border}25`,
+          borderColor: cores.contorno,
           padding: 11,
           marginBottom: 6,
         }}
@@ -191,7 +197,7 @@ function SlotVazio({ hora, dia, profissionalId }: { hora: number; dia: string; p
       onPress={() => router.push(`/(empresa)/novo-agendamento?data=${dia}&hora=${String(hora).padStart(2, '0')}:00&profissional=${profissionalId}` as any)}
       style={{
         height: 48, borderRadius: 10,
-        borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C4BAD4',
+        borderWidth: 1, borderColor: '#D9D0E6',
         marginBottom: 6, flexDirection: 'row',
         alignItems: 'center', justifyContent: 'center', gap: 6,
         backgroundColor: C.accentSoft,

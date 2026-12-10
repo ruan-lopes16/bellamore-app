@@ -1972,7 +1972,7 @@ function TimelineView({
                   {horas.slice(0, -1).map(h => (
                     <div key={`${h}h30`}
                       style={{ top: (h - janela.ini) * TL_HOUR_H + TL_HOUR_H / 2 }}
-                      className="absolute inset-x-0 border-t border-dashed border-border-soft/60" />
+                      className="absolute inset-x-0 border-t border-border-soft/50" />
                   ))}
 
                   {/* Linha de agora */}
@@ -1988,7 +1988,7 @@ function TimelineView({
                   {/* Hover guide */}
                   {hoverInfo?.profId === prof.id && (
                     <div className="absolute inset-x-0 pointer-events-none z-30" style={{ top: hoverInfo.y }}>
-                      <div className="absolute inset-x-0 border-t border-dashed" style={{ borderColor: 'var(--color-ink4)' }} />
+                      <div className="absolute inset-x-0 border-t" style={{ borderColor: 'var(--color-ink4)' }} />
                       <span className="absolute right-1.5 -top-4 text-[10.5px] font-semibold text-text-2 bg-surface px-1.5 py-0.5 rounded border border-border whitespace-nowrap tabular-nums">
                         {hoverInfo.horaStr}
                       </span>
@@ -2011,7 +2011,7 @@ function TimelineView({
                             top: topBl, height: hBl, left: 4, right: 4,
                             borderRadius: 6,
                             background: 'repeating-linear-gradient(135deg, var(--color-surface2) 0 6px, var(--color-bg2) 6px 12px)',
-                            border: pendente ? '1px dashed var(--color-amber)' : '1px solid var(--color-border)',
+                            border: pendente ? '1px solid var(--color-amber)' : '1px solid var(--color-border)',
                           }}>
                           <div className="flex items-center justify-between px-2 py-1 gap-1">
                             <span className="text-[11.5px] font-semibold truncate text-text-2">
@@ -2079,10 +2079,13 @@ function TimelineView({
                     const { lane, totalLanes } = laneMap.get(ag.id) ?? { lane: 0, totalLanes: 1 };
                     const { top, height: h } = posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26);
                     const cats     = categoriasDoAg(ag, categoriasCustom);
-                    const cor      = infoCategoria(cats[0] ?? 'outros', categoriasCustom).cor;
+                    const corCat   = infoCategoria(cats[0] ?? 'outros', categoriasCustom).cor;
                     const inativo  = ag.status === 'faltou' || ag.status === 'cancelado';
-                    // Agendado ainda não confirmado: contorno tracejado, fundo claro.
-                    const aConfirmar = ag.status === 'agendado';
+                    // Pedido do dono (2026-12): em aberto, o cartão todo pintado na cor da categoria;
+                    // concluído com a comanda fechada, a mesma cor um pouco acinzentada e mais clara.
+                    const fechado  = ag.status === 'concluido' && !!ag.comanda_id;
+                    const cor      = fechado ? `color-mix(in srgb, ${corCat} 65%, #9A96A3)` : corCat;
+                    const fundo    = fechado ? 16 : 30;
                     const selecionado = agSel?.id === ag.id;
 
                     return (
@@ -2099,11 +2102,11 @@ function TimelineView({
                           borderRadius: 7,
                           border: inativo
                             ? '1px solid var(--color-border)'
-                            : `1px ${aConfirmar ? 'dashed' : 'solid'} ${suave(cor, aConfirmar ? 70 : 35)}`,
-                          borderLeft: inativo ? undefined : `3px ${aConfirmar ? 'dashed' : 'solid'} ${cor}`,
+                            : `1px solid ${suave(cor, fechado ? 30 : 45)}`,
+                          borderLeft: inativo ? undefined : `3px solid ${cor}`,
                           background: inativo
                             ? 'repeating-linear-gradient(135deg, var(--color-surface2) 0 5px, var(--color-bg2) 5px 10px)'
-                            : aConfirmar ? 'var(--color-surface)' : `linear-gradient(${suave(cor, 14)}, ${suave(cor, 14)}), var(--color-surface)`,
+                            : `linear-gradient(${suave(cor, fundo)}, ${suave(cor, fundo)}), var(--color-surface)`,
                           outline: selecionado ? `2px solid ${cor}` : undefined,
                           outlineOffset: 1,
                         }}
@@ -2112,7 +2115,7 @@ function TimelineView({
                       >
                         <div className={`px-2 h-full flex min-w-0 ${h < 40 ? 'flex-row items-center gap-1.5' : 'flex-col justify-start gap-0.5 py-1'}`}>
                           <div className={`flex items-center gap-1 min-w-0 ${h < 40 ? 'flex-shrink' : ''}`}>
-                            <p className={`text-[12.5px] font-semibold leading-tight truncate flex-1 ${inativo ? 'text-text-3 line-through' : 'text-text'}`}>
+                            <p className={`text-[12.5px] font-semibold leading-tight truncate flex-1 ${inativo ? 'text-text-3 line-through' : fechado ? 'text-text-2' : 'text-text'}`}>
                               {ag.cliente?.nome ?? '—'}
                             </p>
                             {ag.status === 'concluido' && (
