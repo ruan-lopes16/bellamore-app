@@ -39,3 +39,6 @@ web/next-env.d.ts
 # Claude Code session data
 .claude/
 
+
+# Resultados de testes (Playwright)
+web/test-results/
