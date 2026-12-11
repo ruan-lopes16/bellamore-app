@@ -26,7 +26,7 @@ describe('web Relatórios usa períodos e números únicos de shared', () => {
   });
   it('"Única visita" virou "Novas" (retorno = atendida antes do período)', () => {
     expect(src).not.toContain('Única visita');
-    expect(src).toContain('>Novas<');
+    expect(src).toContain("l: 'Novas'");
   });
   it('nota de fechamento importado nos detalhamentos', () => {
     expect(src).toContain('Período inclui mês com fechamento importado');

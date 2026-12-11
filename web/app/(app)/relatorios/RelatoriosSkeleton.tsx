@@ -1,4 +1,5 @@
 import { Sk } from '@/components/Skeleton';
+import { SkCabecalho } from '@/components/SkCabecalho';
 
 /**
  * Skeletons de Relatórios — uma definição só, compartilhada pelo `loading.tsx`
@@ -13,7 +14,7 @@ import { Sk } from '@/components/Skeleton';
 /** Um card de KPI — mesmas faixas do `KpiCard` (rótulo, valor, 2 linhas de complemento). */
 export function KpiCardSkeleton() {
   return (
-    <div className="bg-surface border border-border rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col min-w-0 h-full">
+    <div className="px-4 py-3.5 flex flex-col min-w-0 h-full">
       <div className="min-h-[28px]"><Sk className="h-3 w-2/3 max-w-[120px]" /></div>
       <Sk className="mt-1.5 h-6 w-1/2 max-w-[100px]" />
       <div className="mt-1 min-h-[28px] sm:min-h-[32px]"><Sk className="h-3 w-1/3 max-w-[80px]" /></div>
@@ -24,7 +25,7 @@ export function KpiCardSkeleton() {
 /** Grade de KPIs — mesma do real: `grid-cols-2 md:grid-cols-4`, 8 cards. */
 export function KpisRelatoriosSkeleton() {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    <div className="grid grid-cols-2 md:grid-cols-4 mb-6 rounded-[10px] border border-border bg-surface">
       {Array.from({ length: 8 }).map((_, i) => <KpiCardSkeleton key={i} />)}
     </div>
   );
@@ -33,7 +34,7 @@ export function KpisRelatoriosSkeleton() {
 /** Card do gráfico "Evolução de faturamento" — título + barras (altura 140). */
 export function GraficoEvolucaoSkeleton() {
   return (
-    <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
+    <div className="bg-surface border border-border rounded-[10px] p-5">
       <Sk className="h-5 w-2/3 max-w-[200px] mb-4" />
       <div className="flex items-end gap-2" style={{ height: 140 }}>
         {[70, 50, 85, 40, 65, 55].map((h, i) => (
@@ -52,32 +53,24 @@ export function GraficoEvolucaoSkeleton() {
  */
 export default function RelatoriosSkeleton() {
   return (
-    <div>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-        <div>
-          <Sk className="h-3 w-16 mb-2" />
-          <Sk className="h-8 w-40" />
+    <div className="bm-page">
+      {/* Cabeçalho real (faixa roxa no celular): períodos e o mês na linha 2 */}
+      <SkCabecalho titulo="Relatórios" acoes={1} linha2={
+        <div className="flex flex-col gap-2 w-full">
+          <Sk className="h-10 w-full max-w-[640px] rounded-lg" />
+          <Sk className="h-10 w-48 rounded-full" />
         </div>
-      </div>
+      } />
 
-      {/* Pills de período */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {[64, 56, 48, 72].map((w, i) => (
-          <Sk key={i} className="h-8 rounded-full" style={{ width: w }} />
+      {/* Abas (sublinhado), iguais às da tela */}
+      <div className="flex gap-5 border-b border-border mb-4 overflow-hidden">
+        {[80, 64, 56, 60, 58, 84, 76].map((w, i) => (
+          <Sk key={i} className="h-4 mb-2.5 flex-shrink-0" style={{ width: w }} />
         ))}
       </div>
 
       <KpisRelatoriosSkeleton />
-
-      {/* Barra de abas (underline) */}
-      <div className="flex gap-4 border-b border-border mb-6 overflow-x-auto">
-        {[80, 72, 64, 72, 68, 84].map((w, i) => (
-          <Sk key={i} className="h-9 rounded-t-md flex-shrink-0 mb-px" style={{ width: w }} />
-        ))}
-      </div>
-
-      <GraficoEvolucaoSkeleton />
+      <div className="mt-4"><GraficoEvolucaoSkeleton /></div>
     </div>
   );
 }

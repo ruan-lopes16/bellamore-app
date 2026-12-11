@@ -35,6 +35,7 @@ import { SeletorMes } from '@/components/SeletorMes';
 import { progressoMetaPessoal } from '@shared/dashboard-profissional';
 import { formatarMoeda } from '@shared/moeda';
 import { comTemaDoUsuario, useTema, BarraDeStatus } from '@/lib/tema';
+import { Sk } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -290,7 +291,9 @@ function Inicio() {
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
             Agenda de hoje ({concluidos} concluído{concluidos !== 1 ? 's' : ''})
           </Text>
-          {ags.length === 0 ? (
+          {loadingAgenda ? (
+            <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={60} r={10} />)}</View>
+          ) : ags.length === 0 ? (
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 20, alignItems: 'center' }}>
               <CalendarDays size={20} color={C.text4} />
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, marginTop: 8 }}>Nenhum atendimento hoje.</Text>

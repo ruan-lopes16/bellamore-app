@@ -86,9 +86,9 @@ describe('B1 — skeleton de Financeiro espelha o layout real', () => {
   // tanto pelo loading.tsx (navegação) quanto pelo page.tsx (gate de fetch), pra
   // não poderem divergir.
   const sk = read('app/(app)/financeiro/FinanceiroSkeleton.tsx');
-  it('usa a mesma grade de KPIs da tela real (grid-cols-2 lg:grid-cols-3)', () => {
-    expect(sk).toContain('grid grid-cols-2 lg:grid-cols-3');
-    expect(sk).not.toContain('sm:grid-cols-3');
+  it('usa a mesma grade da aba Resumo (demonstrativo + coluna direita)', () => {
+    expect(sk).toContain('lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]');
+    expect(read('app/(app)/financeiro/page.tsx')).toContain('lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]');
   });
   it('loading.tsx e page.tsx consomem a mesma definição', () => {
     expect(read('app/(app)/financeiro/loading.tsx')).toContain("from './FinanceiroSkeleton'");
@@ -101,18 +101,17 @@ describe('B2 — grid único de KPIs no Financeiro', () => {
   it('há um único array de KPIs (kpisFinanceiro)', () => {
     expect(src).toContain('const kpisFinanceiro = [');
   });
-  it('o último card ocupa a linha inteira no mobile quando a contagem é ímpar', () => {
-    expect(src).toContain('col-span-2 lg:col-span-1');
-  });
 });
 
-describe('B1/B2 mobile — KPIs de Financeiro (no-op: layout já correto)', () => {
-  // O mobile usa uma fileira única de 3 KPIs (flex:1 cada), não um grid de 2
-  // colunas — logo não há célula órfã. E não existe skeleton para desalinhar.
+describe('Financeiro do app — demonstrativo igual ao web (redesign 2026-12)', () => {
+  // Resumo virou o demonstrativo "De onde veio e para onde foi", de cima para baixo, como no web.
   const src = read('../mobile/app/(empresa)/financeiro.tsx');
-  it('a fileira de Resumo continua sendo 3 KPIs em flex-row', () => {
-    expect(src).toMatch(/label: 'Receita'[\s\S]{0,400}label: 'Gastos'[\s\S]{0,400}label: 'Lucro'/);
-    expect(src).toContain("flexDirection: 'row', gap: 8");
+  it('demonstrativo na ordem bruto → cartão → líquido → comissões → despesas → lucro', () => {
+    expect(src).toContain('De onde veio e para onde foi');
+    expect(src).toMatch(/label: 'Faturamento bruto'[\s\S]{0,400}label: 'Taxas de cartão'[\s\S]{0,200}label: 'Líquido após taxas'[\s\S]{0,200}label: 'Comissões'[\s\S]{0,200}label: 'Despesas pagas'[\s\S]{0,200}label: 'Lucro do mês'/);
+  });
+  it('abas iguais às do web', () => {
+    expect(src).toContain("useState<'resumo' | 'despesas' | 'retiradas' | 'taxas'>('resumo')");
   });
 });
 

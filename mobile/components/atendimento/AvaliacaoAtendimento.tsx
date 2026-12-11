@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -7,6 +7,7 @@ import { salvarAvaliacao, carregarAvaliacao } from '@shared/agenda-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 
 import { useTema } from '@/lib/tema';
+import { Sk } from '@/components/Esqueleto';
 
 type AvaliacaoExistente = { nota: number; comentario: string | null } | null;
 
@@ -69,7 +70,7 @@ export function AvaliacaoAtendimento({ empresaId, agendamentoId, clienteId }: {
         borderRadius: 16, padding: 16, gap: 12,
       }}>
         {isLoading ? (
-          <ActivityIndicator color={C.primaryTexto} />
+          <View style={{ gap: 10 }}><Sk w="40%" h={12} /><Sk w={180} h={28} r={8} /></View>
         ) : erroCarga ? (
           <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>
             {(erroCarga as Error).message}

@@ -66,8 +66,7 @@ describe('modais ancorados no viewport dinamico', () => {
     expect(read('components/pacotes/PacoteForm.tsx')).toContain('max-h-[94dvh]');
 
     const vendas = read('app/(app)/vendas/page.tsx');
-    expect(vendas).toContain('max-h-[50dvh]');
-    // Abas ao lado do título (2026-11-30): a coluna ganhou ~50px de altura útil.
-    expect(vendas).toContain('lg:h-[calc(100dvh-170px)]');
+    // Redesign Fichário (2026-12): carrinho preso ao lado da grade, com altura em dvh.
+    expect(vendas).toContain('lg:max-h-[calc(100dvh-48px)]');
   });
 });

@@ -49,6 +49,7 @@ export function SmoothTabs({
   return (
     <div className={`overflow-x-auto no-scrollbar w-full ${className}`} style={{ touchAction: 'pan-x', overscrollBehaviorX: 'contain' }}>
       <div ref={containerRef}
+        role="tablist"
         className={`relative flex gap-1 whitespace-nowrap w-fit ${isPill ? `p-1 rounded-full border border-border ${fundo === 'neutro' ? 'bg-bg' : 'bg-surface'}` : 'border-b border-border'}`}>
         {indicator && (
           <div
@@ -68,6 +69,8 @@ export function SmoothTabs({
           <button
             key={t.key}
             type="button"
+            role="tab"
+            aria-selected={active === t.key}
             ref={el => { btnRefs.current[t.key] = el; }}
             onClick={() => onChange(t.key)}
             style={active === t.key && !isPill ? { color: t.activeColor ?? 'var(--color-accent)' } : undefined}

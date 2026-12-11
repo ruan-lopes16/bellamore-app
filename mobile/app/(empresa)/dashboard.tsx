@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, Platform, ActivityIndicator,
+  RefreshControl, Platform, ActivityIndicator, StatusBar,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   Bell, Calendar, FileText, User, DollarSign,
   TrendingUp, AlertTriangle, ChevronRight, Receipt,
@@ -33,7 +34,6 @@ import { SecretText, PrivacyToggle } from '@/components/Secret';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useSino } from '@/hooks/useNotificacoes';
 import { usePermissoes } from '@/lib/permissions';
-import TiltCard from '@/components/TiltCard';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
 import { SeletorMes } from '@/components/SeletorMes';
@@ -42,6 +42,8 @@ import { cartoesKpiDashboard, rotuloProgressoMeta } from '@shared/dashboard';
 import { formatarMoeda } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
+import { COR_FAIXA } from '@/components/CabecalhoTela';
+import { Sk } from '@/components/Esqueleto';
 
 // ── Helpers ─────────────────────────────────────────────────
 
@@ -156,6 +158,7 @@ function Dashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <BarraDeStatus comFundo />
+      <StatusBar barStyle="light-content" backgroundColor={COR_FAIXA} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -168,35 +171,36 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: -8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400 }}
+          transition={entrada()}
           style={{
+            // Faixa roxa do topo (redesign Fichário, 2026-12)
+            backgroundColor: COR_FAIXA,
             paddingTop: insets.top + 12,
-            paddingHorizontal: 24,
-            paddingBottom: 16,
+            paddingHorizontal: 16,
+            paddingBottom: 14,
+            marginBottom: 12,
             flexDirection: 'row',
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: 12,
           }}
         >
-          <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} />
+          <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} claro />
 
           <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
-            <PrivacyToggle color={C.text2} bg={C.surface} borderColor={C.border} size={40} redondo />
+            <PrivacyToggle color="#fff" bg="rgba(255,255,255,0.1)" borderColor="transparent" size={40} redondo />
             <TouchableOpacity
               onPress={() => router.push('/(empresa)/notificacoes' as any)}
               accessibilityLabel="Notificações"
               style={{
                 width: 40, height: 40,
                 borderRadius: 20,
-                backgroundColor: C.surface,
-                borderWidth: 1,
-                borderColor: C.border,
+                backgroundColor: 'rgba(255,255,255,0.1)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Bell size={16} color={C.text2} strokeWidth={1.8} />
+              <Bell size={16} color="#fff" strokeWidth={1.8} />
               {/* Badge de notificação — count de não lidas */}
               {countNotifNaoLidas > 0 && (
                 <View style={{
@@ -206,7 +210,7 @@ function Dashboard() {
                   borderRadius: 8,
                   backgroundColor: C.rose,
                   borderWidth: 1.5,
-                  borderColor: C.bg,
+                  borderColor: COR_FAIXA,
                   alignItems: 'center',
                   justifyContent: 'center',
                   paddingHorizontal: 3,
@@ -260,7 +264,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: -4 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 60 }}
+          transition={entrada(60)}
           style={{ marginHorizontal: 24, marginBottom: 16 }}
         >
           <TouchableOpacity
@@ -346,10 +350,9 @@ function Dashboard() {
           <MotiView
             from={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: opacidadeMes, scale: 1 }}
-            transition={{ type: 'timing', duration: 450, delay: 100 }}
+            transition={entrada(100)}
             style={{ marginHorizontal: 24, marginBottom: 12 }}
           >
-            <TiltCard>
             <TouchableOpacity
               onPress={() => router.push('/(empresa)/financeiro' as any)}
               activeOpacity={0.92}
@@ -449,7 +452,6 @@ function Dashboard() {
                 )}
               </LinearGradient>
             </TouchableOpacity>
-            </TiltCard>
           </MotiView>
         )}
 
@@ -496,7 +498,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 160 }}
+          transition={entrada(160)}
           style={{
             marginHorizontal: 24,
             marginBottom: 20,
@@ -685,7 +687,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 200 }}
+          transition={entrada(200)}
         >
           <Text style={{
             fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -758,7 +760,7 @@ function Dashboard() {
         <MotiView
           from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400, delay: 240 }}
+          transition={entrada(240)}
         >
           <View style={{
             flexDirection: 'row',
@@ -786,7 +788,9 @@ function Dashboard() {
           </View>
 
           <View style={{ marginHorizontal: 24, gap: 6 }}>
-            {agendamentosHoje.length === 0 ? (
+            {!hojePronto && !isError ? (
+              [1, 2, 3].map(i => <Sk key={i} h={60} r={10} />)
+            ) : agendamentosHoje.length === 0 ? (
               <View style={{
                 backgroundColor: C.surface,
                 borderWidth: 1,
@@ -817,7 +821,7 @@ function Dashboard() {
                     key={ag.id}
                     from={{ opacity: 0, translateX: -8 }}
                     animate={{ opacity: 1, translateX: 0 }}
-                    transition={{ type: 'timing', duration: 350, delay: 260 + i * 60 }}
+                    transition={entrada(260 + i * 60)}
                   >
                     <TouchableOpacity
                       onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
@@ -1001,7 +1005,7 @@ function Dashboard() {
           <MotiView
             from={{ opacity: 0, translateY: 8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 400, delay: 320 }}
+            transition={entrada(320)}
           >
             <View style={{
               flexDirection: 'row',

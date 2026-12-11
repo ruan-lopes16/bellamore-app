@@ -28,11 +28,11 @@ describe('web Dashboard usa os números únicos de shared', () => {
     expect(src).not.toContain("label: 'Fat. Líquido'");
   });
   it('erros de consulta viram estado de erro visível (nada de zeros silenciosos)', () => {
-    expect(src).toContain('Não foi possível carregar o Dashboard');
+    expect(src).toContain('Não foi possível carregar o Início');
     expect(src).toContain('if (r.error) throw');
   });
   it('gráfico diário avisa quando o mês tem fechamento importado', () => {
-    expect(src).toContain('Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.');
+    expect(src).toContain('Mês com fechamento importado — o gráfico mostra só os lançamentos ao vivo.');
     expect(src).toContain('kpis.mesesComFechamento');
   });
 });

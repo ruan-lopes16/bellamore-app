@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { SMEAR_STYLE, readPrivacyPref, writePrivacyPref } from '@/lib/privacy';
+import { readPrivacyPref, writePrivacyPref } from '@/lib/privacy';
 
 type PrivacyCtx = { hidden: boolean; toggle: () => void };
 const Ctx = createContext<PrivacyCtx>({ hidden: false, toggle: () => {} });
@@ -40,15 +40,16 @@ export function usePrivacy() {
 }
 
 /**
- * Embrulha um valor sensível. Modo privado desligado → mostra o filho normal.
- * Ligado → rabisco ilegível (texto transparente + sombra borrada) mantendo a
- * largura, sem permitir seleção/cópia.
+ * Embrulha um valor sensível. Modo privado ligado → o valor se dissolve no lugar
+ * (desfoque de 200ms, `.bm-secret` no globals.css), mantendo a largura, sem seleção
+ * nem leitura por leitor de tela. Desligado → volta a aparecer com a mesma transição.
  */
 export function Secret({ children }: { children: React.ReactNode }) {
   const { hidden } = usePrivacy();
-  if (!hidden) return <>{children}</>;
   return (
-    <span aria-hidden style={{ ...SMEAR_STYLE, whiteSpace: 'nowrap' }}>{children}</span>
+    <span className="bm-secret" data-oculto={hidden ? '' : undefined} aria-hidden={hidden || undefined}>
+      {children}
+    </span>
   );
 }
 

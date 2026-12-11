@@ -4,6 +4,7 @@ import { Download } from 'lucide-react-native';
 import type { DefinicaoExportacao } from '@shared/exportacao/tipos';
 import { useTema } from '@/lib/tema';
 import { exportarExcel, exportarPdf } from '@/lib/exportar';
+import { useNaFaixa } from '@/components/CabecalhoTela';
 
 /**
  * Ícone de Download do cabeçalho: pergunta Excel ou PDF, gera com o que a tela
@@ -20,7 +21,9 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, 
   redondo?: boolean;
 }) {
   const { C } = useTema();
-  const corIcone = cor ?? C.text3;
+  // Na faixa roxa do topo: círculo translúcido e ícone branco, como o olho.
+  const faixa = useNaFaixa();
+  const corIcone = faixa ? '#fff' : (cor ?? C.text3);
   const [gerando, setGerando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   if (!definicao) return null;
@@ -57,7 +60,7 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, 
   return (
     <TouchableOpacity onPress={escolher} disabled={gerando || disabled} accessibilityLabel="Exportar"
       style={redondo
-        ? { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
+        ? { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: faixa ? 'transparent' : C.border, backgroundColor: faixa ? 'rgba(255,255,255,0.1)' : C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
         : { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
       {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={redondo ? 17 : 16} color={corIcone} strokeWidth={1.8} />}
     </TouchableOpacity>

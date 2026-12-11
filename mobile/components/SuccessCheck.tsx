@@ -2,25 +2,32 @@ import React, { useEffect } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import Animated, {
   useSharedValue, useAnimatedProps, useAnimatedStyle,
-  withSpring, withDelay, withTiming, Easing,
+  withDelay, withTiming,
 } from 'react-native-reanimated';
 import { useTema } from '@/lib/tema';
+import { CURVA, DURACAO } from '@shared/movimento';
+import { curva } from '@/lib/movimento';
 
 const APath = Animated.createAnimatedComponent(Path);
 const CHECK_LEN = 30;
 
 type Props = { size?: number; color?: string; bg?: string };
 
+/**
+ * Check de conclusão: o círculo entra com 4% de escala, sem passar do tamanho (antes era mola
+ * com quique), e o traço se desenha uma vez. Mesmos tempos do web (shared/movimento).
+ */
 export default function SuccessCheck({ size = 84, color, bg }: Props) {
   const { C } = useTema();
-  const scale = useSharedValue(0.5);
+  const scale = useSharedValue(0.96);
   const opacity = useSharedValue(0);
   const dash = useSharedValue(CHECK_LEN);
 
   useEffect(() => {
-    opacity.value = withTiming(1, { duration: 150 });
-    scale.value = withSpring(1, { damping: 12, stiffness: 220 });
-    dash.value = withDelay(300, withTiming(0, { duration: 550, easing: Easing.out(Easing.ease) }));
+    const easing = curva(CURVA.chegada);
+    opacity.value = withTiming(1, { duration: DURACAO.estado, easing });
+    scale.value = withTiming(1, { duration: DURACAO.estado, easing });
+    dash.value = withDelay(60, withTiming(0, { duration: DURACAO.check, easing }));
   }, []);
 
   const circleStyle = useAnimatedStyle(() => ({

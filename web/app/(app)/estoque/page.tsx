@@ -28,9 +28,9 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Plus, Package2, AlertTriangle, DollarSign, Wallet,
-  Search, Edit3, X, ArrowUp, ArrowDown, RefreshCw, Minus,
-  List, CalendarDays, Check, Trash2, Ruler,
+  Plus, Package2, DollarSign,
+  Search, Edit3, X, ArrowUp, ArrowDown, ChevronDown,
+  CalendarDays, Check, Trash2, Ruler,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoEstoqueProdutos, definicaoEstoqueMovimentacoes } from '@shared/exportacao/estoque';
@@ -58,6 +58,7 @@ import { parseValorBR } from '@shared/comanda-fechamento';
 import { chaveMesBRT, somarMeses, rotuloMesAno, rotuloDataHoraBRT } from '@shared/periodos';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { UnidadesModal } from './UnidadesModal';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -97,8 +98,10 @@ const STATUS_CFG: Record<StatusKey, { label: string; textClass: string; bgClass:
   critico: { label: rotuloStatusEstoque('critico'), textClass: 'text-red',         bgClass: 'bg-red/10'    },
 };
 
-const inputClass  = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelClass  = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const inputClass  = "w-full h-10 px-3.5 rounded-lg border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
+const labelClass  = "block text-[12.5px] font-medium text-text-2 mb-1.5";
+
+const PAINEL = 'rounded-[10px] border border-border bg-surface';
 
 // ── Modal: Novo / Editar produto ──────────────────────────────
 
@@ -191,16 +194,16 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-          <h2 className="font-serif text-xl text-text">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
+          <h2 className="text-[17px] font-semibold text-text">
             {ed ? 'Editar produto' : 'Novo produto'}
           </h2>
           <button onClick={onClose}
-            className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+            className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition" aria-label="Fechar">
             <X size={16}/>
           </button>
         </div>
@@ -410,7 +413,7 @@ function ItemDaMovimentacao({ produto }: { produto: Produto }) {
         <Package2 size={20} style={{ color: cat.cor }} strokeWidth={1.8}/>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-text truncate">{produto.nome}</p>
+        <p className="text-sm font-bold text-text break-words">{produto.nome}</p>
         <p className="text-xs text-text-4">{cat.label}{produto.tipo === 'venda' ? ' · vendido no PDV' : ''}</p>
         <div className="flex items-center justify-between mt-2 text-xs text-text-3">
           <span>Atual <strong className="text-text"><Secret>{formatarQuantidadeBR(atual)}</Secret> {produto.unidade}</strong>{dentro}</span>
@@ -481,21 +484,13 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
     const bg  = sucesso.tipo === 'entrada' ? 'var(--color-green-soft)' : 'var(--color-red-soft)';
     return (
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
-        <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-3 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: bg }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: bg, animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
-          <p className="font-serif text-lg text-text">
-            {sucesso.tipo === 'entrada' ? 'Entrada registrada!' : 'Saída registrada!'}
+        <div className="absolute inset-0 bg-black/40"/>
+        <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-3 py-10 px-6">
+          <SucessoCheck icone={28} cor={cor} fundo={bg} />
+          <p className="text-[17px] font-semibold text-text">
+            {sucesso.tipo === 'entrada' ? 'Entrada registrada' : 'Saída registrada'}
           </p>
-          <p className="text-sm text-text-2 truncate max-w-full">{produto.nome}</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{produto.nome}</p>
           <p className="text-xs text-text-4">
             {sucesso.tipo === 'entrada' ? '+' : '−'}{formatarQuantidadeBR(sucesso.qtd)} {produto.unidade} · Novo estoque: {formatarQuantidadeBR(sucesso.novoEstoque)} {produto.unidade}
           </p>
@@ -506,17 +501,17 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={fechar}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+      <div className="absolute inset-0 bg-black/40" onClick={fechar}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-border">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h2 className="font-serif text-xl text-text">Movimentar estoque</h2>
-            <p className="text-xs text-text-3 mt-0.5 truncate max-w-[220px]">{produto.nome}</p>
+            <h2 className="text-[17px] font-semibold text-text">Movimentar estoque</h2>
+            <p className="text-xs text-text-3 mt-0.5 break-words max-w-[220px]">{produto.nome}</p>
           </div>
           <button onClick={fechar}
-            className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+            className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition" aria-label="Fechar">
             <X size={16}/>
           </button>
         </div>
@@ -628,9 +623,10 @@ export default function EstoquePage() {
   const [erroCarga, setErroCarga] = useState('');
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [busca,        setBusca]        = useState('');
-  const [filtroCat,    setFiltroCat]    = useState<string | null>(null);
-  const [filtroSt,     setFiltroSt]     = useState<'todos' | 'alertas'>('todos');
-  const [filtroPorTipo,setFiltroPorTipo]= useState<'todos' | 'material' | 'venda'>('todos');
+  // Um filtro só (os cartões de resumo viraram filtros no redesign Fichário).
+  const [filtro,       setFiltro]       = useState<'todos' | 'alertas' | 'material' | 'venda'>('todos');
+  // Celular: linha aberta com Entrada, Saída, Histórico e Editar.
+  const [abertoId,     setAbertoId]     = useState<string | null>(null);
   const [modalProd, setModalProd] = useState<ProdutoModalState | null>(null);
   // Entrada/Saída abrem a mesma janela já no tipo escolhido na linha.
   const [modalMov,  setModalMov]  = useState<{ produto: Produto; tipo: 'entrada' | 'saida' } | null>(null);
@@ -732,14 +728,10 @@ export default function EstoquePage() {
         p.categoria.toLowerCase().includes(q) ||
         rotuloCategoriaProduto(p.categoria).toLowerCase().includes(q));
     }
-    if (filtroCat) r = r.filter(p => p.categoria === filtroCat);
-    if (filtroSt === 'alertas') r = r.filter(p => getStatus(p) !== 'ok');
-    if (filtroPorTipo !== 'todos') r = r.filter(p => p.tipo === filtroPorTipo);
+    if (filtro === 'alertas') r = r.filter(p => getStatus(p) !== 'ok');
+    if (filtro === 'material' || filtro === 'venda') r = r.filter(p => p.tipo === filtro);
     return r;
-  }, [produtos, busca, filtroCat, filtroSt, filtroPorTipo]);
-
-  // Categorias que têm ao menos 1 produto (para filtros)
-  const catsComProduto = CATS.filter(c => produtos.some(p => p.categoria === c.key));
+  }, [produtos, busca, filtro]);
 
   function onProdutoSalvo(p: Produto) {
     setProdutos(prev => {
@@ -802,13 +794,16 @@ export default function EstoquePage() {
     <div className="bm-page">
       {/* Toast de feedback */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
+          style={{ background: 'var(--color-green)' }}>
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
 
-      <CabecalhoTela rotulo="Insumos & produtos" titulo="Estoque">
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 bm-mobile-stock-actions">
+      {/* Header (redesign Fichário, 2026-12): Exportar e Unidades no canto; busca e "Novo produto" na linha 2. */}
+      <CabecalhoTela titulo="Estoque"
+        apoio={loading || erroCarga ? undefined : `${produtos.length} ${produtos.length === 1 ? 'produto' : 'produtos'}${alertas.length > 0 ? ` · ${alertas.length} abaixo do mínimo` : ''}`}
+        acoesTopo={<>
           {aba === 'produtos' && (
             <ExportButton
               disabled={loading || !!erroCarga}
@@ -825,373 +820,241 @@ export default function EstoquePage() {
               getLinhas={() => movFiltrados.map(m => ({ criadoEm: m.created_at, produto: m.produto?.nome ?? '—', tipo: m.tipo, quantidade: m.quantidade, unidade: m.produto?.unidade ?? '', motivo: m.motivo }))}
             />
           )}
-          {aba === 'produtos' && (
-            <button type="button" onClick={() => { setFiltroProdId(''); abrirAbaMovimentacoes(); }}
-              className="press hidden sm:flex items-center gap-2 px-4 h-10 rounded-full border border-border bg-surface text-text-2 text-sm font-semibold hover:bg-bg transition">
-              <CalendarDays size={15} strokeWidth={2}/> Histórico geral
-            </button>
-          )}
-          {aba === 'produtos' && pode('estoque.acessar') && unidadesDisponivel && (
+          {pode('estoque.acessar') && unidadesDisponivel && (
             <button type="button" onClick={() => setModalUnidades(true)} aria-label="Unidades de medida"
-              className="press flex items-center gap-2 px-3 sm:px-4 h-10 rounded-full border border-border bg-surface text-text-2 text-sm font-semibold hover:bg-bg transition">
-              <Ruler size={15} strokeWidth={2}/><span className="hidden sm:inline">Unidades</span>
+              className="h-9 px-3 sm:px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 hover:bg-bg transition">
+              <Ruler size={14} strokeWidth={2}/><span className="hidden sm:inline">Unidades</span>
             </button>
           )}
-          {aba === 'produtos' && !erroCarga && (
-            <BotaoCriar rotulo="Novo produto" onClick={() => setModalProd({ modo: 'criar' })} />
-          )}
-        </div>
+        </>}>
+        {aba === 'produtos' && (
+          <div className="flex flex-1 flex-wrap items-center gap-2 bm-mobile-stock-actions">
+            <div className="relative flex-1 min-w-[200px] sm:max-w-md">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none" strokeWidth={2}/>
+              <input value={busca} onChange={e => setBusca(e.target.value)}
+                placeholder="Buscar produto ou categoria"
+                className="w-full h-10 pl-9 pr-3 rounded-lg border border-border bg-surface text-[13.5px] text-text placeholder:text-text-4 focus:outline-none focus:border-accent transition"/>
+            </div>
+            {!erroCarga && (
+              <div className="ml-auto"><BotaoCriar rotulo="Novo produto" onClick={() => setModalProd({ modo: 'criar' })} /></div>
+            )}
+          </div>
+        )}
       </CabecalhoTela>
 
       {/* Erro ao carregar o estoque */}
       {erroCarga && (
-        <div className="flex items-center gap-3 bg-red-soft border border-red/20 rounded-2xl px-4 py-3 mb-5">
-          <AlertTriangle size={18} className="text-red flex-shrink-0" strokeWidth={2}/>
-          <p className="flex-1 min-w-0 text-sm font-semibold text-red">{erroCarga}</p>
+        <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
+          <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
           <button onClick={carregarInicial}
-            className="text-xs font-semibold text-red hover:underline whitespace-nowrap flex-shrink-0">
+            className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>
             Tentar de novo
           </button>
         </div>
       )}
 
-      {/* Tabs */}
+      {/* Abas */}
       <SmoothTabs
         variant="underline"
-        className="mb-6"
+        className="mb-4"
         tabs={[
-          { key: 'produtos',      label: 'Produtos',      icon: Package2, activeColor: 'var(--color-primary)' },
-          { key: 'movimentacoes', label: 'Movimentações', icon: List,     activeColor: 'var(--color-primary)' },
+          { key: 'produtos',      label: 'Produtos' },
+          { key: 'movimentacoes', label: 'Movimentações' },
         ]}
         active={aba}
         onChange={key => key === 'movimentacoes' ? abrirAbaMovimentacoes() : setAba(key as 'produtos' | 'movimentacoes')}
       />
 
       {/* ── ABA: PRODUTOS ──────────────────────────────────────── */}
-      {/* Banner de alertas */}
-      {aba === 'produtos' && !loading && alertas.length > 0 && (
-        <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-5">
-          <AlertTriangle size={18} className="text-amber-600 flex-shrink-0" strokeWidth={2}/>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-amber-800">
-              {alertas.length} {alertas.length === 1 ? 'produto precisa' : 'produtos precisam'} de reposição
-            </p>
-            <p className="text-xs text-amber-600 mt-0.5 truncate">
-              {alertas.slice(0, 3).map(p => p.nome).join(', ')}
-              {alertas.length > 3 ? ` e mais ${alertas.length - 3}` : ''}
-            </p>
-          </div>
-          <button onClick={() => { setFiltroSt('alertas'); setFiltroCat(null); }}
-            className="text-xs font-semibold text-amber-700 hover:underline whitespace-nowrap flex-shrink-0">
-            Ver todos
-          </button>
-        </div>
-      )}
-
       {aba === 'produtos' && <>
-      {/* Stats (com erro de carga, só o banner) */}
+      {/* Filtros (os cartões de resumo viraram estes filtros e a linha do valor em estoque) */}
       {erroCarga ? null : loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          {[1,2,3,4].map(i => (
-            <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex items-center gap-3 min-w-0">
-              <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/>
-              <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                <Sk className="h-5 w-1/3 max-w-[44px]"/>
-                <Sk className="h-2.5 w-2/3 max-w-[100px]"/>
-                <Sk className="h-2 w-1/2 max-w-[80px]"/>
-              </div>
-            </div>
-          ))}
-        </div>
+        <div className="flex gap-1.5 mb-4">{[1, 2, 3, 4].map(i => <Sk key={i} className="h-8 w-28 rounded-full"/>)}</div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          {[
-            { label: 'Materiais / Insumos',   value: String(resumo.materiais), sub: 'para atendimentos', icon: Package2,     color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-            { label: 'Para venda (PDV)',       value: String(resumo.venda),    sub: 'para revenda',    icon: DollarSign,   color: 'var(--color-green)',   bg: 'var(--color-green-soft)'   },
-            { label: 'Precisam de reposição',  value: String(resumo.alertas), sub: resumo.alertas > 0 ? 'estoque baixo' : 'tudo OK', icon: AlertTriangle, color: resumo.alertas > 0 ? 'var(--color-amber)' : 'var(--color-green)', bg: resumo.alertas > 0 ? 'var(--color-amber-soft)' : 'var(--color-green-soft)' },
-            { label: 'Valor total em estoque', value: fmtBRL(resumo.valorTotal),     sub: 'custo de aquisição',  icon: Wallet,       color: 'var(--color-accent)',  bg: 'var(--color-accent-soft)'  },
-          ].map(({ label, value, sub, icon: Icon, color, bg }, idx) => (
-            <div key={label} className="bm-stagger"
-              style={{ '--bm-i': idx, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: 12 } as React.CSSProperties}>
-              <div style={{ width: 36, height: 36, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Icon size={16} style={{ color }} strokeWidth={2}/>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <p className="whitespace-nowrap tabular-nums" style={{ fontSize: 'clamp(15px, 4.5vw, 20px)', fontWeight: 700, lineHeight: 1, color: 'var(--color-ink)', fontFamily: 'var(--font-sans)' }}><Secret>{value}</Secret></p>
-                <p style={{ fontSize: 11.5, color: 'var(--color-ink3)', marginTop: 2, fontWeight: 500 }}>{label}</p>
-                <p style={{ fontSize: 10, color: 'var(--color-ink4)', marginTop: 2 }} className="truncate">{sub}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Filtro por tipo — Material vs Venda */}
-      {!loading && (produtos.some(p => p.tipo === 'venda') || produtos.some(p => p.tipo === 'material')) && (
-        <SmoothTabs
-          variant="pill"
-          className="mb-4"
-          tabs={[
-            { key: 'todos',    label: <>Todos <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/10">{produtos.length}</span></>, activeColor: 'var(--color-primary)' },
-            { key: 'material', label: <>Materiais / Insumos <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/10">{produtos.filter(p => p.tipo === 'material').length}</span></>, activeColor: 'var(--color-primary)' },
-            { key: 'venda',    label: <>Para venda (PDV) <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/10">{produtos.filter(p => p.tipo === 'venda').length}</span></>, activeColor: 'var(--color-green)' },
-          ]}
-          active={filtroPorTipo}
-          onChange={key => { setFiltroPorTipo(key as 'todos' | 'material' | 'venda'); setFiltroCat(null); }}
-        />
-      )}
-
-      {/* Busca + filtro status */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-3">
-        <div className="relative flex-1">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-4" strokeWidth={2}/>
-          <input value={busca} onChange={e => setBusca(e.target.value)}
-            placeholder="Buscar produto..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl border border-border bg-surface text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"/>
-        </div>
-
-        {/* Toggle Todos / Alertas */}
-        <SmoothTabs
-          variant="pill"
-          className="flex-shrink-0"
-          tabs={[
-            { key: 'todos', label: 'Todos', activeColor: 'var(--color-primary)' },
-            {
-              key: 'alertas',
-              label: (
-                <span className="flex items-center gap-1.5">
-                  <AlertTriangle size={13} strokeWidth={2}/> Alertas
-                  {alertas.length > 0 && (
-                    <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold bg-black/10">{alertas.length}</span>
-                  )}
-                </span>
-              ),
-              activeColor: '#D97706',
-            },
-          ]}
-          active={filtroSt}
-          onChange={key => setFiltroSt(key as 'todos' | 'alertas')}
-        />
-      </div>
-
-      {/* Filtro por categoria */}
-      {catsComProduto.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-5">
-          <button onClick={() => setFiltroCat(null)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-              !filtroCat
-                ? 'bg-primary-soft border-primary/30 text-primary'
-                : 'bg-bg border-border text-text-3 hover:border-accent'
-            }`}>
-            Todas
-          </button>
-          {catsComProduto.map(c => {
-            const ativo = filtroCat === c.key;
-            return (
-              <button key={c.key} onClick={() => setFiltroCat(ativo ? null : c.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                  !ativo ? 'bg-bg border-border text-text-3 hover:border-accent' : ''
-                }`}
-                style={ativo ? { backgroundColor: c.bg, borderColor: c.cor, color: c.cor } : undefined}>
-                {c.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="tablist" aria-label="Filtrar produtos">
+            {([
+              { key: 'todos',    label: 'Todos',                 n: produtos.length },
+              { key: 'alertas',  label: 'Precisam de reposição', n: resumo.alertas },
+              { key: 'material', label: 'Materiais / Insumos',   n: resumo.materiais },
+              { key: 'venda',    label: 'Para venda (PDV)',      n: resumo.venda },
+            ] as const).filter(f => f.key !== 'alertas' || f.n > 0 || filtro === 'alertas').map(({ key, label, n }) => {
+              const on = filtro === key;
+              const alerta = key === 'alertas';
+              return (
+                <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltro(key)}
+                  className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+                    on ? 'text-white border-transparent' : 'bg-surface border-border hover:border-[var(--color-ink4)]'
+                  }`}
+                  style={on
+                    ? { background: alerta ? 'var(--color-rose)' : 'var(--color-primary)' }
+                    : { color: alerta ? 'var(--color-rose)' : 'var(--color-ink2)' }}>
+                  {label}
+                  <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="sm:ml-auto text-[13px] text-text-3 whitespace-nowrap">
+            Valor total em estoque: <span className="font-semibold text-text tabular-nums"><Secret>{fmtBRL(resumo.valorTotal)}</Secret></span>
+          </p>
         </div>
       )}
 
       {/* Tabela */}
       {erroCarga ? null : loading ? (
-        <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-          <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg">
-            {['col-span-3','col-span-2','col-span-2','col-span-1','col-span-4'].map((c, i) => (
-              <div key={i} className={c}><Sk className="h-3 w-16"/></div>
-            ))}
-          </div>
-          {[1,2,3,4,5].map(i => (
-            <div key={i} className="grid grid-cols-12 items-center px-5 py-3.5 border-b border-border last:border-0">
-              <div className="col-span-3 flex items-center gap-3">
-                <Sk className="w-7 h-7 rounded-lg flex-shrink-0"/>
-                <div className="flex flex-col gap-1.5">
-                  <Sk className="h-4 w-32"/>
-                  <Sk className="h-3 w-16"/>
-                </div>
-              </div>
-              <div className="col-span-2"><Sk className="h-5 w-14 rounded-full"/></div>
-              <div className="col-span-2"><Sk className="h-4 w-12"/></div>
-              <div className="col-span-1"><Sk className="h-4 w-10"/></div>
-              <div className="col-span-4 flex justify-end gap-2">
-                <Sk className="w-20 h-8 rounded-lg"/>
-                <Sk className="w-24 h-8 rounded-lg"/>
-                <Sk className="w-8 h-8 rounded-lg"/>
-              </div>
+        <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+              <Sk className="h-4 w-44"/>
+              <Sk className="h-3 w-20 ml-auto"/>
+              <Sk className="h-8 w-40 rounded-lg hidden md:block"/>
             </div>
           ))}
         </div>
       ) : filtrados.length === 0 ? (
-        <div className="text-center py-16 bg-surface border border-border rounded-2xl shadow-sm">
-          <Package2 size={32} className="mx-auto mb-3 text-text-4" strokeWidth={1.5}/>
-          <p className="text-text-3 text-sm mb-3">
-            {busca || filtroCat || filtroSt === 'alertas'
+        <div className={`${PAINEL} text-center py-14`}>
+          <p className="text-text-3 text-[13.5px] mb-3">
+            {busca || filtro !== 'todos'
               ? 'Nenhum produto encontrado com esses filtros.'
               : 'Nenhum produto cadastrado ainda.'}
           </p>
-          {!busca && !filtroCat && filtroSt === 'todos' ? (
+          {!busca && filtro === 'todos' ? (
             <button onClick={() => setModalProd({ modo: 'criar' })}
-              className="text-accent text-sm font-semibold hover:underline">
+              className="text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
               + Cadastrar primeiro produto
             </button>
           ) : (
-            <button
-              onClick={() => { setBusca(''); setFiltroCat(null); setFiltroSt('todos'); }}
-              className="text-accent text-sm font-semibold hover:underline">
+            <button onClick={() => { setBusca(''); setFiltro('todos'); }}
+              className="text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
               Limpar filtros
             </button>
           )}
         </div>
       ) : (<>
-        {/* Celular/PWA: cartões (nome e saldo sempre à vista, Saída/Entrada grandes logo abaixo) */}
-        <div className="md:hidden flex flex-col gap-2">
+        {/* Celular/PWA: uma linha por produto; tocar abre Entrada, Saída, Histórico e Editar */}
+        <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
           {filtrados.map(p => {
-            const status = getStatus(p);
-            const cfg    = STATUS_CFG[status];
-            const cat    = CAT_MAP[p.categoria] ?? CAT_MAP['outros'];
+            const baixo = getStatus(p) !== 'ok';
+            const aberto = abertoId === p.id;
             return (
-              <div key={p.id} className="bg-surface border border-border rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5">
-                <div className="flex items-start gap-2 min-w-0">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-text leading-snug">{p.nome}</p>
-                    <p className="text-xs text-text-3 mt-0.5">
-                      Estoque <strong className={status === 'critico' ? 'text-red' : status === 'baixo' ? 'text-amber-600' : 'text-text'}>{formatarQuantidadeBR(Number(p.estoque_atual))} {p.unidade}</strong>
-                      {' · '}mínimo {p.estoque_minimo > 0 ? formatarQuantidadeBR(p.estoque_minimo) : '—'}
-                      {' · '}{cat.label}{p.tipo === 'venda' ? ' · PDV' : ''}
-                    </p>
+              <div key={p.id}>
+                <button type="button" onClick={() => setAbertoId(aberto ? null : p.id)} aria-expanded={aberto}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-left">
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                    <span className="block text-[12px] text-text-3 break-words">
+                      {rotuloCategoriaProduto(p.categoria)}{p.tipo === 'venda' ? ' · PDV' : ''} · mínimo {p.estoque_minimo > 0 ? formatarQuantidadeBR(p.estoque_minimo) : '—'}
+                    </span>
+                  </span>
+                  <span className="text-[13.5px] font-semibold tabular-nums whitespace-nowrap" style={{ color: baixo ? 'var(--color-rose)' : 'var(--color-ink)' }}>
+                    {formatarQuantidadeBR(Number(p.estoque_atual))} <span className="text-[12px] font-normal text-text-4">{p.unidade}</span>
+                  </span>
+                  <ChevronDown size={15} className="text-text-4 flex-shrink-0 transition-transform" style={{ transform: aberto ? 'rotate(180deg)' : undefined }}/>
+                </button>
+                {aberto && (
+                  <div className="grid grid-cols-2 gap-2 px-4 pb-3">
+                    <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} aria-label={`Registrar entrada de ${p.nome}`}
+                      className="press h-10 rounded-lg border border-border bg-surface inline-flex items-center justify-center gap-1.5 text-[13px] font-medium" style={{ color: 'var(--color-green)' }}>
+                      <ArrowUp size={14} strokeWidth={2.4}/> Entrada
+                    </button>
+                    <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'saida' })} aria-label={`Registrar saída de ${p.nome}`}
+                      className="press h-10 rounded-lg border border-border bg-surface inline-flex items-center justify-center gap-1.5 text-[13px] font-medium" style={{ color: 'var(--color-rose)' }}>
+                      <ArrowDown size={14} strokeWidth={2.4}/> Saída
+                    </button>
+                    <button type="button" onClick={() => abrirHistoricoProduto(p)} aria-label={`Histórico de ${p.nome}`}
+                      className="h-10 rounded-lg border border-border bg-surface inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-text-2">
+                      <CalendarDays size={14} strokeWidth={2}/> Histórico
+                    </button>
+                    <button type="button" onClick={() => setModalProd({ modo: 'editar', produto: p })} aria-label={`Editar ${p.nome}`}
+                      className="h-10 rounded-lg border border-border bg-surface inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-text-2">
+                      <Edit3 size={14} strokeWidth={2}/> Editar
+                    </button>
                   </div>
-                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${cfg.bgClass} ${cfg.textClass}`}>{cfg.label}</span>
-                  <button type="button" onClick={() => setModalProd({ modo: 'editar', produto: p })} aria-label={`Editar ${p.nome}`}
-                    className="w-8 h-8 -mt-1 -mr-1 rounded-lg flex items-center justify-center text-text-4 flex-shrink-0">
-                    <Edit3 size={15} strokeWidth={2}/>
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} aria-label={`Registrar entrada de ${p.nome}`}
-                    className="press h-10 rounded-xl flex items-center justify-center gap-1 text-xs font-bold"
-                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)' }}>
-                    <ArrowUp size={14} strokeWidth={2.5}/> Entrada
-                  </button>
-                  <button type="button" onClick={() => setModalMov({ produto: p, tipo: 'saida' })} aria-label={`Registrar saída de ${p.nome}`}
-                    className="press h-10 rounded-xl flex items-center justify-center gap-1 text-xs font-bold"
-                    style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
-                    <ArrowDown size={14} strokeWidth={2.5}/> Saída
-                  </button>
-                  <button type="button" onClick={() => abrirHistoricoProduto(p)} aria-label={`Histórico de ${p.nome}`}
-                    className="press h-10 rounded-xl border border-border bg-surface flex items-center justify-center gap-1 text-xs font-semibold text-text-2">
-                    Histórico
-                  </button>
-                </div>
+                )}
               </div>
             );
           })}
         </div>
-        <div className="hidden md:block bg-surface border border-border rounded-2xl overflow-y-hidden shadow-sm overflow-x-auto max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]">
-          {/* Cabeçalho */}
-          <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg text-xs font-semibold text-text-3 uppercase tracking-wide min-w-[720px]">
-            <div className="col-span-3">Produto</div>
-            <div className="col-span-2">Status</div>
-            <div className="col-span-2">Estoque</div>
-            <div className="col-span-1">Mínimo</div>
-            <div className="col-span-4 text-right">Ações</div>
-          </div>
-
-          {/* Linhas */}
-          {filtrados.map((p, idx) => {
-            const status = getStatus(p);
-            const cfg    = STATUS_CFG[status];
-            const cat    = CAT_MAP[p.categoria] ?? CAT_MAP['outros'];
-            return (
-              <div key={p.id}
-                className={`bm-stagger grid grid-cols-12 items-center px-5 py-3.5 min-w-[720px] ${
-                  idx < filtrados.length - 1 ? 'border-b border-border' : ''
-                }`}
-                style={{ '--bm-i': idx, '--bm-step': '40ms' } as React.CSSProperties}>
-
-                {/* Nome + categoria */}
-                <div className="col-span-3 flex items-center gap-3 min-w-0">
-                  <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: cat.bg }}>
-                    <Package2 size={13} style={{ color: cat.cor }} strokeWidth={2}/>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-text truncate">{p.nome}</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <p className="text-xs text-text-4">{cat.label}</p>
-                      {p.tipo === 'venda' && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green/10 text-green border border-green/20">
-                          PDV
+        <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]`}>
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Produto</th>
+                <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Tipo</th>
+                <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Em estoque</th>
+                <th className="hidden xl:table-cell px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Mínimo</th>
+                <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Custo unit.</th>
+                <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Movimentar</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border-soft)]">
+              {filtrados.map(p => {
+                const status = getStatus(p);
+                const baixo = status !== 'ok';
+                return (
+                  <tr key={p.id} onClick={() => setModalProd({ modo: 'editar', produto: p })} title="Editar produto"
+                    className="cursor-pointer hover:bg-[var(--color-bg)] transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="max-w-[240px] xl:max-w-[320px]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                        {baixo && (
+                          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap"
+                            style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
+                            {STATUS_CFG[status].label}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[12px] text-text-3 break-words">{rotuloCategoriaProduto(p.categoria)}<span className="xl:hidden">{p.tipo === 'venda' ? ' · Revenda' : ''}{p.estoque_minimo > 0 ? ` · mín. ${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : ''}</span></p>
+                      </div>
+                    </td>
+                    <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">
+                      {p.tipo === 'venda' ? 'Revenda' : 'Uso em atendimento'}
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <span className="text-[13.5px] font-semibold tabular-nums" style={{ color: baixo ? 'var(--color-rose)' : 'var(--color-ink)' }}>
+                        {formatarQuantidadeBR(Number(p.estoque_atual))}
+                      </span>
+                      <span className="text-[12px] text-text-4 ml-1">{p.unidade}</span>
+                      {unidadePedeQtdPorUnidade(p.unidade) && p.qtd_por_unidade > 1 && (
+                        <span className="block text-[11.5px] text-text-4">
+                          {Math.round(Number(p.estoque_atual) * p.qtd_por_unidade)} un
                         </span>
                       )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Status badge */}
-                <div className="col-span-2">
-                  <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${cfg.bgClass} ${cfg.textClass}`}>
-                    {cfg.label}
-                  </span>
-                </div>
-
-                {/* Estoque atual */}
-                <div className="col-span-2">
-                  <span className={`text-sm font-bold ${
-                    status === 'critico' ? 'text-red' : status === 'baixo' ? 'text-amber-600' : 'text-text'
-                  }`}>
-                    {formatarQuantidadeBR(Number(p.estoque_atual))}
-                  </span>
-                  <span className="text-xs text-text-4 ml-1">{p.unidade}</span>
-                  {unidadePedeQtdPorUnidade(p.unidade) && p.qtd_por_unidade > 1 && (
-                    <span className="text-xs text-text-4 ml-1">
-                      ({Math.round(Number(p.estoque_atual) * p.qtd_por_unidade)} un)
-                    </span>
-                  )}
-                </div>
-
-                {/* Mínimo */}
-                <div className="col-span-1">
-                  <span className="text-sm text-text-3">
-                    {p.estoque_minimo > 0 ? `${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : '—'}
-                  </span>
-                </div>
-
-                {/* Ações */}
-                <div className="col-span-4 flex items-center justify-end gap-2">
-                  <button onClick={() => abrirHistoricoProduto(p)} title="Ver histórico de movimentações deste produto"
-                    className="h-8 px-3 rounded-lg border border-border flex items-center gap-1.5 text-text-3 text-xs font-semibold hover:bg-bg hover:text-text-2 hover:border-accent transition flex-shrink-0">
-                    <CalendarDays size={13} strokeWidth={2}/>
-                    Histórico
-                  </button>
-                  <button onClick={() => setModalMov({ produto: p, tipo: 'saida' })} title="Registrar saída de estoque"
-                    aria-label={`Registrar saída de ${p.nome}`}
-                    className="h-8 px-3 rounded-lg border flex items-center gap-1 text-xs font-bold transition flex-shrink-0 hover:opacity-90"
-                    style={{ background: 'var(--color-red-soft)', color: 'var(--color-red)', borderColor: 'color-mix(in srgb, var(--color-red) 25%, transparent)' }}>
-                    <Minus size={13} strokeWidth={2.5}/>
-                    Saída
-                  </button>
-                  <button onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} title="Registrar entrada de estoque"
-                    aria-label={`Registrar entrada de ${p.nome}`}
-                    className="h-8 px-3 rounded-lg border flex items-center gap-1 text-xs font-bold transition flex-shrink-0 hover:opacity-90"
-                    style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)', borderColor: 'color-mix(in srgb, var(--color-green) 25%, transparent)' }}>
-                    <Plus size={13} strokeWidth={2.5}/>
-                    Entrada
-                  </button>
-                  <button onClick={() => setModalProd({ modo: 'editar', produto: p })} title="Editar produto"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-text-4 hover:bg-bg hover:text-text-2 transition flex-shrink-0">
-                    <Edit3 size={13} strokeWidth={2}/>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                    </td>
+                    <td className="hidden xl:table-cell px-4 py-3 text-right text-[13px] text-text-2 tabular-nums whitespace-nowrap">
+                      {p.estoque_minimo > 0 ? `${formatarQuantidadeBR(p.estoque_minimo)} ${p.unidade}` : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-right text-[13px] text-text-2 tabular-nums whitespace-nowrap">
+                      {p.preco_custo > 0 ? fmtBRL(p.preco_custo) : '—'}
+                    </td>
+                    <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button onClick={() => setModalMov({ produto: p, tipo: 'entrada' })} title="Registrar entrada de estoque"
+                          aria-label={`Registrar entrada de ${p.nome}`}
+                          className="h-8 px-2.5 rounded-lg border border-border bg-surface inline-flex items-center gap-1 text-[12.5px] font-medium hover:bg-bg transition"
+                          style={{ color: 'var(--color-green)' }}>
+                          <ArrowUp size={13} strokeWidth={2.4}/> Entrada
+                        </button>
+                        <button onClick={() => setModalMov({ produto: p, tipo: 'saida' })} title="Registrar saída de estoque"
+                          aria-label={`Registrar saída de ${p.nome}`}
+                          className="h-8 px-2.5 rounded-lg border border-border bg-surface inline-flex items-center gap-1 text-[12.5px] font-medium hover:bg-bg transition"
+                          style={{ color: 'var(--color-rose)' }}>
+                          <ArrowDown size={13} strokeWidth={2.4}/> Saída
+                        </button>
+                        <button onClick={() => abrirHistoricoProduto(p)} title="Ver histórico de movimentações deste produto"
+                          aria-label={`Histórico de ${p.nome}`}
+                          className="w-8 h-8 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg hover:text-text-2 transition">
+                          <CalendarDays size={13} strokeWidth={2}/>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </>)}
       </>}
@@ -1199,93 +1062,30 @@ export default function EstoquePage() {
       {/* ── ABA: MOVIMENTAÇÕES ─────────────────────────────────── */}
       {aba === 'movimentacoes' && (
         <div>
-          {/* Navegação de mês */}
-          <div className="flex items-center mb-5">
+          {/* Mês, tipo e produto numa linha */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
             <SeletorMes rotulo={rotuloMesAno(mesMov)}
               onAnterior={() => navMes(-1)}
               onSeguinte={mesMov >= chaveMesBRT(new Date()) ? null : () => navMes(1)}/>
-          </div>
-
-          {/* Indicador de filtro por produto — deixa claro que os KPIs abaixo são só desse produto */}
-          {filtroProdId && produtoFiltradoNome && (
-            <div className="flex items-center justify-center gap-2 mb-4">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary-soft border border-primary/20 px-3 py-1.5 rounded-full">
-                <Search size={12} strokeWidth={2}/>
-                Mostrando: {produtoFiltradoNome}
-                <button onClick={() => setFiltroProdId('')} className="hover:opacity-70 transition" title="Limpar filtro de produto">
-                  <X size={12} strokeWidth={2.5}/>
-                </button>
-              </span>
-            </div>
-          )}
-
-          {erroMov && (
-            <div className="flex items-center gap-3 bg-red-soft border border-red/20 rounded-2xl px-4 py-3 mb-5">
-              <AlertTriangle size={18} className="text-red flex-shrink-0" strokeWidth={2}/>
-              <p className="flex-1 min-w-0 text-sm font-semibold text-red">{erroMov}</p>
-              <button onClick={() => empresaId && carregarMovimentos(empresaId, mesMov)}
-                className="text-xs font-semibold text-red hover:underline whitespace-nowrap flex-shrink-0">
-                Tentar de novo
-              </button>
-            </div>
-          )}
-
-          {/* KPIs do mês (com erro, só o banner: não afirmar "mês vazio") */}
-          {erroMov ? null : loadingMov ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
-              {[1,2,3].map(i => (
-                <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex items-center gap-3">
-                  <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/>
-                  <div className="flex flex-col gap-2 flex-1"><Sk className="h-5 w-10"/><Sk className="h-3 w-20"/></div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
-              {[
-                { label: 'Saídas no mês',   value: resumoMov.saidas,   sub: `${formatarQuantidadeBR(resumoMov.qtdSaidas)} unid. total`,  icon: ArrowDown, color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)'    },
-                { label: 'Entradas no mês', value: resumoMov.entradas, sub: `${formatarQuantidadeBR(resumoMov.qtdEntradas)} unid. total`, icon: ArrowUp,   color: 'var(--color-green)',   bg: 'var(--color-green-soft)'   },
-                { label: 'Total registros', value: resumoMov.total,                                    sub: 'entradas + saídas',                       icon: List,      color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-              ].map(({ label, value, sub, icon: Icon, color, bg }, idx) => (
-                <div key={label} className="bm-stagger"
-                  style={{ '--bm-i': idx, '--bm-step': '55ms', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: 12 } as React.CSSProperties}>
-                  <div style={{ width: 36, height: 36, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon size={16} style={{ color }} strokeWidth={2}/>
-                  </div>
-                  <div>
-                    <p className="whitespace-nowrap tabular-nums" style={{ fontSize: 'clamp(15px, 4.5vw, 20px)', fontWeight: 700, lineHeight: 1, color: 'var(--color-ink)', fontFamily: 'var(--font-sans)' }}><Secret>{value}</Secret></p>
-                    <p style={{ fontSize: 11.5, color: 'var(--color-ink3)', marginTop: 2, fontWeight: 500 }}>{label}</p>
-                    <p style={{ fontSize: 10, color: 'var(--color-ink4)', marginTop: 2 }}>{sub}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Filtros */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-            {/* Toggle tipo */}
-            <div className="flex rounded-xl border border-border overflow-hidden bg-surface text-sm flex-shrink-0 self-start">
+            <div className="flex gap-1.5" role="tablist" aria-label="Filtrar por tipo">
               {([
-                { key: 'todos',   label: 'Todos'    },
-                { key: 'entrada', label: '↑ Entradas' },
-                { key: 'saida',   label: '↓ Saídas'  },
-              ] as const).map(({ key, label }, idx) => (
-                <button key={key} onClick={() => setFiltroTipo(key)}
-                  className={`px-3.5 h-10 font-semibold transition ${idx > 0 ? 'border-l border-border' : ''} ${
-                    filtroTipo === key
-                      ? key === 'entrada' ? 'bg-green text-white'
-                      : key === 'saida'   ? 'bg-red text-white'
-                      : 'bg-primary text-white'
-                      : 'text-text-3 hover:text-text-2'
-                  }`}>
-                  {label}
-                </button>
-              ))}
+                { key: 'todos',   label: 'Todas'    },
+                { key: 'entrada', label: 'Entradas' },
+                { key: 'saida',   label: 'Saídas'   },
+              ] as const).map(({ key, label }) => {
+                const on = filtroTipo === key;
+                return (
+                  <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroTipo(key)}
+                    className={`h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+                      on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+                    }`}
+                    style={on ? { background: 'var(--color-primary)' } : undefined}>
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-
-            {/* Filtro por produto (largura toda no celular) */}
-            <div className="w-full sm:flex-1 min-w-0">
+            <div className="w-full lg:w-72 lg:ml-auto min-w-0">
               <SearchSelect
                 options={[
                   { value: '', label: 'Todos os produtos' },
@@ -1298,137 +1098,119 @@ export default function EstoquePage() {
             </div>
           </div>
 
-          {/* Tabela de movimentações */}
+          {erroMov && (
+            <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
+              <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroMov}</p>
+              <button onClick={() => empresaId && carregarMovimentos(empresaId, mesMov)}
+                className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
+
+          {/* Resumo do mês numa linha (com erro, nada: não afirmar "mês vazio") */}
           {erroMov ? null : loadingMov ? (
-            <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-              <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg">
-                {['col-span-2','col-span-3','col-span-2','col-span-2','col-span-2','col-span-1'].map((c, i) => (
-                  <div key={i} className={c}><Sk className="h-3 w-16"/></div>
-                ))}
-              </div>
-              {[1,2,3,4,5].map(i => (
-                <div key={i} className="grid grid-cols-12 items-center px-5 py-3.5 border-b border-border last:border-0 gap-2">
-                  <div className="col-span-2"><Sk className="h-4 w-20"/></div>
-                  <div className="col-span-3"><Sk className="h-4 w-28"/></div>
-                  <div className="col-span-2"><Sk className="h-5 w-16 rounded-full"/></div>
-                  <div className="col-span-2"><Sk className="h-4 w-12"/></div>
-                  <div className="col-span-2"><Sk className="h-4 w-24"/></div>
-                  <div className="col-span-1"><Sk className="h-4 w-12"/></div>
+            <Sk className="h-4 w-72 mb-3"/>
+          ) : (
+            <p className="text-[13px] text-text-3 mb-3">
+              {filtroProdId && produtoFiltradoNome && (
+                <span className="inline-flex items-center gap-1 mr-2 text-[12.5px] font-medium px-2 py-0.5 rounded-[5px]"
+                  style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
+                  {produtoFiltradoNome}
+                  <button onClick={() => setFiltroProdId('')} className="hover:opacity-70 transition" aria-label="Limpar filtro de produto">
+                    <X size={12} strokeWidth={2.5}/>
+                  </button>
+                </span>
+              )}
+              <span className="tabular-nums"><Secret>{`${resumoMov.entradas}`}</Secret></span> {resumoMov.entradas === 1 ? 'entrada' : 'entradas'} ({formatarQuantidadeBR(resumoMov.qtdEntradas)} unid.)
+              {' · '}
+              <span className="tabular-nums"><Secret>{`${resumoMov.saidas}`}</Secret></span> {resumoMov.saidas === 1 ? 'saída' : 'saídas'} ({formatarQuantidadeBR(resumoMov.qtdSaidas)} unid.)
+            </p>
+          )}
+
+          {/* Lista de movimentações */}
+          {erroMov ? null : loadingMov ? (
+            <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
+              {[1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+                  <Sk className="h-4 w-20"/><Sk className="h-4 w-40"/><Sk className="h-4 w-14 ml-auto"/>
                 </div>
               ))}
             </div>
           ) : movFiltrados.length === 0 ? (
-            <div className="text-center py-16 bg-surface border border-border rounded-2xl shadow-sm">
-              <List size={32} className="mx-auto mb-3 text-text-4" strokeWidth={1.5}/>
-              <p className="text-text-3 text-sm">
+            <div className={`${PAINEL} text-center py-14`}>
+              <p className="text-text-3 text-[13.5px]">
                 {movimentos.length === 0
                   ? 'Nenhuma movimentação registrada neste mês.'
                   : 'Nenhuma movimentação encontrada com esses filtros.'}
               </p>
               {movimentos.length > 0 && (
                 <button onClick={() => { setFiltroTipo('todos'); setFiltroProdId(''); }}
-                  className="text-accent text-sm font-semibold hover:underline mt-2">
+                  className="text-[13.5px] font-semibold hover:underline mt-2" style={{ color: 'var(--color-primary)' }}>
                   Limpar filtros
                 </button>
               )}
             </div>
           ) : (<>
             {/* Celular/PWA: lista (nada cortado) */}
-            <div className="md:hidden bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-              {movFiltrados.map((m, idx) => {
+            <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+              {movFiltrados.map(m => {
                 const isEntrada = m.tipo === 'entrada';
                 const isAjuste  = m.tipo === 'ajuste';
                 const cor = isEntrada ? 'var(--color-green)' : isAjuste ? 'var(--color-primary)' : 'var(--color-rose)';
-                const bg  = isEntrada ? 'var(--color-green-soft)' : isAjuste ? 'var(--color-primary-soft)' : 'var(--color-rose-soft)';
                 return (
-                  <div key={m.id} className={`flex items-center gap-3 px-3.5 py-3 ${idx < movFiltrados.length - 1 ? 'border-b border-border' : ''}`}>
-                    <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: bg, color: cor }}>
-                      {isEntrada ? <ArrowUp size={15} strokeWidth={2.5}/> : isAjuste ? <RefreshCw size={14} strokeWidth={2}/> : <ArrowDown size={15} strokeWidth={2.5}/>}
-                    </span>
+                  <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-text leading-snug">{m.produto?.nome ?? '—'}</p>
-                      <p className="text-xs text-text-4 mt-0.5">
+                      <p className="text-[13.5px] font-semibold text-text break-words">{m.produto?.nome ?? '—'}</p>
+                      <p className="text-[12px] text-text-3 break-words">
                         {rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}
                       </p>
                     </div>
-                    <p className="text-sm font-bold flex-shrink-0 whitespace-nowrap" style={{ color: cor }}>
+                    <p className="text-[13.5px] font-semibold flex-shrink-0 whitespace-nowrap tabular-nums" style={{ color: cor }}>
                       {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(Number(m.quantidade))}
-                      <span className="text-xs font-normal text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
+                      <span className="text-[12px] font-normal text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
                     </p>
                   </div>
                 );
               })}
             </div>
-            <div className="hidden md:block bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-              {/* Cabeçalho */}
-              <div className="grid grid-cols-12 px-5 py-2.5 border-b border-border bg-bg text-xs font-semibold text-text-3 uppercase tracking-wide">
-                <div className="col-span-2">Data</div>
-                <div className="col-span-3">Produto</div>
-                <div className="col-span-2">Tipo</div>
-                <div className="col-span-2">Quantidade</div>
-                <div className="col-span-3">Motivo / Origem</div>
-              </div>
-
-              {/* Linhas */}
-              {movFiltrados.map((m, idx) => {
-                const isEntrada = m.tipo === 'entrada';
-                const isAjuste  = m.tipo === 'ajuste';
-                const [diaMes, hora] = rotuloDataHoraBRT(m.created_at).split(' às ');
-                return (
-                  <div key={m.id}
-                    className={`grid grid-cols-12 items-center px-5 py-3.5 ${
-                      idx < movFiltrados.length - 1 ? 'border-b border-border' : ''
-                    }`}>
-
-                    {/* Data */}
-                    <div className="col-span-2">
-                      <p className="text-sm font-semibold text-text">{diaMes}</p>
-                      <p className="text-xs text-text-4">{hora}</p>
-                    </div>
-
-                    {/* Produto */}
-                    <div className="col-span-3 min-w-0">
-                      <p className="text-sm text-text font-medium truncate">{m.produto?.nome ?? '—'}</p>
-                    </div>
-
-                    {/* Tipo badge */}
-                    <div className="col-span-2">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                        isEntrada ? 'bg-green/10 text-green'
-                        : isAjuste ? 'bg-primary-soft text-primary'
-                        : 'bg-red/10 text-red'
-                      }`}>
-                        {isEntrada ? <ArrowUp size={10} strokeWidth={2.5}/> : isAjuste ? <RefreshCw size={10} strokeWidth={2}/> : <ArrowDown size={10} strokeWidth={2.5}/>}
-                        {isEntrada ? 'Entrada' : isAjuste ? 'Ajuste' : 'Saída'}
-                      </span>
-                    </div>
-
-                    {/* Quantidade */}
-                    <div className="col-span-2">
-                      <span className={`text-sm font-bold ${
-                        isEntrada ? 'text-green' : isAjuste ? 'text-primary' : 'text-red'
-                      }`}>
-                        {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(Number(m.quantidade))}
-                      </span>
-                      <span className="text-xs text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
-                    </div>
-
-                    {/* Motivo / Origem */}
-                    <div className="col-span-3 min-w-0">
-                      {m.agendamento_id ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-primary bg-primary-soft px-2 py-0.5 rounded-lg font-semibold">
-                          <CalendarDays size={10} strokeWidth={2}/>
-                          Via comanda
-                        </span>
-                      ) : (
-                        <span className="text-xs text-text-4 italic">
-                          {m.motivo || 'Registro manual'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Data</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Produto</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Tipo</th>
+                    <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Quantidade</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Motivo / origem</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border-soft)]">
+                  {movFiltrados.map(m => {
+                    const isEntrada = m.tipo === 'entrada';
+                    const isAjuste  = m.tipo === 'ajuste';
+                    const cor = isEntrada ? 'var(--color-green)' : isAjuste ? 'var(--color-primary)' : 'var(--color-rose)';
+                    return (
+                      <tr key={m.id}>
+                        <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{rotuloDataHoraBRT(m.created_at)}</td>
+                        <td className="px-4 py-3"><p className="text-[13.5px] font-medium text-text break-words max-w-[200px] xl:max-w-[280px]">{m.produto?.nome ?? '—'}</p></td>
+                        <td className="px-4 py-3 text-[13px] whitespace-nowrap" style={{ color: cor }}>
+                          {isEntrada ? 'Entrada' : isAjuste ? 'Ajuste' : 'Saída'}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <span className="text-[13.5px] font-semibold tabular-nums" style={{ color: cor }}>
+                            {isEntrada ? '+' : isAjuste ? '=' : '−'}{formatarQuantidadeBR(Number(m.quantidade))}
+                          </span>
+                          <span className="text-[12px] text-text-4 ml-1">{m.produto?.unidade ?? ''}</span>
+                        </td>
+                        <td className="px-4 py-3 text-[13px] text-text-3">
+                          <p className="break-words max-w-[180px] xl:max-w-[260px]">{m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}</p>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </>)}
         </div>

@@ -2,7 +2,7 @@
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Clock, Edit3, X, Trash2, Package2, ChevronDown, Pencil } from 'lucide-react';
+import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
 import {
@@ -21,9 +21,11 @@ import { definicaoServicos } from '@shared/exportacao/servicos';
 import { CategoriaPicker } from '@/components/CategoriaPicker';
 import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { SmoothTabs } from '@/components/SmoothTabs';
+import { useRouter } from 'next/navigation';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import {
-  resolverCategoriaServico, bgDaCor,
+  resolverCategoriaServico,
   type CategoriaCustom, type CategoriaResolvida,
 } from '@shared/categorias';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
@@ -34,6 +36,7 @@ import {
   excluirServicoConferido, sincronizarInsumos, mapearInsumosCarregados,
   SELECT_INSUMOS_SERVICO, MSG_SERVICO_USADO, type InsumoItem,
 } from '@shared/servicos-consultas';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -69,8 +72,8 @@ const DURACOES = DURACOES_PADRAO.map(valor => ({ label: formatarDuracao(valor), 
 
 // ── Inputs ────────────────────────────────────────────────────
 
-const inputClass = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelClass = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const inputClass = "w-full h-10 px-3.5 rounded-lg border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
+const labelClass = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 // ── Modal criar / editar ──────────────────────────────────────
 
@@ -78,13 +81,16 @@ type ModalState =
   | { modo: 'criar'; categoria?: CategoriaKey; categoriaId?: string }
   | { modo: 'editar'; servico: Servico };
 
-function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCriada }: {
+function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCriada, onAlternarAtivo, onExcluir }: {
   empresaId: string;
   state: ModalState;
   customs: CategoriaCustom[];
   onClose: () => void;
   onSalvo: (s: Servico) => void;
   onCustomCriada: (c: CategoriaCustom) => void;
+  /** Só na edição: desativar/ativar e excluir saíram da lista para cá. */
+  onAlternarAtivo?: () => void;
+  onExcluir?: () => void;
 }) {
   useScrollLock();
   const editando = state.modo === 'editar' ? state.servico : null;
@@ -111,6 +117,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   const [criadoId,  setCriadoId]  = useState<string | null>(null);
   const [erro,      setErro]      = useState('');
   const [sucesso,   setSucesso]   = useState<Servico | null>(null);
+  const [confirmaExcluir, setConfirmaExcluir] = useState(false);
 
   // ── Insumos ────────────────────────────────────────────────
   const [produtos,    setProdutos]    = useState<{ id: string; nome: string; unidade: string }[]>([]);
@@ -232,19 +239,11 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
     const catSucesso = resolverCategoriaServico(sucesso.categoria, sucesso.categoria_id, customs);
     return (
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
-        <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: 'var(--color-green-soft)' }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
-          <p className="font-serif text-lg text-text">{editando ? 'Serviço atualizado!' : 'Serviço criado!'}</p>
-          <p className="text-sm text-text-2 truncate max-w-full">{sucesso.nome}</p>
+        <div className="absolute inset-0 bg-black/40"/>
+        <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
+          <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
+          <p className="text-[17px] font-semibold text-text">{editando ? 'Serviço atualizado' : 'Serviço criado'}</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">{catSucesso.label} · {fmtBRL(sucesso.preco)}</p>
         </div>
       </div>
@@ -253,16 +252,16 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-          <h2 className="font-serif text-xl text-text">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
+          <h2 className="text-[17px] font-semibold text-text">
             {editando ? 'Editar serviço' : 'Novo serviço'}
           </h2>
           <button onClick={onClose}
-            className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+            className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition" aria-label="Fechar">
             <X size={16}/>
           </button>
         </div>
@@ -282,7 +281,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             <label className={labelClass}>Descrição <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
             <textarea value={descricao} onChange={e => setDescricao(e.target.value)}
               rows={2} placeholder="Detalhes do serviço..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"/>
+              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"/>
           </div>
 
           {/* Categoria */}
@@ -303,7 +302,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             <div>
               <label className={labelClass}>Preço cobrado *</label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-medium">R$</span>
                 <input value={preco} onChange={e => setPreco(e.target.value)}
                   inputMode="decimal" placeholder="0,00"
                   className={`${inputClass} pl-9`}/>
@@ -312,7 +311,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             <div>
               <label className={labelClass}>Custo <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-medium">R$</span>
                 <input value={custo} onChange={e => setCusto(e.target.value)}
                   inputMode="decimal" placeholder="0,00"
                   className={`${inputClass} pl-9`}/>
@@ -334,9 +333,9 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
                       setHorasInput(String(Math.floor(valor / 60)));
                       setMinutosInput(String(valor % 60));
                     }}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-medium border transition ${
                       ativo
-                        ? 'bg-primary-soft border-primary/30 text-primary'
+                        ? 'bg-primary-soft border-transparent text-primary'
                         : 'bg-bg border-border text-text-3 hover:border-accent'
                     }`}>
                     <Clock size={11} strokeWidth={2}/>
@@ -346,9 +345,9 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               })}
               <button type="button"
                 onClick={() => setDuracaoPersonal(true)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-medium border transition ${
                   duracaoPersonal
-                    ? 'bg-primary-soft border-primary/30 text-primary'
+                    ? 'bg-primary-soft border-transparent text-primary'
                     : 'bg-bg border-border text-text-3 hover:border-accent'
                 }`}>
                 <Clock size={11} strokeWidth={2}/>
@@ -356,7 +355,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               </button>
             </div>
             {duracaoPersonal && (
-              <div className="rounded-xl p-3 flex items-center gap-3 flex-wrap" style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border-soft)' }}>
+              <div className="rounded-lg p-3 flex items-center gap-3 flex-wrap" style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border-soft)' }}>
                 <div className="flex items-center gap-2">
                   <input
                     value={horasInput}
@@ -406,13 +405,12 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           </div>
 
           {/* Preview */}
-          <div className="rounded-xl p-3.5 flex items-center gap-3 border"
-            style={{ backgroundColor: catAtual.bg, borderColor: `${catAtual.cor}30` }}>
+          <div className="rounded-lg px-3.5 py-3 flex items-center gap-3 border border-border bg-bg">
             {catAtual.iconeCustom
-              ? <CategoriaIconCustom name={catAtual.iconeCustom} size={28} strokeWidth={1.5} style={{ color: catAtual.cor, flexShrink: 0 }}/>
-              : <CategoriaIcon categoria={catAtual.iconeBuiltin ?? 'outros'} size={28} strokeWidth={1.5} style={{ color: catAtual.cor, flexShrink: 0 }}/>}
+              ? <CategoriaIconCustom name={catAtual.iconeCustom} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>
+              : <CategoriaIcon categoria={catAtual.iconeBuiltin ?? 'outros'} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-text truncate">{nome || 'Nome do serviço'}</p>
+              <p className="text-sm font-semibold text-text break-words">{nome || 'Nome do serviço'}</p>
               <p className="text-xs text-text-3 mt-0.5">
                 {formatarDuracao(duracao)} · {preco ? fmtBRL(lerPrecoServico(preco) || 0) : 'Preço não definido'}
               </p>
@@ -424,7 +422,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             <div className="flex items-center gap-2 mb-2">
               <Package2 size={14} className="text-text-3" strokeWidth={2}/>
               <label className={labelClass} style={{ marginBottom: 0 }}>Insumos consumidos</label>
-              <span className="text-xs text-text-4 font-normal normal-case">(opcional)</span>
+              <span className="text-xs text-text-4">(opcional)</span>
             </div>
             <p className="text-xs text-text-4 mb-3">
               Produtos debitados do estoque ao concluir um agendamento deste serviço.
@@ -434,8 +432,8 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
             {insumos.length > 0 && (
               <div className="flex flex-col gap-2 mb-3">
                 {insumos.map(ins => (
-                  <div key={ins.produto_id} className="flex items-center gap-2 bg-bg rounded-xl px-3 py-2">
-                    <span className="flex-1 text-sm text-text truncate">{ins.nome}</span>
+                  <div key={ins.produto_id} className="flex items-center gap-2 bg-bg rounded-lg px-3 py-2">
+                    <span className="flex-1 text-sm text-text break-words">{ins.nome}</span>
                     <input
                       value={ins.quantidade}
                       onChange={e => atualizarQtd(ins.produto_id, e.target.value)}
@@ -467,106 +465,184 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
         </div>
 
         {/* Footer */}
-        <div className="flex gap-3 p-5 border-t border-border flex-shrink-0">
-          <button onClick={onClose}
-            className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
-            Cancelar
-          </button>
-          <button onClick={salvar} disabled={!podeSalvar || salvando}
-            className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
-            {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Criar serviço'}
-          </button>
+        <div className="flex flex-wrap items-center gap-2 px-5 py-4 border-t border-border flex-shrink-0">
+          {editando && (onAlternarAtivo || onExcluir) && (
+            <div className="flex items-center gap-2 w-full sm:w-auto mb-1 sm:mb-0">
+              {confirmaExcluir ? (
+                <>
+                  <span className="text-[13px] font-medium" style={{ color: 'var(--color-rose)' }}>Excluir este serviço?</span>
+                  <button type="button" onClick={onExcluir}
+                    className="press h-9 px-3 rounded-lg text-white text-[13px] font-semibold" style={{ background: 'var(--color-rose)' }}>
+                    Excluir
+                  </button>
+                  <button type="button" onClick={() => setConfirmaExcluir(false)}
+                    className="h-9 px-3 rounded-lg border border-border text-text-2 text-[13px] font-medium hover:bg-bg transition">
+                    Não
+                  </button>
+                </>
+              ) : (
+                <>
+                  {onAlternarAtivo && (
+                    <button type="button" onClick={onAlternarAtivo}
+                      className="h-9 px-3 rounded-lg border border-border text-text-2 text-[13px] font-medium hover:bg-bg transition">
+                      {editando.ativo ? 'Desativar' : 'Ativar'}
+                    </button>
+                  )}
+                  {onExcluir && (
+                    <button type="button" onClick={() => setConfirmaExcluir(true)} aria-label="Excluir serviço"
+                      className="h-9 px-3 rounded-lg border border-border text-[13px] font-medium hover:bg-bg transition inline-flex items-center gap-1.5"
+                      style={{ color: 'var(--color-rose)' }}>
+                      <Trash2 size={13} strokeWidth={2}/> Excluir
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          <div className="flex gap-2 ml-auto w-full sm:w-auto">
+            <button onClick={onClose}
+              className="flex-1 sm:flex-none h-10 px-4 rounded-lg border border-border text-text-2 text-[13.5px] font-medium hover:bg-bg transition">
+              Cancelar
+            </button>
+            <button onClick={salvar} disabled={!podeSalvar || salvando}
+              className="press flex-1 sm:flex-none h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50"
+              style={{ background: 'var(--color-primary)' }}>
+              {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Criar serviço'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ── Card de serviço ───────────────────────────────────────────
+// ── Linha de serviço ──────────────────────────────────────────
 
-function ServicoCard({ servico, resolvida, podeGerenciar, onToggle, onEdit, onDelete, onCancelDelete, excluindo }: {
+const PAINEL = 'rounded-[10px] border border-border bg-surface';
+
+/** Margem sobre o preço, a partir do custo de insumos informado (null sem custo). */
+function margemServico(s: Servico): number | null {
+  if (!(s.custo > 0) || !(s.preco > 0)) return null;
+  return Math.round((1 - s.custo / s.preco) * 100);
+}
+
+function Inativo() {
+  return (
+    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap"
+      style={{ background: 'var(--color-bg)', color: 'var(--color-ink3)' }}>
+      Inativo
+    </span>
+  );
+}
+
+/** Linha da lista: no computador uma linha de tabela; no celular nome, categoria e preço. Clicar abre a edição. */
+function LinhaServico({ servico, resolvida, modo, onAbrir }: {
   servico: Servico;
   resolvida: CategoriaResolvida;
-  podeGerenciar: boolean;
-  onToggle: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onCancelDelete: () => void;
-  excluindo: boolean;
+  modo: 'tabela' | 'lista';
+  /** Sem `servicos.gerenciar` a linha não abre nada. */
+  onAbrir?: () => void;
 }) {
-  let hue = 0;
-  for (let i = 0; i < resolvida.chave.length; i++) hue = (hue * 31 + resolvida.chave.charCodeAt(i)) % 360;
+  const margem = margemServico(servico);
+  const inativo = !servico.ativo;
+
+  if (modo === 'tabela') {
+    return (
+      <tr onClick={onAbrir} className={`${onAbrir ? 'cursor-pointer hover:bg-[var(--color-bg)]' : ''} transition-colors`}
+        style={{ opacity: inativo ? 0.6 : 1 }}>
+        <td className="px-4 py-3">
+          {/* max-w no div (não no td): texto truncado não alarga a tabela em telas menores */}
+          <div className="max-w-[200px] xl:max-w-[340px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
+              {inativo && <Inativo/>}
+            </div>
+            {servico.descricao && <p className="text-[12px] text-text-3 break-words mt-0.5">{servico.descricao}</p>}
+          </div>
+        </td>
+        <td className="hidden xl:table-cell px-4 py-3">
+          <span className="inline-flex items-center gap-2 text-[13px] text-text-2 whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
+            {resolvida.label}
+          </span>
+        </td>
+        <td className="px-4 py-3 text-right text-[13px] text-text-2 whitespace-nowrap">{formatarDuracao(servico.duracao_minutos)}</td>
+        <td className="px-4 py-3 text-right text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(servico.preco)}</td>
+        <td className="px-4 py-3 text-right text-[13px] text-text-2 tabular-nums whitespace-nowrap">{servico.custo > 0 ? fmtBRL(servico.custo) : '—'}</td>
+        <td className="px-4 py-3 text-right text-[13px] text-text-2 tabular-nums">{margem === null ? '—' : `${margem}%`}</td>
+        <td className="pr-3 w-8 text-text-4">{onAbrir && <ChevronRight size={15}/>}</td>
+      </tr>
+    );
+  }
 
   return (
-    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', opacity: servico.ativo ? 1 : 0.5, transition: 'opacity 0.2s' }}>
-      {/* Uma única linha a partir de sm — em telas largas nao sobra vao vazio; empilha só no mobile */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+    <button type="button" onClick={onAbrir} disabled={!onAbrir}
+      className="w-full flex items-center gap-3 px-4 py-3 text-left disabled:cursor-default"
+      style={{ opacity: inativo ? 0.6 : 1 }}>
+      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
+        <span className="block text-[12px] text-text-3 break-words">
+          {resolvida.label} · {formatarDuracao(servico.duracao_minutos)}{inativo ? ' · Inativo' : ''}
+        </span>
+      </span>
+      <span className="text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(servico.preco)}</span>
+    </button>
+  );
+}
 
-        {/* Ícone + nome/descrição */}
-        <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div style={{ width: 36, height: 36, borderRadius: 12, background: `linear-gradient(140deg, oklch(0.55 0.16 ${hue}), oklch(0.42 0.17 ${hue}))`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            {resolvida.iconeCustom
-              ? <CategoriaIconCustom name={resolvida.iconeCustom} size={15} strokeWidth={2} color="white"/>
-              : <CategoriaIcon categoria={resolvida.iconeBuiltin ?? 'outros'} size={15} strokeWidth={2} color="white"/>}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-ink)', fontFamily: 'var(--font-sans)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{servico.nome}</p>
-            {servico.descricao && (
-              <p style={{ fontSize: 11.5, color: 'var(--color-ink3)', marginTop: 2, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>{servico.descricao}</p>
-            )}
-          </div>
+// ── Categorias ────────────────────────────────────────────────
+
+type GrupoCategoria = {
+  chave: string; label: string; cor: string;
+  categoriaKey?: CategoriaKey; categoriaId?: string;
+};
+
+/** Lista das categorias: as fixas só informam; as da empresa abrem o editor. */
+function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
+  grupos: GrupoCategoria[];
+  contagem: Record<string, number>;
+  onEditar: (categoriaId: string) => void;
+  onNova: () => void;
+  onClose: () => void;
+}) {
+  useScrollLock();
+  return (
+    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
+          <h2 className="text-[17px] font-semibold text-text">Categorias</h2>
+          <button onClick={onClose} aria-label="Fechar"
+            className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+            <X size={16}/>
+          </button>
         </div>
-
-        {/* Preço/duração + ações — hugam a direita, sem espaco morto no meio */}
-        <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 sm:pl-4 border-t sm:border-t-0 sm:border-l border-[var(--color-border-soft)]">
-          <div className="flex flex-col items-start sm:items-end gap-0.5 flex-shrink-0 sm:min-w-[92px]">
-            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-primary)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>
-              {fmtBRL(servico.preco)}
-            </span>
-            <span className="flex items-center gap-1" style={{ fontSize: 11, color: 'var(--color-ink4)', whiteSpace: 'nowrap' }}>
-              <Clock size={10} strokeWidth={2}/> {formatarDuracao(servico.duracao_minutos)}
-              {servico.custo > 0 && <> · Custo {fmtBRL(servico.custo)}</>}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {!podeGerenciar ? null : excluindo ? (
-              <>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-rose)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>Excluir?</span>
-                <button onClick={onDelete} aria-label="Confirmar exclusão"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center transition"
-                  style={{ background: 'var(--color-rose)', color: '#fff' }}>
-                  <Trash2 size={13} strokeWidth={2.5}/>
+        <div className="overflow-y-auto flex-1 divide-y divide-[var(--color-border-soft)]">
+          {grupos.map(g => (
+            <div key={g.chave} className="flex items-center gap-3 px-5 py-2.5">
+              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: g.cor }}/>
+              <span className="flex-1 min-w-0 text-[13.5px] text-text break-words">{g.label}</span>
+              <span className="text-[12px] text-text-3 tabular-nums">
+                {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
+              </span>
+              {g.categoriaId ? (
+                <button type="button" onClick={() => onEditar(g.categoriaId!)} aria-label={`Editar categoria ${g.label}`}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-text-3 hover:bg-bg hover:text-text transition">
+                  <Pencil size={14} strokeWidth={2}/>
                 </button>
-                <button onClick={onCancelDelete} aria-label="Cancelar"
-                  className="w-8 h-8 rounded-lg border border-border text-text-4 hover:bg-bg flex items-center justify-center transition">
-                  <X size={13} strokeWidth={2.5}/>
-                </button>
-              </>
-            ) : (
-              <>
-                <button onClick={onEdit} aria-label="Editar serviço"
-                  className="w-8 h-8 rounded-lg border border-border text-text-4 hover:bg-bg hover:text-text-2 flex items-center justify-center transition">
-                  <Edit3 size={13} strokeWidth={2}/>
-                </button>
-                <button onClick={onDelete} aria-label="Excluir serviço"
-                  className="w-8 h-8 rounded-lg border border-border text-text-4 hover:bg-rose-soft hover:text-rose flex items-center justify-center transition">
-                  <Trash2 size={13} strokeWidth={2}/>
-                </button>
-                <button
-                  onClick={onToggle}
-                  aria-label={servico.ativo ? 'Desativar serviço' : 'Ativar serviço'}
-                  title={servico.ativo ? 'Desativar' : 'Ativar'}
-                  className={`relative w-9 h-5 rounded-full transition-colors duration-200 flex-shrink-0 ml-1 ${
-                    servico.ativo ? 'bg-green' : 'bg-border'
-                  }`}>
-                  <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all duration-200 ${
-                    servico.ativo ? 'left-[18px]' : 'left-0.5'
-                  }`}/>
-                </button>
-              </>
-            )}
-          </div>
+              ) : (
+                <span className="w-8 text-center text-[11px] text-text-4">Fixa</span>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="px-5 py-4 border-t border-border flex-shrink-0">
+          <button type="button" onClick={onNova}
+            className="press w-full h-10 rounded-lg text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+            style={{ background: 'var(--color-primary)' }}>
+            <Plus size={15} strokeWidth={2.4}/> Nova categoria
+          </button>
         </div>
       </div>
     </div>
@@ -576,6 +652,7 @@ function ServicoCard({ servico, resolvida, podeGerenciar, onToggle, onEdit, onDe
 // ── Tela principal ────────────────────────────────────────────
 
 export default function ServicosPage() {
+  const router = useRouter();
   const empresaAtiva = useEmpresaAtiva();
   const [servicos,    setServicos]    = useState<Servico[]>([]);
   const [categorias,  setCategorias]  = useState<CategoriaCustom[]>([]);
@@ -583,9 +660,9 @@ export default function ServicosPage() {
   const [empresaId,   setEmpresaId]   = useState<string | null>(null);
   const [modal,       setModal]       = useState<ModalState | null>(null);
   const [categoriaEditor, setCategoriaEditor] = useState<{ categoria: CategoriaCustom | null } | null>(null);
-  const [colapsos,    setColapsos]    = useState<Set<string>>(new Set(CATEGORIAS.map(c => c.key)));
   const [busca,       setBusca]       = useState('');
-  const [excluindoId,   setExcluindoId]   = useState<string | null>(null);
+  const [filtroCat,   setFiltroCat]   = useState<string>('todos');
+  const [verCategorias, setVerCategorias] = useState(false);
   const [toastErro,     setToastErro]     = useState('');
   const [erroCarga,     setErroCarga]     = useState('');
   // Exclusão recusada porque o serviço já foi usado: oferece Desativar (igual ao app).
@@ -594,14 +671,6 @@ export default function ServicosPage() {
 
   const { pode } = usePermissoes();
   const podeGerenciar = pode('servicos.gerenciar');
-
-  function toggleColapso(key: string) {
-    setColapsos(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  }
 
   useEffect(() => {
     (async () => {
@@ -628,13 +697,11 @@ export default function ServicosPage() {
       setServicos((servs ?? []) as Servico[]);
       const catsList = (cats ?? []) as CategoriaCustom[];
       setCategorias(catsList);
-      setColapsos(prev => { const n = new Set(prev); catsList.forEach(c => n.add(c.id)); return n; });
       setLoading(false);
     })();
   }, []);
 
   async function excluirServico(s: Servico) {
-    setExcluindoId(null);
     if (!empresaId) return;
     try {
       await excluirServicoConferido(supabase, empresaId, s.id);
@@ -658,6 +725,8 @@ export default function ServicosPage() {
       return;
     }
     setServicos(prev => prev.map(x => x.id === s.id ? { ...x, ativo: !x.ativo } : x));
+    setToastSucesso(`Serviço "${s.nome}" ${s.ativo ? 'desativado' : 'ativado'}.`);
+    setTimeout(() => setToastSucesso(''), 3500);
   }
 
   function onSalvo(novo: Servico) {
@@ -673,59 +742,61 @@ export default function ServicosPage() {
   const total  = servicos.length;
   const ativos = servicos.filter(s => s.ativo).length;
 
-  // Grupos: 8 built-ins na ordem fixa + personalizadas por nome.
-  const gruposBase: {
-    chave: string; label: string; cor: string; bg: string;
-    iconeBuiltin?: CategoriaKey; iconeCustom?: string; categoriaKey?: CategoriaKey; categoriaId?: string;
-  }[] = [
-    ...CATEGORIAS.map(c => ({
-      chave: c.key as string, label: c.label, cor: c.cor, bg: c.bg,
-      iconeBuiltin: c.key, categoriaKey: c.key,
-    })),
-    ...categorias.map(c => ({
-      chave: c.id, label: c.nome, cor: c.cor, bg: bgDaCor(c.cor),
-      iconeCustom: c.icone, categoriaId: c.id,
-    })),
+  // Grupos: 8 fixas na ordem fixa + as da empresa por nome.
+  const grupos: GrupoCategoria[] = [
+    ...CATEGORIAS.map(c => ({ chave: c.key as string, label: c.label, cor: c.cor, categoriaKey: c.key })),
+    ...categorias.map(c => ({ chave: c.id, label: c.nome, cor: c.cor, categoriaId: c.id })),
   ];
-  // Busca por nome do serviço ou da categoria; dentro de cada categoria, sempre A → Z.
+  const ordemGrupo = new Map(grupos.map((g, i) => [g.chave, i]));
+  const comCategoria = servicos.map(s => ({ s, cat: resolverCategoriaServico(s.categoria, s.categoria_id, categorias) }));
+  const contagem: Record<string, number> = {};
+  for (const { cat } of comCategoria) contagem[cat.chave] = (contagem[cat.chave] ?? 0) + 1;
+  // Filtros: só as categorias com serviço (a escolhida continua aparecendo mesmo vazia).
+  const chips = grupos.filter(g => (contagem[g.chave] ?? 0) > 0 || g.chave === filtroCat);
+
+  // Busca por nome do serviço ou da categoria; agrupado pela ordem das categorias e A → Z dentro de cada uma.
   const buscando = busca.trim().length > 0;
-  const porCategoria = gruposBase.map(grupo => ({
-    grupo,
-    items: servicos
-      .filter(s => resolverCategoriaServico(s.categoria, s.categoria_id, categorias).chave === grupo.chave)
-      .filter(s => casaBusca(busca, s.nome, grupo.label))
-      .sort((a, b) => compararNome(a.nome, b.nome)),
-  })).filter(g => g.items.length > 0 || (!buscando && !!g.grupo.categoriaId));
+  const visiveis = comCategoria
+    .filter(({ cat }) => filtroCat === 'todos' || cat.chave === filtroCat)
+    .filter(({ s, cat }) => casaBusca(busca, s.nome, cat.label))
+    .sort((a, b) => ((ordemGrupo.get(a.cat.chave) ?? 99) - (ordemGrupo.get(b.cat.chave) ?? 99)) || compararNome(a.s.nome, b.s.nome));
+
+  const abrir = (s: Servico) => (podeGerenciar ? () => setModal({ modo: 'editar', servico: s }) : undefined);
+  const novoServico = () => setModal(filtroCat === 'todos'
+    ? { modo: 'criar' }
+    : (grupos.find(g => g.chave === filtroCat)?.categoriaId
+      ? { modo: 'criar', categoriaId: filtroCat }
+      : { modo: 'criar', categoria: filtroCat as CategoriaKey }));
 
   return (
     <div className="bm-page">
       {/* Toasts */}
       {toastErro && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none"
-          style={{ background: 'var(--color-rose)', color: '#fff', fontFamily: 'var(--font-sans)' }}>
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
+          style={{ background: 'var(--color-rose)', color: '#fff' }}>
           {toastErro}
         </div>
       )}
       {toastSucesso && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none"
-          style={{ background: 'var(--color-green)', color: '#fff', fontFamily: 'var(--font-sans)' }}>
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
+          style={{ background: 'var(--color-green)', color: '#fff' }}>
           {toastSucesso}
         </div>
       )}
 
       {usadoServico && (
         <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setUsadoServico(null)}/>
-          <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
-            <p className="font-serif text-lg text-text">Não foi possível excluir</p>
-            <p className="text-sm text-text-2">{MSG_SERVICO_USADO}</p>
+          <div className="absolute inset-0 bg-black/40" onClick={() => setUsadoServico(null)}/>
+          <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
+            <p className="text-[17px] font-semibold text-text">Não foi possível excluir</p>
+            <p className="text-[13.5px] text-text-2">{MSG_SERVICO_USADO}</p>
             <div className="flex gap-3">
               <button onClick={() => setUsadoServico(null)}
-                className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
+                className="flex-1 h-10 rounded-lg border border-border text-text-2 text-[13.5px] font-medium hover:bg-bg transition">
                 Cancelar
               </button>
               <button onClick={() => { const s = usadoServico; setUsadoServico(null); toggleAtivo(s); }}
-                className="flex-1 h-10 rounded-xl text-white text-sm font-bold transition"
+                className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition"
                 style={{ background: 'var(--color-rose)' }}>
                 Desativar
               </button>
@@ -734,184 +805,135 @@ export default function ServicosPage() {
         </div>
       )}
 
-      {/* Header (padrão do dono, 2026-12): olho no canto; Exportar e "+ Novo serviço" por último. O botão
-          "Categorias" saiu: cada categoria tem lápis e "+" na própria lista, e "+ Nova categoria" fica no fim. */}
-      <CabecalhoTela rotulo="Catálogo" titulo="Serviços">
-        <div className="flex items-center gap-2 ml-auto">
+      {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
+      <CabecalhoTela titulo="Serviços e pacotes"
+        apoio={loading || erroCarga ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
+        acoesTopo={<>
           <ExportButton
             disabled={loading || !!erroCarga}
             variant="icone"
             definicao={definicaoServicos()}
             getLinhas={() => servicos.map(s => ({ nome: s.nome, categoria: resolverCategoriaServico(s.categoria, s.categoria_id, categorias).label, duracao: formatarDuracao(s.duracao_minutos), preco: s.preco, custo: s.custo, ativo: s.ativo }))}
           />
-          {podeGerenciar && <BotaoCriar rotulo="Novo serviço" onClick={() => setModal({ modo: 'criar' })}/>}
-        </div>
+          {podeGerenciar && (
+            <button type="button" onClick={() => setVerCategorias(true)} disabled={loading || !!erroCarga}
+              className="hidden md:inline-flex h-9 px-3.5 items-center rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 hover:bg-bg transition disabled:opacity-50">
+              Categorias
+            </button>
+          )}
+        </>}
+        abas={
+          // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): as abas de pacotes ficam em /pacotes.
+          <SmoothTabs variant="underline"
+            tabs={[
+              { key: 'servicos',  label: 'Serviços' },
+              { key: 'catalogo',  label: 'Pacotes' },
+              { key: 'vendidos',  label: 'Pacotes vendidos' },
+              { key: 'relatorio', label: 'Relatório' },
+            ]}
+            active="servicos"
+            onChange={key => { if (key !== 'servicos') router.push(key === 'catalogo' ? '/pacotes' : `/pacotes?aba=${key}`); }}
+          />
+        }>
+        {servicos.length > 0 && (
+          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" className="flex-1 min-w-[200px] sm:max-w-md"/>
+        )}
+        {podeGerenciar && (
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={() => setVerCategorias(true)} disabled={loading || !!erroCarga}
+              className="md:hidden h-9 px-3 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 disabled:opacity-50">
+              Categorias
+            </button>
+            <BotaoCriar rotulo="Novo serviço" onClick={novoServico}/>
+          </div>
+        )}
       </CabecalhoTela>
 
       {erroCarga ? (
-        <div className="text-center py-10 rounded-2xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <p className="text-sm mb-3" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
-          <button onClick={() => window.location.reload()} className="text-sm font-bold" style={{ color: 'var(--color-accent)' }}>
+        <div className={`${PAINEL} text-center py-10`}>
+          <p className="text-[13.5px] mb-3" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
+          <button onClick={() => window.location.reload()} className="text-[13.5px] font-semibold" style={{ color: 'var(--color-primary)' }}>
             Tentar de novo
           </button>
         </div>
-      ) : (<>
-      {/* Números em uma faixa só, sem ícones (menos texto, padrão do dono, 2026-12) */}
-      <div className="flex items-center justify-between rounded-2xl px-4 py-2.5 mb-5 max-w-md"
-        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)' }}>
-        {[
-          { label: 'total',    value: total,          color: 'var(--color-primary)' },
-          { label: 'ativos',   value: ativos,         color: 'var(--color-green)'   },
-          { label: 'inativos', value: total - ativos, color: 'var(--color-ink3)'    },
-        ].map(({ label, value, color }, i) => (
-          <div key={label} className="flex items-center gap-4">
-            {i > 0 && <span aria-hidden className="w-px h-7" style={{ background: 'var(--color-border-soft)' }}/>}
-            <div>
-              {loading ? <Sk className="h-4 w-8 mb-1"/> : <p style={{ fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: 700, lineHeight: 1.2, color }}>{value}</p>}
-              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, color: 'var(--color-ink3)' }}>{label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Lista */}
-      {loading ? (
-        <div className="flex flex-col gap-8">
-          {[1,2].map(group => (
-            <div key={group}>
-              {/* Cabeçalho da categoria */}
-              <div className="flex items-center gap-2.5 mb-3 rounded-2xl px-2.5 py-2 border border-border">
-                <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/>
-                <Sk className="h-3.5 w-20"/>
-                <Sk className="h-3 w-14 ml-auto"/>
-              </div>
-              {/* Cards */}
-              <div className="flex flex-col gap-2">
-                {[1,2,3].map(i => (
-                  <div key={i} className="bg-surface border border-border rounded-2xl p-4 shadow-sm flex items-center gap-4">
-                    <Sk className="w-9 h-9 rounded-xl flex-shrink-0"/>
-                    <div className="flex-1 flex flex-col gap-2">
-                      <Sk className="h-4 w-36"/>
-                      <Sk className="h-3 w-52"/>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <Sk className="h-4 w-16"/>
-                      <Sk className="h-3 w-10"/>
-                    </div>
-                    <Sk className="w-8 h-[18px] rounded-full flex-shrink-0"/>
-                  </div>
-                ))}
-              </div>
+      ) : loading ? (
+        <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+              <Sk className="h-4 w-44"/>
+              <Sk className="h-3 w-24 ml-auto"/>
+              <Sk className="h-4 w-16"/>
             </div>
           ))}
         </div>
-      ) : (<>
-      {servicos.length > 0 && (
-        <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" className="mb-6"/>
-      )}
-      {servicos.length === 0 ? (
-        <div className="text-center py-16 rounded-2xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <IconOutros size={32} style={{ margin: '0 auto 12px', color: 'var(--color-ink4)' }} strokeWidth={1.5}/>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--color-ink3)', marginBottom: podeGerenciar ? 12 : 0 }}>Nenhum serviço cadastrado ainda.</p>
+      ) : servicos.length === 0 ? (
+        <div className={`${PAINEL} text-center py-14`}>
+          <p className="text-[14px] text-text-3" style={{ marginBottom: podeGerenciar ? 12 : 0 }}>Nenhum serviço cadastrado ainda.</p>
           {podeGerenciar && (
-            <button onClick={() => setModal({ modo: 'criar' })} style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-accent)' }}>
+            <button onClick={() => setModal({ modo: 'criar' })} className="text-[13.5px] font-semibold" style={{ color: 'var(--color-primary)' }}>
               + Cadastrar primeiro serviço
             </button>
           )}
         </div>
-      ) : (
-        <div className="flex flex-col gap-8">
-          {buscando && porCategoria.length === 0 && (
-            <p className="text-center py-10 text-sm text-text-3">Nenhum serviço encontrado para “{busca.trim()}”.</p>
-          )}
-          {porCategoria.map(({ grupo, items }) => {
-            // Buscando, todas as categorias com resultado ficam abertas.
-            const colapsado = !buscando && colapsos.has(grupo.chave);
+      ) : (<>
+        {/* Categorias viram filtros (a edição fica no botão "Categorias") */}
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-4" role="tablist" aria-label="Filtrar por categoria">
+          {[{ chave: 'todos', label: 'Todos', n: total }, ...chips.map(g => ({ chave: g.chave, label: g.label, n: contagem[g.chave] ?? 0 }))].map(({ chave, label, n }) => {
+            const on = filtroCat === chave;
             return (
-              <div key={grupo.chave}>
-                {/* Header da categoria */}
-                <div className="flex items-center gap-2.5 mb-3 rounded-2xl pl-2.5 pr-2 py-2"
-                  style={{ background: grupo.bg, border: `1px solid ${grupo.cor}30` }}>
-                  <button
-                    onClick={() => toggleColapso(grupo.chave)}
-                    className="flex items-center gap-2.5 flex-1 min-w-0 group"
-                    title={colapsado ? 'Expandir' : 'Colapsar'}>
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm" style={{ background: grupo.cor }}>
-                      {grupo.iconeCustom
-                        ? <CategoriaIconCustom name={grupo.iconeCustom} size={17} strokeWidth={2} style={{ color: '#fff' }}/>
-                        : <CategoriaIcon categoria={grupo.iconeBuiltin ?? 'outros'} size={17} strokeWidth={2} style={{ color: '#fff' }}/>}
-                    </div>
-                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 800, letterSpacing: '0.02em', color: grupo.cor }}>
-                      {grupo.label}
-                    </span>
-                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, fontWeight: 600, color: 'var(--color-ink3)' }}>
-                      {items.length} {items.length === 1 ? 'serviço' : 'serviços'}
-                    </span>
-                    <ChevronDown
-                      size={15} strokeWidth={2.5}
-                      style={{ color: grupo.cor, transition: 'transform 0.2s', transform: colapsado ? 'rotate(-90deg)' : 'rotate(0deg)', flexShrink: 0 }}/>
-                  </button>
-                  {podeGerenciar && grupo.categoriaId && (
-                    <button
-                      type="button"
-                      onClick={() => setCategoriaEditor({ categoria: categorias.find(c => c.id === grupo.categoriaId) ?? null })}
-                      aria-label={`Editar categoria ${grupo.label}`}
-                      title="Editar categoria"
-                      className="w-8 h-8 rounded-xl flex items-center justify-center transition flex-shrink-0 hover:bg-white/60"
-                      style={{ color: grupo.cor }}>
-                      <Pencil size={14} strokeWidth={2.2}/>
-                    </button>
-                  )}
-                  {podeGerenciar && (
-                    <button
-                      type="button"
-                      aria-label={`Novo serviço em ${grupo.label}`}
-                      onClick={() => setModal(grupo.categoriaId
-                        ? { modo: 'criar', categoriaId: grupo.categoriaId }
-                        : { modo: 'criar', categoria: grupo.categoriaKey })}
-                      title={`Novo serviço em ${grupo.label}`}
-                      className="w-8 h-8 rounded-xl flex items-center justify-center border transition flex-shrink-0"
-                      style={{ borderColor: `${grupo.cor}40`, color: grupo.cor, background: 'var(--color-surface)' }}>
-                      <Plus size={13} strokeWidth={2.5}/>
-                    </button>
-                  )}
-                </div>
-
-                {/* Cards — colapsa com animação suave */}
-                <div style={{ display: 'grid', gridTemplateRows: colapsado ? '0fr' : '1fr', transition: 'grid-template-rows 0.22s ease' }}>
-                  <div className="overflow-hidden">
-                    <div className="flex flex-col gap-2 pt-0">
-                      {items.map((s, i) => (
-                        <div key={s.id} className="bm-stagger" style={{ '--bm-i': i, '--bm-step': '55ms' } as React.CSSProperties}>
-                          <ServicoCard
-                            servico={s}
-                            resolvida={resolverCategoriaServico(s.categoria, s.categoria_id, categorias)}
-                            podeGerenciar={podeGerenciar}
-                            onToggle={() => toggleAtivo(s)}
-                            onEdit={() => setModal({ modo: 'editar', servico: s })}
-                            excluindo={excluindoId === s.id}
-                            onDelete={() => excluindoId === s.id ? excluirServico(s) : setExcluindoId(s.id)}
-                            onCancelDelete={() => setExcluindoId(null)}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <button key={chave} type="button" role="tab" aria-selected={on} onClick={() => setFiltroCat(chave)}
+                className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+                  on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+                }`}
+                style={on ? { background: 'var(--color-primary)' } : undefined}>
+                {label}
+                <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{n}</span>
+              </button>
             );
           })}
-          {podeGerenciar && !buscando && (
-            <button type="button" onClick={() => setCategoriaEditor({ categoria: null })}
-              className="h-12 rounded-2xl text-sm font-bold transition hover:bg-surface"
-              style={{ border: '1.5px dashed var(--color-ink4)', color: 'var(--color-ink2)', fontFamily: 'var(--font-sans)' }}>
-              + Nova categoria
-            </button>
-          )}
         </div>
+
+        {visiveis.length === 0 ? (
+          <div className={`${PAINEL} text-center py-10 text-[13.5px] text-text-3`}>
+            {buscando ? <>Nenhum serviço encontrado para “{busca.trim()}”.</> : 'Nenhum serviço nesta categoria.'}
+          </div>
+        ) : (
+          <div className={`${PAINEL} overflow-y-hidden overflow-x-auto`}>
+            <table className="hidden lg:table w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviço</th>
+                  <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Categoria</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Duração</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Preço</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Custo de insumos</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Margem</th>
+                  <th className="w-8"/>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border-soft)]">
+                {visiveis.map(({ s, cat }) => (
+                  <LinhaServico key={s.id} servico={s} resolvida={cat} modo="tabela" onAbrir={abrir(s)}/>
+                ))}
+              </tbody>
+            </table>
+            <div className="lg:hidden divide-y divide-[var(--color-border-soft)]">
+              {visiveis.map(({ s, cat }) => (
+                <LinhaServico key={s.id} servico={s} resolvida={cat} modo="lista" onAbrir={abrir(s)}/>
+              ))}
+            </div>
+          </div>
+        )}
+      </>)}
+
+      {verCategorias && (
+        <CategoriasModal
+          grupos={grupos}
+          contagem={contagem}
+          onClose={() => setVerCategorias(false)}
+          onEditar={(id) => { setVerCategorias(false); setCategoriaEditor({ categoria: categorias.find(c => c.id === id) ?? null }); }}
+          onNova={() => { setVerCategorias(false); setCategoriaEditor({ categoria: null }); }}/>
       )}
-      </>)}
-      </>)}
 
       {/* Modal */}
       {modal && empresaId && (
@@ -921,7 +943,9 @@ export default function ServicosPage() {
           customs={categorias}
           onClose={() => setModal(null)}
           onSalvo={onSalvo}
-          onCustomCriada={(c) => setCategorias(prev => [...prev, c].sort((a, b) => a.nome.localeCompare(b.nome)))}/>
+          onCustomCriada={(c) => setCategorias(prev => [...prev, c].sort((a, b) => a.nome.localeCompare(b.nome)))}
+          onAlternarAtivo={modal.modo === 'editar' ? () => { const s = modal.servico; setModal(null); toggleAtivo(s); } : undefined}
+          onExcluir={modal.modo === 'editar' ? () => { const s = modal.servico; setModal(null); excluirServico(s); } : undefined}/>
       )}
 
       {categoriaEditor && empresaId && (

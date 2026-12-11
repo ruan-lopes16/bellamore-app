@@ -1,183 +1,89 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, Pressable,
-  RefreshControl, 
+  View, Text, TextInput, TouchableOpacity, Pressable, ScrollView,
+  RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MotiView } from 'moti';
-import {
-  Search, Plus,
-  Gift, ChevronRight,
-} from 'lucide-react-native';
+import { Search, ChevronRight } from 'lucide-react-native';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
-import { SecretText } from '@/components/Secret';
 import { useClientes } from '@/hooks/useClientes';
-import { formatarMoeda } from '@shared/moeda';
 import { hojeBRT } from '@shared/periodos';
 import {
-  contarSegmentos, filtrarClientes, segmentosDaCliente, aniversariantesDoMes, tagsDaLinha,
-  textoUltimaVisita, textoListaVazia,
-  ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES, CARTOES_CLIENTES,
-  type Agregado, type ClienteBase, type FiltroClientes, type ChaveCartaoClientes,
+  contarFiltros, filtrarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
+  ROTULO_FILTRO, FILTROS_CLIENTES,
+  type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
-import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
+import { corTagCliente, corTagClientePadrao } from '@/lib/corTagCliente';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
-
-
-const AVATAR_COLORS: [string, string][] = [
-  ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
-  ['#0D7E5F', '#34D399'], ['#B45309', '#F59E0B'],
-  ['#1D4ED8', '#60A5FA'], ['#7C2D12', '#EA580C'],
-];
-
-/** Cor de cada tag (pelo rótulo de `tagsDaLinha`; "Arquivada" usa a padrão). */
-const corTag = (C: Paleta): Record<string, { bg: string; color: string }> => ({
-  [ROTULO_SEGMENTO.vip]:        { bg: C.amberSoft,   color: C.amberTexto },
-  [ROTULO_SEGMENTO.nova]:       { bg: C.greenSoft,   color: C.greenTexto },
-  [ROTULO_SEGMENTO.recorrente]: { bg: C.primarySoft, color: C.primaryTexto },
-  [ROTULO_SEGMENTO.em_risco]:   { bg: C.amberSoft,   color: C.amberTexto },
-  [ROTULO_SEGMENTO.sumida]:     { bg: C.redSoft,     color: C.redTexto },
-});
-const corTagPadrao = (C: Paleta) => ({ bg: C.bg, color: C.text3 });
-
-const FILTROS: { key: FiltroClientes; label: string }[] = FILTROS_CLIENTES.map((key) => ({ key, label: ROTULO_FILTRO[key] }));
-
-/** Cor do número de cada cartão (rótulo e filtro vêm de `CARTOES_CLIENTES`). */
-const corCartao = (C: Paleta): Record<ChaveCartaoClientes, string> => ({
-  total: C.text, novasMes: C.greenTexto, vip: C.amberTexto, em_risco: C.amberTexto, sumida: C.rose, nunca_atendida: C.text2,
-});
-
-// ── Helpers ──────────────────────────────────────────────────
-
-function avatarColors(nome: string): [string, string] {
-  return AVATAR_COLORS[nome.charCodeAt(0) % AVATAR_COLORS.length];
-}
 
 function iniciaisNome(nome: string) {
   return nome.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
 }
 
-// ── Componente de item ───────────────────────────────────────
+// ── Linha da lista ───────────────────────────────────────────
 
-function ClienteItem({ item, agregado, hoje, index }: { item: ClienteBase; agregado: Agregado | undefined; hoje: string; index: number }) {
+function ClienteItem({ item, agregado, hoje, primeira, ultima }: {
+  item: ClienteBase; agregado: Agregado | undefined; hoje: string; primeira: boolean; ultima: boolean;
+}) {
   const { C } = useTema();
-  const [c1] = avatarColors(item.nome);
-  const segmentos = segmentosDaCliente(item, agregado, hoje);
-  const tags = tagsDaLinha(item, agregado, hoje);
+  // No celular só cabe a situação principal (igual ao web).
+  const tag = tagsDaLinha(item, agregado, hoje)[0];
+  const cfg = tag ? (corTagCliente(C)[tag] ?? corTagClientePadrao(C)) : null;
 
   return (
-    <MotiView
-      from={{ opacity: 0, translateX: -6 }}
-      animate={{ opacity: 1, translateX: 0 }}
-      transition={{ type: 'timing', duration: 300, delay: index * 40 }}
+    <TouchableOpacity
+      onPress={() => router.push(`/(empresa)/cliente/${item.id}` as any)}
+      activeOpacity={0.7}
+      style={{
+        backgroundColor: C.surface,
+        borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.border,
+        borderTopWidth: primeira ? 1 : 0,
+        borderBottomWidth: 1, borderBottomColor: ultima ? C.border : C.bg,
+        borderTopLeftRadius: primeira ? 12 : 0, borderTopRightRadius: primeira ? 12 : 0,
+        borderBottomLeftRadius: ultima ? 12 : 0, borderBottomRightRadius: ultima ? 12 : 0,
+        paddingHorizontal: 14, paddingVertical: 11,
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+      }}
     >
-      <TouchableOpacity
-        onPress={() => router.push(`/(empresa)/cliente/${item.id}` as any)}
-        style={{
-          backgroundColor: C.surface,
-          borderWidth: 1,
-          borderColor: C.border,
-          borderRadius: 16,
-          padding: 14,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          shadowColor: C.primary,
-          shadowOpacity: 0.04,
-          shadowRadius: 6,
-          elevation: 1,
-          opacity: item.ativo === false ? 0.6 : segmentos.has('sumida') ? 0.75 : 1,
-        }}
-      >
-        {/* Avatar */}
-        <View style={{
-          width: 44, height: 44, borderRadius: 14,
-          alignItems: 'center', justifyContent: 'center',
-          overflow: 'hidden',
-          backgroundColor: c1,
-        }}>
-          <Text style={{
-            fontFamily: 'PlusJakartaSans_700Bold',
-            fontSize: 15, color: '#fff',
-          }}>
-            {iniciaisNome(item.nome)}
-          </Text>
-        </View>
+      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.primaryTexto }}>
+          {iniciaisNome(item.nome)}
+        </Text>
+      </View>
 
-        {/* Info */}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              fontFamily: 'PlusJakartaSans_600SemiBold',
-              fontSize: 14, color: C.text, marginBottom: 2,
-            }}
-          >
-            {item.nome}
-          </Text>
-          <Text style={{
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 11, color: C.text3, marginBottom: 5,
-          }}>
-            {item.telefone ?? 'Sem telefone'}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-            {tags.map((tag) => {
-              const cfg = corTag(C)[tag] ?? corTagPadrao(C);
-              return (
-                <View key={tag} style={{
-                  backgroundColor: cfg.bg, borderRadius: 6,
-                  paddingHorizontal: 7, paddingVertical: 2,
-                }}>
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 9, color: cfg.color,
-                    textTransform: 'uppercase', letterSpacing: 0.3,
-                  }}>
-                    {tag}
-                  </Text>
-                </View>
-              );
-            })}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
+          {item.nome}
+        </Text>
+        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
+          {textoUltimaVisita(agregado?.ultimaVisita)}
+        </Text>
+      </View>
+
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        {tag && cfg && (
+          <View style={{ backgroundColor: cfg.bg, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: cfg.color }}>{tag}</Text>
           </View>
-        </View>
-
-        {/* Direita */}
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 11, color: C.text3, marginBottom: 3,
-          }}>
-            {textoUltimaVisita(agregado?.ultimaVisita)}
-          </Text>
-          <SecretText style={{
-            fontFamily: 'PlusJakartaSans_700Bold',
-            fontSize: 13, color: C.text,
-          }}>
-            {formatarMoeda(agregado?.totalGasto ?? 0)}
-          </SecretText>
-        </View>
-      </TouchableOpacity>
-    </MotiView>
+        )}
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -186,7 +92,6 @@ function ClienteItem({ item, agregado, hoje, index }: { item: ClienteBase; agreg
 function Clientes() {
   const { C } = useTema();
   const insets = useSafeAreaInsets();
-  const { empresaAtiva } = useAuthStore();
   const { pode } = usePermissoes();
 
   const [filtro, setFiltro] = useState<FiltroClientes>('todas');
@@ -197,17 +102,17 @@ function Clientes() {
   const todas = base?.clientes;
   const agregados = base?.agregados;
   const contagem = useMemo(
-    () => (todas && agregados ? contarSegmentos(todas, agregados, hoje) : null),
+    () => (todas && agregados ? contarFiltros(todas, agregados, hoje) : null),
     [todas, agregados, hoje],
   );
   const clientes = useMemo(
     () => (todas && agregados ? filtrarClientes(todas, agregados, filtro, busca, hoje) : []),
     [todas, agregados, filtro, busca, hoje],
   );
-  const aniversariantes = useMemo(() => (todas ? aniversariantesDoMes(todas, hoje) : []), [todas, hoje]);
+  // Linha de filtros com contagem (os 6 cartões de segmento viraram estes filtros no redesign).
+  const filtros = FILTROS_CLIENTES.map((f) => ({ key: f, label: ROTULO_FILTRO[f], n: contagem && !isError ? contagem[f] : null }));
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -225,18 +130,17 @@ function Clientes() {
       <FlashList
         data={clientes}
         keyExtractor={(item) => item.id}
-        estimatedItemSize={88}
+        estimatedItemSize={60}
         refreshControl={
           <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />
         }
         contentContainerStyle={{ paddingBottom: 100 }}
         // Elemento (não função inline): uma função nova a cada render remontaria o cabeçalho a cada
-        // tecla da busca, fechando o teclado e repetindo as animações de entrada.
+        // tecla da busca, fechando o teclado.
         ListHeaderComponent={(
           <>
-            {/* Header padrão */}
-            <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
-              <CabecalhoTela rotulo="Base de clientes" titulo="Clientes" marginBottom={14}>
+            <FaixaTopo>
+              <CabecalhoTela rotulo="Atendimento" titulo="Clientes" marginBottom={12}>
                 <Espacador />
                 <BotaoExportar
                   redondo
@@ -246,24 +150,14 @@ function Clientes() {
                   cor={C.text2}
                 />
                 {pode('clientes.cadastrar') && (
-                  <BotaoCriar rotulo="Novo cliente" onPress={() => router.push('/(empresa)/novo-cliente' as any)} />
+                  <BotaoCriar rotulo="Nova cliente" onPress={() => router.push('/(empresa)/novo-cliente' as any)} />
                 )}
               </CabecalhoTela>
-            </View>
 
-            {/* Busca */}
-            <MotiView
-              from={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 350, delay: 60 }}
-              style={{ marginHorizontal: 24, marginBottom: 14 }}
-            >
-              <View style={{ position: 'relative' }}>
-                <View style={{
-                  position: 'absolute', left: 14, top: 0, bottom: 0,
-                  justifyContent: 'center', zIndex: 1,
-                }}>
-                  <Search size={16} color={C.text4} strokeWidth={1.8} />
+              {/* Busca */}
+              <View style={{ position: 'relative', marginBottom: 12 }}>
+                <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
+                  <Search size={15} color={C.text4} strokeWidth={2} />
                 </View>
                 <TextInput
                   value={busca}
@@ -271,181 +165,72 @@ function Clientes() {
                   placeholder="Buscar por nome, telefone ou e-mail"
                   placeholderTextColor={C.text4}
                   style={{
-                    backgroundColor: C.surface,
-                    borderWidth: 1, borderColor: C.border,
-                    borderRadius: 14, paddingVertical: 12,
-                    paddingLeft: 42, paddingRight: 14,
-                    fontFamily: 'PlusJakartaSans_400Regular',
-                    fontSize: 13, color: C.text,
-                    shadowColor: C.primary, shadowOpacity: 0.04,
-                    shadowRadius: 6, elevation: 1,
+                    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+                    borderRadius: 10, height: 42, paddingLeft: 36, paddingRight: 12,
+                    fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text,
                   }}
                 />
               </View>
-            </MotiView>
+            </FaixaTopo>
 
-            {/* Tabs */}
-            <MotiView
-              from={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 350, delay: 80 }}
-              style={{ marginHorizontal: 24, marginBottom: 16 }}
-            >
-              <SmoothTabs
-                tabs={FILTROS}
-                active={filtro}
-                onChange={key => setFiltro(key as FiltroClientes)}
-                activeColor={C.primary}
-                trackBg={C.surface}
-                trackBorder={C.border}
-                inactiveTextColor={C.text3}
-              />
-            </MotiView>
+            {/* Filtros com contagem */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 6, paddingBottom: 14 }}>
+              {filtros.map(({ key, label, n }) => {
+                const on = filtro === key;
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => setFiltro(key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row', alignItems: 'center', gap: 6,
+                      height: 32, paddingHorizontal: 12, borderRadius: 16,
+                      backgroundColor: on ? C.primary : C.surface,
+                      borderWidth: 1, borderColor: on ? C.primary : C.border,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : C.text2 }}>{label}</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{n ?? '—'}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             {/* Aviso de erro de carga */}
             {isError && (
               <View
                 accessibilityRole="alert"
-                style={{
-                  marginHorizontal: 24, marginBottom: 16, padding: 12, borderRadius: 14,
-                  backgroundColor: C.roseSoft, borderWidth: 1, borderColor: 'rgba(212,96,138,0.25)',
-                }}
+                style={{ marginHorizontal: 20, marginBottom: 14, padding: 12, borderRadius: 10, backgroundColor: C.roseSoft, borderWidth: 1, borderColor: C.border }}
               >
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.rose }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.rose }}>
                   Não foi possível carregar os clientes. Puxe para atualizar.
                 </Text>
               </View>
             )}
-
-            {/* Cartões de KPI (clicáveis: aplicam o filtro) */}
-            <MotiView
-              from={{ opacity: 0, translateY: 6 }}
-              animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 380, delay: 100 }}
-              style={{
-                marginHorizontal: 24, marginBottom: 16,
-                flexDirection: 'row', flexWrap: 'wrap', gap: 8,
-              }}
-            >
-              {CARTOES_CLIENTES.map((k) => {
-                // "Todas" é o estado inicial: nenhum cartão aparece marcado ao abrir a tela.
-                const ativo = filtro !== 'todas' && filtro === k.filtro;
-                return (
-                  <Pressable
-                    key={k.rotulo}
-                    onPress={() => setFiltro(k.filtro)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Filtrar: ${k.rotulo}`}
-                    style={({ pressed }) => ({
-                      flexBasis: '31%', flexGrow: 1,
-                      backgroundColor: ativo ? C.primarySoft : C.surface,
-                      borderWidth: 1, borderColor: ativo ? C.primary : C.border,
-                      borderRadius: 14, padding: 12,
-                      opacity: pressed ? 0.7 : 1,
-                      shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-                    })}
-                  >
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_700Bold',
-                      fontSize: 22, color: corCartao(C)[k.chave],
-                      letterSpacing: -0.5, lineHeight: 24, marginBottom: 3,
-                    }}>
-                      {contagem && !isError ? contagem[k.chave] : '—'}
-                    </Text>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_500Medium',
-                      fontSize: 9, color: C.text3,
-                      textTransform: 'uppercase', letterSpacing: 0.8,
-                    }}>
-                      {k.rotulo}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </MotiView>
-
-            {/* Banner aniversariantes */}
-            {aniversariantes.length > 0 && (
-              <MotiView
-                from={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: 'timing', duration: 350, delay: 120 }}
-                style={{ marginHorizontal: 24, marginBottom: 16 }}
-              >
-                <TouchableOpacity
-                  onPress={() => setFiltro('aniversariantes')}
-                  style={{
-                    backgroundColor: C.roseSoft,
-                    borderWidth: 1, borderColor: 'rgba(212,96,138,0.15)',
-                    borderRadius: 14, padding: 12,
-                    flexDirection: 'row', alignItems: 'center', gap: 12,
-                  }}
-                >
-                  <View style={{
-                    width: 36, height: 36, backgroundColor: 'rgba(212,96,138,0.1)',
-                    borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                    borderWidth: 1, borderColor: 'rgba(212,96,138,0.15)',
-                  }}>
-                    <Gift size={16} color={C.rose} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_700Bold',
-                      fontSize: 12, color: C.rose,
-                    }}>
-                      {aniversariantes.length === 1
-                        ? '1 aniversariante neste mês'
-                        : `${aniversariantes.length} aniversariantes neste mês`}
-                    </Text>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_400Regular',
-                      fontSize: 10, color: C.text3, marginTop: 1,
-                    }}>
-                      {aniversariantes.slice(0, 4).map((c) => c.nome.split(' ')[0]).join(', ')}{aniversariantes.length > 4 ? '…' : ''}
-                    </Text>
-                  </View>
-                  <ChevronRight size={14} color={C.rose} strokeWidth={2} />
-                </TouchableOpacity>
-              </MotiView>
-            )}
-
-            {/* Label da lista */}
-            <View style={{
-              flexDirection: 'row', justifyContent: 'space-between',
-              alignItems: 'center', marginHorizontal: 24, marginBottom: 10,
-            }}>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_600SemiBold',
-                fontSize: 11, color: C.text3,
-                textTransform: 'uppercase', letterSpacing: 1.5,
-              }}>
-                {isError || !base ? '—' : clientes.length} {filtro === 'todas' ? 'clientes' : ROTULO_FILTRO[filtro].toLowerCase()}
-              </Text>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_600SemiBold',
-                fontSize: 11, color: C.accent,
-              }}>
-                {filtro === 'aniversariantes' ? 'Por dia' : 'A–Z'}
-              </Text>
-            </View>
           </>
         )}
         renderItem={({ item, index }) => (
-          <View style={{ paddingHorizontal: 24, marginBottom: 6 }}>
-            <ClienteItem item={item} agregado={agregados?.get(item.id)} hoje={hoje} index={index} />
+          <View style={{ paddingHorizontal: 20 }}>
+            <ClienteItem item={item} agregado={agregados?.get(item.id)} hoje={hoje}
+              primeira={index === 0} ultima={index === clientes.length - 1} />
           </View>
         )}
-        ListEmptyComponent={() => (isError || isLoading) ? null : (
+        ListFooterComponent={clientes.length > 0 ? (
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 12 }}>
+            {clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'}
+          </Text>
+        ) : null}
+        ListEmptyComponent={() => isError ? null : isLoading ? <SkLista linhas={8} style={{ marginHorizontal: 20 }} /> : (
           <View style={{
-            marginHorizontal: 24, backgroundColor: C.surface,
+            marginHorizontal: 20, backgroundColor: C.surface,
             borderWidth: 1, borderColor: C.border,
-            borderRadius: 16, padding: 32, alignItems: 'center',
+            borderRadius: 12, padding: 32, alignItems: 'center',
           }}>
-            <Search size={28} color={C.text4} strokeWidth={1.5} />
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_400Regular',
-              fontSize: 14, color: C.text3, marginTop: 10,
-            }}>
+            <Search size={26} color={C.text4} strokeWidth={1.5} />
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text3, marginTop: 10, textAlign: 'center' }}>
               {textoListaVazia(filtro, busca)}
             </Text>
           </View>

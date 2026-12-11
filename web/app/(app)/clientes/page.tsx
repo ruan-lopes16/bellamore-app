@@ -3,29 +3,28 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Phone, X, ChevronRight, Users, LayoutGrid, List, MapPin } from 'lucide-react';
+import { Search, X, ChevronRight, Users, MapPin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import type { Cliente } from '@/types';
 import { Sk } from '@/components/Skeleton';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { maskPhone } from '@/lib/masks';
 import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, erroEmailCliente, serializarEndereco } from '@shared/clientes';
 import {
-  contarSegmentos, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia,
-  ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES, CARTOES_CLIENTES,
-  type Agregado, type ClienteBase, type FiltroClientes, type ChaveCartaoClientes,
+  contarFiltros, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia, dataUltimaVisita,
+  ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES,
+  type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
 import { hojeBRT } from '@shared/periodos';
-import { formatarMoeda } from '@shared/moeda';
-import { Secret } from '@/components/privacy';
 import { mensagemErroBanco } from '@shared/erros';
 import { avancarComEnter } from '@/lib/formNav';
 import { ExportButton } from '@/components/ExportButton';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { definicaoClientes } from '@shared/exportacao/clientes';
+import { COR_TAG_CLIENTE, COR_TAG_CLIENTE_PADRAO } from './corTagCliente';
 import { usePermissoes } from '@/components/PermissoesProvider';
+import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
@@ -33,11 +32,6 @@ const supabase = createClient();
 function iniciais(nome: string) {
   return nome.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
 }
-const AVATAR_CORES = [
-  'bg-violet-100 text-violet-700', 'bg-pink-100 text-pink-700',
-  'bg-sky-100 text-sky-700', 'bg-emerald-100 text-emerald-700', 'bg-amber-100 text-amber-700',
-];
-function avatarCor(nome: string) { return AVATAR_CORES[nome.charCodeAt(0) % AVATAR_CORES.length]; }
 
 const inputClass = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
 
@@ -96,17 +90,9 @@ function NovoClienteModal({ empresaId, onClose }: {
       <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
-          <div className="relative flex items-center justify-center" style={{ width: 64, height: 64 }}>
-            <div className="bm-glow absolute inset-0 rounded-full blur-lg" style={{ background: 'var(--color-green-soft)' }}/>
-            <div className="relative flex items-center justify-center rounded-full"
-              style={{ width: 64, height: 64, background: 'var(--color-green-soft)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-              </svg>
-            </div>
-          </div>
-          <p className="font-serif text-lg text-text">Cliente cadastrada!</p>
-          <p className="text-sm text-text-2 truncate max-w-full">{sucesso.nome}</p>
+          <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
+          <p className="text-[17px] font-semibold text-text">Cliente cadastrada!</p>
+          <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">Indo para a ficha de anamnese...</p>
         </div>
       </div>
@@ -118,7 +104,7 @@ function NovoClienteModal({ empresaId, onClose }: {
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-serif text-xl text-text">Novo cliente</h2>
+          <h2 className="text-[17px] font-semibold text-text">Nova cliente</h2>
           <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-3">
@@ -203,35 +189,40 @@ function NovoClienteModal({ empresaId, onClose }: {
 
 // ── Lista ─────────────────────────────────────────────────────
 
-/** Cor de cada tag (pelo rótulo de `tagsDaLinha`). */
-const COR_TAG: Record<string, { cor: string; bg: string }> = {
-  [ROTULO_SEGMENTO.vip]:        { cor: 'var(--color-amber)',   bg: 'var(--color-amber-soft)' },
-  [ROTULO_SEGMENTO.recorrente]: { cor: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-  [ROTULO_SEGMENTO.em_risco]:   { cor: 'var(--color-rose)',    bg: 'var(--color-rose-soft)' },
-  [ROTULO_SEGMENTO.sumida]:     { cor: 'var(--color-rose)',    bg: 'var(--color-rose-soft)' },
-  [ROTULO_SEGMENTO.nova]:       { cor: 'var(--color-green)',   bg: 'var(--color-green-soft)' },
-};
-const COR_TAG_PADRAO = { cor: 'var(--color-ink3)', bg: 'var(--color-bg)' };
-
-/** Cor do número de cada cartão de KPI (mesmas cores do app). */
-const COR_CARTAO_CLIENTES: Record<ChaveCartaoClientes, string> = {
-  total: 'var(--color-ink)', novasMes: 'var(--color-green)', vip: 'var(--color-amber)',
-  em_risco: 'var(--color-amber)', sumida: 'var(--color-rose)', nunca_atendida: 'var(--color-ink2)',
-};
-
+/** Quantas linhas a lista mostra de cada vez ("Carregar mais"). */
+const PASSO_LISTA = 50;
 
 /** Tags da linha (segmentos ou "Arquivada"), por `tagsDaLinha`. */
-function Tags({ cliente, agregado, hojeChave }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string }) {
-  const estilo = (cor: string, bg: string): React.CSSProperties => ({ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: bg, color: cor, whiteSpace: 'nowrap' });
+function Tags({ cliente, agregado, hojeChave, max, vazio = true }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string; max?: number; vazio?: boolean }) {
+  const tags = tagsDaLinha(cliente, agregado, hojeChave).slice(0, max);
+  if (tags.length === 0) return vazio ? <span className="text-[12px] text-text-4">—</span> : null;
   return (
     <>
-      {tagsDaLinha(cliente, agregado, hojeChave).map(t => {
-        const { cor, bg } = COR_TAG[t] ?? COR_TAG_PADRAO;
-        return <span key={t} className="flex-shrink-0" style={estilo(cor, bg)}>{t}</span>;
+      {tags.map(t => {
+        const { cor, bg } = COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO;
+        return (
+          <span key={t} className="flex-shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap" style={{ color: cor, background: bg }}>
+            {t}
+          </span>
+        );
       })}
     </>
   );
 }
+
+function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
+  return (
+    <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
+      style={{ width: tam, height: tam, fontSize: tam > 32 ? 13 : 11.5, background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
+      {iniciais(nome)}
+    </span>
+  );
+}
+
+/** Colunas da tabela (desktop): cliente, última visita, atendimentos, situação, seta.
+ *  Sem valores na lista (pedido do dono, 2026-12): o total gasto fica no perfil/histórico da cliente. */
+// Telas médias (lg) sem a coluna Atendimentos, para o nome não ficar cortado.
+const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_112px_minmax(0,1.2fr)_16px] xl:grid-cols-[minmax(0,2.2fr)_112px_104px_minmax(0,1.3fr)_16px] items-center gap-4';
 
 export default function ClientesPage() {
   const empresaAtiva = useEmpresaAtiva();
@@ -243,7 +234,7 @@ export default function ClientesPage() {
   const [filtro,    setFiltro]    = useState<FiltroClientes>('todas');
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [modal,     setModal]     = useState(false);
-  const [viewMode,  setViewMode]  = useState<'lista' | 'grade'>('lista');
+  const [limite,    setLimite]    = useState(PASSO_LISTA);
   const loading = base === null && !erroCarga;
   const hojeChave = hojeBRT();
 
@@ -262,184 +253,147 @@ export default function ClientesPage() {
     })();
   }, []);
 
+  // Nova busca ou novo filtro voltam para o começo da lista.
+  useEffect(() => { setLimite(PASSO_LISTA); }, [busca, filtro]);
+
   const agregados = useMemo(
     () => (base ? agregarClientes(base.atendimentos, base.extras, base.vendas) : new Map<string, Agregado>()),
     [base],
   );
   const contagem = useMemo(
-    () => (base ? contarSegmentos(base.clientes, agregados, hojeChave) : null),
+    () => (base ? contarFiltros(base.clientes, agregados, hojeChave) : null),
     [base, agregados, hojeChave],
   );
   const filtrados = useMemo(
     () => (base ? filtrarClientes(base.clientes, agregados, filtro, busca, hojeChave) : []),
     [base, agregados, filtro, busca, hojeChave],
   );
+  const visiveis = filtrados.slice(0, limite);
 
-  const cartoes = CARTOES_CLIENTES.map(c => ({
-    label: c.rotulo, filtro: c.filtro, chave: c.chave, value: contagem ? contagem[c.chave] : null,
-  }));
+  // Linha de filtros com contagem (os 6 cartões de segmento viraram estes filtros no redesign).
+  const filtros = FILTROS_CLIENTES.map(f => ({ key: f, label: ROTULO_FILTRO[f], n: contagem ? contagem[f] : null }));
 
-  const infoLinha = (c: ClienteBase) => {
-    const ag = agregados.get(c.id);
-    return { ag, gasto: ag?.totalGasto ?? 0, visita: textoUltimaVisita(ag?.ultimaVisita) };
-  };
-  const estiloAvatar = (nome: string, tam: number) => {
-    let h = 0;
-    for (let i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) % 360;
-    return { width: tam, height: tam, borderRadius: tam * 0.32, flexShrink: 0, background: `linear-gradient(140deg, oklch(0.55 0.16 ${h}), oklch(0.42 0.17 ${h}))`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: tam > 50 ? 18 : 15 } as React.CSSProperties;
-  };
+  const abrir = (id: string) => router.push(`/clientes/${id}`);
 
   return (
     <div className="bm-page">
-      {/* Header (padrão do dono, 2026-12): olho no canto; Exportar e "+ Novo cliente" por último. */}
-      <CabecalhoTela rotulo="Base de clientes" titulo="Clientes">
-        <div className="flex items-center gap-2 ml-auto">
-          {/* Toggle lista/grade — visível apenas no desktop */}
-          <div className="hidden sm:flex items-center rounded-xl border border-border overflow-hidden">
-            <button
-              onClick={() => setViewMode('lista')}
-              className="flex items-center justify-center w-9 h-9 transition"
-              style={{ background: viewMode === 'lista' ? 'var(--color-primary-soft)' : 'var(--color-surface)', color: viewMode === 'lista' ? 'var(--color-primary)' : 'var(--color-ink4)' }}
-              title="Visualização em lista">
-              <List size={15} strokeWidth={2}/>
-            </button>
-            <button
-              onClick={() => setViewMode('grade')}
-              className="flex items-center justify-center w-9 h-9 transition"
-              style={{ background: viewMode === 'grade' ? 'var(--color-primary-soft)' : 'var(--color-surface)', color: viewMode === 'grade' ? 'var(--color-primary)' : 'var(--color-ink4)' }}
-              title="Visualização em grade">
-              <LayoutGrid size={15} strokeWidth={2}/>
-            </button>
-          </div>
-          <ExportButton
-            disabled={loading || !!erroCarga}
-            variant="icone"
-            definicao={definicaoClientes()}
-            getLinhas={() => filtrados.map(c => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
-          />
-          {pode('clientes.cadastrar') && <BotaoCriar rotulo="Novo cliente" onClick={() => setModal(true)}/>}
+      {/* Header (padrão do dono, 2026-12): olho e Exportar no canto; busca e "+ Nova cliente" na linha 2. */}
+      <CabecalhoTela titulo="Clientes" acoesTopo={
+        <ExportButton
+          disabled={loading || !!erroCarga}
+          variant="icone"
+          definicao={definicaoClientes()}
+          getLinhas={() => filtrados.map(c => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
+        />
+      }>
+        <div className="relative flex-1 min-w-[220px] sm:max-w-md">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none" strokeWidth={2}/>
+          <input value={busca} onChange={e => setBusca(e.target.value)}
+            placeholder="Buscar por nome, telefone ou e-mail"
+            className="w-full h-10 pl-9 pr-3 rounded-lg border border-border bg-surface text-[13.5px] text-text placeholder:text-text-4 focus:outline-none focus:border-accent transition"/>
         </div>
+        {pode('clientes.cadastrar') && (
+          <div className="ml-auto"><BotaoCriar rotulo="Nova cliente" onClick={() => setModal(true)}/></div>
+        )}
       </CabecalhoTela>
 
       {erroCarga && (
-        <div role="alert" className="rounded-2xl p-4 mb-5 text-sm" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)', color: 'var(--color-rose)', fontFamily: 'var(--font-sans)' }}>
+        <div role="alert" className="rounded-[10px] px-4 py-3 mb-4 text-[13.5px]" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)', color: 'var(--color-rose)' }}>
           {erroCarga} Os números ficam em &quot;—&quot; até carregar de novo.
         </div>
       )}
 
-      {/* KPIs da base (padrão do dono, 2026-12): rótulo em cima, número colorido embaixo; clicar aplica o
-          filtro. "Todas" é o estado inicial, então nenhum cartão fica marcado ao abrir a tela. */}
-      {loading ? (
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-          {[1,2,3,4,5,6].map(i => <div key={i} className="rounded-2xl p-3 sm:p-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}><Sk className="h-3 w-16 mb-3"/><Sk className="h-6 w-10"/></div>)}
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-          {cartoes.map(({ label, filtro: alvo, chave, value }) => {
-            const ativo = filtro !== 'todas' && filtro === alvo;
-            return (
-              <button key={label} type="button" onClick={() => setFiltro(ativo ? 'todas' : alvo)} aria-pressed={ativo}
-                title={ativo ? 'Mostrar todas' : `Filtrar: ${label}`}
-                className="press rounded-2xl p-3 sm:p-4 text-left min-w-0 transition hover:border-accent/40 shadow-sm"
-                style={{ background: ativo ? 'var(--color-primary-soft)' : 'var(--color-surface)', border: `1px solid ${ativo ? 'var(--color-primary)' : 'var(--color-border)'}` }}>
-                <p className="text-[10.5px] font-bold uppercase tracking-wider leading-snug truncate" style={{ color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{label}</p>
-                <p className="mt-1.5 text-xl sm:text-2xl font-bold leading-none tabular-nums" style={{ fontFamily: 'var(--font-sans)', color: COR_CARTAO_CLIENTES[chave], letterSpacing: '-0.02em' }}>{value ?? '—'}</p>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Busca */}
-      <div className="relative mb-5">
-        <Search size={16} style={{ color: 'var(--color-ink4)', position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} strokeWidth={2}/>
-        <input value={busca} onChange={e => setBusca(e.target.value)}
-          placeholder="Buscar por nome, telefone ou e-mail"
-          style={{ width: '100%', height: 48, paddingLeft: 44, paddingRight: 16, borderRadius: 16, border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--color-ink)', outline: 'none', boxSizing: 'border-box' }}
-          onFocus={e => { e.target.style.borderColor = 'var(--color-accent)'; e.target.style.boxShadow = '0 0 0 3px var(--color-accent-soft)'; }}
-          onBlur={e => { e.target.style.borderColor = 'var(--color-border)'; e.target.style.boxShadow = 'none'; }}
-        />
+      {/* Filtros com contagem */}
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-4" role="tablist" aria-label="Filtrar clientes">
+        {filtros.map(({ key, label, n }) => {
+          const on = filtro === key;
+          return (
+            <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltro(key)}
+              className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+                on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+              }`}
+              style={on ? { background: 'var(--color-primary)' } : undefined}>
+              {label}
+              <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{n ?? '—'}</span>
+            </button>
+          );
+        })}
       </div>
-
-      {/* Filter pills */}
-      {!loading && (
-        <SmoothTabs
-          variant="pill"
-          className="mb-5 -mx-4 px-4 sm:mx-0 sm:px-0"
-          tabs={FILTROS_CLIENTES.map(f => ({ key: f, label: ROTULO_FILTRO[f] }))}
-          active={filtro}
-          onChange={key => setFiltro(key as FiltroClientes)}
-        />
-      )}
 
       {/* Lista */}
       {loading ? (
-        <div className="flex flex-col gap-3">
-          {[1,2,3,4,5].map(i => (
-            <div key={i} className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-              <Sk className="w-11 h-11 rounded-xl flex-shrink-0"/>
-              <div className="flex-1 flex flex-col gap-2"><Sk className="h-4 w-36"/><Sk className="h-3 w-24"/></div>
+        <div className="rounded-[10px] border border-border bg-surface divide-y divide-[var(--color-border-soft)]">
+          {[1,2,3,4,5,6].map(i => (
+            <div key={i} className="px-4 py-3 flex items-center gap-3">
+              <Sk className="w-8 h-8 rounded-full flex-shrink-0"/>
+              <div className="flex-1 flex flex-col gap-1.5"><Sk className="h-3.5 w-40"/><Sk className="h-3 w-24"/></div>
+              <Sk className="h-3.5 w-20"/>
             </div>
           ))}
         </div>
       ) : !base ? null : filtrados.length === 0 ? (
-        <div className="rounded-2xl p-12 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <Users size={32} style={{ color: 'var(--color-ink4)', margin: '0 auto 12px' }} strokeWidth={1.5}/>
-          <p style={{ fontFamily: 'var(--font-sans)', color: 'var(--color-ink3)', fontSize: 14, marginBottom: 8 }}>
-            {textoListaVazia(filtro, busca)}
-          </p>
+        <div className="rounded-[10px] border border-border bg-surface px-6 py-12 text-center">
+          <Users size={28} className="mx-auto mb-3 text-text-4" strokeWidth={1.5}/>
+          <p className="text-[14px] text-text-3 mb-2">{textoListaVazia(filtro, busca)}</p>
           {!busca && filtro === 'todas' && pode('clientes.cadastrar') && (
-            <button onClick={() => setModal(true)} style={{ fontFamily: 'var(--font-sans)', color: 'var(--color-accent)', fontSize: 13, fontWeight: 700 }}>
-              + Cadastrar primeiro cliente
+            <button onClick={() => setModal(true)} className="text-[13px] font-semibold text-primary hover:underline">
+              + Cadastrar a primeira cliente
             </button>
           )}
         </div>
-      ) : viewMode === 'grade' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {filtrados.map((c, idx) => {
-            const { ag, gasto, visita } = infoLinha(c);
-            const inits = c.nome.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-            return (
-              <button key={c.id} onClick={() => router.push(`/clientes/${c.id}`)}
-                className="press bm-stagger w-full text-left"
-                style={{ '--bm-i': idx % 8, '--bm-step': '60ms', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: '16px 14px', boxShadow: '0 2px 6px rgba(44,23,80,0.05)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 } as React.CSSProperties}>
-                <div style={estiloAvatar(c.nome, 56)}>{inits}</div>
-                <div style={{ width: '100%', textAlign: 'center', minWidth: 0 }}>
-                  <p className="truncate" style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 13, color: 'var(--color-ink)' }}>{c.nome}</p>
-                  <div className="flex flex-wrap justify-center gap-1 mt-1"><Tags cliente={c} agregado={ag} hojeChave={hojeChave}/></div>
-                  {c.telefone && <p className="truncate mt-1" style={{ fontSize: 11.5, color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>{c.telefone}</p>}
-                  <p style={{ fontSize: 11, color: 'var(--color-ink4)', fontFamily: 'var(--font-sans)' }}><Secret>{formatarMoeda(gasto)}</Secret> · {visita}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          {filtrados.map((c, idx) => {
-            const { ag, gasto, visita } = infoLinha(c);
-            const inits = c.nome.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-            return (
-              <button key={c.id} onClick={() => router.push(`/clientes/${c.id}`)}
-                className="press bm-stagger w-full text-left"
-                style={{ '--bm-i': idx % 8, '--bm-step': '60ms', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 20, padding: '12px 16px', boxShadow: '0 2px 6px rgba(44,23,80,0.05)', display: 'flex', alignItems: 'center', gap: 12 } as React.CSSProperties}>
-                <div style={estiloAvatar(c.nome, 44)}>{inits}</div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span className="truncate" style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, color: 'var(--color-ink)' }}>{c.nome}</span>
-                    <Tags cliente={c} agregado={ag} hojeChave={hojeChave}/>
+        <section className="rounded-[10px] border border-border bg-surface overflow-hidden">
+          {/* Cabeçalho da tabela (desktop) */}
+          <div className={`hidden lg:grid ${GRADE_TABELA} px-4 h-10 border-b border-border text-[12px] font-medium text-text-3`}>
+            <span>Cliente</span>
+            <span>Última visita</span>
+            <span className="hidden xl:block text-right">Atendimentos</span>
+            <span>Situação</span>
+            <span/>
+          </div>
+          <div className="divide-y divide-[var(--color-border-soft)]">
+            {visiveis.map(c => {
+              const ag = agregados.get(c.id);
+              const ultimaVisita = ag?.ultimaVisita;
+              return (
+                <button key={c.id} type="button" onClick={() => abrir(c.id)}
+                  className="w-full text-left px-4 py-2.5 hover:bg-[var(--color-bg)] transition-colors">
+                  {/* Desktop: linha da tabela */}
+                  <div className={`hidden lg:grid ${GRADE_TABELA}`}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar nome={c.nome}/>
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-text break-words">{c.nome}</p>
+                        <p className="text-[12px] text-text-3 break-words tabular-nums">{c.telefone || c.email || '—'}</p>
+                      </div>
+                    </div>
+                    <span className="text-[13px] text-text-2 tabular-nums">{dataUltimaVisita(ultimaVisita)}</span>
+                    <span className="hidden xl:block text-[13px] text-text-2 tabular-nums text-right">{ag?.atendimentos ?? 0}</span>
+                    <div className="flex items-center gap-1 flex-wrap min-w-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave}/></div>
+                    <ChevronRight size={15} className="text-text-4" strokeWidth={2}/>
                   </div>
-                  <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                    {c.telefone && <span className="flex items-center gap-1" style={{ fontSize: 12, color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}><Phone size={11} strokeWidth={2}/>{c.telefone}</span>}
-                    <span style={{ fontSize: 12, color: 'var(--color-ink3)', fontFamily: 'var(--font-sans)' }}>Gasto: <Secret>{formatarMoeda(gasto)}</Secret></span>
-                    <span style={{ fontSize: 12, color: 'var(--color-ink4)', fontFamily: 'var(--font-sans)' }}>{visita}</span>
+                  {/* Celular: nome e última visita à esquerda, situação à direita */}
+                  <div className="lg:hidden flex items-center gap-3">
+                    <Avatar nome={c.nome} tam={36}/>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[14px] font-semibold text-text break-words">{c.nome}</p>
+                      <p className="text-[12px] text-text-3 break-words">{textoUltimaVisita(ultimaVisita)}</p>
+                    </div>
+                    <div className="flex gap-1 flex-shrink-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave} max={1} vazio={false}/></div>
                   </div>
-                </div>
-                <ChevronRight size={16} style={{ color: 'var(--color-ink4)', flexShrink: 0 }} strokeWidth={2}/>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between px-4 h-11 border-t border-border text-[12.5px]">
+            <span className="text-text-3 tabular-nums">Mostrando {visiveis.length} de {filtrados.length}</span>
+            {visiveis.length < filtrados.length && (
+              <button type="button" onClick={() => setLimite(l => l + PASSO_LISTA)} className="font-semibold text-primary hover:underline">
+                Carregar mais
               </button>
-            );
-          })}
-        </div>
+            )}
+          </div>
+        </section>
       )}
 
       {modal && empresaId && (

@@ -89,7 +89,7 @@ describe('períodos dos relatórios — lista única, semana no domingo', () => 
   const hoje = '2026-09-30'; // quarta-feira
   it('lista única nas duas plataformas', () => {
     expect(PERIODOS_RELATORIO.map(p => p.key))
-      .toEqual(['hoje', 'semana', 'mes', 'mes_anterior', 'proximo_mes', 'trimestre', 'semestre', 'ano', 'custom']);
+      .toEqual(['hoje', 'semana', 'mes', 'mes_anterior', 'proximo_mes', 'trimestre', 'semestre', 'ano', 'geral', 'custom']);
   });
   it('hoje × ontem', () => {
     const { atual, anterior } = limitesDoPeriodo('hoje', hoje);

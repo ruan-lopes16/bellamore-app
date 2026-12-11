@@ -11,7 +11,6 @@ import { rotaInicial } from '@/lib/permissions';
 import { decidirDestinoSessao } from '@shared/destino-sessao';
 import { deveRenovarDispositivo } from '@shared/push-dispositivos';
 import { sincronizarPushDispositivo, cancelarLembretesLocais, rotaParaNotificacao } from '@/lib/notifications';
-import { TapSpark } from '@/components/TapSpark';
 import { ErroPermissoes } from '@/components/ErroPermissoes';
 import { SemAcesso } from '@/components/SemAcesso';
 import { TemaProvider } from '@/lib/tema';
@@ -133,9 +132,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       {/* Modo escuro: escolha da pessoa (AsyncStorage). Só as telas migradas a aplicam (lib/tema). */}
       <TemaProvider>
-      <TapSpark>
         <Stack screenOptions={{ headerShown: false }} />
-      </TapSpark>
       {/* Permissões não carregaram: nada liberado, erro com "Tentar de novo" por cima da tela. */}
       {user && permissoesErro && <ErroPermissoes />}
       {/* Logado com papel que o app não conhece: "Sem acesso", não o login. */}

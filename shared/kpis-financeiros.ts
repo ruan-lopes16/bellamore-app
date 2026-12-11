@@ -485,6 +485,18 @@ export function evolucaoMensal(dados: DadosFinanceiros, chaves: string[]): Ponto
   });
 }
 
+/**
+ * Visão Geral do Financeiro (pedido do dono, 2026-12): os números somados do intervalo e o mês a mês
+ * (mais recente primeiro), com o rótulo "dez/26". Mesma conta no web e no app.
+ */
+export function visaoGeralFinanceira(dados: DadosFinanceiros, l: Limites): { kpis: KpisFinanceiros; meses: (PontoEvolucao & { rotuloAno: string })[] } {
+  const chaves = mesesDoIntervalo(l);
+  const meses = evolucaoMensal(dados, chaves)
+    .map(p => ({ ...p, rotuloAno: `${p.rotulo}/${p.chave.slice(2, 4)}` }))
+    .reverse();
+  return { kpis: calcularKpisFinanceiros(dados, l), meses };
+}
+
 export type PontoSerie = { chave: string; rotulo: string; valor: number };
 
 const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;

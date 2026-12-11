@@ -16,19 +16,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  Alert, Switch, RefreshControl, Modal, ActivityIndicator,
-} from 'react-native';
-import { router } from 'expo-router';
+  Alert, Switch, RefreshControl, Modal, } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MotiView } from 'moti';
-import { Plus, Edit3, Trash2, X, CalendarPlus, ShoppingBag } from 'lucide-react-native';
+import { Plus, Edit3, Trash2, X, CalendarPlus, ChevronDown } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import {
   useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
@@ -43,9 +38,8 @@ import {
   usePacotes, usePacotesVendidos, usePacotesRelatorio,
   type PacoteCatalogo, type PacoteVendido,
 } from '@/hooks/usePacotes';
-import { SmoothTabs } from '@/components/SmoothTabs';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
 import { VenderPacoteSheet } from '@/components/pacotes/VenderPacoteSheet';
 import { definicaoPacotesCatalogo, definicaoPacotesVendidos, definicaoPacotesUtilizacao } from '@shared/exportacao/pacotes';
 import { formatarMoeda } from '@shared/moeda';
@@ -65,14 +59,16 @@ import { acoesPacoteVendido, atendimentosVinculaveis } from '@shared/permissoes'
 import { type Paleta, useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
+import { Sk } from '@/components/Esqueleto';
+import { SkLista, SkChips, SkNumeros } from '@/components/Esqueleto';
 
 // ── Constantes ────────────────────────────────────────────────
 
 
 const vstatus = (C: Paleta): Record<string, { label: string; bg: string; color: string }> => ({
   ativo:     { label: 'Ativo',     bg: C.greenSoft,   color: C.greenTexto   },
-  concluido: { label: 'Concluído', bg: C.primarySoft, color: C.primaryTexto },
-  expirado:  { label: 'Expirado',  bg: C.redSoft,     color: C.redTexto     },
+  concluido: { label: 'Concluído', bg: C.primarySoft, color: C.text3        },
+  expirado:  { label: 'Expirado',  bg: C.redSoft,     color: C.rose         },
   cancelado: { label: 'Cancelado', bg: C.bg,          color: C.text3   },
 });
 
@@ -103,12 +99,16 @@ const inputSt = (C: Paleta) => ({
   fontSize: 14, color: C.text,
 });
 
-// ── Card de pacote (catálogo) ────────────────────────────────
+// ── Linha de pacote do catálogo (redesign Fichário, 2026-12) ─
+// Nome, sessões e validade; preço à direita. Tocar abre Vender, Editar e Ativar/Desativar.
 
-function PacoteCard({ pacote, podeGerenciar, podeVender, onToggle, onEdit, onVender }: {
+function LinhaPacote({ pacote, primeira, aberto, podeGerenciar, podeVender, onAbrir, onToggle, onEdit, onVender }: {
   pacote: PacoteCatalogo;
+  primeira: boolean;
+  aberto: boolean;
   podeGerenciar: boolean;
   podeVender: boolean;
+  onAbrir: () => void;
   onToggle: () => void;
   onEdit: () => void;
   onVender: () => void;
@@ -119,207 +119,111 @@ function PacoteCard({ pacote, podeGerenciar, podeVender, onToggle, onEdit, onVen
   const sessoes = combo
     ? `Combo · ${pacote.servicos.length} ${pacote.servicos.length === 1 ? 'serviço' : 'serviços'}`
     : total == null ? 'Sessões ilimitadas' : `${total} ${total === 1 ? 'sessão' : 'sessões'}`;
-  const tagsVisiveis = pacote.servicos.slice(0, 3);
-  const overflow = pacote.servicos.length - 3;
-
+  const botao = (rotulo: string, onPress: () => void, cor: string, cheio = false) => (
+    <TouchableOpacity onPress={onPress} accessibilityLabel={`${rotulo} ${pacote.nome}`}
+      style={{ flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+        borderColor: cheio ? C.primary : C.border, backgroundColor: cheio ? C.primary : C.surface }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cheio ? '#fff' : cor }}>{rotulo}</Text>
+    </TouchableOpacity>
+  );
   return (
-    <MotiView
-      from={{ opacity: 0, translateY: 4 }}
-      animate={{ opacity: pacote.ativo ? 1 : 0.55, translateY: 0 }}
-      transition={{ type: 'timing', duration: 280 }}
-      style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 14, padding: 14, marginBottom: 8,
-        shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 2 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{pacote.nome}</Text>
-          {combo && (
-            <View style={{ backgroundColor: C.accentSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.accent, textTransform: 'uppercase' }}>Combo</Text>
-            </View>
-          )}
+    <View style={{ borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg }}>
+      <TouchableOpacity onPress={onAbrir} activeOpacity={0.7} accessibilityState={{ expanded: aberto }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, opacity: pacote.ativo ? 1 : 0.55 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
+            {pacote.nome}{pacote.ativo ? '' : ' · Inativo'}
+          </Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+            {sessoes} · {rotuloValidade(pacote.validade_dias)}
+          </Text>
         </View>
-        {podeGerenciar && (
-          <Switch
-            value={pacote.ativo}
-            onValueChange={onToggle}
-            trackColor={{ false: C.border, true: C.green }}
-            thumbColor="#fff"
-            style={{ transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] }}
-          />
-        )}
-      </View>
-
-      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginBottom: 10 }}>
-        {sessoes} · {rotuloValidade(pacote.validade_dias)}
-      </Text>
-
-      {tagsVisiveis.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
-          {tagsVisiveis.map((s) => (
-            <View key={s.servico_id} style={{ backgroundColor: C.primarySoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text2 }} numberOfLines={1}>
-                {s.nome} ×{s.quantidade ?? '∞'}
-              </Text>
-            </View>
-          ))}
-          {overflow > 0 && (
-            <View style={{ backgroundColor: C.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3 }}>+{overflow}</Text>
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{formatarMoeda(pacote.preco)}</Text>
+        <ChevronDown size={15} color={C.text4} strokeWidth={2} style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }} />
+      </TouchableOpacity>
+      {aberto && (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
+          {pacote.servicos.length > 0 && (
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+              {pacote.servicos.map((s) => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}
+            </Text>
+          )}
+          {podeVender && pacote.ativo && pacote.servicos.length > 0 && (
+            <View style={{ flexDirection: 'row' }}>{botao('Vender', onVender, '#fff', true)}</View>
+          )}
+          {podeGerenciar && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {botao('Editar pacote', onEdit, C.text2)}
+              {botao(pacote.ativo ? 'Desativar' : 'Ativar', onToggle, C.text2)}
             </View>
           )}
         </View>
       )}
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: pacote.ativo ? C.primaryTexto : C.text3, letterSpacing: -0.5 }}>
-          {formatarMoeda(pacote.preco)}
-        </Text>
-        {podeVender && pacote.ativo && (
-          <TouchableOpacity onPress={onVender} accessibilityLabel={`Vender ${pacote.nome}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 8, backgroundColor: C.primary }}>
-            <ShoppingBag size={12} color="#fff" strokeWidth={2} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Vender</Text>
-          </TouchableOpacity>
-        )}
-        {podeGerenciar && (
-          <TouchableOpacity onPress={onEdit} accessibilityLabel="Editar pacote"
-            style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
-            <Edit3 size={13} color={C.text3} strokeWidth={2} />
-          </TouchableOpacity>
-        )}
-      </View>
-    </MotiView>
+    </View>
   );
 }
 
-// ── Card de pacote vendido ──────────────────────────────────
+// ── Linha de pacote vendido ──────────────────────────────────
+// Cliente, pacote e validade; sessões e situação à direita. Tocar abre valor e ações.
 
-function VendidoCard({ v, podeExcluir, podeMarcarCombo, onGerenciar, onExcluir, onMarcarUtilizado }: {
+function LinhaVendido({ v, primeira, aberto, podeExcluir, podeMarcarCombo, onAbrir, onGerenciar, onExcluir, onMarcarUtilizado }: {
   v: PacoteVendido;
+  primeira: boolean;
+  aberto: boolean;
   podeExcluir: boolean;
   podeMarcarCombo: boolean;
+  onAbrir: () => void;
   onGerenciar: () => void;
   onExcluir: () => void;
   onMarcarUtilizado: () => void;
 }) {
   const { C } = useTema();
-  const ilimitado = v.total_sessoes === null;
-  const pct = v.total_sessoes != null && v.total_sessoes > 0 ? (v.usadas / v.total_sessoes) * 100 : 0;
-  const restantes = v.total_sessoes != null ? Math.max(0, v.total_sessoes - v.usadas) : null;
-  const corBarra = pct >= 100 ? C.greenTexto : pct >= 70 ? C.amberTexto : C.accent;
   const VSTATUS = vstatus(C);
   const st = VSTATUS[v.statusExibido] ?? VSTATUS.cancelado;
   const aCobrar = estaACobrar(v);
-
+  const sessoes = !v.pacote.controla_sessoes ? 'Combo' : `${v.usadas}/${v.total_sessoes === null ? '∞' : v.total_sessoes}`;
+  const botao = (rotulo: string, onPress: () => void, cor: string) => (
+    <TouchableOpacity onPress={onPress} accessibilityLabel={`${rotulo} — ${v.cliente.nome}`}
+      style={{ flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: cor }}>{rotulo}</Text>
+    </TouchableOpacity>
+  );
   return (
-    <View style={{
-      backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-      borderRadius: 14, padding: 14, marginBottom: 10,
-      shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-    }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 12 }}>
+    <View style={{ borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg }}>
+      <TouchableOpacity onPress={onAbrir} activeOpacity={0.7} accessibilityState={{ expanded: aberto }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{v.cliente.nome}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 1 }}>{v.pacote.nome}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{v.cliente.nome}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+            {v.pacote.nome} · até {fmtData(v.data_validade)}
+          </Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {aCobrar && (
-            <View style={{ backgroundColor: C.amberSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.amberTexto, textTransform: 'uppercase', letterSpacing: 0.4 }}>A cobrar</Text>
-            </View>
-          )}
-          <View style={{ backgroundColor: st.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: st.color, textTransform: 'uppercase', letterSpacing: 0.4 }}>{st.label}</Text>
-          </View>
-          {podeExcluir && (
-            <TouchableOpacity onPress={onExcluir} accessibilityLabel="Excluir venda"
-              style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
-              <Trash2 size={12} color={C.text3} strokeWidth={2} />
-            </TouchableOpacity>
-          )}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{sessoes}</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: aCobrar ? C.rose : st.color }}>{aCobrar ? 'A cobrar' : st.label}</Text>
         </View>
-      </View>
-
-      {!v.pacote.controla_sessoes ? (
-        <View style={{ marginBottom: 12 }}>
-          <View style={{ alignSelf: 'flex-start', backgroundColor: C.accentSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 6 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.accent, textTransform: 'uppercase' }}>Combo</Text>
+        <ChevronDown size={15} color={C.text4} strokeWidth={2} style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }} />
+      </TouchableOpacity>
+      {aberto && (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+            {aCobrar ? 'Valor a cobrar' : 'Valor pago'}: <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', color: C.text }}>{v.valor_pago != null ? formatarMoeda(v.valor_pago) : '—'}</Text>
+            {v.pacote.controla_sessoes && v.statusExibido === 'ativo' ? ` · ${resumoSaldoPacote(v.pacote.servicos, v.usadas).texto}` : ''}
+          </Text>
+          {v.observacao ? (
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, fontStyle: 'italic' }}>"{v.observacao}"</Text>
+          ) : null}
+          {v.pacote.controla_sessoes ? (
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11.5, color: C.text4 }}>Sessões entram sozinhas ao concluir agendamentos.</Text>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {v.pacote.controla_sessoes
+              ? botao('Gerenciar sessões', onGerenciar, C.text2)
+              : v.statusExibido === 'ativo' && podeMarcarCombo ? botao('Marcar como utilizado', onMarcarUtilizado, C.greenTexto) : null}
+            {podeExcluir && botao('Excluir', onExcluir, C.rose)}
           </View>
-          {v.pacote.servicos.length === 0 ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>Nenhum serviço vinculado</Text>
-          ) : v.pacote.servicos.map((s) => (
-            <View key={s.servico_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: C.accent }} />
-              <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text2 }}>{s.nome}</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text4 }}>{s.quantidade ?? '∞'}×</Text>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <View style={{ marginBottom: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: C.text }}>
-              {v.usadas}
-              <Text style={{ fontSize: 14, color: C.text3 }}>/{ilimitado ? '∞' : v.total_sessoes}</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>  sessões</Text>
-            </Text>
-            {ilimitado && v.statusExibido === 'ativo' ? (
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.primaryTexto }}>{resumoSaldoPacote(v.pacote.servicos, v.usadas).texto}</Text>
-            ) : restantes !== null && restantes > 0 && v.statusExibido === 'ativo' ? (
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>
-                {restantes} restante{restantes !== 1 ? 's' : ''}
-              </Text>
-            ) : !ilimitado && pct >= 100 ? (
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.greenTexto }}>Concluído</Text>
-            ) : null}
-          </View>
-          {ilimitado ? (
-            <View style={{ height: 8, borderRadius: 999, backgroundColor: C.primarySoft }} />
-          ) : (
-            <View style={{ height: 8, borderRadius: 999, backgroundColor: C.bg, overflow: 'hidden' }}>
-              <View style={{ height: 8, borderRadius: 999, width: `${Math.min(pct, 100)}%`, backgroundColor: corBarra }} />
-            </View>
-          )}
         </View>
       )}
-
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        <View style={{ flex: 1, backgroundColor: C.bg, borderRadius: 10, padding: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>Válido até</Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{fmtData(v.data_validade)}</Text>
-        </View>
-        <View style={{ flex: 1, backgroundColor: C.bg, borderRadius: 10, padding: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>{aCobrar ? 'Valor a cobrar' : 'Valor pago'}</Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{v.valor_pago != null ? formatarMoeda(v.valor_pago) : '—'}</Text>
-        </View>
-      </View>
-
-      {v.pacote.controla_sessoes ? (
-        <>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text4, textAlign: 'center', marginBottom: 6 }}>
-            Sessões entram sozinhas ao concluir agendamentos.
-          </Text>
-          <TouchableOpacity onPress={onGerenciar}
-            style={{ height: 38, borderRadius: 10, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text2 }}>Gerenciar sessões</Text>
-          </TouchableOpacity>
-        </>
-      ) : v.statusExibido === 'ativo' && podeMarcarCombo ? (
-        <TouchableOpacity onPress={onMarcarUtilizado}
-          style={{ height: 38, borderRadius: 10, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Marcar como utilizado</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      {v.observacao ? (
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4, fontStyle: 'italic', marginTop: 8 }}>
-          "{v.observacao}"
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -541,7 +445,7 @@ function SessoesModal({ pc, empresaId, podeLancarAvulsa, vincularDeOutras, onClo
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
         <View style={{
-          backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+          backgroundColor: C.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16,
           maxHeight: '92%', paddingBottom: insets.bottom + 8,
         }}>
           {/* Header */}
@@ -550,8 +454,8 @@ function SessoesModal({ pc, empresaId, podeLancarAvulsa, vincularDeOutras, onClo
             padding: 18, borderBottomWidth: 1, borderBottomColor: C.border,
           }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 19, color: C.text }}>Sessões</Text>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 2 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>Sessões</Text>
+              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 2 }}>
                 {pc.cliente.nome} · {pc.pacote.nome}
               </Text>
             </View>
@@ -574,7 +478,7 @@ function SessoesModal({ pc, empresaId, podeLancarAvulsa, vincularDeOutras, onClo
 
             {/* Lista de sessões */}
             {loading ? (
-              <ActivityIndicator color={C.primaryTexto} style={{ marginVertical: 12 }} />
+              <View style={{ gap: 6, marginVertical: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={40} r={8} />)}</View>
             ) : sessoes.length === 0 ? (
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text4, textAlign: 'center', paddingVertical: 4 }}>
                 Nenhuma sessão registrada.
@@ -597,7 +501,7 @@ function SessoesModal({ pc, empresaId, podeLancarAvulsa, vincularDeOutras, onClo
               ) : (
                 <View key={s.id} style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
                       {s.servico?.nome ?? 'Sem serviço'}
                     </Text>
                     <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text4, marginTop: 1 }}>
@@ -725,9 +629,16 @@ function Pacotes() {
   const acoesVendido = { ...acoesPacoteVendido(pode), excluir: podeExcluirPacoteVendido(podeVender, isOwner ? 'owner' : papel) };
   const qc = useQueryClient();
 
-  const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
+  // Aba pedida pela tela de Serviços (?aba=vendidos|relatorio): Serviços e pacotes são uma tela só.
+  const { aba: abaPedida } = useLocalSearchParams<{ aba?: string }>();
+  const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>(
+    abaPedida === 'vendidos' || abaPedida === 'relatorio' ? abaPedida : 'catalogo');
   const [filtro, setFiltro] = useState<FiltroVendidos>('todos');
   const [busca, setBusca] = useState('');
+  // Linha aberta (pacote do catálogo ou vendido) com as ações.
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  // Catálogo: Todos, só pacotes (controlam sessões) ou só combos.
+  const [tipoCat, setTipoCat] = useState<'todos' | 'pacote' | 'combo'>('todos');
   const [modalSessao, setModalSessao] = useState<PacoteVendido | null>(null);
   const [vendendo, setVendendo] = useState<PacoteCatalogo | null>(null);
 
@@ -740,7 +651,6 @@ function Pacotes() {
   const onRefresh = useCallback(() => { catalogo.refetch(); vend.refetch(); if (aba === 'relatorio') rel.refetch(); }, [catalogo, vend, rel, aba]);
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -750,7 +660,9 @@ function Pacotes() {
   if (!fontsLoaded) return null;
 
   // Busca (Catálogo: pacote ou serviço · Vendidos: cliente ou pacote), igual ao web.
-  const pacotesBusca = filtrarPorBusca(pacotes, busca, (p) => [p.nome, ...p.servicos.map((s) => s.nome)]);
+  const doTipo = (p: PacoteCatalogo, t: 'todos' | 'pacote' | 'combo') =>
+    t === 'todos' || (t === 'combo' ? !p.controla_sessoes : p.controla_sessoes);
+  const pacotesBusca = filtrarPorBusca(pacotes.filter((p) => doTipo(p, tipoCat)), busca, (p) => [p.nome, ...p.servicos.map((s) => s.nome)]);
   const ativos   = pacotesBusca.filter((p) => p.ativo);
   const inativos = pacotesBusca.filter((p) => !p.ativo);
   const conta = (f: FiltroVendidos) => filtrarVendidos(vendidos, f).length;
@@ -816,39 +728,12 @@ function Pacotes() {
     invalidarVendidos();
   }
 
-  function renderSection(lista: PacoteCatalogo[], titulo: string, delay: number) {
-    if (lista.length === 0) return null;
-    return (
-      <MotiView
-        from={{ opacity: 0, translateY: 8 }}
-        animate={{ opacity: 1, translateY: 0 }}
-        transition={{ type: 'timing', duration: 320, delay }}
-        style={{ marginHorizontal: 24, marginBottom: 20 }}
-      >
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
-          {titulo}
-        </Text>
-        {lista.map((p) => (
-          <PacoteCard
-            key={p.id}
-            pacote={p}
-            podeGerenciar={podeGerenciarCatalogo}
-            podeVender={podeVender}
-            onToggle={() => togglePacote(p)}
-            onEdit={() => router.push(`/(empresa)/editar-pacote/${p.id}` as any)}
-            onVender={() => setVendendo(p)}
-          />
-        ))}
-      </MotiView>
-    );
-  }
-
   function Aviso({ texto, onTentar }: { texto: string; onTentar: () => void }) {
     return (
-      <View style={{ marginHorizontal: 24, marginBottom: 16, backgroundColor: C.redSoft, borderRadius: 14, padding: 14, gap: 8 }}>
+      <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: C.redSoft, borderRadius: 10, padding: 14, gap: 8 }}>
         <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{texto}</Text>
         <TouchableOpacity onPress={onTentar} style={{ alignSelf: 'flex-start', backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Tentar de novo</Text>
+          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: '#fff' }}>Tentar de novo</Text>
         </TouchableOpacity>
       </View>
     );
@@ -858,6 +743,35 @@ function Pacotes() {
   const erroRelatorio = rel.isError ? mensagemErroBanco(rel.error as { code?: string; message?: string }, 'carregar o relatório de pacotes') : null;
   const erroVendidos = vend.isError ? mensagemErroBanco(vend.error as { code?: string; message?: string }, 'carregar os pacotes vendidos') : null;
 
+  const painel = { marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' as const };
+  const chip = (key: FiltroVendidos, label: string) => {
+    const on = filtro === key;
+    return (
+      <TouchableOpacity key={key} onPress={() => setFiltro(key)} accessibilityState={{ selected: on }}
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16,
+          backgroundColor: on ? C.primary : C.surface, borderWidth: 1, borderColor: on ? C.primary : C.border,
+        }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : C.text2 }}>{label}</Text>
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{num(vend.isSuccess, conta(key))}</Text>
+      </TouchableOpacity>
+    );
+  };
+  const listaCatalogo = [...ativos, ...inativos];
+  const chipTipo = (key: 'todos' | 'pacote' | 'combo', label: string) => {
+    const on = tipoCat === key;
+    return (
+      <TouchableOpacity key={key} onPress={() => { setTipoCat(key); setAbertoId(null); }} accessibilityState={{ selected: on }}
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16,
+          backgroundColor: on ? C.primary : C.surface, borderWidth: 1, borderColor: on ? C.primary : C.border,
+        }}>
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : C.text2 }}>{label}</Text>
+        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{num(catalogo.isSuccess, pacotes.filter((p) => doTipo(p, key)).length)}</Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <BarraDeStatus comFundo />
@@ -866,9 +780,14 @@ function Pacotes() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={catalogo.isFetching || vend.isFetching} onRefresh={onRefresh} tintColor={C.accent} />}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
-          <CabecalhoTela rotulo="Catálogo e vendas" titulo="Pacotes" apoio={empresaAtiva?.nome} marginBottom={0}>
+        <FaixaTopo>
+          <CabecalhoTela rotulo="Gestão" titulo="Serviços e pacotes"
+            apoio={catalogo.isSuccess && vend.isSuccess
+              ? `${pacotes.filter((p) => p.ativo).length} no catálogo · ${conta('ativo')} em andamento${conta('a_cobrar') > 0 ? ` · ${conta('a_cobrar')} a cobrar` : ''}`
+              : undefined}
+            marginBottom={12}>
             <Espacador />
             {aba === 'catalogo' && catalogo.isSuccess ? (
               <BotaoExportar
@@ -896,67 +815,77 @@ function Pacotes() {
               />
             ) : null}
             {podeGerenciarCatalogo && (
-              <BotaoCriar rotulo="Novo pacote" onPress={() => router.push('/(empresa)/novo-pacote' as any)} />
+              <BotaoCriar rotulo="Pacote" onPress={() => router.push('/(empresa)/novo-pacote' as any)} />
             )}
           </CabecalhoTela>
-        </View>
-
-        {/* Stats */}
-        <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 24, marginTop: 16, marginBottom: 16 }}>
-          {[
-            { value: num(catalogo.isSuccess, pacotes.filter((p) => p.ativo).length), label: 'Ativos', color: C.primaryTexto },
-            { value: num(vend.isSuccess, vendidos.length), label: 'Vendas', color: C.greenTexto },
-            { value: num(vend.isSuccess, conta('ativo')), label: 'Em uso', color: C.accent },
-            { value: num(vend.isSuccess, conta('a_cobrar')), label: 'A cobrar', color: C.amberTexto },
-          ].map((s) => (
-            <View key={s.label} style={{ flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12, alignItems: 'center' }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: s.color, letterSpacing: -0.5, lineHeight: 24, marginBottom: 3 }}>
-                {s.value}
-              </Text>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8 }}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={{ marginHorizontal: 24, marginBottom: 16 }}>
-          <SmoothTabs
-            variant="segmented"
+          {/* Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" volta para a tela de serviços. */}
+          <AbasFaixa
             tabs={[
-              { key: 'catalogo', label: 'Catálogo' },
-              { key: 'vendidos', label: `Vendidos (${num(vend.isSuccess, vendidos.length)})` },
+              { key: 'servicos', label: 'Serviços' },
+              { key: 'catalogo', label: 'Pacotes' },
+              { key: 'vendidos', label: 'Pacotes vendidos' },
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active={aba}
-            onChange={(k) => setAba(k as typeof aba)}
+            onChange={(k) => {
+              if (k === 'servicos') { router.replace('/(empresa)/servicos' as any); return; }
+              setAba(k as typeof aba); setAbertoId(null);
+            }}
           />
-        </View>
+        </FaixaTopo>
 
         {aba !== 'relatorio' && (
           <BarraBusca valor={busca} onChange={setBusca}
             placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}
-            style={{ marginHorizontal: 24, marginBottom: 16 }} />
+            style={{ marginHorizontal: 16, marginBottom: 10 }} />
         )}
 
         {/* ══ CATÁLOGO ══ */}
         {aba === 'catalogo' && (
           erroCatalogo ? <Aviso texto={erroCatalogo} onTentar={() => catalogo.refetch()} /> : catalogo.isPending ? (
-            <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 24 }} />
+            <View style={{ gap: 10 }}><SkChips /><SkLista linhas={5} avatar={false} /></View>
           ) : (
             <>
-              {renderSection(ativos,   'Pacotes ativos', 100)}
-              {renderSection(inativos, 'Inativos',       160)}
+              {pacotes.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
+                  {([['todos', 'Todos'], ['pacote', 'Pacotes'], ['combo', 'Combos']] as const).map(([k, l]) => chipTipo(k, l))}
+                </ScrollView>
+              )}
+              {!buscando && pacotes.length > 0 && listaCatalogo.length === 0 && (
+                <Text style={{ textAlign: 'center', marginTop: 8, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+                  {tipoCat === 'combo' ? 'Nenhum combo cadastrado.' : 'Nenhum pacote com sessões cadastrado.'}
+                </Text>
+              )}
+              {listaCatalogo.length > 0 && (
+                <View style={painel}>
+                  {listaCatalogo.map((p, i) => (
+                    <LinhaPacote
+                      key={p.id}
+                      pacote={p}
+                      primeira={i === 0}
+                      aberto={abertoId === p.id}
+                      podeGerenciar={podeGerenciarCatalogo}
+                      podeVender={podeVender}
+                      onAbrir={() => setAbertoId(abertoId === p.id ? null : p.id)}
+                      onToggle={() => togglePacote(p)}
+                      onEdit={() => router.push(`/(empresa)/editar-pacote/${p.id}` as any)}
+                      onVender={() => setVendendo(p)}
+                    />
+                  ))}
+                </View>
+              )}
               {buscando && pacotes.length > 0 && pacotesBusca.length === 0 && (
                 <Text style={{ textAlign: 'center', marginTop: 8, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
                   Nenhum pacote encontrado para “{busca.trim()}”.
                 </Text>
               )}
               {pacotes.length === 0 && (
-                <View style={{ marginHorizontal: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 32, alignItems: 'center', gap: 12 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Nenhum pacote cadastrado ainda.</Text>
+                <View style={{ alignItems: 'center', marginTop: 32, paddingHorizontal: 24, gap: 10 }}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>Nenhum pacote cadastrado ainda.</Text>
                   {podeGerenciarCatalogo && (
-                    <TouchableOpacity onPress={() => router.push('/(empresa)/novo-pacote' as any)}
-                      style={{ backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#fff' }}>Criar primeiro pacote</Text>
+                    <TouchableOpacity onPress={() => router.push('/(empresa)/novo-pacote' as any)}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>+ Criar primeiro pacote</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -968,62 +897,61 @@ function Pacotes() {
         {/* ══ VENDIDOS ══ */}
         {aba === 'vendidos' && (
           erroVendidos ? <Aviso texto={erroVendidos} onTentar={() => vend.refetch()} /> : (
-            <View style={{ marginHorizontal: 24 }}>
-              <View style={{ marginBottom: 14, marginHorizontal: -4 }}>
-                <SmoothTabs
-                  variant="pill"
-                  tabs={[
-                    { key: 'todos',     label: `Todos (${num(vend.isSuccess, conta('todos'))})` },
-                    { key: 'ativo',     label: `Ativos (${num(vend.isSuccess, conta('ativo'))})` },
-                    { key: 'concluido', label: `Concluídos (${num(vend.isSuccess, conta('concluido'))})` },
-                    { key: 'expirado',  label: `Expirados (${num(vend.isSuccess, conta('expirado'))})` },
-                    { key: 'a_cobrar',  label: `A cobrar (${num(vend.isSuccess, conta('a_cobrar'))})` },
-                  ]}
-                  active={filtro}
-                  onChange={(k) => setFiltro(k as FiltroVendidos)}
-                />
-              </View>
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
+                {([
+                  { key: 'todos', label: 'Todos' },
+                  { key: 'ativo', label: 'Ativos' },
+                  { key: 'concluido', label: 'Concluídos' },
+                  { key: 'expirado', label: 'Expirados' },
+                  { key: 'a_cobrar', label: 'A cobrar' },
+                ] as { key: FiltroVendidos; label: string }[]).map((f) => chip(f.key, f.label))}
+              </ScrollView>
 
               {vend.isPending ? (
-                <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 24 }} />
+                <SkLista linhas={5} />
               ) : vendidosFiltrados.length === 0 ? (
-                <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 28, alignItems: 'center' }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3, textAlign: 'center' }}>
-                    {buscando ? `Nenhum pacote vendido encontrado para “${busca.trim()}”.` : textoVendidosVazio(filtro)}
-                  </Text>
-                </View>
+                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3, textAlign: 'center', marginTop: 24, marginHorizontal: 24 }}>
+                  {buscando ? `Nenhum pacote vendido encontrado para “${busca.trim()}”.` : textoVendidosVazio(filtro)}
+                </Text>
               ) : (
-                vendidosFiltrados.map((v) => (
-                  <VendidoCard
-                    key={v.id}
-                    v={v}
-                    podeExcluir={acoesVendido.excluir}
-                    podeMarcarCombo={acoesVendido.marcarCombo}
-                    onGerenciar={() => setModalSessao(v)}
-                    onExcluir={() => excluirVenda(v)}
-                    onMarcarUtilizado={() => marcarCombo(v.id)}
-                  />
-                ))
+                <View style={painel}>
+                  {vendidosFiltrados.map((v, i) => (
+                    <LinhaVendido
+                      key={v.id}
+                      v={v}
+                      primeira={i === 0}
+                      aberto={abertoId === v.id}
+                      podeExcluir={acoesVendido.excluir}
+                      podeMarcarCombo={acoesVendido.marcarCombo}
+                      onAbrir={() => setAbertoId(abertoId === v.id ? null : v.id)}
+                      onGerenciar={() => setModalSessao(v)}
+                      onExcluir={() => excluirVenda(v)}
+                      onMarcarUtilizado={() => marcarCombo(v.id)}
+                    />
+                  ))}
+                </View>
               )}
-            </View>
+            </>
           )
         )}
 
         {/* ══ RELATÓRIO ══ */}
         {aba === 'relatorio' && (
           erroRelatorio ? <Aviso texto={erroRelatorio} onTentar={() => rel.refetch()} /> : (rel.isPending || !relatorio) ? (
-            <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 24 }} />
+            <View style={{ gap: 12 }}><SkNumeros n={4} /><SkLista linhas={4} avatar={false} /></View>
           ) : (
-            <View style={{ marginHorizontal: 24, gap: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ marginHorizontal: 16, gap: 10 }}>
+              <View style={{ flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
                 {[
                   { label: 'Receita', value: formatarMoeda(relatorio.receitaTotal) },
                   { label: 'Sessões usadas', value: `${relatorio.sessoesUsadas}/${relatorio.totalSessoes}` },
                   { label: 'Aproveitamento', value: `${relatorio.aproveitamento}%` },
-                ].map((k) => (
-                  <View key={k.label} style={{ flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12 }}>
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.primaryTexto }}>{k.value}</Text>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 2 }}>{k.label}</Text>
+                ].map((k, i) => (
+                  <View key={k.label} style={{ flex: 1, padding: 12, borderLeftWidth: i === 0 ? 0 : 1, borderLeftColor: C.bg }}>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.text3 }}>{k.label}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text, marginTop: 2 }}>{k.value}</Text>
                   </View>
                 ))}
               </View>
@@ -1038,23 +966,23 @@ function Pacotes() {
                 </Text>
               )}
               {relatorio.porPacote.length === 0 ? (
-                <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 28, alignItems: 'center' }}>
+                <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 28, alignItems: 'center' }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Nenhuma venda registrada ainda.</Text>
                 </View>
               ) : relatorio.porPacote.map((p) => {
                 const pct = p.totalSessoes > 0 ? Math.round((p.sessoesUsadas / p.totalSessoes) * 100) : 0;
                 return (
-                  <View key={p.pacote_id || p.nome} style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 14, gap: 6 }}>
+                  <View key={p.pacote_id || p.nome} style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, gap: 6 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                      <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{p.nome}</Text>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>{formatarMoeda(p.receita)}</Text>
+                      <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{p.nome}</Text>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{formatarMoeda(p.receita)}</Text>
                     </View>
                     <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>
                       {p.vendas} {p.vendas === 1 ? 'venda' : 'vendas'}{p.aCobrar > 0 ? ` · ${p.aCobrar} a cobrar` : ''} · {p.combo ? 'Combo · sem controle de sessões' : `${p.sessoesUsadas}/${p.totalSessoes} sessões · ${pct}% aproveitamento`}
                     </Text>
                     {!p.combo && (
                       <View style={{ height: 6, borderRadius: 999, backgroundColor: C.bg, overflow: 'hidden' }}>
-                        <View style={{ height: 6, width: `${Math.min(pct, 100)}%`, backgroundColor: C.accent }} />
+                        <View style={{ height: 6, width: `${Math.min(pct, 100)}%`, backgroundColor: C.primary }} />
                       </View>
                     )}
                   </View>

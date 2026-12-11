@@ -5,7 +5,7 @@
  * (cartões, resumo financeiro) e os rankings das abas.
  */
 import {
-  arredondar, num, valorAtendimentoReceita, valorServicoExtra, variacaoPercentual, type DadosFinanceiros, type KpisFinanceiros, type Valor,
+  arredondar, num, valorAtendimentoReceita, valorServicoExtra, variacaoPercentual as variacaoPercentualBase, type DadosFinanceiros, type KpisFinanceiros, type Valor,
 } from './kpis-financeiros';
 import { ROTULO_COMPARACAO, chaveMesBRT, instanteMs, type PeriodoRelatorio } from './periodos';
 
@@ -154,6 +154,9 @@ export function cartoesKpiRelatorio(
 ): CartaoKpiRelatorio[] {
   const { fmt } = o;
   const rd = ROTULO_COMPARACAO[o.periodo];
+  // Visão Geral não tem período anterior: sem variação nos cartões.
+  const semComparacao = o.periodo === 'geral';
+  const variacaoPercentual = (a: number, b: number) => (semComparacao ? null : variacaoPercentualBase(a, b));
   const base = { sub: null, delta: null, rotuloDelta: null, negativo: false };
   const lista: CartaoKpiRelatorio[] = [{
     ...base, id: 'bruto', rotulo: 'Faturamento bruto', valor: fmt(k.bruto),

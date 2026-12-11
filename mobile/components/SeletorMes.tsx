@@ -3,7 +3,7 @@
  * Pílula de período do padrão 2026-12 (igual ao web `components/SeletorMes.tsx`): setas de 34px e o
  * rótulo no meio. `onSeguinte` nulo = já no período atual (seta desligada).
  */
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTema } from '@/lib/tema';
 
@@ -21,9 +21,9 @@ export function SeletorMes({ rotulo, onAnterior, onSeguinte, anteriorDesligado =
     width: 34, height: 34, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const, opacity: desligada ? 0.3 : 1,
   });
   const Rotulo = (
-    <View style={{ minWidth: 112, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13.5, color: C.text, textAlign: 'center', textTransform: 'capitalize' }}>{rotulo}</Text>
-      {ocupado && <ActivityIndicator size="small" color={C.text3} />}
+    <View style={{ minWidth: 140, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+      {/* Carregando: só esmaece o rótulo (um indicador ao lado mudaria a largura e as setas "dançariam"). */}
+      <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13.5, color: C.text, textAlign: 'center', textTransform: 'capitalize', fontVariant: ['tabular-nums'], opacity: ocupado ? 0.6 : 1 }}>{rotulo}</Text>
     </View>
   );
   return (

@@ -168,7 +168,7 @@ export function mesesInteirosDoIntervalo(l: Limites): string[] {
 // ── Períodos dos relatórios (lista ÚNICA web + mobile) ─────────────
 
 export type PeriodoRelatorio =
-  | 'hoje' | 'semana' | 'mes' | 'mes_anterior' | 'proximo_mes' | 'trimestre' | 'semestre' | 'ano' | 'custom';
+  | 'hoje' | 'semana' | 'mes' | 'mes_anterior' | 'proximo_mes' | 'trimestre' | 'semestre' | 'ano' | 'geral' | 'custom';
 
 export const PERIODOS_RELATORIO: { key: PeriodoRelatorio; label: string }[] = [
   { key: 'hoje',         label: 'Hoje' },
@@ -179,6 +179,8 @@ export const PERIODOS_RELATORIO: { key: PeriodoRelatorio; label: string }[] = [
   { key: 'trimestre',    label: '3 meses' },
   { key: 'semestre',     label: '6 meses' },
   { key: 'ano',          label: 'Ano' },
+  // Visão geral (pedido do dono, 2026-12): do primeiro registro até hoje, com as datas ajustáveis.
+  { key: 'geral',        label: 'Geral' },
   { key: 'custom',       label: 'Personalizado' },
 ];
 
@@ -192,6 +194,7 @@ export const ROTULO_COMPARACAO: Record<PeriodoRelatorio, string> = {
   trimestre:    'vs 3 meses anteriores',
   semestre:     'vs 6 meses anteriores',
   ano:          'vs ano anterior',
+  geral:        '',
   custom:       'vs período anterior',
 };
 
@@ -202,6 +205,8 @@ export type OpcoesPeriodo = {
   anoOffset?: number;
   /** Intervalo 'yyyy-MM-dd'. Só em 'custom'. */
   custom?: { ini: string; fim: string };
+  /** Intervalo da visão Geral: por padrão do primeiro registro (carregarInicioDosRegistros) até hoje. */
+  geral?: { ini: string; fim: string };
 };
 
 function blocoDeMeses(mesAtual: string, n: number): { atual: Limites; anterior: Limites } {
@@ -254,6 +259,15 @@ export function limitesDoPeriodo(
         anterior: limitesDias(`${a - 1}-01-01`, `${a - 1}-12-31`),
       };
     }
+    case 'geral': {
+      // Sem comparação: o "anterior" é só o dia antes do início (nada a buscar, deltas escondidos).
+      let fim = opcoes.geral?.fim || hoje;
+      if (fim > hoje) fim = hoje;
+      let ini = opcoes.geral?.ini || `${hoje.slice(0, 4)}-01-01`;
+      if (ini > fim) ini = fim;
+      const vespera = somarDias(ini, -1);
+      return { atual: limitesDias(ini, fim), anterior: limitesDias(vespera, vespera) };
+    }
     case 'custom': {
       let fim = opcoes.custom?.fim || hoje;
       if (fim > hoje) fim = hoje;
@@ -301,6 +315,7 @@ export function rotuloDoPeriodo(periodo: PeriodoRelatorio, l: Limites): string {
       return `${rotuloMesCurto(l.startDate)} – ${rotuloMesCurto(l.endDate)} ${l.endDate.slice(0, 4)}`;
     case 'ano':
       return l.startDate.slice(0, 4);
+    case 'geral':
     case 'custom':
       return `${ddmmaaaa(l.startDate)} – ${ddmmaaaa(l.endDate)}`;
   }
@@ -422,4 +437,26 @@ export function horaBRT(ts: string): string {
 /** '30/09 às 23:30' em Brasília. */
 export function rotuloDataHoraBRT(ts: string): string {
   return `${ddmm(chaveDiaBRT(ts))} às ${horaBRT(ts)}`;
+}
+
+/** Atalho de intervalo da visão Geral (Financeiro): rótulo e datas 'yyyy-MM-dd'. */
+export type AtalhoVisaoGeral = { key: string; rotulo: string; ini: string; fim: string };
+
+/**
+ * Filtros prontos da visão Geral (pedido do dono, 2026-12): Desde o início, Este ano, Ano anterior,
+ * Últimos 12 meses, Últimos 6 meses e Mês anterior. "Desde o início" só aparece com `inicio` conhecido.
+ * Mesma lista no web e no app.
+ */
+export function atalhosVisaoGeral(hoje: string, inicio: string | null): AtalhoVisaoGeral[] {
+  const ano = Number(hoje.slice(0, 4));
+  const mes = hoje.slice(0, 7);
+  const mesAnterior = somarMeses(mes, -1);
+  return [
+    ...(inicio ? [{ key: 'inicio', rotulo: 'Desde o início', ini: inicio, fim: hoje }] : []),
+    { key: 'ano', rotulo: 'Este ano', ini: `${ano}-01-01`, fim: hoje },
+    { key: 'ano_anterior', rotulo: 'Ano anterior', ini: `${ano - 1}-01-01`, fim: `${ano - 1}-12-31` },
+    { key: '12m', rotulo: 'Últimos 12 meses', ini: `${somarMeses(mes, -11)}-01`, fim: hoje },
+    { key: '6m', rotulo: 'Últimos 6 meses', ini: `${somarMeses(mes, -5)}-01`, fim: hoje },
+    { key: 'mes_anterior', rotulo: 'Mês anterior', ini: `${mesAnterior}-01`, fim: ultimoDiaDoMes(mesAnterior) },
+  ];
 }

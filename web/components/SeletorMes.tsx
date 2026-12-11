@@ -31,7 +31,7 @@ export function SeletorMes({
         <ChevronLeft size={18} strokeWidth={2.4} />
       </button>
       <span aria-live="polite" aria-busy={ocupado}
-        style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700, color: 'var(--color-ink)', minWidth: 112, textAlign: 'center', textTransform: 'capitalize', whiteSpace: 'nowrap', opacity: ocupado ? 0.7 : 1 }}>
+        style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700, color: 'var(--color-ink)', minWidth: 124, textAlign: 'center', textTransform: 'capitalize', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: ocupado ? 0.7 : 1 }}>
         {rotulo}
       </span>
       <button type="button" onClick={() => onSeguinte?.()} disabled={!onSeguinte} aria-label="Próximo mês" className={seta}

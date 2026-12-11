@@ -21,6 +21,7 @@ import {
 } from '@shared/notificacoes';
 import { rotuloDataHoraBRT } from '@shared/periodos';
 import { BarraDeStatus, useTema, type Paleta } from '@/lib/tema';
+import { Sk } from '@/components/Esqueleto';
 
 
 /** Cores dos tokens de shared (`CorAviso`) na paleta do app. */
@@ -276,7 +277,7 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
                 onTentar={() => void alertasQ.refetch()}
               />
             ) : alertas === null ? (
-              <View style={{ padding: 16 }}><ActivityIndicator color={C.accent} /></View>
+              <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={68} r={10} />)}</View>
             ) : alertas.length === 0 ? (
               <Mensagem titulo={T.semAlertasTitulo} texto={T.semAlertas} />
             ) : (
@@ -334,7 +335,7 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
                 onTentar={() => void avisosQ.refetch()}
               />
             ) : avisos === null ? (
-              <View style={{ padding: 16 }}><ActivityIndicator color={C.accent} /></View>
+              <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={68} r={10} />)}</View>
             ) : avisos.length === 0 ? (
               <Mensagem texto={filtro === 'nao-lidas' ? T.semAvisosNaoLidos : T.semAvisos} />
             ) : (

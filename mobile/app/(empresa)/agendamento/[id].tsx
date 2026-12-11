@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StatusBar, Alert, ActivityIndicator, Linking,
+  StatusBar, Alert, Linking,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import {
@@ -52,6 +53,7 @@ import { AvaliacaoAtendimento } from '@/components/atendimento/AvaliacaoAtendime
 type AcaoRapida = { icon: ReactNode; label: string; onPress: () => void };
 
 import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { SkDetalhe } from '@/components/Esqueleto';
 
 const AVATAR_COLORS: [string, string][] = [
   ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
@@ -245,7 +247,7 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
   }
 
   return (
-    <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 300 }}>
+    <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada()}>
 
       <SecaoDetalhe titulo="O que foi feito">
         {detalhe.itens.map((item, i) => (
@@ -370,9 +372,7 @@ function AgendamentoDetalhe() {
 
   if (!fontsLoaded || (!modoComanda && (isLoading || !ag))) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe />
     );
   }
 
@@ -536,7 +536,7 @@ function AgendamentoDetalhe() {
           <MotiView
             from={{ opacity: 0, translateY: -8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380 }}
+            transition={entrada()}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }}
           >
             <LinearGradient
@@ -593,7 +593,7 @@ function AgendamentoDetalhe() {
         <MotiView
           from={{ opacity: 0, translateY: -8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 350 }}
+          transition={entrada()}
           style={{ marginHorizontal: 24, marginTop: -16, flexDirection: 'row', gap: 8 }}
         >
           {[
@@ -621,7 +621,7 @@ function AgendamentoDetalhe() {
         <MotiView
           from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 350, delay: 80 }}
+          transition={entrada(80)}
           style={{ marginHorizontal: 24, marginTop: 16, marginBottom: 14 }}
         >
           <View style={{
@@ -676,7 +676,7 @@ function AgendamentoDetalhe() {
           <MotiView
             from={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ type: 'timing', duration: 300, delay: 100 }}
+            transition={entrada(100)}
             style={{ marginHorizontal: 24, marginBottom: 14 }}
           >
             <View style={{

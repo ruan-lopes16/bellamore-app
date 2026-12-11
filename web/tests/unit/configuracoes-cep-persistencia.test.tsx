@@ -40,6 +40,7 @@ vi.mock('@/lib/supabase/client', () => {
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams('aba=empresa'),
+  usePathname: () => '/configuracoes',
 }));
 vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ empresaId: 'e1' }) }));
 vi.mock('@/components/PermissoesProvider', () => ({ usePermissoes: () => ({ pode: () => true, papel: 'gestor' }) }));

@@ -6,6 +6,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   useFonts,
   Fraunces_600SemiBold,
@@ -24,7 +25,7 @@ import { FILTROS_COMISSAO, filtrarComissoes, type FiltroComissao } from '@shared
 
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { SecretText } from '@/components/Secret';
-import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { SeletorMes } from '@/components/SeletorMes';
 import {
   useComissoesProfissional, useResumoComissoes,
@@ -32,6 +33,7 @@ import {
 } from '@/hooks/useProfissional';
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
+import { SkLista } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -46,7 +48,7 @@ function ComissaoCard({ item, index }: { item: ComissaoItem; index: number }) {
     <MotiView
       from={{ opacity: 0, translateY: 4 }}
       animate={{ opacity: 1, translateY: 0 }}
-      transition={{ type: 'timing', duration: 280, delay: index * 40 }}
+      transition={entrada(index * 40)}
     >
       <View style={{
         backgroundColor: C.surface,
@@ -152,9 +154,9 @@ function Comissoes() {
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* ── Header padrão (2026-12) ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+        <FaixaTopo>
           <CabecalhoTela rotulo="Minha conta" titulo="Minhas comissões" marginBottom={12} />
-        </View>
+        </FaixaTopo>
 
         {/* ── Período ── */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }}
@@ -197,7 +199,7 @@ function Comissoes() {
         <MotiView
           from={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: 'timing', duration: 400, delay: 100 }}
+          transition={entrada(100)}
           style={{ marginHorizontal: 24, marginBottom: 10 }}
         >
           <LinearGradient
@@ -223,7 +225,7 @@ function Comissoes() {
         <MotiView
           from={{ opacity: 0, translateY: 6 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 140 }}
+          transition={entrada(140)}
           style={{ marginHorizontal: 24, marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
         >
           {[
@@ -266,7 +268,7 @@ function Comissoes() {
             </Text>
           </View>
 
-          {semNumero ? (isLoading && !erro ? <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Carregando…</Text> : null) : comissoes.length === 0 ? (
+          {semNumero ? (isLoading && !erro ? <SkLista linhas={4} avatar={false} style={{ marginHorizontal: 0 }} /> : null) : comissoes.length === 0 ? (
             <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 24, alignItems: 'center' }}>
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
                 Nenhuma comissão neste período.

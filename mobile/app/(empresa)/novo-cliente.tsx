@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   ChevronLeft, User, Phone, Mail, MapPin, FileText,
 } from 'lucide-react-native';
@@ -34,6 +35,7 @@ import { mensagemErroBanco } from '@shared/erros';
 // ── Constantes ───────────────────────────────────────────────
 
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
 // ── Campo de input ───────────────────────────────────────────
 
@@ -124,9 +126,7 @@ function NovoCliente() {
 
   if (!permissoesCarregadas) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.primaryTexto} />
-      </View>
+      <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>
     );
   }
 
@@ -220,9 +220,9 @@ function NovoCliente() {
 
         {/* ── Formulário ── */}
         <MotiView
-          from={{ opacity: 0, translateY: 10 }}
+          from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 60 }}
+          transition={entrada(60)}
           style={{ padding: 24 }}
         >
           {/* Dados pessoais */}

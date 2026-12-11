@@ -22,7 +22,7 @@ import type { PacoteCatalogo, ServicoDoPacote } from '@shared/pacotes-consultas'
 
 const supabase = createClient();
 const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelCls = "block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5";
+const labelCls = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 export function PacoteForm({
   pacote, jaVendido = false, vendidosIndisponivel = false, servicos, empresaId, onClose, onSalvo,
@@ -113,10 +113,10 @@ export function PacoteForm({
 
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className={`relative bg-surface rounded-2xl shadow-xl w-full flex flex-col transition-all duration-200 ${addindoServico ? 'max-w-lg max-h-[94dvh]' : 'max-w-md max-h-[90dvh]'}`}>
+      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
+      <div className={`relative bg-surface rounded-[12px] shadow-xl w-full flex flex-col transition-all duration-200 ${addindoServico ? 'max-w-lg max-h-[94dvh]' : 'max-w-md max-h-[90dvh]'}`}>
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-          <h2 className="font-serif text-xl text-text">{pacote ? 'Editar pacote' : 'Novo pacote'}</h2>
+          <h2 className="text-[17px] font-semibold text-text">{pacote ? 'Editar pacote' : 'Novo pacote'}</h2>
           <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
 

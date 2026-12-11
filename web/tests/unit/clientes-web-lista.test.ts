@@ -9,7 +9,7 @@ describe('Clientes web: lista com segmentos únicos', () => {
   it('usa as funções de shared em vez de regra local', () => {
     expect(pagina).toContain('@shared/clientes-segmentos');
     expect(pagina).toContain('@shared/clientes-consultas');
-    for (const f of ['contarSegmentos', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes', 'ROTULO_FILTRO', 'ROTULO_SEGMENTO']) {
+    for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes', 'ROTULO_FILTRO', 'ROTULO_SEGMENTO']) {
       expect(pagina).toContain(f);
     }
     expect(pagina).not.toMatch(/limit\(5000\)/);
@@ -17,18 +17,16 @@ describe('Clientes web: lista com segmentos únicos', () => {
     expect(pagina).not.toMatch(/key: 'segmentos'/);
   });
 
-  it('cartões clicáveis, busca e filtros', () => {
-    expect(pagina).toContain('CARTOES_CLIENTES'); // rótulos dos 6 cartões em shared (clientes-segmentos.test)
+  it('filtros com contagem (os cartões de segmento viraram filtros no redesign), busca', () => {
+    expect(pagina).not.toContain('CARTOES_CLIENTES');
     expect(pagina).toContain('Buscar por nome, telefone ou e-mail');
     expect(pagina).toMatch(/setFiltro\(/);
     expect(pagina).toContain('FILTROS_CLIENTES'); // ordem e rótulos dos filtros em shared
   });
 
-  it('linha mostra tags, total gasto escondível e última visita; erro vira aviso', () => {
-    expect(pagina).toContain("from '@/components/privacy'");
-    expect(pagina).toMatch(/<Secret>/);
+  it('linha mostra tags e última visita, sem valor (fica no perfil); erro vira aviso', () => {
     expect(pagina).toContain('ultimaVisita');
-    expect(pagina).toContain('totalGasto');
+    expect(pagina).not.toContain('totalGasto');
     expect(pagina).toMatch(/erroCarga/);
     expect(pagina).toContain('role="alert"');
   });

@@ -2,25 +2,26 @@
 
 /* ── Design tokens Bellamore ───────────────────────────────── */
 @theme {
-  /* Superfícies — modo claro */
-  --color-bg:           #F4F0EA;
-  --color-bg2:          #ECE5DC;
-  --color-surface:      #FFFFFF;
-  --color-surface2:     #FBF8F4;
-  --color-border:       #E6DFD6;
-  --color-border-soft:  #F0EAE2;
+  /* Superfícies — modo claro (redesign Fichário, 2026-12-07):
+     fundo cinza-lilás frio; painéis em off-white (pedido do dono), nunca branco puro. */
+  --color-bg:           #EFEDF3;
+  --color-bg2:          #E6E3EC;
+  --color-surface:      #FBFAF8;
+  --color-surface2:     #F5F3F6;
+  --color-border:       #E0DCE7;
+  --color-border-soft:  #EAE7EF;
 
   /* Tinta */
-  --color-ink:    #221A30;
-  --color-ink2:   #544A63;
-  --color-ink3:   #857A95;
-  --color-ink4:   #B3A9C1;
+  --color-ink:    #1F1830;
+  --color-ink2:   #4C4260;
+  --color-ink3:   #6E6380;
+  --color-ink4:   #9C92AA;
 
   /* Aliases de compatibilidade (componentes antigos) */
-  --color-text:    #221A30;
-  --color-text-2:  #544A63;
-  --color-text-3:  #857A95;
-  --color-text-4:  #B3A9C1;
+  --color-text:    #1F1830;
+  --color-text-2:  #4C4260;
+  --color-text-3:  #6E6380;
+  --color-text-4:  #9C92AA;
 
   /* Marca — plum */
   --color-primary:       #2C1750;
@@ -45,9 +46,10 @@
   --color-red:          #C9527F;
   --color-red-soft:     #FBECF2;
 
-  /* Fontes */
-  --font-serif: var(--font-fraunces), "Georgia", serif;
-  --font-sans:  var(--font-jakarta), system-ui, sans-serif;
+  /* Fontes — uma família só (redesign Fichário). --font-serif fica como alias
+     para as telas que ainda chamam var(--font-serif) nos títulos. */
+  --font-serif: var(--font-ui), system-ui, sans-serif;
+  --font-sans:  var(--font-ui), system-ui, sans-serif;
 
   /* ── Escala tipográfica — mobile first (≤ 767px) ──────────
      Pesos semânticos:
@@ -67,14 +69,22 @@
   --text-4xl:  1.875rem;   /* 30px */
 
   /* Border-radius como utilitários */
-  --radius-sm:   12px;
-  --radius-md:   16px;
-  --radius-lg:   20px;
-  --radius-xl:   26px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   10px;
+  --radius-xl:   10px;
+  --radius-2xl:  12px;
+  --radius-3xl:  16px;
   --radius-pill: 9999px;
 
   /* Bottom nav mobile — translúcido com blur */
-  --color-nav-bg:     rgba(251,248,244,0.92);
+  --color-nav-bg:     rgba(251,250,248,0.96);
+
+  /* Lateral (capa do fichário) — plum sólido nos dois temas */
+  --color-rail:        #2C1750;
+  --color-rail-ink:    #DCD2EE;
+  --color-rail-muted:  #9C89C0;
+  --color-rail-line:   rgba(255,255,255,0.10);
   --color-nav-border: var(--color-border-soft);
 }
 
@@ -91,22 +101,22 @@
 
 /* ── Modo escuro ───────────────────────────────────────────── */
 .dark {
-  --color-bg:          #130E1F;
-  --color-bg2:         #1C1630;
-  --color-surface:     #231C38;
-  --color-surface2:    #2C2445;
-  --color-border:      rgba(255,255,255,0.08);
-  --color-border-soft: rgba(255,255,255,0.04);
+  --color-bg:          #0E0D10;
+  --color-bg2:         #17161A;
+  --color-surface:     #1A191D;
+  --color-surface2:    #232127;
+  --color-border:      #2C2A31;
+  --color-border-soft: #222026;
 
-  --color-ink:    #F0EAF8;
-  --color-ink2:   #C8BADA;
-  --color-ink3:   #8A7EA0;
-  --color-ink4:   #584F6A;
+  --color-ink:    #EDEAF2;
+  --color-ink2:   #BEB8C8;
+  --color-ink3:   #8C8697;
+  --color-ink4:   #5E5967;
 
-  --color-text:    #F0EAF8;
-  --color-text-2:  #C8BADA;
-  --color-text-3:  #8A7EA0;
-  --color-text-4:  #584F6A;
+  --color-text:    #EDEAF2;
+  --color-text-2:  #BEB8C8;
+  --color-text-3:  #8C8697;
+  --color-text-4:  #5E5967;
 
   --color-primary:       #9B7CF8;
   --color-primary-700:   #B89CFF;
@@ -125,8 +135,12 @@
   --color-red:       #E8729A;
   --color-red-soft:  rgba(232,114,154,0.15);
 
+  --color-rail:       #1B1426;
+  --color-rail-ink:   #D6CCE8;
+  --color-rail-muted: #8D7BAE;
+
   /* Bottom nav mobile no escuro */
-  --color-nav-bg:     rgba(19,14,31,0.85);
+  --color-nav-bg:     rgba(14,13,16,0.88);
   --color-nav-border: rgba(255,255,255,0.06);
 }
 
@@ -146,11 +160,14 @@ html, body {
    definida abaixo e desloca a página inteira 5px ao abrir qualquer modal. */
 html { scrollbar-gutter: stable; }
 
-/* Garante que Fraunces carregue via next/font — a classe Tailwind
-   font-serif não resolve a CSS var corretamente em todos os contextos */
+/* .font-serif virou alias da fonte única (redesign Fichário). */
 .font-serif {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--font-ui), system-ui, sans-serif;
 }
+
+/* Números de tabela/valor sempre alinhados */
+.tabular-nums, .num { font-variant-numeric: tabular-nums; }
+::selection { background: #D9C9F5; color: #1E0E3D; }
 
 /* Scrollbar discreta */
 ::-webkit-scrollbar { width: 5px; }
@@ -166,46 +183,119 @@ html { scrollbar-gutter: stable; }
   0%   { background-position: -200% 0; }
   100% { background-position:  200% 0; }
 }
-.sk {
-  background: linear-gradient(90deg, var(--color-bg2) 25%, var(--color-surface2) 50%, var(--color-bg2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-  border-radius: 0.5rem;
+/* Na camada de componentes: as classes de canto (rounded-full, rounded-lg…) de cada bloco vencem
+   o canto padrão — fora da camada, o .sk vencia e os avatares saíam quadrados. */
+@layer components {
+  .sk {
+    background: linear-gradient(90deg, var(--color-bg2) 25%, var(--color-surface2) 50%, var(--color-bg2) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+    border-radius: 0.5rem;
+  }
 }
 
-/* ── Animações Bellamore ───────────────────────────────────── */
-@keyframes bm-fade    { from { opacity:0 } to { opacity:1 } }
-@keyframes bm-sheet   { from { transform:translateY(100%) } to { transform:translateY(0) } }
-@keyframes bm-toast   { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-@keyframes bm-screen  { from { opacity:0; transform:translateY(6px) scale(.985) } to { opacity:1; transform:translateY(0) scale(1) } }
-@keyframes bm-pop     { 0% { transform:scale(.5); opacity:0 } 60% { transform:scale(1.1) } 100% { transform:scale(1); opacity:1 } }
-@keyframes bm-stagger { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:translateY(0) } }
-@keyframes bm-grow    { from { transform:scaleY(0) } to { transform:scaleY(1) } }
+/* ── Movimento Bellamore ("folhear o fichário", 2026-12-09) ──────
+   Tempos e curvas iguais a shared/movimento.ts; o teste movimento-paridade trava os dois.
+   --bm-move zera os deslocamentos com "reduzir movimento" (fica o esmaecer e a cor);
+   --bm-dir é o sentido da troca de tela (1 desce no menu, -1 sobe), posto pela Sidebar. */
+:root {
+  --bm-dur-resposta: 120ms;
+  --bm-dur-estado:   200ms;
+  --bm-dur-tela:     260ms;
+  --bm-dur-gaveta:   320ms;
+  --bm-dur-saida:    180ms;
+  --bm-dur-check:    320ms;
+  --bm-curva-chegada: cubic-bezier(0.16, 1, 0.3, 1);
+  --bm-curva-gaveta:  cubic-bezier(0.32, 0.72, 0, 1);
+  --bm-curva-saida:   cubic-bezier(0.4, 0, 1, 1);
+  --bm-desloc: 8px;
+  --bm-move: 1;
+  --bm-dir: 1;
+}
+
+@keyframes bm-fade     { from { opacity:0 } to { opacity:1 } }
+@keyframes bm-fade-out { to { opacity:0 } }
+/* Gaveta: desliza com movimento; com "reduzir movimento" só esmaece (opacity parte de --bm-move). */
+@keyframes bm-sheet     { from { transform:translateY(calc(100% * var(--bm-move))); opacity:var(--bm-move) } to { transform:none; opacity:1 } }
+@keyframes bm-sheet-out { to   { transform:translateY(calc(100% * var(--bm-move))); opacity:var(--bm-move) } }
+@keyframes bm-toast  { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * 1.5 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-toast-topo { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * -1.5 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-screen { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * var(--bm-dir) * var(--bm-move))) } to { opacity:1; transform:none } }
+/* Sem passar de 100%: entra com 4% de escala e para (o antigo ia a 110% e voltava). */
+@keyframes bm-pop     { from { opacity:0; transform:scale(calc(1 - 0.04 * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-stagger { from { opacity:0; transform:translateY(calc(var(--bm-desloc) * var(--bm-move))) } to { opacity:1; transform:none } }
+@keyframes bm-grow    { from { transform:scaleY(calc(1 - var(--bm-move))) } to { transform:scaleY(1) } }
 @keyframes bm-draw    { to { stroke-dashoffset:0 } }
-@keyframes bm-glow    { 0% { opacity:0 } 50% { opacity:1 } 100% { opacity:.75 } }
+/* Linha de lista: abre a própria altura (o resto da lista desliza para o lugar). */
+@keyframes bm-linha-entra { from { grid-template-rows:0fr; opacity:0 } to { grid-template-rows:1fr; opacity:1 } }
+@keyframes bm-linha-sai   { from { grid-template-rows:1fr; opacity:1 } to { grid-template-rows:0fr; opacity:0 } }
 
 /* fill-mode backwards: não retém transform após animação — transform residual faz
    <main> virar containing block de position:fixed, quebrando modais e dropdowns. */
-.bm-page { animation: bm-screen 340ms cubic-bezier(.2,.85,.3,1) backwards; }
+.bm-page { animation: bm-screen var(--bm-dur-tela) var(--bm-curva-chegada) backwards; }
 
 /* Stagger: fill-mode backwards (não forwards/both) para não manter
    transform após a animação — transform persistente cria stacking context
-   que faz dropdowns absolute ficarem atrás de overlays fixed. */
+   que faz dropdowns absolute ficarem atrás de overlays fixed.
+   Atraso com teto de 180ms: a lista nunca faz esperar. */
 .bm-stagger {
-  animation: bm-stagger .45s cubic-bezier(.2,.85,.3,1) backwards;
-  animation-delay: calc(var(--bm-i, 0) * var(--bm-step, 60ms));
+  animation: bm-stagger var(--bm-dur-tela) var(--bm-curva-chegada) backwards;
+  animation-delay: min(calc(var(--bm-i, 0) * 30ms), 180ms);
 }
-.bm-pop  { animation: bm-pop .32s cubic-bezier(.2,.9,.3,1); }
-.bm-glow { animation: bm-glow 1.5s cubic-bezier(.22,1,.36,1) both; }
+.bm-pop         { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-entra-modal { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-entra-aviso { animation: bm-toast 260ms var(--bm-curva-chegada) backwards; }
+/* Aviso no topo da tela desce em vez de subir. */
+.bm-entra-aviso-topo { animation: bm-toast-topo 260ms var(--bm-curva-chegada) backwards; }
+.bm-sai-aviso   { animation: bm-fade-out 160ms var(--bm-curva-saida) forwards; }
+.bm-entra-gaveta { animation: bm-sheet var(--bm-dur-gaveta) var(--bm-curva-gaveta) backwards; }
+.bm-sai-gaveta   { animation: bm-sheet-out var(--bm-dur-saida) var(--bm-curva-saida) forwards; }
+.bm-entra-fundo  { animation: bm-fade var(--bm-dur-estado) ease backwards; }
+.bm-sai-fundo    { animation: bm-fade-out var(--bm-dur-saida) ease forwards; }
 .bm-grow {
   transform-origin: bottom;
-  animation: bm-grow .7s cubic-bezier(.2,.9,.3,1) both;
-  animation-delay: calc(var(--bm-i, 0) * 70ms);
+  animation: bm-grow .5s var(--bm-curva-chegada) both;
+  animation-delay: min(calc(var(--bm-i, 0) * 30ms), 180ms);
 }
+
+/* Linha que entra/sai: o filho direto precisa de overflow:hidden e min-height:0. */
+.bm-linha { display:grid; grid-template-rows:1fr; }
+.bm-linha > * { min-height:0; overflow:hidden; }
+.bm-linha-entra { animation: bm-linha-entra 240ms var(--bm-curva-chegada) backwards; }
+.bm-linha-sai   { animation: bm-linha-sai var(--bm-dur-saida) var(--bm-curva-saida) forwards; pointer-events:none; }
+
+/* Check ao concluir: o círculo entra e o traço se desenha uma vez. */
+.bm-sucesso { animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards; }
+.bm-sucesso-traco {
+  stroke-dasharray: 30; stroke-dashoffset: 30;
+  animation: bm-draw var(--bm-dur-check) var(--bm-curva-chegada) 60ms forwards;
+}
+
+/* Olho de privacidade: o valor se dissolve no lugar (sem trocar o layout). */
+.bm-secret { transition: filter var(--bm-dur-estado) ease, opacity var(--bm-dur-estado) ease; }
+/* html[data-privacy] vem do script sem flash: cobre o valor já no primeiro quadro. */
+.bm-secret[data-oculto], html[data-privacy='on'] .bm-secret {
+  filter: blur(0.3em);
+  opacity: 0.55;
+  white-space: nowrap;
+  -webkit-user-select: none; user-select: none;
+  cursor: default;
+}
+
+/* Marcador da lateral: a divisória ativa desliza até o novo item. */
+.bm-rail-marca {
+  transition: transform var(--bm-dur-tela) var(--bm-curva-chegada), height var(--bm-dur-tela) var(--bm-curva-chegada);
+}
+.bm-rail-marca[data-instantaneo] { transition: none; }
+/* Com o marcador posto, ele pinta a divisória; o item ativo fica sem fundo próprio. */
+.bm-rail-nav[data-marca] .bm-rail-item.is-active { background: transparent !important; }
+
+/* Status do bloco da agenda e chips: troca de cor sem piscar. */
+.bm-cor-suave { transition: background-color var(--bm-dur-estado) ease, border-color var(--bm-dur-estado) ease, color var(--bm-dur-estado) ease; }
 
 /* ── Utilitários de press / toque ──────────────────────────── */
 .press { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.press:active { transform: scale(0.98); transition: transform 140ms cubic-bezier(.2,.8,.3,1); }
+.press:active { transform: scale(calc(1 - 0.02 * var(--bm-move))); transition: transform var(--bm-dur-resposta) var(--bm-curva-chegada); }
 
 /* Comanda usa painéis com scroll próprio; no mobile, respeita a bottom nav. */
 .bm-comanda-shell {
@@ -263,10 +353,70 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
 input[type="date"]::-webkit-date-and-time-value,
 input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
 
+/* ── Agenda: atendimentos no mesmo horário ─────────────────────
+   Computador: lado a lado (cada um com 1/N da coluna).
+   Celular/PWA: em cascata — cada um "sobe" por cima do anterior com um recuo pequeno e
+   quase a largura toda, para o nome da cliente não ser cortado. Fundo opaco no bloco. */
+.bm-ag-bloco {
+  left: calc(var(--lane, 0) * (100% / var(--lanes, 1)) + 3px);
+  width: calc(100% / var(--lanes, 1) - 6px);
+  /* Mudança de status (em aberto → concluído) troca a cor sem piscar. */
+  transition-duration: var(--bm-dur-estado);
+}
+@media (max-width: 1023px) {
+  .bm-ag-bloco {
+    left: calc(var(--lane, 0) * 18px + 3px);
+    width: calc(100% - var(--lane, 0) * 18px - 6px);
+    box-shadow: -2px 0 0 var(--color-surface), 0 1px 3px rgba(30, 14, 61, 0.10);
+  }
+}
+
+/* ── Listas dos <select> no padrão do app ──────────────────────
+   Navegadores com select personalizável (Chrome/Edge 135+, Android) passam a desenhar
+   a lista aberta com cantos arredondados, borda, sombra e as cores do tema. Onde não há
+   suporte (Safari/iOS) continua a lista nativa do sistema. */
+@supports (appearance: base-select) {
+  select { appearance: base-select; }
+  select::picker-icon {
+    color: var(--color-ink3);
+    transition: rotate 150ms ease;
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) {
+    appearance: base-select;
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 10px 28px rgba(30, 14, 61, 0.14), 0 2px 6px rgba(30, 14, 61, 0.06);
+    max-height: min(320px, 60dvh);
+  }
+  select option {
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: var(--color-ink);
+    background: transparent;
+  }
+  select option:hover,
+  select option:focus-visible { background: var(--color-bg); outline: none; }
+  select option:checked {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight: 500;
+  }
+  select option::checkmark { color: var(--color-primary); }
+  select option:disabled { color: var(--color-ink4); }
+}
+
 /* ── Acessibilidade de movimento ───────────────────────────── */
+/* Reduzir movimento: some o deslocamento, fica o esmaecer, a cor e o desfoque do olho. */
 @media (prefers-reduced-motion: reduce) {
-  .bm-stagger, .bm-pop, .bm-grow, .bm-page { animation: none !important; }
-  .bm-tilt { transform: none !important; }
+  :root { --bm-move: 0; }
+  .bm-rail-marca { transition: none; }
+  .sk { animation: none; }
 }
 
 /* ── Escala tipográfica responsiva ─────────────────────────── */
@@ -321,4 +471,69 @@ html:has(.bm-modal) { overflow: hidden; }
    fica display:none mas :has() ainda casaria com ele se não escopado aqui. */
 @media (max-width: 1023px) {
   html:has(.bm-modal-mobile) { overflow: hidden; }
+}
+
+/* Menu lateral (capa do fichário): hover discreto nos itens não ativos */
+.bm-rail-item { transition: background-color 120ms ease, color 120ms ease; }
+.bm-rail-item:not(.is-active):hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
+.bm-rail-item:focus-visible { outline: 2px solid #C9B3FF; outline-offset: -2px; }
+.bm-linha-pendencia { transition: background-color 120ms ease; }
+.bm-linha-pendencia:hover { background: var(--color-surface2); }
+
+/* ── Faixa do topo (redesign Fichário, 2026-12) ────────────────
+   Cores do cabeçalho padrão; no celular/PWA (< 1024 px) ele vira a faixa ameixa do
+   protótipo, de ponta a ponta e por baixo da barra de status. No computador o roxo é a lateral. */
+.bm-faixa-titulo { color: var(--color-ink); }
+.bm-faixa-apoio, .bm-faixa-migalha { color: var(--color-ink3); }
+.bm-faixa-sep { color: var(--color-ink4); }
+@media (max-width: 1023.98px) {
+  .bm-faixa {
+    background: #2C1750;
+    margin: calc(-1 * var(--bm-mobile-content-top)) -1rem 1rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 18px) 1rem 16px;
+  }
+  /* Comanda: a lista ocupa a altura da tela; só a linha do título vira faixa. */
+  .bm-comanda-shell.bm-comanda-com-faixa {
+    margin-top: calc(-1 * var(--bm-mobile-content-top));
+    height: calc(100dvh - var(--bm-mobile-nav-space));
+  }
+  .bm-faixa-comanda {
+    background: #2C1750;
+    margin: -0.75rem -0.75rem 0.75rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 16px) 0.75rem 14px;
+  }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-titulo { color: #fff; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-apoio { color: #C9BBE2; }
+  /* Texto solto na linha do período (ex.: "Dezembro 2026" nos Relatórios). */
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-texto { color: #fff; }
+  /* Skeleton dentro da faixa roxa: blocos claros e translúcidos (o cinza some no roxo). */
+  :is(.bm-faixa, .bm-faixa-comanda) .sk {
+    background: linear-gradient(90deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.20) 50%, rgba(255,255,255,.10) 100%);
+    background-size: 200% 100%;
+  }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-migalha { color: #B9A9D6; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-sep { color: #8F7DB3; }
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes button,
+  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes a {
+    background: rgba(255, 255, 255, .1) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+  }
+  .bm-faixa .bm-criar,
+  .bm-faixa .bm-faixa-acoes .bm-criar { background: #fff !important; color: #2C1750 !important; }
+  /* Abas no pé da faixa: lilás, a ativa em branco com o traço branco. */
+  .bm-faixa:has(.bm-faixa-abas) { padding-bottom: 0; }
+  .bm-faixa .bm-faixa-abas > div > div { border-color: rgba(255, 255, 255, .14); }
+  .bm-faixa .bm-faixa-abas button { color: #C9BBE2 !important; padding-left: 8px; padding-right: 8px; font-size: 13px; }
+  .bm-faixa .bm-faixa-abas > div { margin-left: -8px; }
+  .bm-faixa .bm-faixa-abas button[aria-selected="true"] { color: #fff !important; }
+  .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
+}
+
+/* Barra de status do PWA (iOS 26 tinge pela cor do elemento fixo no topo). */
+.bm-barra-status {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 45;
+  height: env(safe-area-inset-top, 0px);
+  background: #2C1750;
+  pointer-events: none;
 }

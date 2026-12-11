@@ -16,12 +16,14 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 import {
-  Plus, TrendingUp, TrendingDown,
+  Plus,
   CheckCircle2, AlertTriangle, Ban, X, Layers, Banknote, CreditCard, Gift,
   RefreshCw, Check, Pencil, Trash2,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { VisaoGeralFinanceiro } from '@/components/financeiro/VisaoGeralFinanceiro';
+import { SmoothTabs } from '@/components/SmoothTabs';
 import { definicaoDespesas } from '@shared/exportacao/financeiro';
 import { FinanceMonthCalendar } from '@/components/FinanceMonthCalendar';
 import { createClient } from '@/lib/supabase/client';
@@ -1059,11 +1061,36 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
   );
 }
 
+/** Mês (navegação mês a mês) ou Geral (total de um intervalo, do primeiro registro até hoje). */
+/** No celular o seletor vira abas dentro da faixa roxa (mesmo padrão de Serviços e pacotes). */
+function AbasVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (v: 'mes' | 'geral') => void }) {
+  return (
+    <SmoothTabs variant="underline" className="lg:hidden"
+      tabs={[{ key: 'mes', label: 'Mês' }, { key: 'geral', label: 'Geral' }]}
+      active={visao} onChange={k => onChange(k as 'mes' | 'geral')} />
+  );
+}
+
+function SeletorVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (v: 'mes' | 'geral') => void }) {
+  return (
+    <div className="hidden lg:inline-flex h-10 p-1 mb-3 rounded-lg border border-border bg-surface" role="group" aria-label="Visão do financeiro">
+      {([['mes', 'Mês'], ['geral', 'Geral']] as const).map(([k, rotulo]) => (
+        <button key={k} type="button" aria-pressed={visao === k} onClick={() => onChange(k)}
+          className={`px-4 rounded-md text-[13px] font-medium whitespace-nowrap transition ${visao === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
+          style={visao === k ? { background: 'var(--color-primary)' } : undefined}>
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── Tela principal ────────────────────────────────────────────
 
 export default function FinanceiroPage() {
   const empresaAtiva = useEmpresaAtiva();
   const [mesRef,   setMesRef]   = useState(new Date());
+  const [visao,    setVisao]    = useState<'mes' | 'geral'>('mes');
   const [empresaId,setEmpresaId]= useState<string | null>(null);
   // As permissões já vêm resolvidas do servidor (contexto), então a 1ª carga não precisa esperar.
   const permissoes = usePermissoes();
@@ -1084,10 +1111,12 @@ export default function FinanceiroPage() {
   const [kpis,    setKpis]    = useState<KpisFinanceiros>(KPIS_ZERADOS);
   const [kpisAnt, setKpisAnt] = useState<KpisFinanceiros>(KPIS_ZERADOS);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
-  const [topServicos,   setTopServicos]   = useState<TopServico[]>([]);
+  // Ranking de serviços: calculado na carga (mesma regra do app), exibido em Relatórios.
+  const [,              setTopServicos]   = useState<TopServico[]>([]);
   const [metodos,       setMetodos]       = useState<MetodoPag[]>([]);
   const [despesas,      setDespesas]      = useState<Despesa[]>([]);
   const [buscaDespesa,  setBuscaDespesa]  = useState('');
+  const [aba, setAba] = useState<'resumo' | 'despesas' | 'retiradas' | 'taxas'>('resumo');
   const despesasVisiveis = useMemo(
     () => filtrarPorBusca(despesas, buscaDespesa, d => [d.descricao, d.categoria]),
     [despesas, buscaDespesa],
@@ -1362,8 +1391,6 @@ export default function FinanceiroPage() {
   const receitasAvulsas        = cartoesReceitasAvulsas(kpis);
   const notaFechamento         = notaAvulsasNoFechamento(kpis);
   const dReceita   = variacaoPercentual(kpis.bruto,     kpisAnt.bruto);
-  const dComissoes = variacaoPercentual(kpis.comissoes, kpisAnt.comissoes);
-  const dGastos    = variacaoPercentual(kpis.despesas,  kpisAnt.despesas);
   const hojeIso           = format(new Date(), 'yyyy-MM-dd');
   const despesasPendentes = despesas.filter(d => d.status === 'pendente');
   const totalPendente     = despesasPendentes.reduce((soma, d) => soma + Number(d.valor), 0);
@@ -1378,10 +1405,21 @@ export default function FinanceiroPage() {
   const retiradasMes   = retiradasDoPeriodo(retiradasTodas, retiradasDevs, retiradaBounds);
   const aposRetiradas  = resultadoAposRetiradas(lucro, retiradasMes);
 
+  if (visao === 'geral') {
+    return (
+      <div className="bm-page">
+        <CabecalhoTela titulo="Financeiro" className="!mb-3" abas={<AbasVisao visao={visao} onChange={setVisao} />} />
+        <SeletorVisao visao={visao} onChange={setVisao} />
+        {empresaId && <VisaoGeralFinanceiro empresaId={empresaId} />}
+      </div>
+    );
+  }
+
   return (
     <div className="bm-page">
       {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula + Exportar na linha de baixo. */}
-      <CabecalhoTela rotulo="Visão geral" titulo="Financeiro" className="!mb-3" />
+      <CabecalhoTela titulo="Financeiro" className="!mb-3" abas={<AbasVisao visao={visao} onChange={setVisao} />} />
+      <SeletorVisao visao={visao} onChange={setVisao} />
       <FinanceMonthCalendar
         month={mesRef}
         isOpen={calendarioAberto}
@@ -1405,130 +1443,146 @@ export default function FinanceiroPage() {
         </div>
       )}
 
-      {/* KPIs */}
       {loading ? (
-        <KpisFinanceiroSkeleton />
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
+          <KpisFinanceiroSkeleton />
+          <GraficosDespesasSkeleton />
+        </div>
       ) : (() => {
-        // Grade única de KPIs — evita a 4ª célula órfã que sobrava quando a
-        // primeira linha tinha 3 itens num grid de 2 colunas (anexo 7).
+        // Demonstrativo do mês, de cima para baixo (mesmos números do app/Dashboard/Relatórios).
         const kpisFinanceiro = [
-          { label: 'Faturamento Bruto',   value: receita,          d: dReceita,   cor: 'text-green',   invertDelta: false, sub: null as string | null },
-          { label: 'Taxas de Cartão',     value: taxasCartao,      d: null,       cor: 'text-rose',    invertDelta: false, sub: null },
-          { label: 'Líquido após Taxas',  value: liquidoAposTaxas, d: null,       cor: 'text-primary', invertDelta: false, sub: null },
-          { label: 'Comissões',           value: comissoes,        d: dComissoes, cor: 'text-amber',   invertDelta: true,  sub: null },
-          { label: 'Gastos Operacionais', value: gastos,           d: dGastos,    cor: 'text-rose',    invertDelta: true,  sub: null },
-          { label: 'Lucro Real',          value: lucro,            d: null,       cor: lucro >= 0 ? 'text-primary' : 'text-red', invertDelta: false,
-            sub: isOwner && retiradasMes > 0 ? `Após retiradas ${fmtBRL(aposRetiradas)}` : null },
-          // Serviços extras e taxas (já incluídos no Faturamento Bruto) — mesma lista do app.
-          ...receitasAvulsas.map(c => ({
-            label: c.rotulo, value: c.valor, d: null, invertDelta: false, sub: c.sub,
-            cor: c.id === 'servicosExtras' ? 'text-green' : c.id === 'taxasCancelamento' ? 'text-rose' : 'text-accent',
-          })),
+          { rotulo: 'Faturamento bruto',  valor: receita,          tipo: 'linha' as const },
+          ...receitasAvulsas.map(c => ({ rotulo: `inclui ${c.rotulo.toLowerCase()}`, valor: c.valor, tipo: 'detalhe' as const })),
+          { rotulo: 'Taxas de cartão',    valor: -taxasCartao,     tipo: 'linha' as const },
+          { rotulo: 'Líquido após taxas', valor: liquidoAposTaxas, tipo: 'subtotal' as const },
+          { rotulo: 'Comissões',          valor: -comissoes,       tipo: 'linha' as const },
+          { rotulo: 'Despesas pagas',     valor: -gastos,          tipo: 'linha' as const },
+          { rotulo: 'Lucro do mês',       valor: lucro,            tipo: 'total' as const },
+          ...(isOwner && retiradasMes > 0 ? [
+            { rotulo: 'Retiradas da dona', valor: -retiradasMes,  tipo: 'linha' as const },
+            { rotulo: 'Após retiradas',    valor: aposRetiradas,  tipo: 'subtotal' as const },
+          ] : []),
+        ];
+        const mesAnteriorNome = format(subMonths(mesRef, 1), 'MMMM', { locale: ptBR });
+        const vencimentos = [...despesasPendentes]
+          .sort((a, b) => (a.data_vencimento ?? '9999').localeCompare(b.data_vencimento ?? '9999'))
+          .slice(0, 5);
+        const nTaxasPendentes = taxasCancelamento.filter(t => t.status === 'pendente').length + taxasReserva.filter(t => t.status === 'pendente').length;
+        const abas = [
+          { key: 'resumo', label: 'Resumo' },
+          { key: 'despesas', label: despesasPendentes.length > 0 ? <>Despesas <span className="ml-1 text-[11px] text-text-3 tabular-nums">{despesasPendentes.length}</span></> : 'Despesas' },
+          ...(isOwner ? [{ key: 'retiradas', label: 'Retiradas da dona' }] : []),
+          { key: 'taxas', label: nTaxasPendentes > 0 ? <>Taxas de reserva e cancelamento <span className="ml-1 text-[11px] text-text-3 tabular-nums">{nTaxasPendentes}</span></> : 'Taxas de reserva e cancelamento' },
         ];
         return (
         <>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
-          {kpisFinanceiro.map(({ label, value, d, cor, invertDelta, sub }, i, arr) => (
-            <div key={label}
-              className={`bg-surface border border-border rounded-2xl p-3 sm:p-5 shadow-sm min-w-0 ${
-                i === arr.length - 1 && arr.length % 2 === 1 ? 'col-span-2 lg:col-span-1' : ''
-              }`}>
-              <p className="text-[10px] sm:text-xs text-text-4 uppercase tracking-wide font-semibold mb-1.5 sm:mb-2 truncate">{label}</p>
-              <p className={`text-lg sm:text-2xl font-bold leading-none mb-1.5 sm:mb-2 whitespace-nowrap tabular-nums ${cor}`}><Secret>{fmtBRL(value)}</Secret></p>
-              {sub && (
-                <p className="text-[10px] sm:text-xs text-text-4 truncate mb-1"><Secret>{sub}</Secret></p>
-              )}
-              {d !== null && (
-                <div className="flex items-center gap-1 min-w-0">
-                  {(invertDelta ? d < 0 : d >= 0)
-                    ? <TrendingUp  size={11} className="text-green flex-shrink-0" strokeWidth={2.5}/>
-                    : <TrendingDown size={11} className="text-red flex-shrink-0"  strokeWidth={2.5}/>
-                  }
-                  <span className={`text-[10px] sm:text-xs font-bold truncate ${(invertDelta ? d < 0 : d >= 0) ? 'text-green' : 'text-red'}`}>
-                    <Secret>{d >= 0 ? '+' : ''}{d}%</Secret> vs mês anterior
+        <div className="mb-4 overflow-x-auto">
+          <SmoothTabs variant="underline" tabs={abas} active={aba} onChange={k => setAba(k as typeof aba)} />
+        </div>
+
+        {aba === 'resumo' && (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
+          <section className="bg-surface border border-border rounded-[10px] overflow-hidden">
+            <div className="px-5 pt-4 pb-2">
+              <h3 className="text-[14.5px] font-semibold text-text">De onde veio e para onde foi</h3>
+            </div>
+            <div className="px-5 pb-2">
+              {kpisFinanceiro.map(l => (
+                <div key={l.rotulo}
+                  className={`flex items-baseline justify-between gap-3 ${
+                    l.tipo === 'detalhe' ? 'py-1 pl-3 text-[12.5px] text-text-3'
+                    : l.tipo === 'total' ? 'py-3 mt-1 border-t border-border text-[15px] font-semibold text-text'
+                    : l.tipo === 'subtotal' ? 'py-2.5 border-t border-[var(--color-border-soft)] text-[13.5px] font-semibold text-text'
+                    : 'py-2 text-[13.5px] text-text-2'}`}>
+                  <span className="min-w-0 truncate">{l.rotulo}</span>
+                  <span className={`whitespace-nowrap ${l.tipo === 'total' ? 'text-[19px] font-bold' : 'tabular-nums'} ${l.tipo === 'total' && l.valor < 0 ? 'text-red' : ''}`}>
+                    <Secret>{l.valor < 0 && l.tipo === 'linha' ? `− ${fmtBRL(-l.valor)}` : fmtBRL(l.valor)}</Secret>
                   </span>
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </div>
-        {notaFechamento && <p className="text-xs text-text-3 -mt-3 mb-6">{notaFechamento}</p>}
-        {avisoExtras && <p className="text-xs text-text-3 -mt-3 mb-6">{avisoExtras}</p>}
-        </>
-        );
-      })()}
+            {(dReceita !== null || notaFechamento || avisoExtras) && (
+              <div className="px-5 py-3 border-t border-border text-[12.5px] text-text-3 flex flex-col gap-1" style={{ background: 'var(--color-surface2)' }}>
+                {dReceita !== null && (
+                  <p>
+                    Bruto{' '}
+                    <span className={`font-semibold ${dReceita >= 0 ? 'text-green' : 'text-red'}`}><Secret>{dReceita >= 0 ? '+' : ''}{dReceita}%</Secret></span>
+                    {' '}em relação a {mesAnteriorNome}.
+                  </p>
+                )}
+                {notaFechamento && <p>{notaFechamento}</p>}
+                {avisoExtras && <p>{avisoExtras}</p>}
+              </div>
+            )}
+          </section>
 
-      {loading ? (
-        <GraficosDespesasSkeleton />
-      ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        {/* Evolução mensal */}
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
+          <div className="flex flex-col gap-4 min-w-0">
+        {/* Receita, comissões e despesas dos últimos meses */}
+        <section className="bg-surface border border-border rounded-[10px] p-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mb-4">
-            <p className="font-serif text-lg text-text flex-1">Evolução Mensal</p>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[10px] sm:text-xs text-text-4">
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-primary inline-block"/>Bruto</span>
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-amber inline-block opacity-80"/>Comissões</span>
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-red inline-block opacity-60"/>Gastos</span>
+            <h3 className="text-[14.5px] font-semibold text-text flex-1">Últimos meses</h3>
+            <div className="flex flex-wrap items-center gap-3 text-[12px] text-text-3">
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm inline-block" style={{ background: 'var(--color-primary)' }}/>Bruto</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm inline-block" style={{ background: 'var(--color-amber)' }}/>Comissões</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm inline-block" style={{ background: 'var(--color-ink4)' }}/>Despesas</span>
             </div>
           </div>
-          <div className="flex items-end gap-3 h-32">
+          <div className="flex items-end gap-3 h-36">
             {evolucao.map((e, i) => {
               const rH = maxEvolucao > 0 ? (e.receita          / maxEvolucao) * 100 : 0;
               const cH = maxEvolucao > 0 ? ((e.comissoes ?? 0) / maxEvolucao) * 100 : 0;
               const gH = maxEvolucao > 0 ? (e.gastos           / maxEvolucao) * 100 : 0;
               const isAtual = i === evolucao.length - 1;
               return (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full flex items-end gap-0.5 h-24">
-                    <div className="flex-1 rounded-t-sm bm-grow"
-                      style={{ '--bm-i': i, height: `${rH}%`, backgroundColor: 'var(--color-primary)', opacity: isAtual ? 1 : 0.3 + i * 0.12 } as React.CSSProperties}/>
-                    <div className="flex-1 rounded-t-sm bm-grow"
-                      style={{ '--bm-i': i + 0.65, height: `${cH}%`, backgroundColor: 'var(--color-amber)', opacity: isAtual ? 0.8 : 0.2 + i * 0.1 } as React.CSSProperties}/>
-                    <div className="flex-1 rounded-t-sm bm-grow"
-                      style={{ '--bm-i': i + 1.3, height: `${gH}%`, backgroundColor: 'var(--color-rose)', opacity: isAtual ? 0.7 : 0.2 + i * 0.08 } as React.CSSProperties}/>
+                <div key={i} className="flex-1 flex flex-col items-center gap-1.5" title={`${e.mes}: bruto ${fmtBRL(e.receita)} · comissões ${fmtBRL(e.comissoes ?? 0)} · despesas ${fmtBRL(e.gastos)}`}>
+                  <div className="w-full flex items-end justify-center gap-[3px] h-28">
+                    <div className="w-3 rounded-t-[3px]" style={{ height: `${rH}%`, background: 'var(--color-primary)', opacity: isAtual ? 1 : 0.55 }}/>
+                    <div className="w-3 rounded-t-[3px]" style={{ height: `${cH}%`, background: 'var(--color-amber)', opacity: isAtual ? 0.9 : 0.5 }}/>
+                    <div className="w-3 rounded-t-[3px]" style={{ height: `${gH}%`, background: 'var(--color-ink4)', opacity: isAtual ? 0.9 : 0.6 }}/>
                   </div>
-                  <p className={`text-[10px] font-semibold capitalize ${isAtual ? 'text-primary' : 'text-text-4'}`}>{e.mes}</p>
+                  <p className={`text-[11.5px] capitalize ${isAtual ? 'text-text font-semibold' : 'text-text-3'}`}>{e.mes}</p>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Top serviços */}
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-          <p className="font-serif text-lg text-text mb-4">Top Serviços</p>
-          {loading ? (
-            <div className="flex flex-col gap-3">{[1,2,3].map(i => <div key={i} className="h-8 bg-bg rounded-lg animate-pulse"/>)}</div>
-          ) : topServicos.length === 0 ? (
-            <p className="text-sm text-text-4 italic">Sem atendimentos concluídos no mês.</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {topServicos.map((s, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <span className={`text-lg font-bold w-5 flex-shrink-0 ${i < 2 ? 'text-primary' : 'text-text-4'}`}>{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <p className="text-xs font-semibold text-text truncate">{s.nome}</p>
-                      <p className="text-xs font-bold text-text-2 flex-shrink-0"><Secret>{fmtBRL(s.receita)}</Secret></p>
-                    </div>
-                    <div className="h-1.5 bg-border rounded-full overflow-hidden">
-                      <div className="h-full bg-accent rounded-full transition-all"
-                        style={{ width: `${s.percentual}%`, opacity: 0.5 + s.percentual / 200 }}/>
-                    </div>
-                    <p className="text-[10px] text-text-4 mt-0.5">{s.quantidade} atend.</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Próximos vencimentos */}
+        <section className="bg-surface border border-border rounded-[10px] overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+            <h3 className="text-[14.5px] font-semibold text-text">Próximos vencimentos</h3>
+            <button type="button" onClick={() => setAba('despesas')} className="text-[12.5px] font-medium text-text-3 hover:text-text">Ver despesas</button>
+          </div>
+          {vencimentos.length === 0 ? (
+            <p className="px-5 py-5 text-[13px] text-text-3">Nenhuma despesa pendente neste mês.</p>
+          ) : vencimentos.map(d => {
+            const dias = d.data_vencimento ? diasParaVencimento(d.data_vencimento, hojeIso) : null;
+            return (
+              <div key={d.id} className="flex items-center gap-3 px-5 py-2.5 border-b border-[var(--color-border-soft)] last:border-b-0">
+                <p className="flex-1 min-w-0 text-[13.5px] font-medium text-text truncate">{d.descricao}</p>
+                {dias !== null && dias < 0 ? (
+                  <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-red-soft text-red whitespace-nowrap">Atrasada</span>
+                ) : dias !== null && dias <= 3 ? (
+                  <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-amber-soft text-amber whitespace-nowrap">{dias === 0 ? 'Vence hoje' : `Vence em ${dias} dia${dias === 1 ? '' : 's'}`}</span>
+                ) : (
+                  <span className="text-[12px] text-text-3 whitespace-nowrap">{d.data_vencimento ? format(new Date(d.data_vencimento + 'T12:00'), 'EEE, dd/MM', { locale: ptBR }) : 'sem data'}</span>
+                )}
+                <span className="text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap w-24 text-right"><Secret>{fmtBRL(d.valor)}</Secret></span>
+                {podeDespesas && (
+                  <button type="button" onClick={() => pagarDireto(d)} disabled={!!pagandoId}
+                    className="h-8 px-3 rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-text hover:bg-bg disabled:opacity-60 transition flex-shrink-0">
+                    {pagandoId === d.id ? '...' : 'Pagar'}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </section>
 
         {/* Formas de pagamento */}
         {metodos.length > 0 && (
-          <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-            <p className="font-serif text-lg text-text px-5 pt-5 pb-4">Formas de Pagamento</p>
+          <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
+            <h3 className="text-[14.5px] font-semibold text-text px-5 pt-5 pb-4">Formas de pagamento</h3>
             {metodos.map((m, i) => {
               const cfg = METODO_CFG[m.metodo] ?? METODO_CFG.cortesia;
               const Icon = cfg.icon;
@@ -1559,11 +1613,16 @@ export default function FinanceiroPage() {
           </div>
         )}
 
+          </div>
+        </div>
+        )}
+
+        {aba === 'despesas' && (<>
         {/* Despesas */}
-        <div className={`bg-surface border border-border rounded-2xl overflow-hidden shadow-sm ${metodos.length > 0 ? '' : 'md:col-span-2'}`}>
+        <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-border">
             <div>
-              <p className="font-serif text-lg text-text">Despesas</p>
+              <h3 className="text-[14.5px] font-semibold text-text">Despesas</h3>
               {despesasPendentes.length > 0 && (
                 <p className="text-[10px] text-text-4 mt-0.5">
                   <Secret>{fmtBRL(totalPendente)}</Secret> pendente · <Secret>{despesasPendentes.length}</Secret> despesa{despesasPendentes.length !== 1 ? 's' : ''}
@@ -1573,8 +1632,8 @@ export default function FinanceiroPage() {
             <div className="flex items-center gap-3">
               {podeDespesas && (
                 <button onClick={() => setModalDespesa(true)}
-                  className="press flex items-center gap-1.5 px-3 h-8 rounded-xl text-white text-xs font-bold"
-                  style={{ background: 'var(--color-primary)', boxShadow: '0 4px 14px rgba(44,23,80,0.18)' }}>
+                  className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-white text-[12.5px] font-semibold"
+                  style={{ background: 'var(--color-primary)' }}>
                   <Plus size={13} strokeWidth={2.5}/> Nova
                 </button>
               )}
@@ -1664,9 +1723,9 @@ export default function FinanceiroPage() {
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-red whitespace-nowrap"><Secret>{fmtBRL(d.valor)}</Secret></p>
+                    <p className="text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap"><Secret>{fmtBRL(d.valor)}</Secret></p>
                     {d.status === 'pago' && (
-                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-green-soft text-green">Pago</span>
+                      <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-green-soft text-green">Pago</span>
                     )}
                   </div>
                   {podeDespesas && (
@@ -1684,7 +1743,7 @@ export default function FinanceiroPage() {
                       type="button"
                       onClick={() => pagarDireto(d)}
                       disabled={!!pagandoId}
-                      className="h-9 px-3.5 rounded-full bg-green text-white text-[12.5px] font-bold flex-shrink-0 disabled:opacity-60 transition hover:opacity-90">
+                      className="h-9 px-3.5 rounded-lg border border-border bg-surface text-text text-[12.5px] font-semibold hover:bg-bg flex-shrink-0 disabled:opacity-60 transition">
                       {pagandoId === d.id ? '...' : 'Pagar'}
                     </button>
                   )}
@@ -1699,106 +1758,15 @@ export default function FinanceiroPage() {
           </>)}
         </div>
 
-        {/* Taxas de cancelamento */}
-        {taxasCancelamento.length > 0 && (
-          <div className="md:col-span-2 bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <p className="font-serif text-lg text-text">Taxas de Cancelamento</p>
-              <span className="text-xs text-text-4">{taxasCancelamento.length} lançamento(s)</span>
-            </div>
-            {taxasCancelamento.map((t, i) => (
-              <div key={t.id}
-                className={`flex items-center gap-2 px-4 py-3 ${i < taxasCancelamento.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
-                  onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaCanc(t)}>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${t.status === 'pago' ? 'bg-green-soft' : 'bg-amber-soft'}`}>
-                    {t.status === 'pago'
-                      ? <CheckCircle2 size={14} strokeWidth={2} className="text-green"/>
-                      : <AlertTriangle size={14} strokeWidth={2} className="text-amber"/>
-                    }
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-text truncate">{t.cliente?.nome ?? 'Cliente'}</p>
-                    <p className="text-[10px] text-text-4 mt-0.5">
-                      {t.status === 'pago'
-                        ? `Pago ${t.paga_em ? format(new Date(t.paga_em), 'dd/MM') : ''}${t.metodo ? ` · ${METODO_CFG[t.metodo]?.label ?? t.metodo}` : ''}`
-                        : `Gerada ${format(new Date(t.created_at), 'dd/MM')}`
-                      }
-                    </p>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-red"><Secret>{fmtBRL(t.valor)}</Secret></p>
-                    <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
-                      t.status === 'pago' ? 'bg-green-soft text-green' : 'bg-amber-soft text-amber'
-                    }`}>
-                      {t.status === 'pago' ? 'Paga' : 'Pendente'}
-                    </span>
-                  </div>
-                </div>
-                {t.status === 'pendente' && podeMarcarTaxas && temColunaCobrar && (
-                  <button type="button" onClick={() => dispensarTaxaCancelamento(t)}
-                    className="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-border bg-bg text-text-2 hover:border-primary/40 transition">
-                    Dispensar
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        </>)}
 
-        {/* Taxas de reserva */}
-        {taxasReserva.length > 0 && (
-          <div className="md:col-span-2 bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <p className="font-serif text-lg text-text">Taxas de Reserva</p>
-              <span className="text-xs text-text-4">{taxasReserva.length} lançamento(s)</span>
-            </div>
-            {taxasReserva.map((t, i) => (
-              <div key={t.id}
-                className={`flex items-center gap-2 px-4 py-3 ${i < taxasReserva.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
-                  onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaReserva(t)}>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    t.status === 'pago' ? 'bg-green-soft' : t.status === 'retida' ? 'bg-border' : 'bg-amber-soft'
-                  }`}>
-                    {t.status === 'pago'
-                      ? <CheckCircle2 size={14} strokeWidth={2} className="text-green"/>
-                      : t.status === 'retida'
-                        ? <Ban size={14} strokeWidth={2} className="text-text-3"/>
-                        : <AlertTriangle size={14} strokeWidth={2} className="text-amber"/>
-                    }
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-text truncate">{t.cliente?.nome ?? 'Cliente'}</p>
-                    <p className="text-[10px] text-text-4 mt-0.5">
-                      {t.paga_em
-                        ? `Pago ${format(new Date(t.paga_em), 'dd/MM')}${t.metodo ? ` · ${METODO_CFG[t.metodo]?.label ?? t.metodo}` : ''}`
-                        : t.status === 'retida' ? 'Retida sem pagamento prévio' : `Gerada ${format(new Date(t.created_at), 'dd/MM')}`
-                      }
-                    </p>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-red"><Secret>{fmtBRL(t.valor)}</Secret></p>
-                    <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
-                      t.status === 'pago' ? 'bg-green-soft text-green' : t.status === 'retida' ? 'bg-border text-text-3' : 'bg-amber-soft text-amber'
-                    }`}>
-                      {t.status === 'pago' ? 'Paga' : t.status === 'retida' ? 'Retida' : 'Pendente'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
+        {aba === 'retiradas' && isOwner && (<>
         {/* Retiradas e empréstimos da dona — só o owner */}
         {isOwner && (
-          <div className="md:col-span-2 bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border gap-3">
               <div className="min-w-0">
-                <p className="font-serif text-lg text-text">Retiradas da dona</p>
+                <h3 className="text-[14.5px] font-semibold text-text">Retiradas da dona</h3>
                 <p className="text-[11px] text-text-4 mt-0.5">
                   {aDonaDeve > 0 ? <>A dona deve ao estúdio: <Secret>{fmtBRL(aDonaDeve)}</Secret></> : 'Nenhum empréstimo em aberto'}
                   {retiradasMes > 0 && <> · Retiradas no mês: <Secret>{fmtBRL(retiradasMes)}</Secret></>}
@@ -1806,8 +1774,8 @@ export default function FinanceiroPage() {
               </div>
               <button
                 onClick={() => setModalRetirada(true)}
-                className="press flex items-center gap-1.5 px-3 h-8 rounded-xl text-white text-xs font-bold flex-shrink-0"
-                style={{ background: 'var(--color-primary)', boxShadow: '0 4px 14px rgba(44,23,80,0.18)' }}>
+                className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-white text-[12.5px] font-semibold flex-shrink-0"
+                style={{ background: 'var(--color-primary)' }}>
                 <Plus size={12}/> Registrar
               </button>
             </div>
@@ -1830,7 +1798,7 @@ export default function FinanceiroPage() {
                   className={`flex items-start gap-2 px-4 py-3 ${i < retiradas.length - 1 ? 'border-b border-border' : ''}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
+                      <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] ${
                         r.tipo === 'emprestimo' ? 'bg-amber-soft text-amber' : 'bg-green-soft text-green'
                       }`}>
                         {r.tipo === 'emprestimo' ? 'Empréstimo' : 'Retirada'}
@@ -1883,8 +1851,112 @@ export default function FinanceiroPage() {
             })}
           </div>
         )}
-      </div>
-      )}
+        </>)}
+
+        {aba === 'taxas' && (
+          <div className="flex flex-col gap-4">
+            {taxasCancelamento.length === 0 && taxasReserva.length === 0 && (
+              <p className="bg-surface border border-border rounded-[10px] px-5 py-6 text-[13px] text-text-3">Nenhuma taxa de reserva ou cancelamento neste mês.</p>
+            )}
+        {/* Taxas de cancelamento */}
+        {taxasCancelamento.length > 0 && (
+          <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <h3 className="text-[14.5px] font-semibold text-text">Taxas de cancelamento</h3>
+              <span className="text-xs text-text-4">{taxasCancelamento.length} lançamento(s)</span>
+            </div>
+            {taxasCancelamento.map((t, i) => (
+              <div key={t.id}
+                className={`flex items-center gap-2 px-4 py-3 ${i < taxasCancelamento.length - 1 ? 'border-b border-border' : ''}`}>
+                <div
+                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                  onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaCanc(t)}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${t.status === 'pago' ? 'bg-green-soft' : 'bg-amber-soft'}`}>
+                    {t.status === 'pago'
+                      ? <CheckCircle2 size={14} strokeWidth={2} className="text-green"/>
+                      : <AlertTriangle size={14} strokeWidth={2} className="text-amber"/>
+                    }
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-text truncate">{t.cliente?.nome ?? 'Cliente'}</p>
+                    <p className="text-[10px] text-text-4 mt-0.5">
+                      {t.status === 'pago'
+                        ? `Pago ${t.paga_em ? format(new Date(t.paga_em), 'dd/MM') : ''}${t.metodo ? ` · ${METODO_CFG[t.metodo]?.label ?? t.metodo}` : ''}`
+                        : `Gerada ${format(new Date(t.created_at), 'dd/MM')}`
+                      }
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-[13.5px] font-semibold text-text tabular-nums"><Secret>{fmtBRL(t.valor)}</Secret></p>
+                    <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] ${
+                      t.status === 'pago' ? 'bg-green-soft text-green' : 'bg-amber-soft text-amber'
+                    }`}>
+                      {t.status === 'pago' ? 'Paga' : 'Pendente'}
+                    </span>
+                  </div>
+                </div>
+                {t.status === 'pendente' && podeMarcarTaxas && temColunaCobrar && (
+                  <button type="button" onClick={() => dispensarTaxaCancelamento(t)}
+                    className="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-border bg-bg text-text-2 hover:border-primary/40 transition">
+                    Dispensar
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Taxas de reserva */}
+        {taxasReserva.length > 0 && (
+          <div className="bg-surface border border-border rounded-[10px] overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <h3 className="text-[14.5px] font-semibold text-text">Taxas de reserva</h3>
+              <span className="text-xs text-text-4">{taxasReserva.length} lançamento(s)</span>
+            </div>
+            {taxasReserva.map((t, i) => (
+              <div key={t.id}
+                className={`flex items-center gap-2 px-4 py-3 ${i < taxasReserva.length - 1 ? 'border-b border-border' : ''}`}>
+                <div
+                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                  onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaReserva(t)}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    t.status === 'pago' ? 'bg-green-soft' : t.status === 'retida' ? 'bg-border' : 'bg-amber-soft'
+                  }`}>
+                    {t.status === 'pago'
+                      ? <CheckCircle2 size={14} strokeWidth={2} className="text-green"/>
+                      : t.status === 'retida'
+                        ? <Ban size={14} strokeWidth={2} className="text-text-3"/>
+                        : <AlertTriangle size={14} strokeWidth={2} className="text-amber"/>
+                    }
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-text truncate">{t.cliente?.nome ?? 'Cliente'}</p>
+                    <p className="text-[10px] text-text-4 mt-0.5">
+                      {t.paga_em
+                        ? `Pago ${format(new Date(t.paga_em), 'dd/MM')}${t.metodo ? ` · ${METODO_CFG[t.metodo]?.label ?? t.metodo}` : ''}`
+                        : t.status === 'retida' ? 'Retida sem pagamento prévio' : `Gerada ${format(new Date(t.created_at), 'dd/MM')}`
+                      }
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-[13.5px] font-semibold text-text tabular-nums"><Secret>{fmtBRL(t.valor)}</Secret></p>
+                    <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] ${
+                      t.status === 'pago' ? 'bg-green-soft text-green' : t.status === 'retida' ? 'bg-border text-text-3' : 'bg-amber-soft text-amber'
+                    }`}>
+                      {t.status === 'pago' ? 'Paga' : t.status === 'retida' ? 'Retida' : 'Pendente'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+          </div>
+        )}
+        </>
+        );
+      })()}
 
       {modalDespesa && empresaId && (
         <NovaDespesaModal empresaId={empresaId} onClose={() => setModalDespesa(false)} onSalvo={() => { setModalDespesa(false); recarregar(); }}/>

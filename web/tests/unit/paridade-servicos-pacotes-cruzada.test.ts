@@ -277,9 +277,10 @@ describe('Pacotes: mesmas abas e mesmos filtros', () => {
   /** Chaves e rótulos (até o primeiro número/parêntese) das SmoothTabs de um arquivo. */
   const abas = (f: string) => [...codigo(f).matchAll(/\{\s*key:\s*'(\w+)',\s*label:\s*[`']([^`'$(]*)/g)]
     .map(m => `${m[1]}:${m[2].trim()}`);
-  it('web e app: Catálogo, Vendidos, Relatório e os filtros Todos, Ativos, Concluídos, Expirados, A cobrar', () => {
+  // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" abre a tela de serviços.
+  it('web e app: Serviços, Pacotes, Vendidos, Relatório e os filtros Todos, Ativos, Concluídos, Expirados, A cobrar', () => {
     const esperado = [
-      'catalogo:Catálogo', 'vendidos:Vendidos', 'relatorio:Relatório',
+      'servicos:Serviços', 'catalogo:Pacotes', 'vendidos:Pacotes vendidos', 'relatorio:Relatório',
       'todos:Todos', 'ativo:Ativos', 'concluido:Concluídos', 'expirado:Expirados', 'a_cobrar:A cobrar',
     ];
     expect(abas('web/app/(app)/pacotes/page.tsx')).toEqual(esperado);

@@ -19,6 +19,7 @@ import {
 } from '@shared/taxas-cartao';
 import { carregarConfigCartoes, definirPadrao, excluirBandeira, salvarBandeira, salvarMaquininha } from '@shared/taxas-cartao-consultas';
 import { useTema, type Paleta } from '@/lib/tema';
+import { Sk } from '@/components/Esqueleto';
 
 const F = {
   r: 'PlusJakartaSans_400Regular', m: 'PlusJakartaSans_500Medium',
@@ -178,7 +179,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   if (!config) {
     return erroCarga
       ? <Text style={{ fontFamily: F.m, fontSize: 13, color: C.redTexto }}>{erroCarga}</Text>
-      : <ActivityIndicator color={C.primaryTexto} style={{ marginVertical: 16 }} />;
+      : <View style={{ gap: 8, marginVertical: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={48} r={10} />)}</View>;
   }
 
   const cfg: ConfigCartoes = config;

@@ -23,19 +23,6 @@ export function writePrivacyPref(hidden: boolean): void {
   }
 }
 
-/**
- * Estilo aplicado a um valor oculto: texto transparente + sombra borrada, sem
- * deslocamento. Vira um rabisco ilegível mantendo a largura do texto (a tela
- * não "pula" ao ligar/desligar). Sem seleção para não dar pra copiar o valor.
- */
-export const SMEAR_STYLE: React.CSSProperties = {
-  color: 'transparent',
-  textShadow: '0 0 11px rgba(0,0,0,0.62)',
-  WebkitUserSelect: 'none',
-  userSelect: 'none',
-  cursor: 'default',
-};
-
 /** Script inline: roda ANTES da hidratação, marca <html data-privacy> a partir
  *  do localStorage. Evita o flash de valores reais ao abrir com o modo ligado.
  *  Fica no <head> do layout raiz: dentro de um componente, o React não executa

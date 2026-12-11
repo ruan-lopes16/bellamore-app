@@ -64,7 +64,7 @@ describe('mobile layout regressions', () => {
     expect(pagina).toMatch(/overflow-y-hidden[^"]*overflow-x-auto/);
     expect(pagina).toContain('max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]');
     expect(loading).not.toMatch(/overflow-hidden[^"]*overflow-x-auto/);
-    expect(loading).toMatch(/overflow-y-hidden[^"]*overflow-x-auto/);
+    // O skeleton do Estoque virou lista (redesign Fichário, 2026-12): sem tabela com rolagem lateral.
   });
 
   it('usa a variante de modal escopada ao mobile no painel Detalhes da Agenda (evita travar scroll do desktop)', () => {

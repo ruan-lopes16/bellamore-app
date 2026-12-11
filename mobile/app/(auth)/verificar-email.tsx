@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import { Mail } from 'lucide-react-native';
 import { useFonts, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import {
@@ -74,9 +75,9 @@ function VerificarEmail() {
         }}
       >
         <MotiView
-          from={{ opacity: 0, translateY: 12 }}
+          from={{ opacity: 0, translateY: 8 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 420 }}
+          transition={entrada()}
           style={{ alignItems: 'center' }}
         >
           <View style={{

@@ -144,7 +144,7 @@ describe('app: Notificações com alertas e avisos', () => {
     expect(m).toContain("pode('comanda.fechar')");
     // Badge pela regra única da Sidebar web (só as próprias sem agenda.gerenciar_outras).
     expect(m).toContain('useBadgesMenu()');
-    expect(m).toContain('badge={comandasAbertas ?? 0}');
+    expect(m).toContain('contador: { n: comandasAbertas ?? 0');
   });
 });
 

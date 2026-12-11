@@ -71,8 +71,8 @@ export function NavegacaoMes() {
         </button>
       )}
       {estado.aviso && (
-        <span role="status" className="inline-flex items-center gap-1"
-          style={{ fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 600, color: 'var(--color-ink4)' }}>
+        <span role="status" className="bm-faixa-apoio inline-flex items-center gap-1"
+          style={{ fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 600 }}>
           <Loader2 size={12} className="animate-spin" />
           {estado.aviso}
         </span>

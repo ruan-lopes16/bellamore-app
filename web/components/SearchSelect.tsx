@@ -184,7 +184,7 @@ export function SearchSelect({
 
       {/* ── Dropdown de opções ── */}
       {aberto && (
-        <div className="absolute top-full left-0 right-0 mt-1 z-[60] bg-surface border border-border rounded-xl shadow-xl max-h-52 overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 mt-1 z-[60] bg-surface border border-border rounded-[10px] p-1 max-h-60 overflow-y-auto" style={{ boxShadow: '0 10px 28px rgba(30,14,61,0.14), 0 2px 6px rgba(30,14,61,0.06)' }}>
           {filtrados.length === 0 ? (
             <p className="px-4 py-3 text-sm text-text-4 text-center">Nenhum resultado</p>
           ) : filtrados.map(opt => {
@@ -200,8 +200,8 @@ export function SearchSelect({
                  * Com preventDefault no mousedown, o blur não dispara e a seleção funciona.
                  */
                 onMouseDown={e => { e.preventDefault(); selecionar(opt); }}
-                className={`w-full text-left px-4 py-2.5 text-sm transition flex items-center gap-2 hover:bg-bg ${
-                  sel ? 'text-primary font-semibold' : 'text-text'
+                className={`w-full text-left px-2.5 py-2 rounded-md text-[13.5px] transition flex items-center gap-2 ${
+                  sel ? 'bg-[var(--color-primary-soft)] text-primary font-medium' : 'text-text hover:bg-bg'
                 }`}
               >
                 <span className="flex-1 truncate">{opt.label}</span>

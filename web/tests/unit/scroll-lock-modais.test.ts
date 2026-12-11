@@ -20,13 +20,13 @@ const modaisAutonomos: [string, string[]][] = [
   ['app/(app)/agenda/page.tsx',        ['NovoAgModal', 'NovoBloqueioModal', 'AvaliacaoModal']],
   ['app/(app)/clientes/page.tsx',      ['NovoClienteModal']],
   ['app/(app)/clientes/[id]/page.tsx', ['NovoAgModal']],
-  ['app/(app)/equipe/page.tsx',        ['NovoProfModal', 'EditInfoModal']],
+  ['app/(app)/equipe/page.tsx',        ['NovoProfModal', 'EditInfoModal', 'PainelProf']],
   ['app/(app)/estoque/page.tsx',       ['ProdutoModal', 'MovModal']],
   ['app/(app)/financeiro/page.tsx',    ['NovaDespesaModal', 'MarcarPagoModal', 'EditarDespesaModal', 'ConfirmarPagamentoTaxaModal']],
   ['components/pacotes/PacoteForm.tsx',        ['PacoteForm']],
   ['components/pacotes/VenderPacoteModal.tsx', ['VenderPacoteModal']],
   ['components/pacotes/GerenciarSessoes.tsx',  ['GerenciarSessoes']],
-  ['app/(app)/servicos/page.tsx',      ['ServicoModal']],
+  ['app/(app)/servicos/page.tsx',      ['ServicoModal', 'CategoriasModal']],
 ];
 
 describe('trava de scroll nos modais autonomos', () => {
@@ -68,13 +68,13 @@ describe('trava de scroll nos modais embutidos', () => {
       'app/(app)/clientes/page.tsx':                 1,
       'app/(app)/clientes/[id]/page.tsx':            3,
       'app/(app)/comissoes/ComissoesGestorView.tsx': 1,
-      'app/(app)/equipe/page.tsx':                   2,
+      'app/(app)/equipe/page.tsx':                   3, // + painel da profissional (redesign 2026-12)
       'app/(app)/estoque/page.tsx':                  2,
       'app/(app)/financeiro/page.tsx':               8,
       'components/pacotes/PacoteForm.tsx':           1, // pacotes: modais extraídos da página (Task 5)
       'components/pacotes/VenderPacoteModal.tsx':    1,
       'components/pacotes/GerenciarSessoes.tsx':     1,
-      'app/(app)/servicos/page.tsx':                 1,
+      'app/(app)/servicos/page.tsx':                 2, // + lista de categorias (redesign 2026-12)
       'components/ConfirmDialog.tsx':                1,
       'components/Sidebar.tsx':                      1,
     };

@@ -15,7 +15,7 @@ import {
   calcularKpisFinanceiros, recortarDados, rankingAtendimentos, clientesAtendidosNoPeriodo, metricasRetorno,
   clientesSumidas, serieFaturamento, retiradasDoPeriodo,
 } from '@shared/kpis-financeiros';
-import { carregarDadosFinanceiros, carregarClientesComHistoricoAntes, carregarRetiradas } from '@shared/kpis-financeiros-consultas';
+import { carregarDadosFinanceiros, carregarClientesComHistoricoAntes, carregarRetiradas, carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
 import {
   rankingDespesasPorCategoria, comissaoPorProfissional, resumoInsumos, resumoAvaliacoes, linhasAtendimentosRelatorio, type AbaRelatorio,
 } from '@shared/relatorios';
@@ -46,6 +46,20 @@ export interface ProfissionalRelatorio {
 }
 export interface ClienteRelatorio { cliente_id: string; nome: string; visitas: number; total: number; percentual: number }
 
+/**
+ * Primeiro dia com registro financeiro do estúdio: início padrão da visão "Geral" (Financeiro e
+ * Relatórios). Só busca quando `ativo` (a pessoa abriu a visão Geral).
+ */
+export function useInicioDosRegistros(ativo: boolean) {
+  const empresaId = useAuthStore(s => s.empresaAtiva?.id);
+  return useQuery({
+    queryKey: ['inicio-registros', empresaId],
+    enabled: ativo && !!empresaId,
+    staleTime: 1000 * 60 * 30,
+    queryFn: () => carregarInicioDosRegistros(supabase, empresaId!, hojeBRT()),
+  });
+}
+
 export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, aba: AbaRelatorio = 'financeiro') {
   const { empresaAtiva, isOwner } = useAuthStore();
   const { pode } = usePermissoes();
@@ -57,7 +71,8 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
 
   const dadosQ = useQuery({
     queryKey: ['rel-dados', empresaId, chave],
-    enabled: !!empresaId,
+    // Geral só carrega depois de saber a data do primeiro registro.
+    enabled: !!empresaId && !(periodo === 'geral' && !opcoes.geral?.ini),
     staleTime: 1000 * 60 * 5,
     queryFn: async () => {
       const dados = await carregarDadosFinanceiros(supabase, empresaId!, uniaoLimites(anterior, atual));

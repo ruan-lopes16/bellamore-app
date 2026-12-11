@@ -30,16 +30,18 @@ function dataHoraBRT(iso: string): string {
  * pagamento. Atendimentos e extras abrem o detalhe da comanda. Com erro de carga mostra o aviso,
  * nunca "nenhum registro".
  */
-export function HistoricoCliente({ itens, carregando, erro, onAbrirDetalhe }: {
+export function HistoricoCliente({ itens, carregando, erro, onAbrirDetalhe, embutido = false }: {
+  /** Dentro do painel de abas do perfil: sem borda própria e sem o título "Histórico". */
+  embutido?: boolean;
   itens: ItemHistorico[];
   carregando: boolean;
   erro: string;
   onAbrirDetalhe: (d: AberturaDetalhe) => void;
 }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-        <p className="font-semibold text-text text-sm">Histórico</p>
+    <div className={embutido ? '' : 'bg-surface border border-border rounded-[10px] overflow-hidden'}>
+      <div className={`flex items-center justify-between px-5 ${embutido ? 'pt-3 pb-1' : 'py-4 border-b border-border'}`}>
+        {!embutido && <p className="font-semibold text-text text-sm">Histórico</p>}
         {!carregando && !erro && (
           <span className="text-xs text-text-4">{itens.length} {itens.length === 1 ? 'registro' : 'registros'}</span>
         )}
@@ -49,7 +51,7 @@ export function HistoricoCliente({ itens, carregando, erro, onAbrirDetalhe }: {
         <div className="p-4 flex flex-col gap-3">
           {[1, 2, 3].map(i => (
             <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-bg border border-border">
-              <Sk className="w-10 h-10 rounded-xl flex-shrink-0"/>
+              <Sk className="w-10 h-10 rounded-full flex-shrink-0"/>
               <div className="flex-1 flex flex-col gap-2">
                 <Sk className="h-3.5 w-32"/><Sk className="h-3 w-20"/>
               </div>
@@ -65,7 +67,7 @@ export function HistoricoCliente({ itens, carregando, erro, onAbrirDetalhe }: {
           Nenhum registro ainda.
         </div>
       ) : (
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-[var(--color-border-soft)]">
           {itens.map(item => <LinhaHistorico key={`${item.tipo}-${item.id}`} item={item} onAbrirDetalhe={onAbrirDetalhe}/>)}
         </div>
       )}
@@ -83,8 +85,8 @@ function LinhaHistorico({ item, onAbrirDetalhe }: { item: ItemHistorico; onAbrir
     return (
       <button type="button"
         onClick={() => onAbrirDetalhe({ agendamentoId: item.id, comandaId: item.comandaId, titulo })}
-        className="w-full text-left flex items-start gap-3 px-5 py-4 hover:bg-bg transition">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
+        className="w-full text-left flex items-start gap-3 px-5 py-3 hover:bg-bg transition">
+        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
           <Icon size={14} strokeWidth={2} className={cfg.text}/>
         </div>
         <div className="flex-1 min-w-0">
@@ -93,7 +95,7 @@ function LinhaHistorico({ item, onAbrirDetalhe }: { item: ItemHistorico; onAbrir
           {item.profissional && <p className="text-xs text-text-4 mt-0.5">Com {item.profissional.split(' ')[0]}</p>}
         </div>
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${cfg.bg} ${cfg.text}`}>{cfg.label}</span>
+          <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] ${cfg.bg} ${cfg.text}`}>{cfg.label}</span>
           {item.pacote
             ? <span className="text-[11px] font-semibold text-green flex items-center gap-1"><Package size={11}/>Sessão de pacote</span>
             : <span className="text-xs font-bold text-text-2"><Secret>{fmtBRL(item.valor)}</Secret></span>}
@@ -106,8 +108,8 @@ function LinhaHistorico({ item, onAbrirDetalhe }: { item: ItemHistorico; onAbrir
     return (
       <button type="button"
         onClick={() => onAbrirDetalhe({ agendamentoId: null, comandaId: item.comandaId, titulo: item.descricao })}
-        className="w-full text-left flex items-start gap-3 px-5 py-4 hover:bg-bg transition">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-primary-soft">
+        className="w-full text-left flex items-start gap-3 px-5 py-3 hover:bg-bg transition">
+        <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-primary-soft">
           <Sparkles size={14} strokeWidth={2} className="text-primary"/>
         </div>
         <div className="flex-1 min-w-0">
@@ -123,8 +125,8 @@ function LinhaHistorico({ item, onAbrirDetalhe }: { item: ItemHistorico; onAbrir
     // Sem tela de detalhe de venda (nem no app): os itens ficam visíveis na própria linha.
     const itensDesc = textoItensVenda(item.itens);
     return (
-      <div className="flex items-start gap-3 px-5 py-4">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-accent-soft">
+      <div className="flex items-start gap-3 px-5 py-3">
+        <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-accent-soft">
           <ShoppingBag size={14} strokeWidth={2} className="text-accent"/>
         </div>
         <div className="flex-1 min-w-0">
@@ -140,8 +142,8 @@ function LinhaHistorico({ item, onAbrirDetalhe }: { item: ItemHistorico; onAbrir
   const taxa = textoTaxaHistorico(item.tipo, item.status, item.metodo);
   const reserva = item.tipo === 'taxa_reserva';
   return (
-    <div className="flex items-start gap-3 px-5 py-4">
-      <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${reserva ? 'bg-accent-soft' : 'bg-red-soft'}`}>
+    <div className="flex items-start gap-3 px-5 py-3">
+      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${reserva ? 'bg-accent-soft' : 'bg-red-soft'}`}>
         {reserva
           ? <Banknote size={14} strokeWidth={2} className="text-accent"/>
           : <XCircle size={14} strokeWidth={2} className="text-red"/>}

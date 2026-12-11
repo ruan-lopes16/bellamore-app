@@ -12,7 +12,7 @@ import { Sk } from '@/components/Skeleton';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import type { RelatorioUtilizacao } from '@shared/pacotes-consultas';
 
-const corPct = (pct: number) => (pct >= 80 ? '#16A34A' : pct >= 50 ? '#D97706' : '#7C3AED');
+const corPct = (_pct: number) => 'var(--color-primary)';
 
 export function RelatorioPacotes({
   relatorio, loading, erro, sessoesRestantes, onTentarDeNovo,
@@ -27,25 +27,23 @@ export function RelatorioPacotes({
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">{[1,2,3,4].map(i => <Sk key={i} className="h-20 rounded-2xl"/>)}</div>
-        <Sk className="h-48 rounded-2xl"/>
+        <Sk className="h-24 rounded-[10px]"/>
+        <Sk className="h-48 rounded-[10px]"/>
       </div>
     );
   }
   if (erro) {
     return (
-      <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20">
-        <AlertCircle size={14} className="text-red flex-shrink-0"/>
-        <p className="text-sm text-red flex-1">{erro}</p>
-        <button onClick={onTentarDeNovo} className="text-xs font-bold text-primary underline flex-shrink-0">Tentar de novo</button>
+      <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
+        <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erro}</p>
+        <button onClick={onTentarDeNovo} className="text-[13px] font-semibold hover:underline flex-shrink-0" style={{ color: 'var(--color-rose)' }}>Tentar de novo</button>
       </div>
     );
   }
   if (!relatorio || relatorio.vendas === 0) {
     return (
-      <div className="text-center py-16">
-        <AlertCircle size={36} className="mx-auto mb-3 text-text-4"/>
-        <p className="text-text-3 text-sm">Nenhum pacote vendido para gerar relatório.</p>
+      <div className="rounded-[10px] border border-border bg-surface text-center py-14">
+        <p className="text-text-3 text-[13.5px]">Nenhum pacote vendido para gerar relatório.</p>
       </div>
     );
   }
@@ -60,12 +58,13 @@ export function RelatorioPacotes({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {/* Números numa faixa só, separados por divisórias (sem cartões soltos) */}
+      <div className="rounded-[10px] border border-border bg-surface grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[var(--color-border-soft)]">
         {kpis.map(({ label, value, sub }) => (
-          <div key={label} className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
-            <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-2">{label}</p>
-            <p className="text-lg sm:text-2xl font-bold text-text mb-1 whitespace-nowrap tabular-nums">{value}</p>
-            <p className="text-[11px] text-text-4">{sub}</p>
+          <div key={label} className="px-4 py-3.5 min-w-0">
+            <p className="text-[12px] font-medium text-text-3">{label}</p>
+            <p className="text-[20px] font-semibold text-text mt-0.5 whitespace-nowrap tabular-nums">{value}</p>
+            <p className="text-[11.5px] text-text-4 truncate">{sub}</p>
           </div>
         ))}
       </div>
@@ -75,9 +74,9 @@ export function RelatorioPacotes({
         </p>
       )}
 
-      <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm">
+      <div className="rounded-[10px] border border-border bg-surface p-4">
         <div className="flex items-center justify-between mb-3">
-          <p className="font-serif text-lg text-text">Aproveitamento global</p>
+          <p className="text-[14px] font-semibold text-text">Aproveitamento global</p>
           <span className="text-sm font-bold text-text">{relatorio.aproveitamento}%</span>
         </div>
         <div className="h-3 bg-bg rounded-full overflow-hidden">
@@ -90,13 +89,13 @@ export function RelatorioPacotes({
         </div>
       </div>
 
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
-        <p className="font-serif text-lg text-text px-5 pt-5 pb-4 border-b border-border">Utilização por pacote</p>
-        <div className="divide-y divide-border">
+      <div className="rounded-[10px] border border-border bg-surface overflow-hidden">
+        <p className="text-[14px] font-semibold text-text px-4 py-3 border-b border-border">Utilização por pacote</p>
+        <div className="divide-y divide-[var(--color-border-soft)]">
           {relatorio.porPacote.map(p => {
             const pct = p.totalSessoes > 0 ? Math.round((p.sessoesUsadas / p.totalSessoes) * 100) : 0;
             return (
-              <div key={p.pacote_id || p.nome} className="px-5 py-4">
+              <div key={p.pacote_id || p.nome} className="px-4 py-3">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <p className="text-sm font-semibold text-text truncate">{p.nome}</p>
                   <span className="text-xs font-bold text-text-2 flex-shrink-0">{fmtBRL(p.receita)}</span>

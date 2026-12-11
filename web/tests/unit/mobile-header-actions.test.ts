@@ -32,7 +32,8 @@ describe('mobile header actions', () => {
     const agenda = read('app/(app)/agenda/page.tsx');
 
     expect(stock).toContain('bm-mobile-stock-actions');
-    expect(stock).toContain('Histórico geral');
+    // Redesign Fichário (2026-12): o botão "Histórico geral" virou a aba Movimentações.
+    expect(stock).toContain("label: 'Movimentações'");
     expect(agenda).toContain('w-10 md:w-12');
     expect(agenda).toContain('whitespace-nowrap');
   });

@@ -32,10 +32,10 @@ describe('app Comissões = web Comissões', () => {
     expect(tela).toContain("Alert.alert('Comissões pagas'");
   });
   it('menu Mais com Comissões e badge de pendentes', () => {
-    expect(mais).toContain("router.push('/(empresa)/comissoes'");
+    expect(mais).toContain("ir('/(empresa)/comissoes')");
     // Badge pela regra única dos menus (badgesDoMenu): todas com comissoes.ver_todas.
     expect(mais).toContain('useBadgesMenu()');
-    expect(mais).toContain('badge=');
+    expect(mais).toContain('contador: { n: pendentes ?? 0');
     expect(dash).toContain('export function useResumoComissoesPendentes');
   });
 });

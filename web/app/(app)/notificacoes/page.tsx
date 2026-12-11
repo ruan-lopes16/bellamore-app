@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
+import { SkCabecalho } from '@/components/SkCabecalho';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import {
   alertasCalculados, alertaTemRota, avisoTemRota, resumoAgendamentosHoje, rotaDoAviso, rotaDoDestino,
@@ -189,11 +191,11 @@ export default function NotificacoesPage() {
   if (!userId && alertas === null && avisos === null && !erroAlertas) {
     return (
       <div className="bm-page">
-        <div className="mb-6"><Sk className="h-3 w-28 mb-2"/><Sk className="h-9 w-40"/></div>
-        <div className="flex flex-col gap-3">
+        <SkCabecalho titulo={T.titulo} />
+        <div className="flex flex-col gap-2">
           {[1,2,3,4,5].map(i => (
-            <div key={i} className="bg-surface border border-border rounded-2xl p-4 flex items-start gap-4">
-              <Sk className="w-10 h-10 rounded-xl flex-shrink-0"/>
+            <div key={i} className="bg-surface border border-border rounded-[10px] p-4 flex items-start gap-4">
+              <Sk className="w-9 h-9 rounded-lg flex-shrink-0"/>
               <div className="flex-1 flex flex-col gap-2">
                 <Sk className="h-4 w-48"/><Sk className="h-3 w-64"/>
               </div>
@@ -206,20 +208,14 @@ export default function NotificacoesPage() {
 
   return (
     <div className="bm-page">
-      {/* Header Bellamore */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6">
-        <div>
-          <p style={{ ...rotuloSecao, marginBottom: 2 }}>Central</p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>{T.titulo}</h1>
-        </div>
-        {(naoLidas ?? 0) > 0 && (
-          <button onClick={marcarTodas} disabled={marcando} className="press flex items-center gap-2 px-4 h-10 rounded-2xl text-sm font-bold"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-ink2)', fontFamily: 'var(--font-sans)', opacity: marcando ? 0.5 : 1 }}>
-            <CheckCheck size={15}/>
-            {marcando ? T.marcando : T.marcarTodas}
-          </button>
-        )}
-      </div>
+      {/* Cabeçalho padrão (faixa roxa no celular); "Marcar todas" ao lado do olho. */}
+      <CabecalhoTela titulo={T.titulo} acoesTopo={(naoLidas ?? 0) > 0 ? (
+        <button onClick={marcarTodas} disabled={marcando} className="press flex items-center gap-2 px-3 h-9 rounded-lg text-[13px] font-semibold"
+          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-ink2)', opacity: marcando ? 0.5 : 1 }}>
+          <CheckCheck size={15}/>
+          {marcando ? T.marcando : T.marcarTodas}
+        </button>
+      ) : undefined} />
 
       {aviso && (
         <p role="alert" className="mb-4 text-sm" style={{ color: 'var(--color-rose)' }}>{aviso}</p>
@@ -240,7 +236,7 @@ export default function NotificacoesPage() {
           <ErroCarga texto={`${erroAlertas} Os alertas aparecem como "—" até carregar.`} onTentar={carregarAlertas}/>
         ) : alertas === null ? (
           <div className="flex flex-col gap-2">
-            {[1,2,3].map(i => <Sk key={i} className="h-[72px] rounded-2xl"/>)}
+            {[1,2,3].map(i => <Sk key={i} className="h-[72px] rounded-[10px]"/>)}
           </div>
         ) : alertas.length === 0 ? (
           <div className="rounded-2xl p-8 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
@@ -342,7 +338,7 @@ export default function NotificacoesPage() {
           <ErroCarga texto={erroAvisos} onTentar={() => carregarPagina(0)}/>
         ) : avisos === null ? (
           <div className="flex flex-col gap-2">
-            {[1,2,3].map(i => <Sk key={i} className="h-[64px] rounded-2xl"/>)}
+            {[1,2,3].map(i => <Sk key={i} className="h-[64px] rounded-[10px]"/>)}
           </div>
         ) : avisos.length === 0 ? (
           <div className="rounded-2xl p-8 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>

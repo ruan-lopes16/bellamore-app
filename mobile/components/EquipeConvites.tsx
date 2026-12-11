@@ -16,8 +16,8 @@ import {
 
 /** Estilo do título de seção, com a cor do tema. */
 const tituloDe = (C: Paleta) => ({
-  fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3,
-  textTransform: 'uppercase', letterSpacing: 1.5, marginHorizontal: 24, marginBottom: 12,
+  fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14.5, color: C.text,
+  marginHorizontal: 16, marginBottom: 8,
 } as const);
 
 /** "16/10/2026" a partir do instante ISO (Brasília, sem Intl). */
@@ -67,7 +67,7 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
 
   if (isError) {
     return (
-      <View style={{ marginHorizontal: 24, marginBottom: 20, backgroundColor: C.roseSoft, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ marginHorizontal: 16, marginBottom: 20, backgroundColor: C.roseSoft, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, lineHeight: 18 }}>
           {error instanceof Error ? error.message : 'Não foi possível carregar os convites pendentes.'}
         </Text>
@@ -82,23 +82,23 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
   return (
     <View style={{ marginBottom: 20 }}>
       <Text style={titulo}>Convites pendentes · {convites.length}</Text>
-      <View style={{ paddingHorizontal: 24, gap: 8 }}>
-        {convites.map((c) => (
+      <View style={{ marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
+        {convites.map((c, i) => (
           <View key={c.id} style={{
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14,
+            paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg,
             flexDirection: 'row', alignItems: 'center', gap: 12,
           }}>
-            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <MailQuestion size={16} color={C.primaryTexto}strokeWidth={2} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>
+              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
                 {c.nome || c.email}
               </Text>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
+              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
                 {c.email}
               </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text2, marginTop: 2 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
                 {rotuloPapelEquipe(c.role)}{c.tipo_contrato ? ` · ${rotuloContrato(c.tipo_contrato)}` : ''} · enviado em {diaDe(c.criado_em)}
               </Text>
             </View>
@@ -106,8 +106,8 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
             <TouchableOpacity
               onPress={() => confirmarCancelar(c)} disabled={cancelandoId !== null}
               style={{
-                flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 10,
-                borderWidth: 1, borderColor: C.rose + '4D', opacity: cancelandoId !== null ? 0.5 : 1,
+                flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 8,
+                borderWidth: 1, borderColor: C.border, opacity: cancelandoId !== null ? 0.5 : 1,
               }}
             >
               {cancelandoId === c.id
@@ -164,7 +164,7 @@ export function HistoricoEquipeSecao({ empresaId, nomes }: { empresaId: string; 
 
   if (isError) {
     return (
-      <View style={{ marginHorizontal: 24, marginTop: 8, backgroundColor: C.roseSoft, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ marginHorizontal: 16, marginTop: 8, backgroundColor: C.roseSoft, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, lineHeight: 18 }}>
           {error instanceof Error ? error.message : 'Não foi possível carregar o histórico da equipe.'}
         </Text>
@@ -182,21 +182,21 @@ export function HistoricoEquipeSecao({ empresaId, nomes }: { empresaId: string; 
   return (
     <View style={{ marginTop: 8 }}>
       <Text style={titulo}>Histórico</Text>
-      <View style={{ paddingHorizontal: 24 }}>
+      <View style={{ paddingHorizontal: 16 }}>
         {linhas.length === 0 ? (
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 20, alignItems: 'center' }}>
+          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 20, alignItems: 'center' }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
               Nada registrado ainda.
             </Text>
           </View>
         ) : (
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
             {linhas.map((h, i) => (
-              <View key={h.id} style={{ padding: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.border }}>
+              <View key={h.id} style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text, lineHeight: 19 }}>
                   {descreverHistoricoEquipe(h, nomes)}
                 </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 3 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
                   {quandoHistoricoEquipe(h.criado_em)}
                 </Text>
               </View>
@@ -209,7 +209,7 @@ export function HistoricoEquipeSecao({ empresaId, nomes }: { empresaId: string; 
         {temMais && (
           <TouchableOpacity
             onPress={mostrarMais} disabled={carregandoMais}
-            style={{ marginTop: 10, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: carregandoMais ? 0.6 : 1 }}
+            style={{ marginTop: 10, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: carregandoMais ? 0.6 : 1 }}
           >
             {carregandoMais
               ? <ActivityIndicator color={C.primaryTexto} />

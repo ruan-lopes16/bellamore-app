@@ -1,12 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, Pressable, Alert, ActivityIndicator,
-} from 'react-native';
+  RefreshControl, Pressable, Alert, } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   Plus, Ban, X,
 } from 'lucide-react-native';
@@ -33,7 +33,7 @@ import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
 import { motivoBloqueioLabel } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
-import { CabecalhoTela, BotaoCriar, Espacador } from '@/components/CabecalhoTela';
+import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { rotuloMesAno } from '@shared/periodos';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
@@ -55,7 +55,8 @@ import { definicaoAgenda } from '@shared/exportacao/agenda';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
 import { formatarMoeda } from '@shared/moeda';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
-import { fundoCategoriaNoTema } from '@shared/tema';
+import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
+import { Sk, SkTela, SkGradeDia } from '@/components/Esqueleto';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -101,10 +102,16 @@ function nomesServicos(ag: AgendamentoCompleto): string {
 function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number }) {
   const { C, escuro } = useTema();
   const cfgBase    = CATEGORIA_CONFIG[ag.categoria];
-  const border     = ag.categoriaResolvida?.cor ?? cfgBase.border;
+  const corCat     = ag.categoriaResolvida?.cor ?? cfgBase.border;
+  // Pedido do dono (2026-12): em aberto, o cartão todo pintado na cor da categoria; concluído com a
+  // comanda fechada, a mesma cor um pouco acinzentada e mais clara (igual ao web).
+  const fechado    = ag.status === 'concluido' && !!ag.comanda_id;
+  const cores      = coresCartaoAgendamento(corCat, fechado, escuro);
+  const border     = cores.borda;
+  const bgPintado  = cores.fundo;
   // Escuro: o pastel claro com o texto claro do tema ficaria ilegível — usa a cor translúcida.
   const cfg        = {
-    bg:     fundoCategoriaNoTema(border, ag.categoriaResolvida?.bg ?? cfgBase.bg, escuro) ?? C.surface,
+    bg:     bgPintado ?? fundoCategoriaNoTema(border, ag.categoriaResolvida?.bg ?? cfgBase.bg, escuro) ?? C.surface,
     border,
   };
   const statusCfg  = statusConfig(C)[ag.status] ?? statusConfig(C).agendado;
@@ -114,7 +121,7 @@ function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number
     <MotiView
       from={{ opacity: 0, translateX: -6 }}
       animate={{ opacity: 1, translateX: 0 }}
-      transition={{ type: 'timing', duration: 280, delay: index * 50 }}
+      transition={entrada(index * 50)}
     >
       <TouchableOpacity
         onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
@@ -125,7 +132,7 @@ function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number
           borderLeftWidth: 3,
           borderLeftColor: cfg.border,
           borderWidth: 1,
-          borderColor: `${cfg.border}25`,
+          borderColor: cores.contorno,
           padding: 11,
           marginBottom: 6,
         }}
@@ -191,7 +198,7 @@ function SlotVazio({ hora, dia, profissionalId }: { hora: number; dia: string; p
       onPress={() => router.push(`/(empresa)/novo-agendamento?data=${dia}&hora=${String(hora).padStart(2, '0')}:00&profissional=${profissionalId}` as any)}
       style={{
         height: 48, borderRadius: 10,
-        borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C4BAD4',
+        borderWidth: 1, borderColor: '#D9D0E6',
         marginBottom: 6, flexDirection: 'row',
         alignItems: 'center', justifyContent: 'center', gap: 6,
         backgroundColor: C.accentSoft,
@@ -321,9 +328,12 @@ function Agenda() {
   if (!fontsLoaded) return null;
   if (aguardandoFiltro) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={C.accent} />
-      </View>
+      <SkTela titulo="Agenda" linha2={<><Sk w="62%" h={40} r={10} /><Sk w={110} h={40} r={10} style={{ marginLeft: 'auto' }} /></>}>
+        <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginBottom: 12 }}>
+          {[1, 2, 3, 4, 5, 6, 7].map(i => <View key={i} style={{ flex: 1 }}><Sk h={52} r={8} /></View>)}
+        </View>
+        <SkGradeDia />
+      </SkTela>
     );
   }
 
@@ -422,7 +432,7 @@ function Agenda() {
         {/* ── Header sticky ── */}
         <View style={{ backgroundColor: C.bg }}>
           {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
-          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24 }}>
+          <FaixaTopo>
             <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
               acoesTopo={
                 <BotaoExportar
@@ -434,7 +444,8 @@ function Agenda() {
                 />
               }>
               <TouchableOpacity onPress={() => setModalBloqueio(true)}
-                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                // Levemente vermelho (pedido do dono, 2026-12): fundo rosado e texto rosa.
+                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: `${escuro ? '#E8729A' : '#C9527F'}4D`, backgroundColor: C.roseSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>Bloquear</Text>
               </TouchableOpacity>
@@ -452,7 +463,7 @@ function Agenda() {
                 Erro ao carregar pendentes
               </Text>
             )}
-          </View>
+          </FaixaTopo>
 
           {/* Dia / Mês */}
           <AlternarVisao

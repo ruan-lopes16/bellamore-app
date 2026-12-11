@@ -121,6 +121,6 @@ describe('Clientes app: perfil igual ao web (revisão das Tasks 5/6)', () => {
   });
 
   it('Ligar e Mensagem só aparecem com telefone', () => {
-    expect(ler(TELA)).toMatch(/contatos\s*\?\s*\[/);
+    expect(ler(TELA)).toMatch(/\{contatos && \(/);
   });
 });

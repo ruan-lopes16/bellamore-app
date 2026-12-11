@@ -20,7 +20,7 @@
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { X, Trash2, Edit3, Check, Gift, AlertCircle, Tag } from 'lucide-react';
+import { Trash2, Check, AlertCircle, ChevronDown, Power } from 'lucide-react';
 import { Secret } from '@/components/privacy';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
@@ -52,6 +52,7 @@ import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { hojeBRT, somarMeses, somarDias, rotuloMesAno } from '@shared/periodos';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { useRouter } from 'next/navigation';
 import { SeletorMes } from '@/components/SeletorMes';
 import { formatarMoeda } from '@shared/moeda';
 
@@ -69,12 +70,14 @@ type Vendido = PacoteVendido & {
   usadas: number;
 };
 
-const STATUS_CFG: Record<StatusPacoteCliente, { label: string; cls: string }> = {
-  ativo:     { label: 'Ativo',     cls: 'bg-green-soft text-green'     },
-  concluido: { label: 'Concluído', cls: 'bg-primary-soft text-primary' },
-  expirado:  { label: 'Expirado',  cls: 'bg-red-soft text-red'         },
-  cancelado: { label: 'Cancelado', cls: 'bg-bg text-text-3'            },
+const STATUS_CFG: Record<StatusPacoteCliente, { label: string; cor: string }> = {
+  ativo:     { label: 'Ativo',     cor: 'var(--color-green)' },
+  concluido: { label: 'Concluído', cor: 'var(--color-ink3)'  },
+  expirado:  { label: 'Expirado',  cor: 'var(--color-rose)'  },
+  cancelado: { label: 'Cancelado', cor: 'var(--color-ink4)'  },
 };
+
+const PAINEL = 'rounded-[10px] border border-border bg-surface';
 
 const fmtData = (d: string | null) => (d ? format(parseISO(d), 'dd/MM/yyyy') : 'Sem validade');
 const msgErro = (e: unknown, acao: string) =>
@@ -98,6 +101,12 @@ export default function PacotesPage() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loading,   setLoading]   = useState(true);
   const [aba,       setAba]       = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
+  const router = useRouter();
+  // Aba pedida pela tela de Serviços (/pacotes?aba=vendidos|relatorio); lida uma vez, sem Suspense.
+  useEffect(() => {
+    const pedida = new URLSearchParams(window.location.search).get('aba');
+    if (pedida === 'vendidos' || pedida === 'relatorio') setAba(pedida);
+  }, []);
 
   const { pode, isOwner, papel } = usePermissoes();
   const podeGerenciarCatalogo = pode('pacotes.gerenciar');
@@ -121,6 +130,10 @@ export default function PacotesPage() {
   const [relVersao, setRelVersao] = useState(0);
 
   const [filtroStatus, setFiltroStatus] = useState<FiltroVendidos>('todos');
+  // Celular: linha aberta (pacote do catálogo ou vendido) com as ações.
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  // Catálogo: Todos, só pacotes (controlam sessões) ou só combos.
+  const [tipoCat, setTipoCat] = useState<'todos' | 'pacote' | 'combo'>('todos');
 
   // Modais
   const [modalPacote,  setModalPacote]  = useState<PacoteCatalogo | 'novo' | null>(null);
@@ -201,9 +214,11 @@ export default function PacotesPage() {
     () => filtrarPorBusca(filtrarVendidos(listaVendidos, filtroStatus), buscaPac, v => [v.cliente.nome, v.pacote.nome]),
     [listaVendidos, filtroStatus, buscaPac],
   );
+  const doTipo = (p: PacoteCatalogo, t: 'todos' | 'pacote' | 'combo') =>
+    t === 'todos' || (t === 'combo' ? !p.controla_sessoes : p.controla_sessoes);
   const pacotesVisiveis = useMemo(
-    () => (pacotes ? filtrarPorBusca(pacotes, buscaPac, p => [p.nome, ...p.servicos.map(s => s.nome)]) : []),
-    [pacotes, buscaPac],
+    () => (pacotes ? filtrarPorBusca(pacotes.filter(p => doTipo(p, tipoCat)), buscaPac, p => [p.nome, ...p.servicos.map(s => s.nome)]) : []),
+    [pacotes, buscaPac, tipoCat],
   );
   const conta = (f: FiltroVendidos) => (vendidos ? String(filtrarVendidos(vendidos, f).length) : '—');
 
@@ -322,18 +337,71 @@ export default function PacotesPage() {
   });
 
   // ── Render
+  const chip = (key: FiltroVendidos, label: string) => {
+    const on = filtroStatus === key;
+    return (
+      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroStatus(key)}
+        className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+          on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+        }`}
+        style={on ? { background: 'var(--color-primary)' } : undefined}>
+        {label}
+        <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{conta(key)}</span>
+      </button>
+    );
+  };
+  const chipTipo = (key: 'todos' | 'pacote' | 'combo', label: string) => {
+    const on = tipoCat === key;
+    return (
+      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => { setTipoCat(key); setAbertoId(null); }}
+        className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
+          on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+        }`}
+        style={on ? { background: 'var(--color-primary)' } : undefined}>
+        {label}
+        <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{pacotes ? pacotes.filter(p => doTipo(p, key)).length : '—'}</span>
+      </button>
+    );
+  };
+  /** Sessões do pacote vendido em texto curto: "3/10", "2/∞" ou "Combo". */
+  const sessoesTexto = (v: Vendido) => (!v.pacote.controla_sessoes ? 'Combo' : `${v.usadas}/${v.total === null ? '∞' : v.total}`);
+  const acoesDoVendido = (v: Vendido, compacto: boolean) => (
+    <>
+      {v.statusExibido === 'ativo' && !v.pacote.controla_sessoes && acoesVendido.marcarCombo && (
+        <button onClick={() => marcarCombo(v.id)} disabled={marcando === v.id}
+          className={`${compacto ? 'h-8 px-2.5' : 'h-10 flex-1'} rounded-lg border border-border bg-surface text-[12.5px] font-medium whitespace-nowrap hover:bg-bg transition disabled:opacity-50`}
+          style={{ color: 'var(--color-green)' }}>
+          {marcando === v.id ? 'Salvando...' : 'Marcar como utilizado'}
+        </button>
+      )}
+      {v.pacote.controla_sessoes && acoesVendido.gerenciarSessoes && (
+        <button onClick={() => abrirSessoes(v)} title="Sessões são registradas automaticamente ao concluir agendamentos."
+          className={`${compacto ? 'h-8 px-2.5' : 'h-10 flex-1'} rounded-lg border border-border bg-surface text-[12.5px] font-medium whitespace-nowrap text-text-2 hover:bg-bg transition`}>
+          Gerenciar sessões
+        </button>
+      )}
+      {acoesVendido.excluir && (
+        <button onClick={() => pedirExclusaoVenda(v)} title="Excluir pacote vendido" aria-label={`Excluir o pacote vendido de ${v.cliente.nome}`}
+          className={`${compacto ? 'w-8 h-8' : 'w-10 h-10'} rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:text-[var(--color-rose)] transition flex-shrink-0`}>
+          <Trash2 size={13}/>
+        </button>
+      )}
+    </>
+  );
+
   return (
     <div className="bm-page">
       {toast && (
-        <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none max-w-[92vw] ${toast.tone === 'green' ? 'bg-green' : 'bg-red'}`}>
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
+          style={{ background: toast.tone === 'green' ? 'var(--color-green)' : 'var(--color-rose)' }}>
           {toast.tone === 'green' ? <Check size={16} strokeWidth={2.5}/> : <AlertCircle size={16} strokeWidth={2.5}/>} {toast.msg}
         </div>
       )}
 
-      {/* Header (padrão do dono, 2026-12): olho no canto; mês em pílula à esquerda, Exportar e "+ Novo pacote" por último. */}
-      <CabecalhoTela titulo="Pacotes">
-        <SeletorMes rotulo={rotuloMesAno(mesPac)} onAnterior={() => setMesPac(m => somarMeses(m, -1))} onSeguinte={() => setMesPac(m => somarMeses(m, 1))}/>
-        <div className="flex items-center gap-2 ml-auto">
+      {/* Header (redesign Fichário, 2026-12): Exportar no canto; busca e "Novo pacote" na linha 2. */}
+      <CabecalhoTela titulo="Serviços e pacotes"
+        apoio={loading || erroCarga ? undefined : `${stat(totalAtivos)} no catálogo · ${stat(emAndamento)} em andamento`}
+        acoesTopo={<>
           {aba === 'catalogo' && pacotes && (
             <ExportButton
               disabled={loading || !!erroCarga}
@@ -358,294 +426,311 @@ export default function PacotesPage() {
               getLinhas={() => relatorio?.porPacote ?? []}
             />
           )}
-          {podeGerenciarCatalogo && <BotaoCriar rotulo="Novo pacote" onClick={() => setModalPacote('novo')}/>}
-        </div>
+        </>}
+        abas={
+          // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" volta para /servicos.
+          <SmoothTabs
+            variant="underline"
+            tabs={[
+              { key: 'servicos',  label: 'Serviços' },
+              { key: 'catalogo',  label: 'Pacotes' },
+              { key: 'vendidos',  label: 'Pacotes vendidos' },
+              { key: 'relatorio', label: 'Relatório' },
+            ]}
+            active={aba}
+            onChange={key => (key === 'servicos' ? router.push('/servicos') : setAba(key as typeof aba))}
+          />
+        }>
+        {aba !== 'relatorio' && (
+          <div className="relative flex-1 min-w-[200px] sm:max-w-md">
+            <BarraBusca valor={buscaPac} onChange={setBuscaPac}
+              placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}/>
+          </div>
+        )}
+        {podeGerenciarCatalogo && <div className="ml-auto"><BotaoCriar rotulo="Novo pacote" onClick={() => setModalPacote('novo')}/></div>}
       </CabecalhoTela>
 
       {erroCarga && (
-        <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2.5 border border-red/20 mb-4">
-          <AlertCircle size={14} className="text-red flex-shrink-0"/>
-          <p className="text-sm text-red flex-1">{erroCarga}</p>
-          <button onClick={recarregar} className="text-xs font-bold text-primary underline flex-shrink-0">Tentar de novo</button>
+        <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
+          <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
+          <button onClick={recarregar} className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>Tentar de novo</button>
         </div>
       )}
 
-      {/* Números: vendas do mês em destaque + catálogo, em andamento e vencendo em 15 dias */}
-      <div className="rounded-2xl p-4 mb-6 max-w-xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)', boxShadow: '0 2px 6px rgba(44,23,80,0.06)' }}>
-        <p className="text-[10.5px] font-bold uppercase tracking-wide text-text-3">Vendas realizadas no mês</p>
-        {loading ? <Sk className="h-7 w-40 mt-1.5"/> : (
-          <div className="flex items-baseline gap-2.5 mt-1">
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 26, fontWeight: 800, color: 'var(--color-primary)', letterSpacing: '-0.03em' }}>{stat(vendasDoMes ? vendasDoMes.length : null)}</p>
-            <p className="text-sm font-bold text-text-2"><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></p>
-          </div>
+      {/* Vendas do mês numa linha (os cartões de números saíram) */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        <SeletorMes rotulo={rotuloMesAno(mesPac)} onAnterior={() => setMesPac(m => somarMeses(m, -1))} onSeguinte={() => setMesPac(m => somarMeses(m, 1))}/>
+        {loading ? <Sk className="h-4 w-56"/> : (
+          <p className="text-[13px] text-text-3">
+            Vendas realizadas no mês:{' '}
+            <span className="font-semibold text-text tabular-nums">{stat(vendasDoMes ? vendasDoMes.length : null)}</span>
+            {' · '}
+            <span className="font-semibold text-text tabular-nums"><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></span>
+            {vencem15 != null && vencem15 > 0 && (
+              <span style={{ color: 'var(--color-rose)' }}>{` · ${vencem15} ${vencem15 === 1 ? 'vence' : 'vencem'} em 15 dias`}</span>
+            )}
+          </p>
         )}
-        <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3.5 border-t border-border">
-          {[
-            { label: 'pacotes ativos no catálogo', v: stat(totalAtivos), color: 'var(--color-ink)'    },
-            { label: 'em andamento',               v: stat(emAndamento), color: 'var(--color-accent)' },
-            { label: 'vencem em 15 dias',          v: stat(vencem15),    color: 'var(--color-amber)'  },
-          ].map(({ label, v, color }) => (
-            <div key={label} className="min-w-0">
-              {loading ? <Sk className="h-5 w-8 mb-1"/> : <p style={{ fontSize: 16, fontWeight: 700, color, fontFamily: 'var(--font-sans)' }}>{v}</p>}
-              <p className="text-[10.5px] leading-tight text-text-3">{label}</p>
-            </div>
-          ))}
-        </div>
       </div>
 
-      {/* Abas */}
-      <SmoothTabs
-        variant="underline"
-        className="mb-6"
-        tabs={[
-          { key: 'catalogo',  label: 'Catálogo' },
-          { key: 'vendidos',  label: `Vendidos (${stat(totalVendidos)})` },
-          { key: 'relatorio', label: 'Relatório' },
-        ]}
-        active={aba}
-        onChange={key => setAba(key as typeof aba)}
-      />
-
-      {aba !== 'relatorio' && (
-        <BarraBusca valor={buscaPac} onChange={setBuscaPac} className="mb-4"
-          placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}/>
-      )}
 
       {/* ══════════ TAB: CATÁLOGO ══════════ */}
       {aba === 'catalogo' && (
         loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1,2,3].map(i => <Sk key={i} className="h-48 rounded-2xl"/>)}
+          <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="flex items-center gap-4 px-4 py-3.5"><Sk className="h-4 w-44"/><Sk className="h-3.5 w-24 ml-auto"/></div>
+            ))}
           </div>
         ) : !pacotes ? null : pacotes.length === 0 ? (
-          <div className="text-center py-16">
-            <Gift size={36} className="mx-auto mb-3 text-text-4"/>
-            <p className="text-text-3 text-sm">Nenhum pacote criado ainda.</p>
+          <div className={`${PAINEL} text-center py-14`}>
+            <p className="text-text-3 text-[13.5px]">Nenhum pacote criado ainda.</p>
             {podeGerenciarCatalogo && (
               <button onClick={() => setModalPacote('novo')}
-                className="mt-4 px-5 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:opacity-90 transition">
-                Criar primeiro pacote
+                className="mt-3 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
+                + Criar primeiro pacote
               </button>
             )}
           </div>
-        ) : pacotesVisiveis.length === 0 ? (
-          <p className="text-center py-12 text-sm text-text-3">Nenhum pacote encontrado para “{buscaPac.trim()}”.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pacotesVisiveis.map((p, idx) => {
+        ) : (<>
+          <div role="tablist" aria-label="Tipo" className="flex gap-1.5 mb-3 overflow-x-auto">
+            {([['todos', 'Todos'], ['pacote', 'Pacotes'], ['combo', 'Combos']] as const).map(([k, l]) => chipTipo(k, l))}
+          </div>
+          {pacotesVisiveis.length === 0 ? (
+            <p className="text-center py-12 text-[13.5px] text-text-3">
+              {buscaPac.trim() ? `Nenhum pacote encontrado para “${buscaPac.trim()}”.` : tipoCat === 'combo' ? 'Nenhum combo cadastrado.' : 'Nenhum pacote com sessões cadastrado.'}
+            </p>
+          ) : (<>
+          {/* Celular/PWA: uma linha por pacote; tocar abre as ações */}
+          <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+            {pacotesVisiveis.map(p => {
               const total = totalSessoes(p.servicos);
+              const aberto = abertoId === p.id;
               return (
-                <div key={p.id} className={`bm-stagger bg-surface border rounded-2xl p-5 shadow-sm flex flex-col gap-3 transition ${!p.ativo ? 'opacity-60 border-border' : 'border-border hover:border-accent/40'}`}
-                  style={{ '--bm-i': idx, '--bm-step': '60ms' } as React.CSSProperties}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold text-text">{p.nome}</h3>
-                      <p className="text-xs text-text-3 mt-0.5">{rotuloValidade(p.validade_dias)}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${p.ativo ? 'bg-green-soft text-green' : 'bg-bg text-text-4'}`}>
-                        {p.ativo ? 'Ativo' : 'Inativo'}
+                <div key={p.id}>
+                  <button type="button" onClick={() => setAbertoId(aberto ? null : p.id)} aria-expanded={aberto}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left ${!p.ativo ? 'opacity-60' : ''}`}>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}{!p.ativo ? ' · Inativo' : ''}</span>
+                      <span className="block text-[12px] text-text-3 break-words">
+                        {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : `${total} sessões`} · {rotuloValidade(p.validade_dias)}
                       </span>
-                      {!p.controla_sessoes && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-soft text-accent">Combo</span>
+                    </span>
+                    <span className="text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(p.preco)}</span>
+                    <ChevronDown size={15} className="text-text-4 flex-shrink-0 transition-transform" style={{ transform: aberto ? 'rotate(180deg)' : undefined }}/>
+                  </button>
+                  {aberto && (
+                    <div className="px-4 pb-3 flex flex-col gap-2">
+                      {p.servicos.length > 0 && (
+                        <p className="text-[12px] text-text-3">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
                       )}
-                    </div>
-                  </div>
-
-                  <p className="text-2xl font-bold text-text" style={{ letterSpacing: '-0.02em' }}>{fmtBRL(p.preco)}</p>
-
-                  <div className="flex flex-col gap-1 flex-1">
-                    {p.servicos.length === 0 ? (
-                      <p className="text-xs text-text-4">Nenhum serviço vinculado</p>
-                    ) : p.servicos.map(s => (
-                      <div key={s.servico_id} className="flex items-center gap-1.5">
-                        <div className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0"/>
-                        <span className="text-xs text-text-2 truncate">{s.nome}</span>
-                        <span className="text-xs text-text-4 ml-auto flex-shrink-0">{s.quantidade ?? '∞'}×</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {podeVender && (
+                          <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
+                            className="h-10 rounded-lg text-white text-[13px] font-medium disabled:opacity-40 col-span-2" style={{ background: 'var(--color-primary)' }}>
+                            {p.servicos.length === 0 ? 'Sem serviços' : 'Vender'}
+                          </button>
+                        )}
+                        {podeGerenciarCatalogo && (<>
+                          <button onClick={() => setModalPacote(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2">Editar</button>
+                          <button onClick={() => toggleAtivo(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2">{p.ativo ? 'Desativar' : 'Reativar'}</button>
+                          <button onClick={() => pedirExclusao(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium col-span-2" style={{ color: 'var(--color-rose)' }}>Excluir</button>
+                        </>)}
                       </div>
-                    ))}
-                    {!p.controla_sessoes ? null : total == null ? (
-                      <p className="text-xs font-semibold text-primary mt-1">Sessões ilimitadas</p>
-                    ) : total > 0 && (
-                      <p className="text-xs font-semibold text-text-3 mt-1">{total} sessões no total</p>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2 pt-2 border-t border-border">
-                    {podeVender && (
-                      <button
-                        onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)}
-                        disabled={!p.ativo || p.servicos.length === 0}
-                        title={p.servicos.length === 0 ? 'Adicione serviços antes de vender' : ''}
-                        className="flex-1 h-8 rounded-lg bg-primary text-white text-xs font-semibold hover:opacity-90 transition disabled:opacity-40">
-                        {p.servicos.length === 0 ? '⚠ Sem serviços' : 'Vender'}
-                      </button>
-                    )}
-                    {podeGerenciarCatalogo && (
-                      <>
-                        <button onClick={() => setModalPacote(p)} title="Editar pacote"
-                          className="w-8 h-8 rounded-lg border border-border hover:bg-bg flex items-center justify-center text-text-3 transition">
-                          <Edit3 size={13}/>
-                        </button>
-                        <button onClick={() => toggleAtivo(p)} title={p.ativo ? 'Desativar' : 'Reativar'}
-                          className="w-8 h-8 rounded-lg border border-border hover:bg-bg flex items-center justify-center text-text-3 transition">
-                          {p.ativo ? <X size={13}/> : <Check size={13}/>}
-                        </button>
-                        <button onClick={() => pedirExclusao(p)} title="Excluir pacote"
-                          className="w-8 h-8 rounded-lg border border-border hover:bg-red-soft hover:border-red/30 flex items-center justify-center text-text-3 hover:text-red transition">
-                          <Trash2 size={13}/>
-                        </button>
-                      </>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
-        )
+          <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
+                  <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviços</th>
+                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
+                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Validade</th>
+                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Preço</th>
+                  <th className="px-4 py-2.5"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border-soft)]">
+                {pacotesVisiveis.map(p => {
+                  const total = totalSessoes(p.servicos);
+                  return (
+                    <tr key={p.id} onClick={podeGerenciarCatalogo ? () => setModalPacote(p) : undefined}
+                      title={podeGerenciarCatalogo ? 'Editar pacote' : undefined}
+                      className={`${podeGerenciarCatalogo ? 'cursor-pointer hover:bg-[var(--color-bg)]' : ''} transition-colors ${!p.ativo ? 'opacity-60' : ''}`}>
+                      <td className="px-4 py-3">
+                        <div className="max-w-[220px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                          {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
+                        </div>
+                        {p.servicos.length > 0 && (
+                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
+                        )}
+                        </div>
+                      </td>
+                      <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2"><p className="max-w-[200px] break-words">
+                        {p.servicos.length === 0 ? <span className="text-text-4">Nenhum serviço vinculado</span>
+                          : p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}
+                      </p></td>
+                      <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">
+                        {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : total}
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{rotuloValidade(p.validade_dias)}</td>
+                      <td className="px-4 py-3 text-right text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(p.preco)}</td>
+                      <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {podeVender && (
+                            <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
+                              title={p.servicos.length === 0 ? 'Adicione serviços antes de vender' : ''}
+                              className="h-8 px-3 rounded-lg text-white text-[12.5px] font-medium hover:opacity-90 transition disabled:opacity-40"
+                              style={{ background: 'var(--color-primary)' }}>
+                              Vender
+                            </button>
+                          )}
+                          {podeGerenciarCatalogo && (<>
+                            <button onClick={() => toggleAtivo(p)} title={p.ativo ? 'Desativar' : 'Reativar'} aria-label={`${p.ativo ? 'Desativar' : 'Reativar'} ${p.nome}`}
+                              className="w-8 h-8 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg hover:text-text-2 transition">
+                              <Power size={13}/>
+                            </button>
+                            <button onClick={() => pedirExclusao(p)} title="Excluir pacote" aria-label={`Excluir ${p.nome}`}
+                              className="w-8 h-8 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:text-[var(--color-rose)] transition">
+                              <Trash2 size={13}/>
+                            </button>
+                          </>)}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>)}
+        </>)
       )}
 
       {/* ══════════ TAB: VENDIDOS ══════════ */}
       {aba === 'vendidos' && (
         <div>
-          <div className="overflow-x-auto no-scrollbar mb-4 -mx-1 px-1">
-            <SmoothTabs
-              variant="pill"
-              tabs={[
-                { key: 'todos',     label: `Todos (${conta('todos')})`           },
-                { key: 'ativo',     label: `Ativos (${conta('ativo')})`          },
-                { key: 'concluido', label: `Concluídos (${conta('concluido')})`  },
-                { key: 'expirado',  label: `Expirados (${conta('expirado')})`    },
-                { key: 'a_cobrar',  label: `A cobrar (${conta('a_cobrar')})`     },
-              ]}
-              active={filtroStatus}
-              onChange={k => setFiltroStatus(k as FiltroVendidos)}
-            />
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-4" role="tablist" aria-label="Filtrar pacotes vendidos">
+            {([
+              { key: 'todos', label: 'Todos' },
+              { key: 'ativo', label: 'Ativos' },
+              { key: 'concluido', label: 'Concluídos' },
+              { key: 'expirado', label: 'Expirados' },
+              { key: 'a_cobrar', label: 'A cobrar' },
+            ] as { key: FiltroVendidos; label: string }[]).map(f => chip(f.key, f.label))}
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[1,2,3,4].map(i => <Sk key={i} className="h-52 rounded-2xl"/>)}
+            <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
+              {[1, 2, 3, 4].map(i => (
+                <div key={i} className="flex items-center gap-4 px-4 py-3.5"><Sk className="h-4 w-40"/><Sk className="h-3.5 w-28"/><Sk className="h-4 w-12 ml-auto"/></div>
+              ))}
             </div>
           ) : !vendidos ? null : vendidosFiltrados.length === 0 ? (
-            <div className="text-center py-12">
-              <Tag size={28} className="mx-auto mb-2 text-text-4"/>
-              <p className="text-sm text-text-3">
+            <div className={`${PAINEL} text-center py-14`}>
+              <p className="text-[13.5px] text-text-3">
                 {buscaPac.trim() ? `Nenhum pacote vendido encontrado para “${buscaPac.trim()}”.` : textoVendidosVazio(filtroStatus)}
               </p>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {vendidosFiltrados.map((v, idx) => {
-                const ilimitado = v.total === null;
-                const pct       = v.total != null && v.total > 0 ? (v.usadas / v.total) * 100 : 0;
-                const statusCfg = STATUS_CFG[v.statusExibido];
-                const restantes = v.total != null ? Math.max(0, v.total - v.usadas) : null;
-                const resumo    = resumoSaldoPacote(v.pacote.servicos, v.usadas);
-                const corBarra  = pct >= 100 ? '#16A34A' : pct >= 70 ? '#D97706' : '#7C3AED';
-                const aCobrar   = estaACobrar(v);
-
+          ) : (<>
+            {/* Celular/PWA */}
+            <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
+              {vendidosFiltrados.map(v => {
+                const st = STATUS_CFG[v.statusExibido];
+                const aCobrar = estaACobrar(v);
+                const aberto = abertoId === v.id;
                 return (
-                  <div key={v.id} className="bm-stagger bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-col gap-4"
-                    style={{ '--bm-i': idx, '--bm-step': '60ms' } as React.CSSProperties}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-text truncate">{v.cliente.nome}</p>
-                        <p className="text-xs text-text-3 mt-0.5 truncate">{v.pacote.nome}</p>
+                  <div key={v.id}>
+                    <button type="button" onClick={() => setAbertoId(aberto ? null : v.id)} aria-expanded={aberto}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left">
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</span>
+                        <span className="block text-[12px] text-text-3 break-words">{v.pacote.nome} · até {fmtData(v.data_validade)}</span>
+                      </span>
+                      <span className="text-right flex-shrink-0">
+                        <span className="block text-[13.5px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>
+                        <span className="block text-[11.5px] font-medium" style={{ color: aCobrar ? 'var(--color-rose)' : st.cor }}>
+                          {aCobrar ? 'A cobrar' : st.label}
+                        </span>
+                      </span>
+                      <ChevronDown size={15} className="text-text-4 flex-shrink-0 transition-transform" style={{ transform: aberto ? 'rotate(180deg)' : undefined }}/>
+                    </button>
+                    {aberto && (
+                      <div className="px-4 pb-3 flex flex-col gap-2">
+                        <p className="text-[12px] text-text-3">
+                          {aCobrar ? 'Valor a cobrar' : 'Valor pago'}: <span className="font-semibold text-text">{v.valor_pago != null ? fmtBRL(v.valor_pago) : '—'}</span>
+                          {v.pacote.controla_sessoes && ` · ${resumoSaldoPacote(v.pacote.servicos, v.usadas).texto}`}
+                        </p>
+                        {v.observacao && <p className="text-[12px] text-text-4 italic">&quot;{v.observacao}&quot;</p>}
+                        <div className="flex gap-2">{acoesDoVendido(v, false)}</div>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {aCobrar && (
-                          <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-soft text-amber" title={MSG_VENDIDO_A_COBRAR}>A cobrar</span>
-                        )}
-                        <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${statusCfg.cls}`}>{statusCfg.label}</span>
-                        {acoesVendido.excluir && (
-                          <button onClick={() => pedirExclusaoVenda(v)} title="Excluir pacote vendido"
-                            className="w-7 h-7 rounded-lg border border-border hover:bg-red-soft hover:border-red/30 flex items-center justify-center text-text-3 hover:text-red transition">
-                            <Trash2 size={12}/>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {!v.pacote.controla_sessoes ? (
-                      <div className="flex flex-col gap-1">
-                        <span className="inline-flex self-start text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-soft text-accent mb-1">Combo</span>
-                        {v.pacote.servicos.length === 0 ? (
-                          <p className="text-xs text-text-4">Nenhum serviço vinculado</p>
-                        ) : v.pacote.servicos.map(s => (
-                          <div key={s.servico_id} className="flex items-center gap-1.5">
-                            <div className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0"/>
-                            <span className="text-xs text-text-2 truncate">{s.nome}</span>
-                            <span className="text-xs text-text-4 ml-auto flex-shrink-0">{s.quantidade ?? '∞'}×</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="flex items-end justify-between mb-2">
-                          <div>
-                            <span className="text-3xl font-bold text-text">{v.usadas}</span>
-                            <span className="text-lg text-text-3">/{ilimitado ? '∞' : v.total}</span>
-                            <span className="text-xs text-text-3 ml-1.5">sessões</span>
-                          </div>
-                          {ilimitado && v.statusExibido === 'ativo' && (
-                            <span className="text-xs font-semibold text-primary">{resumo.texto}</span>
-                          )}
-                          {restantes !== null && restantes > 0 && v.statusExibido === 'ativo' && (
-                            <span className="text-xs font-semibold text-text-3">{restantes} restante{restantes !== 1 ? 's' : ''}</span>
-                          )}
-                          {!ilimitado && pct >= 100 && (
-                            <span className="text-xs font-bold text-green flex items-center gap-1"><Check size={11} strokeWidth={3}/>Concluído</span>
-                          )}
-                        </div>
-                        {ilimitado ? (
-                          <div className="h-2.5 rounded-full" style={{ background: 'var(--color-primary-soft)' }}/>
-                        ) : (v.total ?? 0) > 0 ? (
-                          <div className="h-2.5 bg-bg rounded-full overflow-hidden">
-                            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(pct, 100)}%`, background: corBarra }}/>
-                          </div>
-                        ) : (
-                          <div className="h-2.5 bg-bg rounded-full"/>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="bg-bg rounded-xl p-3">
-                        <p className="text-[10px] text-text-3 uppercase tracking-wide mb-0.5">Válido até</p>
-                        <p className="text-sm font-semibold text-text">{fmtData(v.data_validade)}</p>
-                      </div>
-                      <div className="bg-bg rounded-xl p-3">
-                        <p className="text-[10px] text-text-3 uppercase tracking-wide mb-0.5">{aCobrar ? 'Valor a cobrar' : 'Valor pago'}</p>
-                        <p className="text-sm font-semibold text-text">{v.valor_pago != null ? fmtBRL(v.valor_pago) : '—'}</p>
-                      </div>
-                    </div>
-
-                    {v.statusExibido === 'ativo' && !v.pacote.controla_sessoes && acoesVendido.marcarCombo && (
-                      <button onClick={() => marcarCombo(v.id)} disabled={marcando === v.id}
-                        className="w-full h-9 rounded-xl bg-green text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-50">
-                        {marcando === v.id ? 'Salvando...' : 'Marcar como utilizado'}
-                      </button>
-                    )}
-                    {v.pacote.controla_sessoes && (
-                      <div className="flex flex-col gap-1.5">
-                        <p className="text-[10px] text-text-4 text-center">Sessões são registradas automaticamente ao concluir agendamentos.</p>
-                        {acoesVendido.gerenciarSessoes && (
-                          <button onClick={() => abrirSessoes(v)}
-                            className="w-full h-8 rounded-xl border border-border text-text-3 text-xs font-semibold hover:bg-bg transition">
-                            Gerenciar sessões
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    {v.observacao && (
-                      <p className="text-xs text-text-4 italic -mt-2">&quot;{v.observacao}&quot;</p>
                     )}
                   </div>
                 );
               })}
             </div>
-          )}
+            <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Cliente</th>
+                    <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Válido até</th>
+                    <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Valor</th>
+                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Situação</th>
+                    <th className="px-4 py-2.5"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border-soft)]">
+                  {vendidosFiltrados.map(v => {
+                    const st = STATUS_CFG[v.statusExibido];
+                    const aCobrar = estaACobrar(v);
+                    const pct = v.total != null && v.total > 0 ? Math.min(100, (v.usadas / v.total) * 100) : 0;
+                    return (
+                      <tr key={v.id}>
+                        <td className="px-4 py-3 max-w-[200px]">
+                          <p className="text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</p>
+                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{v.pacote.nome}</p>
+                        </td>
+                        <td className="hidden xl:table-cell px-4 py-3 max-w-[180px]">
+                          <p className="text-[13px] text-text-2 break-words">{v.pacote.nome}</p>
+                          {v.observacao && <p className="text-[12px] text-text-4 italic break-words">&quot;{v.observacao}&quot;</p>}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="text-[13px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>
+                          {v.total != null && v.total > 0 && (
+                            <span className="block mt-1 h-1 w-20 rounded-full overflow-hidden" style={{ background: 'var(--color-bg2)' }}>
+                              <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--color-primary)' }}/>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{fmtData(v.data_validade)}</td>
+                        <td className="px-4 py-3 text-right text-[13px] text-text-2 tabular-nums whitespace-nowrap">{v.valor_pago != null ? fmtBRL(v.valor_pago) : '—'}</td>
+                        <td className="px-4 py-3 text-[13px] whitespace-nowrap">
+                          {aCobrar && (
+                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] mr-1.5" title={MSG_VENDIDO_A_COBRAR}
+                              style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>A cobrar</span>
+                          )}
+                          <span style={{ color: st.cor }}>{st.label}</span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center justify-end gap-1.5">{acoesDoVendido(v, true)}</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>)}
         </div>
       )}
 

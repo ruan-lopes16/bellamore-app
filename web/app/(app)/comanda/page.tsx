@@ -39,7 +39,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
   Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
@@ -52,6 +52,7 @@ import { SearchSelect } from '@/components/SearchSelect';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 import { SmoothTabs } from '@/components/SmoothTabs';
+import MigalhaSetor from '@/components/MigalhaSetor';
 import {
   format, startOfDay, endOfDay, parseISO,
   addDays, addMonths, subMonths, isSameDay, isSameMonth,
@@ -70,6 +71,7 @@ import {
   agruparValoresPorAgendamento, marcarAgendamentosFechados, cartoesComandaDoDia, completarLinhasTiradas,
   linhasConferemComValor, descricaoLinhasAgrupadas, type ComandaSoExtras,
 } from '@shared/comanda';
+import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
@@ -95,6 +97,8 @@ import {
   itensTelaACobrar, mesclarItensACobrar, exigeVenderPacote,
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
+import { SucessoCheck } from '@/components/SucessoCheck';
+import { DURACAO } from '@shared/movimento';
 
 const supabase = createClient();
 
@@ -185,15 +189,6 @@ const STATUS_COR: Record<string, string> = {
 function fmtHora(iso: string) { return format(parseISO(iso), 'HH:mm'); }
 function iniciais(nome?: string | null) {
   return (nome ?? '?').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
-}
-function avatarHue(nome: string) {
-  let h = 0;
-  for (let i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) % 360;
-  return h;
-}
-function avatarGradient(nome: string) {
-  const h = avatarHue(nome);
-  return `linear-gradient(140deg, oklch(0.55 0.16 ${h}), oklch(0.42 0.17 ${h}))`;
 }
 function uid() { return crypto.randomUUID(); }
 
@@ -287,6 +282,10 @@ export default function ComandaPage() {
   // Comanda em aberto
   const [clienteSel, setClienteSel] = useState<ClienteComanda | null>(null);
   const [itens,      setItens]      = useState<ComandaItem[]>([]);
+  // Itens que a pessoa acabou de adicionar entram abrindo a linha; os removidos saem fechando.
+  const uidsNovos = useRef<Set<string>>(new Set());
+  const [saindoUids, setSaindoUids] = useState<string[]>([]);
+  const uidNovo = () => { const u = uid(); uidsNovos.current.add(u); return u; };
   // Desconto manual: o que a pessoa digitou + se é % ou R$ (grava-se sempre o valor em reais)
   const [descontoEntrada, setDescontoEntrada] = useState('');
   const [descontoModo,    setDescontoModo]    = useState<ModoDesconto>('percentual');
@@ -1117,25 +1116,34 @@ export default function ComandaPage() {
     const s = servicos.find(x => x.id === servicoId);
     if (!s) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id,
+      uid: uidNovo(), tipo: 'servico', descricao: s.nome, valor: s.preco, quantidade: 1, servico_id: s.id,
     }]);
   }
   function adicionarPacote(pacoteId: string) {
     const p = pacotesCat.find(x => x.id === pacoteId);
     if (!p) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id,
+      uid: uidNovo(), tipo: 'pacote', descricao: p.nome, valor: p.preco, quantidade: 1, pacote_id: p.id,
     }]);
   }
   function adicionarProduto(prodId: string) {
     const p = produtos.find(x => x.id === prodId);
     if (!p) return;
     setItens(prev => [...prev, {
-      uid: uid(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id,
+      uid: uidNovo(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id,
     }]);
   }
+  /**
+   * Remove o item depois da saída da linha (180ms): a linha fecha a própria altura em vez de
+   * sumir de uma vez. Durante a saída ela não recebe clique (`.bm-linha-sai`).
+   */
   function removerItem(u: string) {
-    setItens(prev => prev.filter(i => i.uid !== u));
+    if (saindoUids.includes(u)) return;
+    setSaindoUids(prev => [...prev, u]);
+    window.setTimeout(() => {
+      setItens(prev => prev.filter(i => i.uid !== u));
+      setSaindoUids(prev => prev.filter(x => x !== u));
+    }, DURACAO.saida);
   }
   /** Vincula um atendimento a uma sessão de um pacote já ativo do cliente — zera o(s) item(ns) daquele atendimento. */
   function vincularPacote(agendamentoId: string, pacoteClienteId: string) {
@@ -1570,21 +1578,19 @@ export default function ComandaPage() {
   // ── Render ────────────────────────────────────────────────────
 
   return (
-    <div className="bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell">
+    <div className={`bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell ${clienteSel ? '' : 'bm-comanda-com-faixa'}`}>
 
       {/* ════ PAINEL ESQUERDO — clientes do dia ════ */}
-      <div className={`${clienteSel ? 'hidden lg:flex' : 'flex'} lg:w-[26rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
+      <div className={`${clienteSel ? 'hidden lg:flex' : 'flex'} lg:w-[20rem] xl:w-[21rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
         {/* Header — título + toggle + week strip */}
         <div className="px-3 pt-3 pb-2 border-b border-border flex-shrink-0">
           {/* Linha 1: título + olho no canto (padrão do dono, 2026-12) */}
-          <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="bm-faixa-comanda flex items-start justify-between gap-3 mb-2">
             <div className="min-w-0">
-              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em' }} className="capitalize">
-                {format(dataComanda, 'MMMM yyyy', { locale: ptBR })}
-              </p>
-              <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>Comanda</h1>
+              <MigalhaSetor rotulo={format(dataComanda, "EEE, d 'de' MMMM", { locale: ptBR })} />
+              <h1 className="bm-faixa-titulo text-[22px] lg:text-[24px]" style={{ fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.15 }}>Comandas</h1>
             </div>
-            <PrivacyToggle />
+            <span className="bm-faixa-acoes"><PrivacyToggle /></span>
           </div>
           {/* Linha 2: Semana/Mês no seletor segmentado padrão */}
           <div className="bm-comanda-view-toggle mb-2">
@@ -1610,10 +1616,10 @@ export default function ComandaPage() {
                   const hj  = chaveDiaExibido(d) === hojeBRT();
                   return (
                     <button key={d.toISOString()} onClick={() => selecionarDia(d)}
-                      className="flex flex-col items-center rounded-[12px] py-1.5 flex-1 transition"
+                      className="flex flex-col items-center rounded-lg py-1.5 flex-1 transition"
                       style={{ background: sel ? 'var(--color-primary)' : 'transparent' }}>
-                      <span style={{ fontSize: 8, fontWeight: 700, textTransform: 'uppercase', fontFamily: 'var(--font-sans)', color: sel ? 'rgba(255,255,255,0.7)' : 'var(--color-ink4)', marginBottom: 2 }}>{DIAS[d.getDay()]}</span>
-                      <span style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-sans)', color: sel ? '#fff' : hj ? 'var(--color-accent)' : 'var(--color-ink2)' }}>{format(d, 'd')}</span>
+                      <span style={{ fontSize: 10, fontWeight: 500, color: sel ? 'rgba(255,255,255,0.75)' : 'var(--color-ink3)', marginBottom: 1 }}>{DIAS[d.getDay()]}</span>
+                      <span className="tabular-nums" style={{ fontSize: 13.5, fontWeight: 600, color: sel ? '#fff' : hj ? 'var(--color-rose)' : 'var(--color-ink)' }}>{format(d, 'd')}</span>
                     </button>
                   );
                 })}
@@ -1639,12 +1645,12 @@ export default function ComandaPage() {
           )}
           {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
           {!loading && (
-            <div className="mt-2 rounded-2xl bg-surface border border-border px-3.5 py-3">
+            <div className="mt-2 rounded-[10px] bg-surface border border-border px-3.5 py-3">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[10.5px] font-bold text-text-3 uppercase tracking-wide truncate">
+                <p className="text-[12.5px] font-medium text-text-3 break-words">
                   Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
                 </p>
-                <p className="text-lg font-extrabold tabular-nums whitespace-nowrap" style={{ color: (totalDiaProf ?? totalDia) > 0 ? 'var(--color-green)' : 'var(--color-ink4)', letterSpacing: '-0.02em' }}>
+                <p className="text-[17px] font-bold whitespace-nowrap" style={{ color: (totalDiaProf ?? totalDia) > 0 ? 'var(--color-ink)' : 'var(--color-ink4)', letterSpacing: '-0.01em' }}>
                   <Secret>{fmtBRL(totalDiaProf ?? totalDia)}</Secret>
                 </p>
               </div>
@@ -1668,10 +1674,10 @@ export default function ComandaPage() {
           {backlogVisivel.length > 0 && (
             <button
               onClick={() => selecionarDia(backlogVisivel[0].data)}
-              className="press w-full flex items-center gap-2 mt-2 px-3 py-2 rounded-xl text-left"
+              className="press w-full flex items-center gap-2 mt-2 px-3 py-2 rounded-lg text-left"
               style={{ background: 'var(--color-rose-soft)', border: '1px solid rgba(212,96,138,0.25)' }}>
               <AlertCircle size={14} style={{ color: 'var(--color-rose)', flexShrink: 0 }} strokeWidth={2.5}/>
-              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11.5, fontWeight: 700, color: 'var(--color-rose)', lineHeight: 1.3 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-rose)', lineHeight: 1.3 }}>
                 {backlogVisivel.length === 1 ? '1 comanda não fechada' : `${backlogVisivel.length} comandas não fechadas`}
                 {' · mais antiga '}{format(backlogVisivel[0].data, 'dd/MM')}
               </span>
@@ -1719,7 +1725,7 @@ export default function ComandaPage() {
             </div>
           ) : loading ? (
             <div className="p-3 flex flex-col gap-2">
-              {[1, 2, 3, 4].map(i => <Sk key={i} className="h-16 rounded-xl" />)}
+              {[1, 2, 3, 4].map(i => <Sk key={i} className="h-16 rounded-[10px]" />)}
             </div>
           ) : clientesVisiveis.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">
@@ -1730,36 +1736,48 @@ export default function ComandaPage() {
               </p>
             </div>
           ) : (
-            <div className="p-2 flex flex-col gap-1">
-              {clientesVisiveis.map(cliente => {
+            <div className="p-2.5 flex flex-col gap-1.5">
+              {[...clientesVisiveis.filter(c => c.comandaId === null), ...clientesVisiveis.filter(c => c.comandaId !== null)].map((cliente, idx, lista) => {
                 const ativo  = clienteSel?.chave === cliente.chave;
                 const jaFeita = cliente.comandaId !== null;
                 // Comanda já fechada só reabre para quem pode editá-la; senão o card fica sem ação.
                 const deOutra = temAtendimentoDeOutra(cliente);
                 const semAcao = deOutra || (jaFeita ? !podeEditarFechada : !podeFechar);
                 const primeiroAg = cliente.agendamentos[0];
+                // Abertas primeiro, como cartões; fechadas depois, em cinza, sob um rótulo próprio.
+                const nAbertas = lista.filter(c => c.comandaId === null).length;
+                const rotuloGrupo = idx === 0 && !jaFeita
+                  ? `A fechar · ${nAbertas}`
+                  : jaFeita && (idx === 0 || lista[idx - 1].comandaId === null)
+                  ? `Fechadas · ${lista.length - nAbertas}`
+                  : null;
                 return (
+                  <Fragment key={cliente.chave}>
+                  {rotuloGrupo && (
+                    <p className={`px-1 text-[11.5px] font-semibold text-text-3 ${idx > 0 ? 'mt-3' : ''} mb-0.5`}>{rotuloGrupo}</p>
+                  )}
                   <button
-                    key={cliente.chave}
                     onClick={() => jaFeita ? abrirComandaFechada(cliente) : abrirComanda(cliente)}
                     disabled={semAcao}
                     title={semAcao ? (deOutra ? 'Atendimento de outra profissional' : jaFeita ? 'Comanda fechada' : 'Sem permissão para fechar comanda') : undefined}
-                    className={`w-full text-left rounded-xl p-3 transition-colors border ${
-                      ativo
-                        ? 'bg-primary-soft border-primary/30'
-                        : jaFeita
-                        ? 'bg-bg border-border opacity-60 hover:opacity-100 hover:border-accent/40'
-                        : 'bg-surface border-border hover:border-accent/40'
+                    className={`w-full text-left transition-colors ${
+                      jaFeita
+                        ? `rounded-lg px-2.5 py-1.5 ${ativo ? 'bg-surface ring-1 ring-[var(--color-border)]' : 'hover:bg-surface'}`
+                        : `rounded-[10px] px-3 py-2.5 bg-surface border shadow-[0_1px_2px_rgba(20,16,26,0.04)] ${
+                            ativo ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-primary)]'
+                          }`
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                        style={{ background: avatarGradient(cliente.nome) }}>
+                      <div className={`${jaFeita ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs'} rounded-full flex items-center justify-center font-semibold flex-shrink-0`}
+                        style={jaFeita
+                          ? { background: 'var(--color-bg2)', color: 'var(--color-text-4)' }
+                          : { background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
                         {iniciais(cliente.nome)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-text truncate">{cliente.nome}</p>
-                        <p className="text-xs text-text-3 truncate">
+                        <p className={`break-words ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
+                        <p className={`text-[12px] break-words ${jaFeita ? 'text-text-4' : 'text-text-2'}`}>
                           {!primeiroAg ? 'Só produtos/serviços extras' : <>
                             {fmtHora(primeiroAg.data_hora_inicio)} · {
                               (primeiroAg.agendamento_servicos ?? []).length > 0
@@ -1770,14 +1788,12 @@ export default function ComandaPage() {
                         </p>
                       </div>
                       {jaFeita ? (
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <Check size={12} className="text-green" strokeWidth={2.5}/>
-                          {podeEditarFechada
-                            ? <Pencil size={11} className="text-text-4" strokeWidth={2}/>
-                            : <span className="text-[10px] font-semibold text-text-4">Comanda fechada</span>}
+                        <div className="flex items-center gap-1 flex-shrink-0 text-text-4">
+                          <Check size={12} strokeWidth={2.5}/>
+                          <span className="text-[11px] font-medium">Fechada</span>
                         </div>
                       ) : (
-                        <ChevronRight size={14} className="text-text-4 flex-shrink-0"/>
+                        <ChevronRight size={15} className="text-primary flex-shrink-0"/>
                       )}
                     </div>
                     {/* Badges de agendamentos */}
@@ -1785,13 +1801,14 @@ export default function ComandaPage() {
                       <div className="flex gap-1 mt-2 flex-wrap">
                         {cliente.agendamentos.map(ag => (
                           <span key={ag.id}
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${STATUS_COR[ag.status] ?? 'bg-bg text-text-3'}`}>
+                            className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-[5px] ${STATUS_COR[ag.status] ?? 'bg-bg text-text-3'}`}>
                             {fmtHora(ag.data_hora_inicio)}
                           </span>
                         ))}
                       </div>
                     )}
                   </button>
+                  </Fragment>
                 );
               })}
             </div>
@@ -1803,7 +1820,7 @@ export default function ComandaPage() {
       <div className={`${!clienteSel ? 'hidden lg:flex' : 'flex'} flex-1 flex-col overflow-hidden bg-surface relative`}>
         {/* Toast de feedback */}
         {toast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
+          <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
             <Check size={15} strokeWidth={3}/>{toast}
           </div>
         )}
@@ -1811,47 +1828,38 @@ export default function ComandaPage() {
         {/* Tela de sucesso — inspirada em cards de transferência, adaptada para o fechamento de comanda */}
         {sucesso && (
           <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface px-6 py-6 overflow-y-auto"
-            style={{ animation: 'bm-screen .35s cubic-bezier(.2,.85,.3,1)' }}>
+            style={{ animation: 'bm-fade var(--bm-dur-estado) ease backwards' }}>
 
-            {/* Ícone com glow de fundo */}
-            <div className="relative flex items-center justify-center" style={{ width: 84, height: 84 }}>
-              <div className="bm-glow absolute inset-0 rounded-full blur-xl" style={{ background: 'var(--color-green-soft)' }}/>
-              <div className="relative flex items-center justify-center rounded-full"
-                style={{ width: 84, height: 84, background: 'var(--color-green-soft)', boxShadow: '0 6px 20px rgba(44,23,80,0.09)', animation: 'bm-pop .5s cubic-bezier(.2,.9,.3,1) both' }}>
-                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6L9 17l-5-5" style={{ strokeDasharray: 30, strokeDashoffset: 30, animation: 'bm-draw .55s .3s ease forwards' }}/>
-                </svg>
-              </div>
-            </div>
+            {/* Check que se desenha uma vez */}
+            <SucessoCheck icone={32} cor="var(--color-green)" fundo="var(--color-green-soft)" />
 
             <div className="text-center">
-              <h2 className="text-2xl text-text" style={{ fontFamily: 'var(--font-serif)' }}>Comanda fechada!</h2>
-              <p className="text-green text-xs font-semibold mt-0.5">
+              <h2 className="text-[19px] font-semibold text-text">Comanda fechada</h2>
+              <p className="text-text-2 text-[14px] font-semibold tabular-nums mt-0.5">
                 {fmtBRL(sucesso.valor)}
               </p>
             </div>
 
             {/* Cards conectados: Cliente → Pagamento */}
             <div className="w-full max-w-xs flex flex-col" style={{ gap: 0 }}>
-              <div className="bm-stagger rounded-2xl rounded-b-none border border-b-0 border-border bg-bg px-3.5 py-2.5"
+              <div className="bm-stagger rounded-xl rounded-b-none border border-b-0 border-border bg-bg px-3.5 py-2.5"
                 style={{ '--bm-i': 0, '--bm-step': '80ms' } as React.CSSProperties}>
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-text-3 uppercase tracking-wide mb-1">
+                <span className="flex items-center gap-1.5 text-[12px] font-medium text-text-3 mb-1">
                   <User size={11} strokeWidth={2.5}/> Cliente
                 </span>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0"
-                    style={{ background: avatarGradient(sucesso.nome) }}>
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
                     {iniciais(sucesso.nome)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-text truncate">{sucesso.nome}</p>
+                    <p className="text-sm font-semibold text-text break-words">{sucesso.nome}</p>
                     {sucesso.telefone && <p className="text-xs text-text-4">{sucesso.telefone}</p>}
                   </div>
                 </div>
               </div>
-              <div className="bm-stagger rounded-2xl rounded-t-none border border-t-0 border-border bg-bg px-3.5 py-2.5"
+              <div className="bm-stagger rounded-xl rounded-t-none border border-t-0 border-border bg-bg px-3.5 py-2.5"
                 style={{ '--bm-i': 1, '--bm-step': '80ms' } as React.CSSProperties}>
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-text-3 uppercase tracking-wide mb-1">
+                <span className="flex items-center gap-1.5 text-[12px] font-medium text-text-3 mb-1">
                   <ArrowRight size={11} strokeWidth={2.5}/> Pagamento
                 </span>
                 <div className="flex flex-col gap-1">
@@ -1907,8 +1915,8 @@ export default function ComandaPage() {
                     });
                     window.open(linkWhatsAppRecibo(sucesso.telefone!, texto), '_blank');
                   }}
-                  className="press w-full px-8 py-3.5 rounded-2xl text-white text-sm font-bold flex items-center justify-center gap-2"
-                  style={{ background: 'var(--color-green)', boxShadow: '0 6px 20px rgba(21,122,91,0.3)' }}>
+                  className="press w-full h-11 px-6 rounded-lg text-white text-[14px] font-semibold flex items-center justify-center gap-2"
+                  style={{ background: 'var(--color-green)' }}>
                   <Share2 size={16}/>
                   Compartilhar recibo
                 </button>
@@ -1916,12 +1924,12 @@ export default function ComandaPage() {
               {proximoCliente ? (
                 <button
                   onClick={() => { abrirComanda(proximoCliente); setSucesso(null); setProximoCliente(null); }}
-                  className="press w-full px-8 py-3.5 rounded-2xl text-sm font-bold border border-border text-text-2">
+                  className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
                   Ir agora para {proximoCliente.nome}
                 </button>
               ) : (
                 <button onClick={() => setSucesso(null)}
-                  className="press w-full px-8 py-3.5 rounded-2xl text-sm font-bold border border-border text-text-2">
+                  className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
                   Voltar
                 </button>
               )}
@@ -1932,10 +1940,10 @@ export default function ComandaPage() {
         {!clienteSel ? (
           /* Estado vazio */
           <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-            <div className="w-16 h-16 rounded-2xl bg-bg flex items-center justify-center mb-4">
+            <div className="w-14 h-14 rounded-xl bg-bg flex items-center justify-center mb-4">
               <Receipt size={28} className="text-text-4"/>
             </div>
-            <h2 className="text-2xl text-text mb-2" style={{ fontFamily: 'var(--font-serif)' }}>Nenhuma comanda aberta</h2>
+            <h2 className="text-[17px] font-semibold text-text mb-1.5">Nenhuma comanda aberta</h2>
             <p className="text-sm text-text-3 max-w-xs">
               Selecione um cliente na lista ao lado para abrir a comanda do atendimento.
             </p>
@@ -1944,39 +1952,35 @@ export default function ComandaPage() {
           /* Comanda aberta */
           <>
             {/* Header da comanda */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white"
-                  style={{ background: avatarGradient(clienteSel.nome) }}>
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
                   {iniciais(clienteSel.nome)}
                 </div>
                 <div>
-                  <h2 className="font-semibold text-text">{clienteSel.nome}</h2>
-                  <p className="text-xs text-text-3">
-                    {clienteSel.agendamentos.length === 0
-                      ? 'Só produtos/serviços extras'
-                      : <>{clienteSel.agendamentos.length} serviço{clienteSel.agendamentos.length !== 1 ? 's' : ''} agendado{clienteSel.agendamentos.length !== 1 ? 's' : ''}</>}
-                    {clienteSel.telefone && ` · ${clienteSel.telefone}`}
+                  <h2 className="text-[16px] font-semibold text-text">{clienteSel.nome}</h2>
+                  <p className="text-xs text-text-3 break-words">
+                    {resumoCabecalhoComanda(clienteSel.agendamentos)}
                   </p>
                 </div>
               </div>
               <button onClick={() => setClienteSel(null)}
-                className="flex items-center gap-1.5 px-3 h-8 rounded-xl hover:bg-bg text-text-3 transition text-xs font-semibold">
+                className="flex items-center gap-1.5 px-3 h-8 rounded-lg hover:bg-bg text-text-3 transition text-[12.5px] font-medium">
                 <X size={14}/>
                 <span className="hidden sm:inline">Fechar</span>
               </button>
             </div>
 
-            {/* Corpo da comanda — scrollável */}
+            {/* Corpo: itens e pagamento à esquerda, resumo e fechar à direita (empilha no celular) */}
+            <div className="flex-1 min-h-0 flex flex-col xl:flex-row">
             <div className="flex-1 overflow-y-auto">
-              <div className="max-w-2xl mx-auto px-6 py-5 flex flex-col gap-6">
+              <div className="max-w-3xl px-5 py-5 flex flex-col gap-6">
 
                 {/* ── Seção: Serviços ── */}
                 <section>
-                  <p className="text-xs font-bold text-text-3 uppercase tracking-widest mb-3">
-                    Serviços
-                  </p>
-                  <div className="flex flex-col gap-2">
+                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Itens</h3>
+                  <div className="flex flex-col gap-3">
+                    <div className="rounded-[10px] border border-border divide-y divide-[var(--color-border-soft)] overflow-hidden empty:hidden">
                     {itens.map(item => {
                       // Edição de comanda fechada: produto/pacote já baixaram estoque ou
                       // foram vendidos no fechamento — valor, quantidade e remoção ficam
@@ -1995,26 +1999,17 @@ export default function ComandaPage() {
                       const travadoComissao = emEdicao && !!item.comissao_paga;
                       const podeRemover = (!emEdicao || item.tipo === 'servico') && !travadoComissao;
                       return (
-                      <div key={item.uid}
-                        className={`rounded-xl px-4 py-3 border ${
-                          item.tipo === 'agendamento'
-                            ? 'bg-primary-soft border-primary/20'
-                            : item.tipo === 'produto'
-                            ? 'bg-amber-soft border-amber/20'
-                            : item.tipo === 'pacote'
-                            ? 'bg-green-soft border-green/20'
-                            : 'bg-bg border-border'
-                        }`}
-                      >
+                      // Linha que entra (item recém-adicionado) ou sai (removido): abre/fecha a própria altura.
+                      <div key={item.uid} className={`bm-linha${uidsNovos.current.has(item.uid) ? ' bm-linha-entra' : ''}${saindoUids.includes(item.uid) ? ' bm-linha-sai' : ''}`}>
+                      <div className="px-4 py-3 bg-surface">
                         {/* Linha principal */}
                         <div className="flex items-center gap-3">
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-text truncate">{item.descricao}</p>
-                            {item.profissional && (
-                              <p className="text-xs text-text-3 flex items-center gap-1 mt-0.5">
-                                <User size={10} strokeWidth={2}/>{item.profissional}
-                              </p>
-                            )}
+                            <p className="text-[13.5px] font-semibold text-text break-words">{item.descricao}</p>
+                            <p className="text-[12px] text-text-3 break-words mt-0.5">
+                              {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
+                              {item.profissional ? ` · ${item.profissional}` : ''}
+                            </p>
                           </div>
                           {/* Quantidade (só itens extras) */}
                           {item.tipo !== 'agendamento' && (
@@ -2091,7 +2086,7 @@ export default function ComandaPage() {
                             return (
                               <div className={`mt-2 rounded-lg border px-3 py-2 ${parcial ? 'bg-amber-soft border-amber/20' : 'bg-green-soft border-green/20'}`}>
                               <div className="flex items-center justify-between gap-2">
-                                <span className={`text-xs font-semibold truncate ${parcial ? 'text-amber' : 'text-green'}`}>
+                                <span className={`text-xs font-semibold break-words ${parcial ? 'text-amber' : 'text-green'}`}>
                                   {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE} — ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
                                 </span>
                                 {/* Na edição (105) o desvincular vai para editar_comanda_v2: devolve a sessão e
@@ -2131,9 +2126,12 @@ export default function ComandaPage() {
                           );
                         })()}
                       </div>
+                      </div>
                       );
                     })}
 
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
                     {/* Adicionar serviço extra */}
                     <SearchSelect
                       options={servicos.map(s => ({ value: s.id, label: s.nome, sub: fmtBRL(s.preco) }))}
@@ -2159,16 +2157,15 @@ export default function ComandaPage() {
                         placeholder="+ Vender pacote..."
                       />
                     )}
+                    </div>
                   </div>
                 </section>
 
                 {/* ── Seção: Desconto ── */}
                 {podeDesconto && (
                 <section>
-                  <p className="text-xs font-bold text-text-3 uppercase tracking-widest mb-3">
-                    Desconto
-                  </p>
-                  <div className="flex items-center gap-3 bg-bg rounded-xl px-4 py-3 border border-border">
+                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Desconto</h3>
+                  <div className="flex items-center gap-3 bg-surface rounded-[10px] px-4 py-3 border border-border">
                     <Tag size={16} className="text-text-3 flex-shrink-0"/>
                     <span className="text-sm text-text-2 flex-1">Desconto</span>
                     {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
@@ -2199,43 +2196,17 @@ export default function ComandaPage() {
                 </section>
                 )}
 
-                {/* ── Seção: Resumo de valores ── */}
-                <section className="bg-bg rounded-xl border border-border overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                    <span className="text-sm text-text-2">Subtotal</span>
-                    <span className="text-sm font-semibold text-text"><Secret>{fmtBRL(subtotal)}</Secret></span>
-                  </div>
-                  {descontoReservaAplicado > 0 && (
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                      <span className="text-sm text-text-2">Taxa de reserva paga</span>
-                      <span className="text-sm font-semibold text-red">− <Secret>{fmtBRL(descontoReservaAplicado)}</Secret></span>
-                    </div>
-                  )}
-                  {descontoN > 0 && (
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                      <span className="text-sm text-text-2">(−) Desconto {descontoModo === 'percentual' && <span className="text-xs text-text-4">{String(descontoEntradaN).replace('.', ',')}%</span>}</span>
-                      <span className="text-sm font-semibold text-red">− <Secret>{fmtBRL(descontoN)}</Secret></span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between px-4 py-4">
-                    <span className="text-base font-bold text-text">Total</span>
-                    <span className="text-2xl font-bold text-text" style={{ letterSpacing: '-0.02em' }}><Secret>{fmtBRL(total)}</Secret></span>
-                  </div>
-                </section>
 
                 {/* ── Seção: Pagamento ── */}
                 <section>
-                  <p className="text-xs font-bold text-text-3 uppercase tracking-widest mb-3">
-                    Forma de pagamento
-                  </p>
+                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Pagamento</h3>
 
                   {/* Chips de método */}
                   <div className="flex flex-wrap gap-2 mb-3">
-                    {METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia').map(({ key, label, icon: Icon, cor, bg }) => (
+                    {METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia').map(({ key, label, icon: Icon, cor }) => (
                       <button key={key} onClick={() => adicionarSplit(key)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-sm font-semibold transition hover:border-accent"
-                        style={{ background: bg, color: cor }}>
-                        <Icon size={14} strokeWidth={2}/>{label}
+                        className="flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-surface text-[13px] font-medium text-text-2 transition hover:border-[var(--color-ink3)] hover:text-text">
+                        <Icon size={14} strokeWidth={2} style={{ color: cor }}/>{label}
                       </button>
                     ))}
                   </div>
@@ -2248,8 +2219,7 @@ export default function ComandaPage() {
                         const IconM = m.icon;
                         const isCard = s.metodo === 'credito' || s.metodo === 'debito';
                         return (
-                          <div key={i} className="flex flex-col gap-2 rounded-xl px-4 py-3 border border-border"
-                            style={{ background: m.bg }}>
+                          <div key={i} className="flex flex-col gap-2 rounded-[10px] px-4 py-3 border border-border bg-surface">
                             <div className="flex items-center gap-3">
                               <IconM size={16} strokeWidth={2} style={{ color: m.cor }} className="flex-shrink-0"/>
                               <span className="text-sm font-semibold flex-1" style={{ color: m.cor }}>{m.label}</span>
@@ -2259,7 +2229,7 @@ export default function ComandaPage() {
                                 onChange={e => atualizarSplit(i, e.target.value)}
                                 inputMode="decimal"
                                 placeholder="0,00"
-                                className="w-28 h-9 px-3 text-sm text-right rounded-xl border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
+                                className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
                               />
                               <button onClick={() => removerSplit(i)}
                                 className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
@@ -2353,7 +2323,7 @@ export default function ComandaPage() {
 
                   {/* Resumo de pagamento */}
                   {splits.length > 0 && (
-                    <div className={`rounded-xl p-4 border ${
+                    <div className={`rounded-[10px] px-4 py-3 border ${
                       falta <= 0.01 && troco <= 0.01
                         ? 'bg-green-soft border-green/20'
                         : falta > 0.01
@@ -2389,7 +2359,7 @@ export default function ComandaPage() {
 
                 {/* Erro */}
                 {erro && (
-                  <div className="flex items-center gap-2 bg-red-soft rounded-xl px-4 py-3 border border-red/20">
+                  <div className="flex items-center gap-2 bg-red-soft rounded-lg px-4 py-3 border border-red/20">
                     <AlertCircle size={16} className="text-red flex-shrink-0"/>
                     <p className="text-sm text-red">{erro}</p>
                   </div>
@@ -2397,7 +2367,7 @@ export default function ComandaPage() {
 
                 {/* Fechamento sem resposta: confere no banco antes de repetir com outro conteúdo */}
                 {!comandaExistenteId && clienteSel && pendentes[cartaoDoFechamento(clienteSel)] && (
-                  <div className="flex items-center gap-2 bg-amber/10 rounded-xl px-4 py-3 border border-amber/30">
+                  <div className="flex items-center gap-2 bg-amber/10 rounded-lg px-4 py-3 border border-amber/30">
                     <AlertCircle size={16} className="text-amber flex-shrink-0"/>
                     <p className="text-sm text-amber flex-1">
                       A tentativa anterior ficou sem resposta e pode ter fechado a comanda. Repita sem mudar nada, ou confira antes.
@@ -2414,24 +2384,64 @@ export default function ComandaPage() {
               </div>
             </div>
 
-            {/* Footer fixo — botão de fechar comanda */}
-            <div className="flex-shrink-0 px-6 py-4 border-t border-border bg-surface">
-              <div className="max-w-2xl mx-auto">
+            {/* Lateral: resumo + fechar (no celular, rodapé fixo) */}
+            <aside className="flex-shrink-0 xl:w-[300px] border-t xl:border-t-0 xl:border-l border-border flex flex-col" style={{ background: 'var(--color-surface2)' }}>
+
+              {/* Resumo de valores */}
+              <section className="hidden xl:flex px-5 pt-5 flex-col gap-1.5 text-[13.5px]">
+                <div className={`items-center justify-between ${descontoN > 0 || descontoReservaAplicado > 0 ? 'flex' : 'hidden xl:flex'}`}>
+                  <span className="text-text-3">Subtotal</span>
+                  <span className="tabular-nums text-text"><Secret>{fmtBRL(subtotal)}</Secret></span>
+                </div>
+                {descontoN > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-text-3">Desconto {descontoModo === 'percentual' && <span className="text-text-4">{String(descontoEntradaN).replace('.', ',')}%</span>}</span>
+                    <span className="tabular-nums text-text">− <Secret>{fmtBRL(descontoN)}</Secret></span>
+                  </div>
+                )}
+                {descontoReservaAplicado > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-text-3">Taxa de reserva paga</span>
+                    <span className="tabular-nums text-text">− <Secret>{fmtBRL(descontoReservaAplicado)}</Secret></span>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between border-t border-border pt-2.5 mt-1">
+                  <span className="font-semibold text-text">Total</span>
+                  <span className="text-[22px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></span>
+                </div>
+                {splits.length > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-text-3">Recebido</span>
+                    <span className={`tabular-nums font-medium ${falta > 0.01 ? 'text-amber' : 'text-green'}`}><Secret>{fmtBRL(recebido)}</Secret></span>
+                  </div>
+                )}
+              </section>
+            <div className="px-4 xl:px-5 py-3 xl:py-4 xl:mt-auto">
+              <div>
+                <div className="flex items-center gap-3">
+                {/* Celular: só o total ao lado do botão (o resumo completo fica na lateral do desktop) */}
+                <div className="xl:hidden flex-shrink-0 leading-tight">
+                  <p className="text-[11px] text-text-3">Total{descontoN > 0 ? ` · −${fmtBRL(descontoN)}` : ''}</p>
+                  <p className="text-[18px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></p>
+                </div>
                 <button
                   onClick={fecharComanda}
                   disabled={fechando || cargaFalhou || !!bloqueioTaxaReserva || !!bloqueioPacoteParcial || !configPronta || itens.length === 0 || !empresaId || !resumo.podeFechar || (!comandaExistenteId && !podeFechar) || (!comandaExistenteId && !!clienteSel && !!comandasParciais[clienteSel.id])}
                   title={!comandaExistenteId && !podeFechar ? 'Sem permissão para fechar comanda' : undefined}
-                  className="w-full h-12 rounded-xl bg-green text-white font-bold text-base hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 xl:w-full h-11 rounded-lg text-white font-semibold text-[14.5px] hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  style={{ background: 'var(--color-primary)' }}
                 >
                   {fechando ? (
                     'Fechando...'
                   ) : (
                     <>
                       {comandaExistenteId ? <Pencil size={16} strokeWidth={2.5}/> : <Check size={18} strokeWidth={2.5}/>}
-                      {comandaExistenteId ? `Salvar edição — ${fmtBRL(total)}` : `Fechar comanda — ${fmtBRL(total)}`}
+                      <span className="xl:hidden">{comandaExistenteId ? 'Salvar edição' : 'Fechar comanda'}</span>
+                      <span className="hidden xl:inline">{comandaExistenteId ? `Salvar edição · ${fmtBRL(total)}` : `Fechar comanda · ${fmtBRL(total)}`}</span>
                     </>
                   )}
                 </button>
+                </div>
                 {bloqueioPacoteParcial && (
                   <div className="mt-2 text-center">
                     <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
@@ -2480,6 +2490,8 @@ export default function ComandaPage() {
                   </p>
                 )}
               </div>
+            </div>
+            </aside>
             </div>
           </>
         )}

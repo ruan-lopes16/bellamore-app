@@ -124,7 +124,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
   return (
     <div className="max-w-3xl flex flex-col gap-5">
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
@@ -143,8 +143,8 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
             <p className="text-xs text-text-3">Como gestora, você altera só o papel Profissional e só liga o que você mesma tem. A coluna Gestora é somente leitura.</p>
           )}
           {GRUPOS_PERMISSAO.map(grupo => (
-            <section key={grupo} className="bg-surface border border-border rounded-2xl overflow-hidden">
-              <header className="flex items-center px-4 py-2.5 bg-bg2 text-[11px] font-bold uppercase tracking-wide text-text-3">
+            <section key={grupo} className="bg-surface border border-border rounded-[10px] overflow-hidden">
+              <header className="flex items-center px-4 py-2.5 bg-bg2 text-[12px] font-medium text-text-3">
                 <span className="flex-1">{grupo}</span>
                 <span className="w-20 text-center">Gestora</span>
                 <span className="w-20 text-center">Profissional</span>
@@ -190,8 +190,8 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
             <p className="text-sm text-text-3">Ninguém da equipe que você possa ajustar individualmente.</p>
           )}
           {membroAtual && membroAtual.role !== 'owner' && GRUPOS_PERMISSAO.map(grupo => (
-            <section key={grupo} className="bg-surface border border-border rounded-2xl overflow-hidden">
-              <header className="px-4 py-2.5 bg-bg2 text-[11px] font-bold uppercase tracking-wide text-text-3">{grupo}</header>
+            <section key={grupo} className="bg-surface border border-border rounded-[10px] overflow-hidden">
+              <header className="px-4 py-2.5 bg-bg2 text-[12px] font-medium text-text-3">{grupo}</header>
               {CATALOGO_PERMISSOES.filter(p => p.grupo === grupo).map(p => {
                 const papelAlvo = membroAtual.role as Papel;
                 const estado = estadoDoMembro(visivel, membroAtual.user_id, p.chave as ChavePermissao);
@@ -223,7 +223,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
       )}
 
       {sub === 'historico' && (
-        <div className="bg-surface border border-border rounded-2xl">
+        <div className="bg-surface border border-border rounded-[10px]">
           {historico.length === 0 ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-text-3"><History size={14}/> Nenhuma alteração registrada ainda.</p>
           ) : historico.map(l => (
@@ -235,7 +235,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
       )}
 
       {mudancas.length > 0 && (
-        <div className="sticky bottom-[calc(var(--bm-mobile-content-bottom)+8px)] lg:bottom-4 z-30 flex flex-wrap items-center gap-3 bg-ink text-white rounded-2xl px-4 py-3 shadow-lg">
+        <div className="sticky bottom-[calc(var(--bm-mobile-content-bottom)+8px)] lg:bottom-4 z-30 flex flex-wrap items-center gap-3 bg-ink text-white rounded-[10px] px-4 py-3 shadow-lg">
           <Shield size={16}/>
           <span className="flex-1 text-sm font-semibold">
             {mudancas.length} {mudancas.length === 1 ? 'alteração não salva' : 'alterações não salvas'}

@@ -99,7 +99,7 @@ export default function ComissoesProfissionalView() {
 
   return (
     <div className="bm-page">
-      <CabecalhoTela rotulo="Minha conta" titulo="Minhas comissões" className="!mb-3" />
+      <CabecalhoTela titulo="Minhas comissões" className="!mb-3" />
 
       {/* Tabs de período */}
       <div className="flex gap-1.5 mb-3 overflow-x-auto -mr-4 pr-4 sm:mr-0 sm:pr-0" style={{ scrollbarWidth: 'none' }}>
@@ -136,7 +136,7 @@ export default function ComissoesProfissionalView() {
           { label: 'Total comissão',  val: fmtBRL(resumo.comissaoTotal) },
         ].map(s => (
           <div key={s.label} className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5 truncate" style={{ color: 'rgba(255,255,255,0.6)' }}>{s.label}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5 break-words" style={{ color: 'rgba(255,255,255,0.6)' }}>{s.label}</p>
             <p className="text-xl sm:text-2xl font-extrabold whitespace-nowrap tabular-nums" style={{ color: '#fff', letterSpacing: '-0.03em' }}>
               {loading || erroCarga ? '—' : <Secret>{s.val}</Secret>}
             </p>
@@ -149,7 +149,7 @@ export default function ComissoesProfissionalView() {
         {cards.map(s => (
           <div key={s.label} className="bg-surface border border-border rounded-2xl p-4 min-w-0"
             style={{ boxShadow: '0 1px 4px rgba(44,23,80,0.04)' }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-2 truncate" style={{ color: 'var(--color-ink4)' }}>{s.label}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-2 break-words" style={{ color: 'var(--color-ink4)' }}>{s.label}</p>
             <p className="text-base sm:text-lg font-bold whitespace-nowrap tabular-nums" style={{ color: s.cor, letterSpacing: '-0.02em' }}>
               {loading || erroCarga ? '—' : <Secret>{s.val}</Secret>}
             </p>
@@ -203,10 +203,10 @@ export default function ComissoesProfissionalView() {
                     : <CategoriaIcon categoria={r.iconeBuiltin ?? 'outros'} size={16} color={cor}/>}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--color-ink)' }}>
+                  <p className="text-sm font-semibold break-words" style={{ color: 'var(--color-ink)' }}>
                     {c.servicoNome}
                   </p>
-                  <p className="text-xs truncate" style={{ color: 'var(--color-ink3)' }}>
+                  <p className="text-xs break-words" style={{ color: 'var(--color-ink3)' }}>
                     {c.clienteNome}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--color-ink3)' }}>

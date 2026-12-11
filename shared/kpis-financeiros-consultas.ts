@@ -17,7 +17,7 @@
  * falha de rede ou de RLS é pior que uma mensagem de erro.
  */
 import { buscarTodasPaginas } from './paginacao';
-import type { Limites } from './periodos';
+import { chaveDiaBRT, type Limites } from './periodos';
 import type {
   AgendamentoFinRow, ComissaoFinRow, DadosFinanceiros, DespesaFinRow,
   PagamentoFinRow, ServicoExtraFinRow, TaxaPagaFinRow, TaxaReservaFinRow, VendaFinRow,
@@ -326,4 +326,29 @@ export async function carregarRetiradas(
 export function filtroDespesasDoMes(l: Limites): string {
   return `and(data_vencimento.gte.${l.startDate},data_vencimento.lte.${l.endDate}),`
     + `and(data_pagamento.gte.${l.startDate},data_pagamento.lte.${l.endDate})`;
+}
+
+/**
+ * Primeiro dia com registro financeiro do estúdio ('yyyy-MM-dd', Brasília): o início padrão da
+ * visão "Geral" de Financeiro e Relatórios (pedido do dono, 2026-12). Olha atendimentos, pagamentos,
+ * vendas, despesas pagas e meses importados (financeiro_ajustes_mensais); sem nada, devolve `hoje`.
+ */
+export async function carregarInicioDosRegistros(db: ClienteDb, empresaId: string, hoje: string): Promise<string> {
+  const primeiro = async (tabela: string, coluna: string, filtro?: [string, string]): Promise<string | null> => {
+    let q = db.from(tabela).select(coluna).eq('empresa_id', empresaId);
+    if (filtro) q = q.eq(filtro[0], filtro[1]);
+    const { data, error } = await q.order(coluna, { ascending: true }).limit(1);
+    if (error) throw error;
+    const v = (data as Record<string, string>[] | null)?.[0]?.[coluna];
+    return v ? (v.length > 10 ? chaveDiaBRT(v) : v.slice(0, 10)) : null;
+  };
+  const datas = await Promise.all([
+    primeiro('agendamentos', 'data_hora_inicio'),
+    primeiro('pagamentos', 'created_at', ['status', 'pago']),
+    primeiro('vendas', 'created_at'),
+    primeiro('despesas', 'data_pagamento', ['status', 'pago']),
+    primeiro('financeiro_ajustes_mensais', 'mes'),
+  ]);
+  const validas = datas.filter((d): d is string => !!d && d <= hoje).sort();
+  return validas[0] ?? hoje;
 }

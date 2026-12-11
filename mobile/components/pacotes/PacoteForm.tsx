@@ -20,8 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, Trash2, AlertCircle } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFonts, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import {
+  useFonts,
   PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
@@ -33,6 +33,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { rotuloValidade, validarPacote, MSG_VENDIDO_NAO_CONFERIDO } from '@shared/pacotes';
 import { sincronizarServicosPacote } from '@shared/pacotes-consultas';
 import { type Paleta, useTema } from '@/lib/tema';
+import { SkFormulario } from '@/components/Esqueleto';
 
 
 /** Atalhos de validade (dias); qualquer número inteiro positivo vale. */
@@ -90,7 +91,6 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
   const reqRef = useRef(0);
 
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
   });
 
@@ -274,16 +274,16 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
               </TouchableOpacity>
             )}
           </View>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
             {editando ? 'Editar' : empresaNome}
           </Text>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: '#fff' }}>
             {editando ? (nome || 'Pacote') : 'Novo Pacote'}
           </Text>
         </LinearGradient>
 
         {carregando ? (
-          <ActivityIndicator color={C.primaryTexto} style={{ marginTop: 40 }} />
+          <SkFormulario campos={5} style={{ paddingTop: 24, paddingHorizontal: 24 }} />
         ) : erroCarga ? (
           <View style={{ margin: 24, backgroundColor: C.redSoft, borderRadius: 14, padding: 16, gap: 10 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{erroCarga}</Text>

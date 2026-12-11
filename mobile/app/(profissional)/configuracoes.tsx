@@ -7,6 +7,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
+import { entrada } from '@/lib/movimento';
 import {
   User, Phone, Lock, LogOut, Save,
 } from 'lucide-react-native';
@@ -129,7 +130,7 @@ function ConfiguracoesProfissional() {
           <MotiView
             from={{ opacity: 0, translateY: -8 }}
             animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 380 }}
+            transition={entrada()}
             style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 16 }}
           >
             <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>
@@ -144,7 +145,7 @@ function ConfiguracoesProfissional() {
           <SeletorEmpresa style={{ marginHorizontal: 24, marginBottom: 16 }} />
 
           {/* ── Minha Conta ── */}
-          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: 'timing', duration: 380, delay: 60 }}>
+          <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)}>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10, marginHorizontal: 24 }}>
               Minha Conta
             </Text>
@@ -176,7 +177,7 @@ function ConfiguracoesProfissional() {
           </View>
 
           {/* ── Botão Salvar ── */}
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 380, delay: 180 }}
+          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(180)}
             style={{ marginHorizontal: 24, marginTop: 20 }}
           >
             <TouchableOpacity
@@ -202,7 +203,7 @@ function ConfiguracoesProfissional() {
           </MotiView>
 
           {/* ── Zona de perigo ── */}
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 380, delay: 240 }}
+          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(240)}
             style={{ marginHorizontal: 24, marginTop: 16 }}
           >
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.redTexto, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10 }}>
