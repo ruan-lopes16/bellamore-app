@@ -55,6 +55,7 @@
 - Valor de qualquer item da comanda continua editável sem passar por `comanda.desconto` (2026-10-27).
 - Alerta de aniversariantes mostra os próximos 7 dias, com hoje em destaque (2026-11-02).
 - Pasta do projeto mantém o nome com acento ("App de estética").
+- Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
 
 ---
 
@@ -144,3 +145,12 @@
 
 ### 2026-11-27 — Últimas pendências: aviso de troca de login (B12) e pacote na edição de comanda fechada (C8, 105)
 - na edição, a lista de pacotes também oferece os "a cobrar" (o banco recusa com mensagem clara); depois de vincular, o pagamento antigo fica maior que o total e a devolução é manual (a tela mostra o troco).
+
+### 2026-12-11 — Saldo da cliente (107, 108)
+- Leitura de `saldo_movimentos` é por empresa: profissional vê o saldo de todas as clientes.
+- Validade soma dias em UTC (pago_em + dias), não fim do dia em Brasília.
+- Crédito pago no cartão grava sem taxa de cartão (sem escolha de maquininha/parcelas no lançamento).
+- Venda avulsa não aceita saldo; o histórico da ficha não lista os créditos (eles ficam no extrato do cartão "Saldo").
+- Pagamento com saldo adicionado ao editar uma comanda antiga usa a validade da data da comanda.
+- Excluir cliente com saldo falha pela FK de `saldo_movimentos`.
+- As migrations 107 e 108 precisam ser aplicadas no banco antes de usar as telas.
