@@ -12,6 +12,30 @@ do $$ begin
     check (saldo_validade_dias is null or saldo_validade_dias > 0);
 exception when duplicate_object then null; end $$;
 
+-- (1b) Guarda de `empresas` (083): quem não é a dona só muda colunas taxa_*. As colunas do saldo
+-- seguem a mesma regra (gestora com a permissão config.taxas pode configurá-las).
+create or replace function public.fn_empresas_nao_dona_so_taxas()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_taxas text[];
+begin
+  -- Sem sessão (service role, cron, SQL Editor) e a dona: livres.
+  if auth.uid() is null or public.eh_dona_da_empresa(old.id) then
+    return new;
+  end if;
+  select coalesce(array_agg(k), '{}'::text[]) into v_taxas
+    from jsonb_object_keys(to_jsonb(new)) as k
+    where k like 'taxa\_%' or k in ('saldo_expira_ativo', 'saldo_validade_dias');
+  if (to_jsonb(new) - v_taxas) is distinct from (to_jsonb(old) - v_taxas) then
+    raise exception 'Só a dona altera os dados da empresa; as taxas dependem da permissão "Editar taxas"'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
 -- (2) Extrato
 create table if not exists public.saldo_movimentos (
   id                    uuid primary key default gen_random_uuid(),

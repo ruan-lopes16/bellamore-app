@@ -96,6 +96,17 @@ beforeAll(async () => {
   await db.exec(migr('107_pagamento_metodo_saldo.sql'));
   await db.exec(migr('108_saldo_cliente.sql'));
   await db.exec(migr('108_saldo_cliente.sql')); // idempotente
+  // Guarda de empresas da 083 (a fixture não a traz): o trigger chama a função que a 108 redefine.
+  await db.exec(`
+    alter table empresas add column if not exists taxa_reserva_ativa boolean default false;
+    alter table empresas enable row level security;
+    grant select, update on empresas to authenticated;
+    create policy "empresas t: ver" on empresas for select using (true);
+    create policy "empresas t: atualizar" on empresas for update
+      using (tem_permissao(id, 'config.taxas')) with check (tem_permissao(id, 'config.taxas'));
+    create trigger trg_empresas_nao_dona_so_taxas before update on empresas
+      for each row execute function public.fn_empresas_nao_dona_so_taxas();
+  `);
 }, 120_000);
 
 const cred = (n: number) => id('5a', n);
@@ -258,5 +269,24 @@ describe('108 — saldo da cliente', () => {
     const [u] = await admin<{ s: string }>(
       `select coalesce(sum(m.valor), 0) as s from saldo_movimentos m join pagamentos p on p.id = m.pagamento_id where p.comanda_id = $1`, [cmd(9)]);
     expect(Number(u.s)).toBe(100);
+  });
+});
+
+describe('108 — guarda de empresas deixa saldo_* como taxa_*', () => {
+  const GESTORA = id('a', 9); // criada no teste de ajuste acima
+  const atualizar = (q: string) => db.query(`update empresas set ${q} where id = $1 returning id`, [E]);
+
+  it('gestora com config.taxas muda saldo_* e taxa_*', async () => {
+    await como(GESTORA);
+    expect((await atualizar('saldo_expira_ativo = true, saldo_validade_dias = 60')).rows).toHaveLength(1);
+    expect((await atualizar('taxa_reserva_ativa = true')).rows).toHaveLength(1);
+    expect(await erro(() => atualizar("nome = 'Outro nome'"))).toMatch(/Só a dona/);
+  });
+
+  it('profissional sem config.taxas não muda saldo_*', async () => {
+    await como(P1, 'config.taxas');
+    expect((await atualizar('saldo_validade_dias = 30')).rows).toHaveLength(0);
+    const [e] = await admin<{ saldo_validade_dias: number }>('select saldo_validade_dias from empresas where id = $1', [E]);
+    expect(e.saldo_validade_dias).toBe(60);
   });
 });
