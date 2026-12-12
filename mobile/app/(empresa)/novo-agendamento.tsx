@@ -52,7 +52,7 @@ import {
 } from '@shared/periodos';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import { buildTaxaReservaInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
-import { buildCreditoSaldoInsert, validadePadrao } from '@shared/saldo-cliente';
+import { buildCreditoSaldoInsert, validadePadrao, MSG_VALIDADE_INVALIDA } from '@shared/saldo-cliente';
 import { carregarSaldoDisponivel, lancarCredito } from '@shared/saldo-cliente-consultas';
 import { valorTaxaReservaSugerida } from '@shared/taxas-atendimento';
 import { maskPhone } from '@shared/mascaras';
@@ -212,9 +212,20 @@ function NovoAgendamento() {
   const [adiantadoEditado, setAdiantadoEditado] = useState(false);
   const [metodoAdiantado, setMetodoAdiantado]   = useState<MetodoPagTaxa | null>(null);
   // Validade do crédito do adiantado (dias; null = não expira): nasce da configuração da empresa.
-  const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(
-    () => validadePadrao({ saldo_expira_ativo: empresaAtiva?.saldo_expira_ativo ?? false, saldo_validade_dias: empresaAtiva?.saldo_validade_dias ?? null }),
-  );
+  // 0 = campo vazio/inválido (a tela barra ao salvar); `validadeTexto` guarda o que a pessoa digita.
+  const diasPadraoSaldo = validadePadrao({
+    saldo_expira_ativo: empresaAtiva?.saldo_expira_ativo ?? false, saldo_validade_dias: empresaAtiva?.saldo_validade_dias ?? null,
+  });
+  const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(diasPadraoSaldo);
+  const [validadeTexto, setValidadeTexto] = useState(diasPadraoSaldo ? String(diasPadraoSaldo) : '90');
+  const validadeEditadaRef = useRef(false);
+  // A empresa do store muda (Configurações salvas, releitura ao focar): o padrão acompanha,
+  // a não ser que a pessoa já tenha mexido na validade desta tela.
+  useEffect(() => {
+    if (validadeEditadaRef.current) return;
+    setValidadeAdiantado(diasPadraoSaldo);
+    if (diasPadraoSaldo) setValidadeTexto(String(diasPadraoSaldo));
+  }, [diasPadraoSaldo]);
   const [saldoCliente, setSaldoCliente] = useState(0);
   const [obs, setObs]           = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -648,6 +659,7 @@ function NovoAgendamento() {
     if (pagouAdiantado && !editId && !idCriado) {
       const msg = validarPagamentoAdiantado(parseValorBR(valorAdiantado), valorTotal);
       if (msg) { Alert.alert('Pagamento adiantado', msg); return; }
+      if (validadeAdiantado === 0) { Alert.alert('Pagamento adiantado', MSG_VALIDADE_INVALIDA); return; }
     }
     const profId = profSelecionado!.id;
     const fimIso = montado.fimIso;
@@ -1323,7 +1335,12 @@ function NovoAgendamento() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
                     <Switch
                       value={validadeAdiantado == null}
-                      onValueChange={(v) => setValidadeAdiantado(v ? null : 90)}
+                      onValueChange={(v) => {
+                        validadeEditadaRef.current = true;
+                        if (v) { setValidadeAdiantado(null); return; }
+                        const d = diasPadraoSaldo ?? 90;
+                        setValidadeAdiantado(d); setValidadeTexto(String(d));
+                      }}
                       disabled={formTravado}
                       trackColor={{ false: C.border, true: C.primary }}
                     />
@@ -1335,8 +1352,14 @@ function NovoAgendamento() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                       <TextInput
                         editable={!formTravado}
-                        value={String(validadeAdiantado)}
-                        onChangeText={v => setValidadeAdiantado(Math.max(1, parseInt(v.replace(/\D/g, ''), 10) || 1))}
+                        value={validadeTexto}
+                        onChangeText={v => {
+                          validadeEditadaRef.current = true;
+                          const t = v.replace(/\D/g, '');
+                          setValidadeTexto(t);
+                          const n = parseInt(t, 10);
+                          setValidadeAdiantado(n >= 1 ? n : 0);
+                        }}
                         keyboardType="numeric"
                         accessibilityLabel="Validade do saldo em dias"
                         style={{ width: 90, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}

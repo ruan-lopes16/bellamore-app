@@ -53,8 +53,8 @@ import {
   resolverCategoriaServico, bgDaCor,
 } from '@shared/categorias';
 import { buildTaxaReservaInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
-import { buildCreditoSaldoInsert, validadePadrao } from '@shared/saldo-cliente';
-import { carregarSaldoDisponivel, lancarCredito } from '@shared/saldo-cliente-consultas';
+import { buildCreditoSaldoInsert, validadePadrao, MSG_VALIDADE_INVALIDA } from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel, carregarValidadePadraoEmpresa, lancarCredito } from '@shared/saldo-cliente-consultas';
 import {
   linhasIniciaisEdicao, montarAgendamento, instanteNoPassado, msgConflito, msgBloqueio,
   valorDigitadoValido, MSG_HORARIO_PASSADO, MSG_CONCLUIDO_COM_COMANDA, janelaDoDia, horariosDoDia, instanteBRT,
@@ -442,6 +442,9 @@ function NovoAgModal({
   const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
   // Validade do crédito do adiantado (dias; null = não expira): nasce da configuração da empresa.
   const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(null);
+  // Padrão da empresa (undefined = configuração ainda não chegou) e se a pessoa já mexeu na validade.
+  const [diasPadraoSaldo, setDiasPadraoSaldo] = useState<number | null | undefined>(undefined);
+  const validadeEditadaRef = useRef(false);
   const [saldoCliente,      setSaldoCliente]      = useState(0);
 
   // Pacote do cliente a consumir neste agendamento (opcional)
@@ -582,7 +585,9 @@ function NovoAgModal({
             modo: data.taxa_reserva_modo as 'percentual' | 'fixo',
             valor: Number(data.taxa_reserva_valor),
           });
-          setValidadeAdiantado(validadePadrao({ saldo_expira_ativo: !!data.saldo_expira_ativo, saldo_validade_dias: data.saldo_validade_dias ?? null }));
+          const padrao = validadePadrao({ saldo_expira_ativo: !!data.saldo_expira_ativo, saldo_validade_dias: data.saldo_validade_dias ?? null });
+          setDiasPadraoSaldo(padrao);
+          if (!validadeEditadaRef.current) setValidadeAdiantado(padrao);
         }
       });
   }, [empresaId]);
@@ -832,10 +837,18 @@ function NovoAgModal({
 
       // Pagou adiantado: uma linha já paga com o valor informado (no lugar da taxa de reserva).
       if (pagouAdiantado && clienteId) {
-        const credito = buildCreditoSaldoInsert({
+        // Configuração ainda não chegou e a pessoa não mexeu na validade: lê o padrão agora
+        // (nunca grava "não expira" só porque a leitura atrasou).
+        let validadeFinal = validadeAdiantado;
+        let validadeOk = true;
+        if (!validadeEditadaRef.current && diasPadraoSaldo === undefined) {
+          try { validadeFinal = await carregarValidadePadraoEmpresa(supabase, empresaId); }
+          catch { validadeOk = false; setAvisoTaxaReserva('Agendamento criado, mas o pagamento adiantado não entrou no saldo. Adicione na ficha da cliente.'); }
+        }
+        const credito = !validadeOk ? null : buildCreditoSaldoInsert({
           empresaId, clienteId, valor: parseValorBR(valorAdiantado),
           metodo: metodoAdiantado === 'cortesia' ? null : metodoAdiantado,
-          validadeDias: validadeAdiantado, agendamentoOrigemId: agId, userId: meuUserId,
+          validadeDias: validadeFinal, agendamentoOrigemId: agId, userId: meuUserId,
         }, new Date().toISOString());
         if (credito) {
           try { await lancarCredito(supabase, credito); }
@@ -915,6 +928,7 @@ function NovoAgModal({
     if (pagouAdiantado && !agEditar) {
       const msg = validarPagamentoAdiantado(parseValorBR(valorAdiantado), valorTotal);
       if (msg) { setErro(msg); return; }
+      if (validadeAdiantado === 0) { setErro(MSG_VALIDADE_INVALIDA); return; }
     } else if (aplicarTaxaReserva && taxaReservaCfg.ativa && !agEditar && !valorDigitadoValido(taxaReserva)) {
       setErro('Corrija o valor da taxa de reserva.'); return;
     }
@@ -1366,7 +1380,8 @@ function NovoAgModal({
               onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
               metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
               total={valorTotal} inputClass={inputClass}
-              validadeDias={validadeAdiantado} onValidadeDias={setValidadeAdiantado}
+              validadeDias={validadeAdiantado} onValidadeDias={d => { validadeEditadaRef.current = true; setValidadeAdiantado(d); }}
+              diasPadrao={diasPadraoSaldo ?? null}
               saldoDisponivel={saldoCliente}
             />
           )}

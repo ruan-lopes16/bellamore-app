@@ -8,6 +8,7 @@
 export type MetodoCredito = 'dinheiro' | 'pix' | 'credito' | 'debito';
 
 export const MSG_CREDITO_INVALIDO = 'Informe o valor pago.';
+export const MSG_VALIDADE_INVALIDA = 'Informe a validade em dias.';
 export const MSG_SALDO_SEM_CLIENTE = 'Para usar saldo, escolha uma cliente cadastrada.';
 export const MSG_AJUSTE_ACIMA = 'O valor não pode passar do que resta deste crédito.';
 export const ROTULO_SALDO = 'Saldo da cliente';

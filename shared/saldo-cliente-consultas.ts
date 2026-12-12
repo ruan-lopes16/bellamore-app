@@ -4,6 +4,7 @@
  */
 import type { ClienteDb } from './kpis-financeiros-consultas';
 import type { ClienteDbRpc } from './comanda-gravacao';
+import { validadePadrao } from './saldo-cliente';
 import type { CreditoCliente, CreditoSaldoInsert, AjusteSaldoInsert, MovimentoSaldo } from './saldo-cliente';
 
 type Db = ClienteDb & ClienteDbRpc;
@@ -48,4 +49,12 @@ export async function carregarSaldoEmAberto(db: Db, empresaId: string): Promise<
   const { data, error } = await db.rpc('saldo_clientes_em_aberto', { p_empresa: empresaId });
   if (error) throw error;
   return num(data);
+}
+
+/** Validade padrão (dias) que a empresa configurou; null = não expira. Lança o erro do banco. */
+export async function carregarValidadePadraoEmpresa(db: Db, empresaId: string): Promise<number | null> {
+  const { data, error } = await db.from('empresas').select('saldo_expira_ativo, saldo_validade_dias').eq('id', empresaId).single();
+  if (error) throw error;
+  const e = (data ?? {}) as { saldo_expira_ativo?: boolean; saldo_validade_dias?: number | null };
+  return validadePadrao({ saldo_expira_ativo: !!e.saldo_expira_ativo, saldo_validade_dias: e.saldo_validade_dias ?? null });
 }
