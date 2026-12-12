@@ -20,6 +20,10 @@
  *   por `vendas` (valor_final já com a parte do desconto) — nunca somar os
  *   extras desses tipos aqui, senão o desconto sai duas vezes. Sem a 090 (ou
  *   em comanda antiga) a coluna vale 0.
+ * - Saldo da cliente (decisão do dono, 2026-12-11): crédito conta inteiro pela pago_em; o que a
+ *   comanda pagou com saldo (pagamentos.metodo 'saldo' → saldo_movimentos 'uso') e os ajustes
+ *   saem pela created_at. O atendimento continua contando pela data dele. Taxa de cartão do
+ *   crédito = valor − valor_liquido.
  * - Taxa de reserva sem contar duas vezes e sem perder dinheiro (decisão do
  *   dono, 2026-10-15): o atendimento concluído conta como sempre (valor −
  *   desconto_rateado, pela data do serviço) e toda taxa com paga_em conta pela
@@ -114,6 +118,21 @@ export type ServicoExtraFinRow = {
   cliente?: { nome: string } | null;
 };
 
+/** Movimento do saldo da cliente (saldo_movimentos). */
+export type SaldoMovFinRow = {
+  id: string; tipo: 'credito' | 'uso' | 'ajuste'; valor: Valor;
+  pago_em: string | null; created_at: string; valor_liquido: Valor | null;
+};
+/** Data que conta para o faturamento: crédito pela pago_em; uso e ajuste pela created_at. */
+export function dataSaldoMov(m: SaldoMovFinRow): string {
+  return m.tipo === 'credito' && m.pago_em ? m.pago_em : m.created_at;
+}
+/** Crédito soma; uso e ajuste abatem. */
+export function valorSaldoReceita(m: SaldoMovFinRow): number {
+  const v = num(m.valor);
+  return m.tipo === 'credito' ? v : -v;
+}
+
 export type DadosFinanceiros = {
   agendamentos: AgendamentoFinRow[];
   vendas: VendaFinRow[];
@@ -126,11 +145,13 @@ export type DadosFinanceiros = {
   fechamentos: FinanceiroFechamentoRow[];
   /** Serviços extras das comandas fechadas (receita por fechada_at). */
   servicosExtras: ServicoExtraFinRow[];
+  /** Créditos (por pago_em), usos e ajustes (por created_at) do saldo da cliente. */
+  saldoMovimentos: SaldoMovFinRow[];
 };
 
 export const DADOS_VAZIOS: DadosFinanceiros = {
   agendamentos: [], vendas: [], taxasCancelamento: [], taxasReserva: [],
-  pagamentos: [], comissoes: [], despesas: [], fechamentos: [], servicosExtras: [],
+  pagamentos: [], comissoes: [], despesas: [], fechamentos: [], servicosExtras: [], saldoMovimentos: [],
 };
 
 export type KpisFinanceiros = {
@@ -179,9 +200,11 @@ export type ReceitasAvulsas = {
   vendas: number;
   taxasCancelamento: number;
   taxasReserva: number;
+  /** Créditos pagos menos usos e ajustes do saldo da cliente (pode ser negativo). */
+  saldoClientes: number;
 };
 
-const AVULSAS_ZERADAS: ReceitasAvulsas = { servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0 };
+const AVULSAS_ZERADAS: ReceitasAvulsas = { servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0, saldoClientes: 0 };
 
 export const KPIS_ZERADOS: KpisFinanceiros = {
   receitaServicos: 0, receitaServicosExtras: 0, receitaVendas: 0, receitaTaxasCancelamento: 0, receitaTaxasReserva: 0,
@@ -283,6 +306,7 @@ export function recortarDados(d: DadosFinanceiros, l: Limites): DadosFinanceiros
     despesas: d.despesas.filter(x => x.status === 'pago' && contemData(l, x.data_pagamento)),
     fechamentos: d.fechamentos,
     servicosExtras: (d.servicosExtras ?? []).filter(x => contemInstante(l, x.fechada_at)),
+    saldoMovimentos: (d.saldoMovimentos ?? []).filter(m => contemInstante(l, dataSaldoMov(m))),
   };
 }
 
@@ -317,16 +341,22 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
   const vendasMes: Record<string, number> = {};
   const cancMes: Record<string, number> = {};
   const reservaMes: Record<string, number> = {};
+  const saldoMes: Record<string, number> = {};
   faturaveis.forEach(a => somarEm(receitaMes, chaveMesBRT(a.data_hora_inicio), valorAtendimentoReceita(a)));
   d.vendas.forEach(v => somarEm(vendasMes, chaveMesBRT(v.created_at), num(v.valor_final)));
   d.servicosExtras.forEach(x => somarEm(extrasMes, chaveMesBRT(x.fechada_at), valorServicoExtra(x)));
   d.taxasCancelamento.forEach(t => somarEm(cancMes, chaveMesBRT(t.paga_em as string), num(t.valor)));
   d.taxasReserva.forEach(t => somarEm(reservaMes, chaveMesBRT(t.paga_em as string), valorTaxaReservaReceita(t)));
-  for (const m of [vendasMes, extrasMes, cancMes, reservaMes]) {
+  d.saldoMovimentos.forEach(m => somarEm(saldoMes, chaveMesBRT(dataSaldoMov(m)), valorSaldoReceita(m)));
+  for (const m of [vendasMes, extrasMes, cancMes, reservaMes, saldoMes]) {
     for (const [k, v] of Object.entries(m)) somarEm(receitaMes, k, v);
   }
   d.comissoes.forEach(c => somarEm(comissaoMes, chaveMesBRT(c.created_at), num(c.valor_comissao)));
   d.pagamentos.forEach(p => somarEm(cartaoMes, chaveMesBRT(p.created_at), taxaDeCartao(p)));
+  // Taxa de cartão do crédito de saldo (valor − valor_liquido, pela pago_em).
+  d.saldoMovimentos
+    .filter(m => m.tipo === 'credito' && m.valor_liquido != null)
+    .forEach(m => somarEm(cartaoMes, chaveMesBRT(dataSaldoMov(m)), num(m.valor) - num(m.valor_liquido)));
 
   const inteiros = new Set(mesesInteirosDoIntervalo(l));
   let bruto = 0;
@@ -349,6 +379,7 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
     avulsas.vendas += vendasMes[k] ?? 0;
     avulsas.taxasCancelamento += cancMes[k] ?? 0;
     avulsas.taxasReserva += reservaMes[k] ?? 0;
+    avulsas.saldoClientes += saldoMes[k] ?? 0;
   }
 
   const despesas = d.despesas.reduce((s, x) => s + num(x.valor), 0);
@@ -394,6 +425,7 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
       vendas: arredondar(avulsas.vendas),
       taxasCancelamento: arredondar(avulsas.taxasCancelamento),
       taxasReserva: arredondar(avulsas.taxasReserva),
+      saldoClientes: arredondar(avulsas.saldoClientes),
     },
   };
 }
@@ -412,7 +444,7 @@ export function notaAvulsasNoFechamento(k: Pick<KpisFinanceiros, 'mesesComFecham
 }
 
 export type CartaoReceitaAvulsa = {
-  id: 'servicosExtras' | 'taxasCancelamento' | 'taxasReserva';
+  id: 'servicosExtras' | 'taxasCancelamento' | 'taxasReserva' | 'saldoClientes';
   rotulo: string;
   valor: number;
   sub: string | null;
@@ -428,6 +460,7 @@ export function cartoesReceitasAvulsas(k: Pick<KpisFinanceiros, 'avulsasForaDoFe
     { id: 'servicosExtras', rotulo: 'Serviços extras', valor: a.servicosExtras, sub: null },
     { id: 'taxasCancelamento', rotulo: 'Taxas de cancelamento', valor: a.taxasCancelamento, sub: null },
     { id: 'taxasReserva', rotulo: 'Taxas de reserva', valor: a.taxasReserva, sub: 'fora das comandas' },
+    { id: 'saldoClientes', rotulo: 'Saldo de clientes', valor: a.saldoClientes, sub: 'pago adiantado, menos o usado' },
   ];
   return lista.filter(c => c.valor > 0);
 }

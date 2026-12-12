@@ -21,7 +21,7 @@ import { chaveDiaBRT, type Limites } from './periodos';
 import type {
   AgendamentoFinRow, ComissaoFinRow, DadosFinanceiros, DespesaFinRow,
   PagamentoFinRow, ServicoExtraFinRow, TaxaPagaFinRow, TaxaReservaFinRow, VendaFinRow,
-  ComandaReservaRow, TaxaReservaComandaRow,
+  ComandaReservaRow, TaxaReservaComandaRow, SaldoMovFinRow,
 } from './kpis-financeiros';
 import { parteReservaNaoDescontada } from './kpis-financeiros';
 import type { FinanceiroFechamentoRow } from './fechamentos-mensais';
@@ -197,6 +197,29 @@ export async function carregarTaxasReservaReceita(db: ClienteDb, empresaId: stri
   return doPeriodo.map(t => ({ ...t, valor_receita: parte.get(t.id) ?? t.valor }));
 }
 
+const COLUNAS_SALDO_FIN = 'id, tipo, valor, pago_em, created_at, valor_liquido';
+
+/** Tabela ausente (antes da migration 108): 42P01 (Postgres) / PGRST205 (PostgREST). */
+function erroSemTabelaSaldo(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : '';
+  return /saldo_movimentos/.test(msg) && /(does not exist|schema cache|PGRST205|42P01)/i.test(msg);
+}
+
+/** Movimentos do saldo da cliente no período; sem a migration 108 devolve []. */
+async function carregarSaldoMovimentos(db: ClienteDb, empresaId: string, l: Limites): Promise<SaldoMovFinRow[]> {
+  try {
+    return await buscarTodasOuLancar<SaldoMovFinRow>((de, ate) => db.from('saldo_movimentos')
+      .select(COLUNAS_SALDO_FIN)
+      .eq('empresa_id', empresaId)
+      .or(`and(tipo.eq.credito,pago_em.gte.${l.startIso},pago_em.lte.${l.endIso}),and(tipo.neq.credito,created_at.gte.${l.startIso},created_at.lte.${l.endIso})`)
+      .order('created_at').order('id')
+      .range(de, ate));
+  } catch (e) {
+    if (erroSemTabelaSaldo(e)) return [];
+    throw e;
+  }
+}
+
 export const COLUNAS_RETIRADA =
   'id,empresa_id,tipo,valor,data,descricao,metodo,parcelado,total_parcelas,valor_parcela,primeira_parcela_em,convertido_em,created_at';
 
@@ -206,7 +229,7 @@ export const COLUNAS_RETIRADA =
  * sobre o mesmo resultado — calcularKpisFinanceiros recorta sozinho.
  */
 export async function carregarDadosFinanceiros(db: ClienteDb, empresaId: string, l: Limites): Promise<DadosFinanceiros> {
-  const [agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras] =
+  const [agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos] =
     await Promise.all([
       buscarComDescontoRateado<AgendamentoFinRow>(COLUNAS_AGENDAMENTO_FIN, COLUNAS_AGENDAMENTO_FIN_LEGADO,
         colunas => (de, ate) => db.from('agendamentos')
@@ -253,8 +276,9 @@ export async function carregarDadosFinanceiros(db: ClienteDb, empresaId: string,
         .order('mes').order('id')
         .range(de, ate)),
       carregarServicosExtras(db, empresaId, l),
+      carregarSaldoMovimentos(db, empresaId, l),
     ]);
-  return { agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras };
+  return { agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos };
 }
 
 export type ComissaoPendenteRow = { id: string; profissional_id: string; valor_comissao: number | string; created_at: string };
