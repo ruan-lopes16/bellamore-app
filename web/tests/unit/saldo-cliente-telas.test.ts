@@ -58,3 +58,10 @@ describe('Saldo da cliente — ficha', () => {
     }
   });
 });
+
+describe('Saldo da cliente — financeiro', () => {
+  it('financeiro mostra o saldo de clientes em aberto (web e app)', () => {
+    expect(ler('web/app/(app)/financeiro/page.tsx')).toContain('carregarSaldoEmAberto');
+    expect(ler('mobile/app/(empresa)/financeiro.tsx')).toContain('carregarSaldoEmAberto');
+  });
+});
