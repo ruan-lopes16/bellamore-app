@@ -189,7 +189,7 @@ export function cartoesKpiRelatorio(
 }
 
 export type LinhaResumoFinanceiro = {
-  id: 'servicos' | 'servicosExtras' | 'vendas' | 'taxas' | 'bruto' | 'cartao' | 'comissoes' | 'despesas' | 'lucro' | 'retiradas' | 'aposRetiradas';
+  id: 'servicos' | 'servicosExtras' | 'vendas' | 'taxas' | 'saldoClientes' | 'bruto' | 'cartao' | 'comissoes' | 'despesas' | 'lucro' | 'retiradas' | 'aposRetiradas';
   rotulo: string;
   valor: number;
   tipo: 'entrada' | 'total' | 'saida' | 'resultado';
@@ -211,6 +211,7 @@ export function linhasResumoFinanceiro(
   if (a.vendas > 0) l.push({ id: 'vendas', rotulo: 'Vendas avulsas', valor: a.vendas, tipo: 'entrada' });
   const taxas = arredondar(a.taxasCancelamento + a.taxasReserva);
   if (taxas > 0) l.push({ id: 'taxas', rotulo: 'Taxas (cancel. + reserva fora das comandas)', valor: taxas, tipo: 'entrada' });
+  if (a.saldoClientes !== 0) l.push({ id: 'saldoClientes', rotulo: 'Saldo de clientes', valor: a.saldoClientes, tipo: 'entrada' });
   l.push(
     { id: 'bruto', rotulo: '= Faturamento bruto', valor: k.bruto, tipo: 'total' },
     { id: 'cartao', rotulo: '(−) Taxas de cartão', valor: k.taxasCartao, tipo: 'saida' },

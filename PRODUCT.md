@@ -28,7 +28,7 @@ Uso durante o expediente, entre atendimentos, com interrupções. Ações mais f
 
 - Português do Brasil; datas e períodos no fuso de Brasília.
 - Regras de negócio compartilhadas em `shared/` (web e mobile usam as mesmas).
-- Pagamento adiantado cancelado continua no faturamento (decisão da dona).
+- Pagamento adiantado vira saldo da cliente, usado na comanda; cancelar o atendimento deixa o valor no saldo. Adiantados de antes de 2026-12-11 continuam retidos no cancelamento (decisão da dona).
 - Módulos: Dashboard, Agenda, Comanda, Vendas, Clientes, Financeiro, Serviços, Pacotes, Equipe, Comissões, Estoque, Relatórios, Notificações, Configurações.
 
 ## Brand Commitments

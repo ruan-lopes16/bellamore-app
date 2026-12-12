@@ -32,7 +32,8 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { addMonths, subMonths, format, isSameMonth } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { carregarSaldoEmAberto } from '@shared/saldo-cliente-consultas';
 import { hojeBRT, rotuloMesCurto, somarMeses } from '@shared/periodos';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import { variacaoPercentual } from '@shared/kpis-financeiros';
@@ -1444,6 +1445,13 @@ function Financeiro() {
 
   const qc = useQueryClient();
   const { empresaAtiva } = useAuthStore();
+  // Saldo de clientes em aberto (hoje, não depende do mês): já recebido, ainda falta atender. Erro = some.
+  const saldoEmAbertoQ = useQuery({
+    queryKey: ['saldo-em-aberto', empresaAtiva?.id],
+    enabled: !!empresaAtiva?.id,
+    queryFn: () => carregarSaldoEmAberto(supabase as any, empresaAtiva!.id),
+  });
+  const saldoEmAberto = saldoEmAbertoQ.data ?? 0;
   // "Dispensar" só existe com a migration 091 (coluna agendamentos.cobrar_taxa_cancelamento).
   const [temColunaCobrar, setTemColunaCobrar] = useState(false);
   useEffect(() => { colunaCobrarTaxaExiste(supabase).then(setTemColunaCobrar).catch(() => setTemColunaCobrar(false)); }, []);
@@ -1689,6 +1697,10 @@ function Financeiro() {
             ...(ehDona && retiradasPeriodo > 0 ? [
               { label: 'Retiradas da dona', valor: -retiradasPeriodo,                tipo: 'linha' },
               { label: 'Após retiradas',    valor: resumo?.aposRetiradas ?? 0,      tipo: 'subtotal' },
+            ] : []),
+            // Fora da conta do mês: saldo de hoje que as clientes já pagaram e ainda não usaram.
+            ...(saldoEmAberto ? [
+              { label: 'Saldo de clientes em aberto hoje (já recebido, falta atender)', valor: saldoEmAberto, tipo: 'detalhe' },
             ] : []),
           ] : [];
           return (
