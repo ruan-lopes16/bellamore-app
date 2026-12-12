@@ -76,6 +76,27 @@ create policy "saldo_movimentos: gestora ajusta" on public.saldo_movimentos
     tipo = 'ajuste'
     and is_gestor_ou_owner(empresa_id)
     and public.saldo_credito_confere(credito_id, empresa_id, cliente_id));
+-- Teto do ajuste: não pode tirar mais do que resta do crédito (trava o crédito: ajuste e uso não correm juntos).
+create or replace function public.fn_saldo_ajuste_teto()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_restante numeric;
+begin
+  if new.tipo <> 'ajuste' then return new; end if;
+  perform 1 from saldo_movimentos where id = new.credito_id and tipo = 'credito' for update;
+  select c.valor - coalesce((select sum(m.valor) from saldo_movimentos m where m.credito_id = c.id), 0)
+    into v_restante from saldo_movimentos c where c.id = new.credito_id and c.tipo = 'credito';
+  if v_restante is null or new.valor > v_restante then
+    raise exception 'O valor não pode passar do que resta deste crédito.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_saldo_ajuste_teto on public.saldo_movimentos;
+create trigger trg_saldo_ajuste_teto
+  before insert on public.saldo_movimentos
+  for each row execute function public.fn_saldo_ajuste_teto();
+
 -- Sem update/delete: correção é por 'ajuste'; uso só pelo trigger (security definer).
 
 -- (3) Leitura: créditos com o restante de cada um
@@ -100,7 +121,7 @@ $$;
 
 create or replace function public.saldo_clientes_em_aberto(p_empresa uuid)
 returns numeric language sql stable security definer set search_path = public as $$
-  select coalesce(sum(c.valor - coalesce((select sum(m.valor) from saldo_movimentos m where m.credito_id = c.id), 0)), 0)
+  select coalesce(sum(greatest(c.valor - coalesce((select sum(m.valor) from saldo_movimentos m where m.credito_id = c.id), 0), 0)), 0)
     from saldo_movimentos c
    where c.tipo = 'credito' and c.empresa_id = p_empresa
      and p_empresa in (select minha_empresas())
@@ -123,7 +144,8 @@ begin
     delete from saldo_movimentos where pagamento_id = old.id;
   end if;
   if tg_op = 'DELETE' then return old; end if;
-  if new.metodo::text <> 'saldo' or new.valor <= 0 then return new; end if;
+  -- Só pagamento efetivado consome saldo (o padrão da coluna é 'pendente'; as RPCs da comanda gravam 'pago').
+  if new.metodo::text <> 'saldo' or new.valor <= 0 or new.status::text is distinct from 'pago' then return new; end if;
 
   if new.comanda_id is null or new.venda_id is not null then
     raise exception 'O saldo da cliente só pode ser usado na comanda.';
@@ -165,7 +187,7 @@ end $$;
 
 drop trigger if exists trg_saldo_uso_pagamento on public.pagamentos;
 create trigger trg_saldo_uso_pagamento
-  after insert or update of metodo, valor, comanda_id or delete on public.pagamentos
+  after insert or update of metodo, valor, comanda_id, status or delete on public.pagamentos
   for each row execute function public.fn_saldo_uso_pagamento();
 
 -- (5) RPCs da comanda aceitam o método 'saldo' (patch só da lista de métodos, sem reescrever).

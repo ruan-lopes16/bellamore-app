@@ -174,16 +174,43 @@ describe('108 — saldo da cliente', () => {
     expect((await db.query('select count(*)::int as n from saldo_movimentos')).rows[0]).toEqual({ n: 0 });
   });
 
-  it('fechar_comanda aceita o método saldo', async () => {
+  it('fechar_comanda, editar_comanda e editar_comanda_v2 aceitam o método saldo', async () => {
     await admin('reset role');
-    const def = (await admin<{ d: string }>(`select pg_get_functiondef('public.fechar_comanda(jsonb)'::regprocedure) as d`))[0].d;
-    expect(def).toContain(`'cortesia', 'saldo')`);
+    const defs = await admin<{ p: string; d: string }>(
+      `select p.proname as p, pg_get_functiondef(p.oid) as d from pg_proc p
+        where p.pronamespace = 'public'::regnamespace and p.proname in ('fechar_comanda', 'editar_comanda', 'editar_comanda_v2')`);
+    expect(defs.map(x => x.p).sort()).toEqual(['editar_comanda', 'editar_comanda_v2', 'fechar_comanda']);
+    for (const x of defs) expect(x.d, x.p).toContain(`'cortesia', 'saldo')`);
+  });
+
+  it('pagamento pendente não consome saldo; ao virar pago consome', async () => {
+    await comandaCom(5);
+    await admin(`insert into pagamentos (id, empresa_id, comanda_id, valor, metodo, status) values ($1, $2, $3, 10, 'saldo', 'pendente')`,
+      [pg(5), E, cmd(5)]);
+    const antes = await disponivel();
+    await admin(`update pagamentos set status = 'pago' where id = $1`, [pg(5)]);
+    expect(await disponivel()).toBe(antes - 10);
+    await admin(`delete from pagamentos where id = $1`, [pg(5)]);
+    expect(await disponivel()).toBe(antes);
+  });
+
+  it('ajuste acima do que resta do crédito é recusado', async () => {
+    await admin(`insert into users (id, nome, email) values ($1, 'Ges', 'g@x.com')`, [id('a', 9)]);
+    await admin(`insert into empresa_membros (empresa_id, user_id, percentual_comissao, role, ativo)
+      values ($1, $2, 0, 'gestor', true)`, [E, id('a', 9)]);
+    await credito(7, 40);
+    await como(id('a', 9));
+    expect(await erro(() => db.query(`insert into saldo_movimentos (empresa_id, cliente_id, tipo, valor, credito_id)
+      values ($1, $2, 'ajuste', 41, $3)`, [E, CL, cred(7)]))).toMatch(/não pode passar do que resta/);
+    await db.query(`insert into saldo_movimentos (empresa_id, cliente_id, tipo, valor, credito_id)
+      values ($1, $2, 'ajuste', 40, $3)`, [E, CL, cred(7)]); // zera o crédito 7
   });
 
   it('saldo_clientes_em_aberto soma o disponível da empresa', async () => {
-    await como(DONA);
+    const disp = await disponivel();
     const r = await db.query<{ s: string }>('select public.saldo_clientes_em_aberto($1) as s', [E]);
-    expect(Number(r.rows[0].s)).toBe(290); // 270 + 20 do crédito da profissional
+    expect(Number(r.rows[0].s)).toBe(disp); // só há uma cliente com saldo; vencido fica fora dos dois
+    expect(disp).toBeGreaterThan(0);
   });
 
   it('fechar_comanda com pagamento em saldo baixa o disponível e não vira desconto', async () => {
@@ -204,13 +231,32 @@ describe('108 — saldo da cliente', () => {
   });
 
   it('gestora da empresa lança ajuste que baixa o disponível', async () => {
-    await admin(`insert into users (id, nome, email) values ($1, 'Ges', 'g@x.com')`, [id('a', 9)]);
-    await admin(`insert into empresa_membros (empresa_id, user_id, percentual_comissao, role, ativo)
-      values ($1, $2, 0, 'gestor', true)`, [E, id('a', 9)]);
     const antes = await disponivel();
     await como(id('a', 9));
     await db.query(`insert into saldo_movimentos (empresa_id, cliente_id, tipo, valor, credito_id)
       values ($1, $2, 'ajuste', 5, $3)`, [E, CL, cred(1)]);
     expect(await disponivel()).toBe(antes - 5);
+  });
+
+  const editarV2 = (pagamentos: unknown[]) => db.query('select public.editar_comanda_v2($1::jsonb)', [JSON.stringify({
+    comanda_id: cmd(9), empresa_id: E, desconto: 0, atendimentos: [{ agendamento_id: ag(1), valor: 150 }], itens: [], pagamentos,
+  })]);
+
+  it('editar_comanda_v2 sem mudar o pagamento em saldo mantém o disponível', async () => {
+    const antes = await disponivel();
+    const [{ id: pid }] = await admin<{ id: string }>(`select id from pagamentos where comanda_id = $1 and metodo = 'saldo'`, [cmd(9)]);
+    await como(P1);
+    await editarV2([{ pagamento_id: pid, valor: 150, metodo: 'saldo' }]);
+    expect(await disponivel()).toBe(antes);
+  });
+
+  it('editar_comanda_v2 baixando o saldo usado devolve a diferença', async () => {
+    const antes = await disponivel();
+    await como(P1);
+    await editarV2([{ valor: 100, metodo: 'saldo' }, { valor: 50, metodo: 'pix' }]);
+    expect(await disponivel()).toBe(antes + 50);
+    const [u] = await admin<{ s: string }>(
+      `select coalesce(sum(m.valor), 0) as s from saldo_movimentos m join pagamentos p on p.id = m.pagamento_id where p.comanda_id = $1`, [cmd(9)]);
+    expect(Number(u.s)).toBe(100);
   });
 });
