@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildPagamentoAdiantadoInsert, validarPagamentoAdiantado,
-  MSG_ADIANTADO_INVALIDO, MSG_ADIANTADO_ACIMA_DO_TOTAL,
+  MSG_ADIANTADO_INVALIDO,
 } from '@shared/taxa-reserva';
 
 const AGORA = '2026-11-30T15:00:00.000Z';
@@ -24,12 +24,12 @@ describe('pagamento adiantado', () => {
     expect(buildPagamentoAdiantadoInsert({ empresaId: 'e', agendamentoId: 'a', clienteId: null, valor: 0 }, AGORA)).toBeNull();
   });
 
-  it('valida: obrigatório, positivo e até o total do atendimento', () => {
+  it('valida: obrigatório, positivo, sem teto pelo total do atendimento', () => {
     expect(validarPagamentoAdiantado(175, 175)).toBeNull();
     expect(validarPagamentoAdiantado(50, 175)).toBeNull();
     expect(validarPagamentoAdiantado(0, 175)).toBe(MSG_ADIANTADO_INVALIDO);
     expect(validarPagamentoAdiantado(Number.NaN, 175)).toBe(MSG_ADIANTADO_INVALIDO);
-    expect(validarPagamentoAdiantado(175.01, 175)).toBe(MSG_ADIANTADO_ACIMA_DO_TOTAL);
+    expect(validarPagamentoAdiantado(175.01, 175)).toBeNull();
   });
 
   it('as três telas de agendar usam a mesma regra e nascem com o total (tudo pago)', () => {

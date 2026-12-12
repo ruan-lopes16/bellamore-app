@@ -50,18 +50,13 @@ export function buildTaxaReservaInsert(
 }
 
 /**
- * "Cliente pagou adiantado?" ao agendar (pedido do dono, 2026-11-30): valor livre, que nasce com o
- * TOTAL do atendimento (tudo pago). Grava como taxa de reserva já paga, então herda as regras de
- * dinheiro já testadas: entra no faturamento uma vez (em `paga_em`) e a comanda desconta sozinha.
- * Com o adiantado ligado, a taxa de reserva sugerida não é criada (uma linha só por atendimento).
+ * "Cliente pagou adiantado?" ao agendar. Desde 2026-12-11 o valor vira saldo da cliente
+ * (shared/saldo-cliente.ts) e pode passar do total do atendimento (ex.: pagou dois atendimentos).
  */
 export const MSG_ADIANTADO_INVALIDO = 'Informe o valor pago adiantado.';
-export const MSG_ADIANTADO_ACIMA_DO_TOTAL = 'O valor pago adiantado não pode passar do total do atendimento.';
 
-/** `null` = valor ok; senão, a mensagem para a tela. `valor` já convertido (parseValorBR). */
-export function validarPagamentoAdiantado(valor: number, totalAtendimento: number): string | null {
+export function validarPagamentoAdiantado(valor: number, _totalAtendimento: number): string | null {
   if (!Number.isFinite(valor) || valor <= 0) return MSG_ADIANTADO_INVALIDO;
-  if (valor > totalAtendimento + 0.005) return MSG_ADIANTADO_ACIMA_DO_TOTAL;
   return null;
 }
 
