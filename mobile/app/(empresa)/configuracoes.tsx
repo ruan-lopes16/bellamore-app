@@ -186,7 +186,7 @@ function Configuracoes() {
 
   // Saldo de cliente: expiração opcional (valor padrão dos próximos lançamentos)
   const [saldoExpiraAtivo, setSaldoExpiraAtivo] = useState(empresaAtiva?.saldo_expira_ativo ?? false);
-  const [saldoValidadeDias, setSaldoValidadeDias] = useState(String(empresaAtiva?.saldo_validade_dias ?? 90));
+  const [saldoValidadeDias, setSaldoValidadeDias] = useState(String(empresaAtiva?.saldo_validade_dias != null ? empresaAtiva.saldo_validade_dias : 90));
 
   // Minha conta (as preferências de notificação ficam no card, salvas na hora)
   const [nomeUser,     setNomeUser]     = useState(user?.nome ?? '');
@@ -236,7 +236,7 @@ function Configuracoes() {
       reservaModo: (e.taxa_reserva_modo as 'percentual' | 'fixo') ?? 'percentual',
       reservaValor: formatValorMonetarioInput(Number(e.taxa_reserva_valor ?? 0)),
       saldoExpiraAtivo: e.saldo_expira_ativo ?? false,
-      saldoValidadeDias: String(e.saldo_validade_dias ?? 90),
+      saldoValidadeDias: String(e.saldo_validade_dias != null ? e.saldo_validade_dias : 90),
     };
   }
 

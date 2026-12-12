@@ -430,7 +430,7 @@ function ConfiguracoesConteudo() {
         setReservaModo((empresa.taxa_reserva_modo as 'percentual' | 'fixo') ?? 'percentual');
         setReservaValor(String(empresa.taxa_reserva_valor ?? 0).replace('.', ','));
         setSaldoExpiraAtivo(empresa.saldo_expira_ativo ?? false);
-        setSaldoValidadeDias(String(empresa.saldo_validade_dias ?? 90));
+        setSaldoValidadeDias(String(empresa.saldo_validade_dias != null ? empresa.saldo_validade_dias : 90));
 
 
         if (empresa.horario_funcionamento) {
