@@ -32,6 +32,12 @@ function buscarEmpresa(empresaId: string) {
 }
 type EmpresaRow = NonNullable<Awaited<ReturnType<typeof buscarEmpresa>>['data']>;
 
+/** Dias de validade do saldo: inteiro maior que zero, ou null. */
+function diasValidos(v: string): number | null {
+  const n = Number(v.trim());
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 type DiaSemana = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 type HorarioDia = { aberto: boolean; inicio: string; fim: string };
 type Horarios    = Record<DiaSemana, HorarioDia>;
@@ -311,6 +317,8 @@ function ConfiguracoesConteudo() {
   const [reservaAtiva, setReservaAtiva] = useState(false);
   const [reservaModo, setReservaModo] = useState<'percentual' | 'fixo'>('percentual');
   const [reservaValor, setReservaValor] = useState('0');
+  const [saldoExpiraAtivo, setSaldoExpiraAtivo] = useState(false);
+  const [saldoValidadeDias, setSaldoValidadeDias] = useState('90');
 
 
   // Campos empresa
@@ -421,6 +429,8 @@ function ConfiguracoesConteudo() {
         setReservaAtiva(empresa.taxa_reserva_ativa ?? false);
         setReservaModo((empresa.taxa_reserva_modo as 'percentual' | 'fixo') ?? 'percentual');
         setReservaValor(String(empresa.taxa_reserva_valor ?? 0).replace('.', ','));
+        setSaldoExpiraAtivo(empresa.saldo_expira_ativo ?? false);
+        setSaldoValidadeDias(String(empresa.saldo_validade_dias ?? 90));
 
 
         if (empresa.horario_funcionamento) {
@@ -456,6 +466,8 @@ function ConfiguracoesConteudo() {
       taxa_reserva_ativa: reservaAtiva,
       taxa_reserva_modo:  reservaModo,
       taxa_reserva_valor: parseValorBR(reservaValor),
+      saldo_expira_ativo:  saldoExpiraAtivo,
+      saldo_validade_dias: saldoExpiraAtivo ? diasValidos(saldoValidadeDias) : null,
     };
   }
   type FormEmpresa = { dados: ReturnType<typeof dadosDoFormulario>; taxas: ReturnType<typeof taxasDoFormulario> };
@@ -578,6 +590,7 @@ function ConfiguracoesConteudo() {
     if (!isOwner && !podeEditarTaxa) { setErro('Você não tem permissão para editar as configurações.'); return; }
     // O CNPJ só é enviado pela dona; a gestora nem vê o campo, então não pode travar nele.
     if (isOwner && cnpj.trim() && !validaCNPJ(cnpj)) { setErro('CNPJ inválido. Verifique os dígitos.'); return; }
+    if (saldoExpiraAtivo && diasValidos(saldoValidadeDias) == null) { setErro('Informe a validade em dias.'); return; }
     // Dados da empresa só a dona. Quem salva só com config.taxas manda SÓ as colunas taxa_*
     // (o trigger da 083 recusa qualquer outra coluna vinda de quem não é a dona) — regra de shared.
     // E só as colunas que mudaram desde a carga (colunasAlteradas): campo intocado não é regravado.
@@ -1030,6 +1043,29 @@ function ConfiguracoesConteudo() {
                 </div>
               </>
             )}
+          </SectionCard>
+
+          <SectionCard title="Saldo de cliente" icon={Banknote} color="accent">
+            <div className="flex items-center gap-3">
+              <button type="button"
+                onClick={() => podeEditarTaxa && setSaldoExpiraAtivo(v => !v)}
+                disabled={!podeEditarTaxa}
+                className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${saldoExpiraAtivo ? 'bg-primary' : 'bg-border'} ${!podeEditarTaxa ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${saldoExpiraAtivo ? 'left-[22px]' : 'left-0.5'}`}/>
+              </button>
+              <span className="text-sm text-text font-semibold">Saldo de cliente expira?</span>
+            </div>
+            {saldoExpiraAtivo && (
+              <div>
+                <label className={labelCls}>Validade (dias)</label>
+                <input value={saldoValidadeDias} onChange={e => setSaldoValidadeDias(e.target.value.replace(/\D/g, ''))}
+                  inputMode="numeric" placeholder="90" disabled={!podeEditarTaxa}
+                  aria-label="Validade do saldo em dias" className={inputCls}/>
+              </div>
+            )}
+            <p className="text-xs text-text-3">
+              Vale para os próximos lançamentos. Cada lançamento pode ter outra validade.
+            </p>
           </SectionCard>
 
           </>)}

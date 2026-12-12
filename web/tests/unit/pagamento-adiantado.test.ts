@@ -39,7 +39,7 @@ describe('pagamento adiantado', () => {
       'mobile/app/(empresa)/novo-agendamento.tsx',
     ]) {
       const src = ler(tela);
-      expect(src).toContain('buildPagamentoAdiantadoInsert(');
+      expect(src).toContain('buildCreditoSaldoInsert(');
       expect(src).toContain('validarPagamentoAdiantado(');
       expect(src).toMatch(/if \(!pagouAdiantado \|\| adiantadoEditado\) return;/);
     }

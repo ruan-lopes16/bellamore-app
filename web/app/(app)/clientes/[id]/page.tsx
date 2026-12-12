@@ -18,7 +18,9 @@ import { Secret, PrivacyToggle } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
-import { buildTaxaReservaInsert, buildPagamentoAdiantadoInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
+import { buildTaxaReservaInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
+import { buildCreditoSaldoInsert, validadePadrao } from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel, lancarCredito } from '@shared/saldo-cliente-consultas';
 import { PagamentoAdiantadoCampo } from '@/components/PagamentoAdiantadoCampo';
 import {
   montarAgendamento, valorDigitadoValido, instanteBRT, conflitosDeHorario, instanteNoPassado,
@@ -125,6 +127,10 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
   const [valorAdiantado,   setValorAdiantado]   = useState('');
   const [adiantadoEditado, setAdiantadoEditado] = useState(false);
   const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
+  // Validade do crédito do adiantado (dias; null = não expira) e saldo que a cliente já tem.
+  const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(null);
+  const [saldoCliente,      setSaldoCliente]      = useState(0);
+  const [meuUserId,         setMeuUserId]         = useState('');
 
   const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
 
@@ -139,6 +145,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
       const todos = (p.data ?? []).map((m: any) => ({ id: m.user.id, nome: m.user.nome }));
       // Sem 'agenda.gerenciar_outras' (RLS 082/083) só dá para agendar para si mesma.
       const meuId = u.data.user?.id;
+      setMeuUserId(meuId ?? '');
       const lista = podeOutras ? todos : todos.filter((m: { id: string }) => m.id === meuId);
       setProfissionais(lista);
       if (!podeOutras && meuId) setProfId(meuId);
@@ -149,7 +156,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
   // Configuração de taxa de reserva da empresa
   useEffect(() => {
     supabase.from('empresas')
-      .select('taxa_reserva_ativa, taxa_reserva_modo, taxa_reserva_valor')
+      .select('taxa_reserva_ativa, taxa_reserva_modo, taxa_reserva_valor, saldo_expira_ativo, saldo_validade_dias')
       .eq('id', empresaId).single()
       .then(({ data }: { data: any }) => {
         if (data) {
@@ -158,9 +165,19 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
             modo: data.taxa_reserva_modo as 'percentual' | 'fixo',
             valor: Number(data.taxa_reserva_valor),
           });
+          setValidadeAdiantado(validadePadrao({ saldo_expira_ativo: !!data.saldo_expira_ativo, saldo_validade_dias: data.saldo_validade_dias ?? null }));
         }
       });
   }, [empresaId]);
+
+  // Saldo que a cliente já tem. Erro → 0, sem quebrar.
+  useEffect(() => {
+    let vivo = true;
+    carregarSaldoDisponivel(supabase, clienteId)
+      .then(v => { if (vivo) setSaldoCliente(v); })
+      .catch(() => { if (vivo) setSaldoCliente(0); });
+    return () => { vivo = false; };
+  }, [clienteId]);
 
   function onServicoChange(id: string) {
     setServicoId(id);
@@ -273,13 +290,15 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
     // Falha só aqui: o agendamento segue salvo e a pessoa é avisada (sem nova tentativa que duplique).
     let avisoAdiantado = '';
     if (pagouAdiantado) {
-      const adiantadoPayload = buildPagamentoAdiantadoInsert({
-        empresaId, agendamentoId: ag.id, clienteId, valor: parseValorBR(valorAdiantado), metodo: metodoAdiantado,
+      const credito = buildCreditoSaldoInsert({
+        empresaId, clienteId, valor: parseValorBR(valorAdiantado),
+        metodo: metodoAdiantado === 'cortesia' ? null : metodoAdiantado,
+        validadeDias: validadeAdiantado, agendamentoOrigemId: ag.id, userId: meuUserId,
       }, new Date().toISOString());
-      if (adiantadoPayload) {
-        const { error: erroAdiantado } = await supabase.from('taxas_reserva').insert(adiantadoPayload);
-        if (erroAdiantado) {
-          avisoAdiantado = `Agendamento criado, mas o pagamento adiantado não foi registrado (${mensagemErroBanco(erroAdiantado, 'registrar o pagamento adiantado')}). Registre o valor na comanda.`;
+      if (credito) {
+        try { await lancarCredito(supabase, credito); }
+        catch (e) {
+          avisoAdiantado = `Agendamento criado, mas o pagamento adiantado não entrou no saldo (${mensagemErroBanco(e as { message?: string }, 'registrar o pagamento adiantado')}). Adicione o valor na ficha da cliente.`;
         }
       }
     // Só cria a linha com o switch "Cobrar taxa de reserva neste atendimento" ligado.
@@ -365,6 +384,8 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
             onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
             metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
             total={valorTotal} inputClass={inputCls}
+            validadeDias={validadeAdiantado} onValidadeDias={setValidadeAdiantado}
+            saldoDisponivel={saldoCliente}
           />
           {taxaReservaCfg.ativa && !pagouAdiantado && (
             <div>
