@@ -42,3 +42,19 @@ describe('Saldo da cliente — comanda', () => {
     }
   });
 });
+
+describe('Saldo da cliente — ficha', () => {
+  it('ficha mostra o cartão de saldo (web e app)', () => {
+    expect(ler('web/app/(app)/clientes/[id]/page.tsx')).toContain('<SaldoCliente');
+    expect(ler('mobile/app/(empresa)/cliente/[id].tsx')).toContain('<SaldoCliente');
+  });
+  it('componentes lançam crédito e ajuste (web e app)', () => {
+    for (const p of ['web/components/SaldoCliente.tsx', 'mobile/components/SaldoCliente.tsx']) {
+      const f = ler(p);
+      expect(f).toContain('lancarCredito');
+      expect(f).toContain('lancarAjuste');
+      expect(f).toContain('Não expira');
+      expect(f).not.toContain('…');
+    }
+  });
+});

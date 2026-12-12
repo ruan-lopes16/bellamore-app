@@ -18,6 +18,7 @@ import { Secret, PrivacyToggle } from '@/components/privacy';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
+import { SaldoCliente } from '@/components/SaldoCliente';
 import { buildTaxaReservaInsert, validarPagamentoAdiantado } from '@shared/taxa-reserva';
 import { buildCreditoSaldoInsert, validadePadrao, MSG_VALIDADE_INVALIDA } from '@shared/saldo-cliente';
 import { carregarSaldoDisponivel, carregarValidadePadraoEmpresa, lancarCredito } from '@shared/saldo-cliente-consultas';
@@ -543,7 +544,8 @@ export default function ClientePerfilPage() {
   const router       = useRouter();
   const { id }       = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { pode } = usePermissoes();
+  const permissoes = usePermissoes();
+  const { pode } = permissoes;
 
   const [cliente,  setCliente]  = useState<Cliente | null>(null);
   const [loading,  setLoading]  = useState(true);
@@ -960,6 +962,12 @@ export default function ClientePerfilPage() {
               </div>
             )}
           </section>
+
+          {empresaId && (
+            <SaldoCliente empresaId={empresaId} clienteId={id}
+              podeAjustar={permissoes.isOwner || permissoes.papel === 'gestor'}
+              onMudou={() => { void carregarHistorico(empresaId); }}/>
+          )}
         </aside>
 
         {/* ── Principal: abas ── */}
