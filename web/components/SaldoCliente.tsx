@@ -48,6 +48,7 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
   useEffect(() => {
     let vivo = true;
     setErro('');
+    setCreditos(null);
     Promise.all([carregarCreditosCliente(supabase, clienteId), carregarExtratoCliente(supabase, empresaId, clienteId)])
       .then(([c, e]) => { if (vivo) { setCreditos(c); setExtrato(e); } })
       .catch(e => { if (vivo) { setCreditos([]); setErro(mensagemErroBanco(e as { message?: string }, 'carregar o saldo')); } });
@@ -180,7 +181,8 @@ function ModalAdicionar({ empresaId, clienteId, onFechar, onGravou }: {
       const payload = buildCreditoSaldoInsert({
         empresaId, clienteId, valor: v, metodo, validadeDias: naoExpira ? null : d, observacao: obs, userId: user.id,
       }, new Date().toISOString());
-      if (payload) await lancarCredito(supabase, payload);
+      if (!payload) throw new Error('Informe o valor pago.');
+      await lancarCredito(supabase, payload);
       onGravou();
     } catch (e) {
       setErro(mensagemErroBanco(e as { message?: string }, 'adicionar o saldo'));

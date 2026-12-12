@@ -104,7 +104,7 @@ export default function PagamentosEditor<S extends SplitEditavel>({
         ))}
       </ScrollView>
 
-      {splits.length > 0 && (
+      {splits.some(s => s.metodo !== 'saldo') && (
         <View style={{ marginTop: 10, gap: 8 }}>
           {splits.map((s, i) => {
             // Saldo da cliente: mostrado pela comanda no `topo` (índices dos outros continuam os mesmos)

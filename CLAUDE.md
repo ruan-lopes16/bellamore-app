@@ -153,4 +153,6 @@
 - Venda avulsa não aceita saldo; o histórico da ficha não lista os créditos (eles ficam no extrato do cartão "Saldo").
 - Pagamento com saldo adicionado ao editar uma comanda antiga usa a validade da data da comanda.
 - Excluir cliente com saldo falha pela FK de `saldo_movimentos`.
+- Reabrir comanda paga com saldo de crédito que venceu depois e salvar dá "Saldo da cliente insuficiente" (o banco só reconsome créditos válidos na data do pagamento original; crédito vencido depois dela não conta).
+- Adicionar saldo não tem chave de idempotência: queda de rede depois de gravar e novo toque duplicam o crédito (corrigir por "Devolver ou corrigir").
 - As migrations 107 e 108 precisam ser aplicadas no banco antes de usar as telas.

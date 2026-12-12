@@ -899,8 +899,9 @@ export default function ComandaPage() {
    * Saldo disponível da cliente (RPC saldo_disponivel_cliente). Sem cliente cadastrada: 0. Falha na
    * leitura = 0 (a comanda segue sem saldo). Resposta de uma abertura antiga é ignorada.
    */
-  function carregarSaldo(clienteId: string, abertura: number) {
-    setSaldoCliente(0);
+  function carregarSaldo(clienteId: string, abertura: number, manterAtual = false) {
+    // Releitura depois de erro mantém o valor atual até a resposta (zerar tiraria o split de saldo).
+    if (!manterAtual) setSaldoCliente(0);
     if (clienteId === '__sem__') return;
     carregarSaldoDisponivel(supabase, clienteId).catch(() => 0).then(saldo => {
       if (abertura !== aberturaRef.current) return;
@@ -1024,7 +1025,7 @@ export default function ComandaPage() {
     } catch (e) {
       setErro(mensagemFalhaGravacao(e, 'salvar a comanda'));
       setFechando(false);
-      recarregarSaldoAposErro();
+      recarregarSaldoAposErro(e);
       return;
     }
 
@@ -1319,7 +1320,9 @@ export default function ComandaPage() {
         if (digitado <= tetoSaldo + 0.005) return atual;
         valor = tetoSaldo;
       } else {
-        valor = tetoSaldo;
+        // Automático: só o que os outros pagamentos ainda não cobrem (não gasta saldo virando troco).
+        const outros = semSaldo.reduce((t, x) => t + Math.max(parseValorBR(x.valor), 0), 0);
+        valor = Math.round(Math.min(tetoSaldo, Math.max(totalAntesDoSaldo - outros, 0)) * 100) / 100;
       }
       if (valor <= 0) return idx < 0 ? atual : semSaldo;
       const campo = valorParaCampo(valor);
@@ -1381,8 +1384,10 @@ export default function ComandaPage() {
   /** "Usar saldo": volta o split de saldo automático. */
   function usarSaldo() { setSaldoEditado(false); }
   /** Depois de um erro do banco (ex.: "Saldo da cliente insuficiente"), relê o saldo. */
-  function recarregarSaldoAposErro() {
-    if (clienteSel && clienteSel.id !== '__sem__') carregarSaldo(clienteSel.id, aberturaRef.current);
+  function recarregarSaldoAposErro(e: unknown) {
+    // Sem resposta: pode ter gravado; reler mudaria o split e a chave da nova tentativa (gravaria em dobro).
+    if (e instanceof ErroGravacaoComanda && e.semResposta) return;
+    if (clienteSel && clienteSel.id !== '__sem__') carregarSaldo(clienteSel.id, aberturaRef.current, true);
   }
   function atualizarSplitBandeira(idx: number, bandeira: string) {
     setSplits(prev => prev.map((s, i) => i === idx ? { ...s, bandeira } : s));
@@ -1464,7 +1469,7 @@ export default function ComandaPage() {
       // Outra aba/aparelho já fechou: a lista local está velha — relê o dia.
       if (ehComandaJaFechada(e)) recarregarDia();
       // Ex.: "Saldo da cliente insuficiente" (o saldo mudou em outro lugar): relê o disponível.
-      recarregarSaldoAposErro();
+      recarregarSaldoAposErro(e);
       return;
     }
 

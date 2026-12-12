@@ -547,7 +547,7 @@ function ClientePerfil() {
         {empresaId && id && (
           <SaldoCliente empresaId={empresaId} clienteId={id}
             podeAjustar={permissoes.isOwner || permissoes.papel === 'gestor'}
-            onMudou={() => { void qc.invalidateQueries({ queryKey: ['cliente-detalhe'] }); }}/>
+            onMudou={() => { void qc.invalidateQueries({ queryKey: ['cliente-detalhe'] }); void qc.invalidateQueries({ queryKey: ['saldo-em-aberto'] }); }}/>
         )}
 
         {/* ── Abas ── */}
