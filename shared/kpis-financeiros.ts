@@ -440,7 +440,7 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
 export function notaAvulsasNoFechamento(k: Pick<KpisFinanceiros, 'mesesComFechamento'>): string | null {
   if (k.mesesComFechamento.length === 0) return null;
   const meses = k.mesesComFechamento.map(rotuloMesAno).join(', ');
-  return `Serviços extras, vendas e taxas de ${meses} estão incluídos no fechamento importado.`;
+  return `Serviços extras, vendas, taxas e saldo de clientes de ${meses} estão incluídos no fechamento importado.`;
 }
 
 export type CartaoReceitaAvulsa = {
@@ -462,7 +462,8 @@ export function cartoesReceitasAvulsas(k: Pick<KpisFinanceiros, 'avulsasForaDoFe
     { id: 'taxasReserva', rotulo: 'Taxas de reserva', valor: a.taxasReserva, sub: 'fora das comandas' },
     { id: 'saldoClientes', rotulo: 'Saldo de clientes', valor: a.saldoClientes, sub: 'pago adiantado, menos o usado' },
   ];
-  return lista.filter(c => c.valor > 0);
+  // Saldo pode ser negativo (mês só com usos): aparece sempre que for diferente de zero.
+  return lista.filter(c => (c.id === 'saldoClientes' ? c.valor !== 0 : c.valor > 0));
 }
 
 /**

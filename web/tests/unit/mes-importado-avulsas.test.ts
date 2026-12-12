@@ -53,7 +53,7 @@ describe('mês importado inteiro: avulsas incluídas no fechamento', () => {
     expect(k.avulsasForaDoFechamento).toEqual({ servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0, saldoClientes: 0 });
   });
   it('nota única diz que estão incluídas no fechamento importado', () => {
-    expect(notaAvulsasNoFechamento(k)).toBe('Serviços extras, vendas e taxas de Setembro 2026 estão incluídos no fechamento importado.');
+    expect(notaAvulsasNoFechamento(k)).toBe('Serviços extras, vendas, taxas e saldo de clientes de Setembro 2026 estão incluídos no fechamento importado.');
   });
   it('Financeiro (web e app) sem cartões de extras/taxas', () => {
     expect(cartoesReceitasAvulsas(k)).toEqual([]);
