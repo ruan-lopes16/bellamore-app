@@ -8,9 +8,11 @@
  * Regras (as mesmas do web):
  * - taxa pela configuração (`taxaDoSplit`); combinação sem taxa → aviso, nunca taxa inventada;
  * - pagamento reaberto (comanda fechada) mantém maquininha/bandeira gravadas mesmo desativadas;
- * - falta/troco vêm de `resumoComanda` (quem chama passa o resumo pronto).
+ * - falta/troco vêm de `resumoComanda` (quem chama passa o resumo pronto);
+ * - o pagamento com saldo da cliente (`metodo: 'saldo'`, só na comanda) não aparece aqui: a comanda o
+ *   mostra no `topo` (valor limitado e "Não usar saldo"); ele entra no Recebido normalmente.
  */
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Check, X } from 'lucide-react-native';
 import { parseValorBR, taxaDoSplit, type SplitPagamento } from '@shared/comanda-fechamento';
@@ -53,10 +55,12 @@ type Props<S extends SplitEditavel> = {
   permitirCortesia: boolean;
   /** Trava a edição (ex.: venda já gravada pela metade). */
   desabilitado?: boolean;
+  /** Conteúdo logo abaixo do título "Pagamento" (a comanda põe aqui o saldo da cliente). */
+  topo?: ReactNode;
 };
 
 export default function PagamentosEditor<S extends SplitEditavel>({
-  splits, setSplits, config, resumo, permitirCortesia, desabilitado = false,
+  splits, setSplits, config, resumo, permitirCortesia, desabilitado = false, topo,
 }: Props<S>) {
   const { C } = useTema();
   const { recebido, falta, troco } = resumo;
@@ -89,6 +93,7 @@ export default function PagamentosEditor<S extends SplitEditavel>({
   return (
     <View pointerEvents={desabilitado ? 'none' : 'auto'} style={{ opacity: desabilitado ? 0.5 : 1 }}>
       <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Pagamento</Text>
+      {topo}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
         {METODOS_PAGAMENTO.filter(m => permitirCortesia || m.key !== 'cortesia').map(m => (
           <TouchableOpacity key={m.key} onPress={() => adicionarSplit(m.key)}
@@ -102,6 +107,8 @@ export default function PagamentosEditor<S extends SplitEditavel>({
       {splits.length > 0 && (
         <View style={{ marginTop: 10, gap: 8 }}>
           {splits.map((s, i) => {
+            // Saldo da cliente: mostrado pela comanda no `topo` (índices dos outros continuam os mesmos)
+            if (s.metodo === 'saldo') return null;
             const m = METODOS_PAGAMENTO.find(x => x.key === s.metodo) ?? METODOS_PAGAMENTO[0];
             const isCard = s.metodo === 'credito' || s.metodo === 'debito';
             const valorN = parseValorBR(s.valor);

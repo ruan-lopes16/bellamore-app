@@ -43,7 +43,7 @@ import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'rea
 import {
   Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
   Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
-  AlertCircle, Share2, Info, ArrowRight,
+  AlertCircle, Share2, Info, ArrowRight, Wallet,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
@@ -98,6 +98,8 @@ import {
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
 import { SucessoCheck } from '@/components/SucessoCheck';
+import { saldoParaUsar, ROTULO_SALDO } from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel } from '@shared/saldo-cliente-consultas';
 import { DURACAO } from '@shared/movimento';
 
 const supabase = createClient();
@@ -176,6 +178,24 @@ const METODOS_PAG = [
   { key: 'debito',   label: 'Débito',   icon: CreditCard, cor: '#9D174D', bg: '#FDF2F8' },
   { key: 'cortesia', label: 'Cortesia', icon: Gift,        cor: '#6B7280', bg: '#F9FAFB' },
 ] as const;
+
+/**
+ * Saldo da cliente como forma de pagamento: nunca entra nos botões de método (METODOS_PAG). O split
+ * de saldo é criado sozinho (o primeiro da lista), sem maquininha, parcelas, taxa ou cortesia.
+ */
+const METODO_SALDO = { key: 'saldo', label: ROTULO_SALDO, icon: Wallet, cor: '#0F766E', bg: '#F0FDFA' } as const;
+
+/** Rótulo, ícone e cor de um método gravado (saldo incluído). */
+function infoMetodo(metodo: string) {
+  if (metodo === 'saldo') return METODO_SALDO;
+  return METODOS_PAG.find(x => x.key === metodo) ?? METODOS_PAG[0];
+}
+
+/** Valor em reais escrito no campo (vírgula decimal). */
+function valorParaCampo(v: number) { return v.toFixed(2).replace('.', ','); }
+
+/** Caminho antigo (sem a 090) não usa saldo: nada foi gravado, a pessoa escolhe outra forma. */
+const MSG_SALDO_SEM_FUNCAO = 'O saldo da cliente não pode ser usado: o banco precisa de atualização. Escolha outra forma de pagamento e tente de novo.';
 
 const STATUS_COR: Record<string, string> = {
   agendado:   'bg-amber-soft text-amber',
@@ -305,6 +325,13 @@ export default function ComandaPage() {
   // definitivo ou no "Recarregar" (tentativaFoiGravada).
   const [pendentes, setPendentes] = useState<Record<string, TentativaSemResposta>>({});
   const [conferindoPendente, setConferindoPendente] = useState(false);
+  // Saldo da cliente (spec 2026-12-11): disponível agora, o que esta comanda (fechada, reaberta) já
+  // usou — volta ao disponível na edição —, se a pessoa mexeu no valor do split de saldo à mão
+  // (para de recalcular, como o adiantado) e se o banco não tem a função (caminho antigo: sem saldo).
+  const [saldoCliente, setSaldoCliente] = useState(0);
+  const [saldoDestaComanda, setSaldoDestaComanda] = useState(0);
+  const [saldoEditado, setSaldoEditado] = useState(false);
+  const [semFuncaoSaldo, setSemFuncaoSaldo] = useState(false);
 
   // O aviso (toast) some sozinho
   useEffect(() => {
@@ -655,6 +682,9 @@ export default function ComandaPage() {
     setDescontoEntrada('');
     setDescontoModo('percentual');
     setSplits([]);
+    setSaldoEditado(false);
+    setSaldoDestaComanda(0);
+    carregarSaldo(cliente.id, abertura);
 
     // Atendimentos já vinculados a um pacote na Agenda (ou numa comanda
     // anterior desta sessão) entram já cobertos — é o que resolve, sem
@@ -739,6 +769,9 @@ export default function ComandaPage() {
     setClienteSel(cliente);
     setComandaExistenteId(comandaId);
     setErro(''); setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setItens([]); setItensOriginais([]); setCargaFalhou(false);
+    // Edição: o split de saldo reabre como foi gravado (não recalcula sozinho ao abrir).
+    setSaldoEditado(true); setSaldoDestaComanda(0);
+    carregarSaldo(cliente.id, abertura);
     // Só os atendimentos DESTA comanda: a mesma cliente pode ter mais de uma
     // comanda no dia, e misturá-las regravaria valores/pagamentos da outra.
     const agsDaComanda = cliente.agendamentos.filter(ag => ag.comanda_id === comandaId);
@@ -843,6 +876,9 @@ export default function ComandaPage() {
     })));
 
     setItens([...agItems, ...extras]);
+    // O saldo que esta comanda já usou volta ao disponível na edição (editar_comanda_v2 devolve e reconsome).
+    setSaldoDestaComanda(Math.round((pags ?? []).filter((p: any) => p.metodo === 'saldo')
+      .reduce((s: number, p: any) => s + Number(p.valor), 0) * 100) / 100);
     setSplits((pags ?? []).map((p: any) => ({
       metodo:   p.metodo,
       valor:    Number(p.valor).toFixed(2).replace('.', ','),
@@ -857,6 +893,19 @@ export default function ComandaPage() {
       criadoEm:         p.created_at ?? null,
       pagamentoId:      p.id ?? null,
     })));
+  }
+
+  /**
+   * Saldo disponível da cliente (RPC saldo_disponivel_cliente). Sem cliente cadastrada: 0. Falha na
+   * leitura = 0 (a comanda segue sem saldo). Resposta de uma abertura antiga é ignorada.
+   */
+  function carregarSaldo(clienteId: string, abertura: number) {
+    setSaldoCliente(0);
+    if (clienteId === '__sem__') return;
+    carregarSaldoDisponivel(supabase, clienteId).catch(() => 0).then(saldo => {
+      if (abertura !== aberturaRef.current) return;
+      setSaldoCliente(saldo);
+    });
   }
 
   /**
@@ -974,6 +1023,15 @@ export default function ComandaPage() {
       if (r.via === 'funcao') { concluirEdicao(); recarregarDia(); return; }
     } catch (e) {
       setErro(mensagemFalhaGravacao(e, 'salvar a comanda'));
+      setFechando(false);
+      recarregarSaldoAposErro();
+      return;
+    }
+
+    // Caminho antigo (sem a 090) não usa saldo: nada foi gravado; tira o split e pede outra forma.
+    if (splitsNumericos.some(sp => sp.metodo === 'saldo' && sp.valor > 0)) {
+      setSemFuncaoSaldo(true);
+      setErro(MSG_SALDO_SEM_FUNCAO);
       setFechando(false);
       return;
     }
@@ -1239,6 +1297,37 @@ export default function ComandaPage() {
   const agendamentoIdsNaComanda = itens.filter(i => i.agendamento_id).map(i => i.agendamento_id!);
   const descontoReservaN = somarTaxasReservaPagas(agendamentoIdsNaComanda, taxasReservaPagas);
   const { descontoReservaAplicado } = aplicarDescontoReserva(subtotal, descontoN, descontoReservaN);
+
+  // Saldo da cliente: só com cliente cadastrada e a função do banco (090). Usa no máximo o total a
+  // pagar depois da reserva e do desconto; na edição, o que esta comanda já usou volta ao disponível.
+  const podeUsarSaldo = !!clienteSel && clienteSel.id !== '__sem__' && !semFuncaoSaldo;
+  const totalAntesDoSaldo = Math.max(subtotal - descontoN - descontoReservaAplicado, 0);
+  const saldoUsavel = Math.round((saldoCliente + saldoDestaComanda) * 100) / 100;
+  const tetoSaldo = saldoParaUsar(saldoUsavel, totalAntesDoSaldo);
+  // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
+  // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
+  useEffect(() => {
+    setSplits(atual => {
+      const idx = atual.findIndex(s => s.metodo === 'saldo');
+      const semSaldo = atual.filter(s => s.metodo !== 'saldo');
+      if (!podeUsarSaldo) return idx < 0 ? atual : semSaldo;
+      const existente = idx >= 0 ? atual[idx] : null;
+      let valor: number;
+      if (saldoEditado) {
+        if (!existente) return atual;
+        const digitado = parseValorBR(existente.valor);
+        if (digitado <= tetoSaldo + 0.005) return atual;
+        valor = tetoSaldo;
+      } else {
+        valor = tetoSaldo;
+      }
+      if (valor <= 0) return idx < 0 ? atual : semSaldo;
+      const campo = valorParaCampo(valor);
+      if (existente && existente.valor === campo && idx === 0) return atual;
+      return [{ ...(existente ?? {}), metodo: 'saldo', valor: campo }, ...semSaldo];
+    });
+  }, [tetoSaldo, saldoEditado, podeUsarSaldo]);
+
   // Splits já convertidos em número (aceita '10,50', '10.50', '1.234,56', 'R$ 10,00')
   const splitsNumericos = splits.map(s => ({ ...s, valor: parseValorBR(s.valor) }));
   const resumo = resumoComanda({
@@ -1272,10 +1361,28 @@ export default function ComandaPage() {
     }]);
   }
   function atualizarSplit(idx: number, valor: string) {
-    setSplits(prev => prev.map((s, i) => i === idx ? { ...s, valor } : s));
+    setSplits(prev => prev.map((s, i) => {
+      if (i !== idx) return s;
+      if (s.metodo !== 'saldo') return { ...s, valor };
+      // Saldo: limitado ao disponível e ao total a pagar
+      return { ...s, valor: parseValorBR(valor) > tetoSaldo + 0.005 ? valorParaCampo(tetoSaldo) : valor };
+    }));
+    if (splits[idx]?.metodo === 'saldo') setSaldoEditado(true);
   }
   function removerSplit(idx: number) {
+    if (splits[idx]?.metodo === 'saldo') setSaldoEditado(true);
     setSplits(prev => prev.filter((_, i) => i !== idx));
+  }
+  /** "Não usar saldo": tira o split de saldo e para de recriá-lo. */
+  function naoUsarSaldo() {
+    setSaldoEditado(true);
+    setSplits(prev => prev.filter(s => s.metodo !== 'saldo'));
+  }
+  /** "Usar saldo": volta o split de saldo automático. */
+  function usarSaldo() { setSaldoEditado(false); }
+  /** Depois de um erro do banco (ex.: "Saldo da cliente insuficiente"), relê o saldo. */
+  function recarregarSaldoAposErro() {
+    if (clienteSel && clienteSel.id !== '__sem__') carregarSaldo(clienteSel.id, aberturaRef.current);
   }
   function atualizarSplitBandeira(idx: number, bandeira: string) {
     setSplits(prev => prev.map((s, i) => i === idx ? { ...s, bandeira } : s));
@@ -1356,7 +1463,14 @@ export default function ComandaPage() {
       setFechando(false);
       // Outra aba/aparelho já fechou: a lista local está velha — relê o dia.
       if (ehComandaJaFechada(e)) recarregarDia();
+      // Ex.: "Saldo da cliente insuficiente" (o saldo mudou em outro lugar): relê o disponível.
+      recarregarSaldoAposErro();
       return;
+    }
+
+    // Caminho antigo (sem a 090) não usa saldo: nada foi gravado; tira o split e pede outra forma.
+    if (splitsNumericos.some(sp => sp.metodo === 'saldo' && sp.valor > 0)) {
+      setSemFuncaoSaldo(true); setErro(MSG_SALDO_SEM_FUNCAO); setFechando(false); return;
     }
 
     // Caminho antigo (sem a 090): ele venderia um pacote NOVO no lugar do "a cobrar". Pendente só
@@ -1864,7 +1978,7 @@ export default function ComandaPage() {
                 </span>
                 <div className="flex flex-col gap-1">
                   {sucesso.splits.map((s, i) => {
-                    const m = METODOS_PAG.find(x => x.key === s.metodo) ?? METODOS_PAG[0];
+                    const m = infoMetodo(s.metodo);
                     const MIcon = m.icon;
                     return (
                       <div key={i} className="flex items-center gap-2">
@@ -2201,6 +2315,22 @@ export default function ComandaPage() {
                 <section>
                   <h3 className="text-[14.5px] font-semibold text-text mb-3">Pagamento</h3>
 
+                  {/* Saldo da cliente disponível (na edição, inclui o que esta comanda já usou) */}
+                  {podeUsarSaldo && saldoUsavel > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3 rounded-[10px] px-4 py-2.5 border border-border" style={{ background: 'var(--color-surface2)' }}>
+                      <span className="flex items-center gap-2 text-[13px] text-text-2 break-words">
+                        <Wallet size={14} strokeWidth={2} style={{ color: METODO_SALDO.cor }} className="flex-shrink-0"/>
+                        <span>{ROTULO_SALDO}: <Secret>{fmtBRL(saldoUsavel)}</Secret> disponível</span>
+                      </span>
+                      {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
+                        <button type="button" onClick={usarSaldo}
+                          className="text-xs font-semibold text-primary underline">
+                          Usar saldo
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Chips de método */}
                   <div className="flex flex-wrap gap-2 mb-3">
                     {METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia').map(({ key, label, icon: Icon, cor }) => (
@@ -2215,9 +2345,33 @@ export default function ComandaPage() {
                   {splits.length > 0 && (
                     <div className="flex flex-col gap-2 mb-3">
                       {splits.map((s, i) => {
-                        const m = METODOS_PAG.find(x => x.key === s.metodo) ?? METODOS_PAG[0];
+                        const m = infoMetodo(s.metodo);
                         const IconM = m.icon;
                         const isCard = s.metodo === 'credito' || s.metodo === 'debito';
+                        if (s.metodo === 'saldo') return (
+                          <div key={i} className="flex flex-col gap-2 rounded-[10px] px-4 py-3 border border-border bg-surface">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <IconM size={16} strokeWidth={2} style={{ color: m.cor }} className="flex-shrink-0"/>
+                              <span className="text-sm font-semibold flex-1 min-w-[120px] break-words" style={{ color: m.cor }}>{m.label}</span>
+                              <span className="text-xs text-text-3">R$</span>
+                              <input
+                                value={s.valor}
+                                onChange={e => atualizarSplit(i, e.target.value)}
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                aria-label="Valor usado do saldo da cliente"
+                                className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs text-text-3 break-words">Até <Secret>{fmtBRL(tetoSaldo)}</Secret> nesta comanda</span>
+                              <button type="button" onClick={naoUsarSaldo}
+                                className="text-xs font-semibold text-text-2 underline hover:text-red transition">
+                                Não usar saldo
+                              </button>
+                            </div>
+                          </div>
+                        );
                         return (
                           <div key={i} className="flex flex-col gap-2 rounded-[10px] px-4 py-3 border border-border bg-surface">
                             <div className="flex items-center gap-3">

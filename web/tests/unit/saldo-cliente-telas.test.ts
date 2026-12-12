@@ -28,3 +28,17 @@ describe('Saldo da cliente — telas', () => {
     }
   });
 });
+
+const COMANDA_WEB = ler('web/app/(app)/comanda/page.tsx');
+const COMANDA_APP = ler('mobile/app/(empresa)/nova-comanda.tsx');
+
+describe('Saldo da cliente — comanda', () => {
+  it('carrega o saldo e cria o split de saldo (web e app)', () => {
+    for (const f of [COMANDA_WEB, COMANDA_APP]) {
+      expect(f).toContain('carregarSaldoDisponivel');
+      expect(f).toContain('saldoParaUsar');
+      expect(f).toMatch(/metodo:\s*'saldo'/);
+      expect(f).toContain('Não usar saldo');
+    }
+  });
+});

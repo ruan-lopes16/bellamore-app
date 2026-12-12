@@ -74,6 +74,8 @@ import { dataDoDia } from '@shared/agenda-grade';
 import { carregarCandidatosVinculo, carregarPendentesCliente } from '@shared/pacotes-consultas';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
+import { saldoParaUsar, ROTULO_SALDO } from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel } from '@shared/saldo-cliente-consultas';
 import {
   montarPayloadFechamento, montarPayloadEdicao, fecharComandaNoBanco, editarComandaNoBanco,
   vinculosAlterados, restaurarValoresPeloCatalogo, ROTULO_SESSAO_PACOTE,
@@ -84,7 +86,7 @@ import {
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
 import { FaixaTopo } from '@/components/CabecalhoTela';
-import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { BarraDeStatus, comTemaDoUsuario, useTema, PALETA_CLARA, type Paleta } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { SecretText } from '@/components/Secret';
 import { filtrarPorBusca } from '@shared/busca';
@@ -100,6 +102,24 @@ const statusCor = (C: Paleta): Record<string, { bg: string; text: string }> => (
 
 /** Métodos de pagamento (mesmos chips do bloco de pagamento compartilhado). */
 const METODOS = METODOS_PAGAMENTO;
+
+/**
+ * Saldo da cliente como forma de pagamento (igual ao web): nunca entra nos chips de método. O split
+ * de saldo é criado sozinho (o primeiro da lista), sem maquininha, parcelas, taxa ou cortesia.
+ */
+const METODO_SALDO = { key: 'saldo', label: ROTULO_SALDO, bg: '#F0FDFA', cor: '#0F766E' } as const;
+
+/** Rótulo e cores de um método gravado (saldo incluído). */
+function infoMetodo(metodo: string) {
+  if (metodo === 'saldo') return METODO_SALDO;
+  return METODOS.find(x => x.key === metodo) ?? METODOS[0];
+}
+
+/** Valor em reais escrito no campo (vírgula decimal). */
+function valorParaCampo(v: number) { return v.toFixed(2).replace('.', ','); }
+
+/** Caminho antigo (sem a 090) não usa saldo: nada foi gravado, a pessoa escolhe outra forma. Mesmo texto do web. */
+const MSG_SALDO_SEM_FUNCAO = 'O saldo da cliente não pode ser usado: o banco precisa de atualização. Escolha outra forma de pagamento e tente de novo.';
 
 type AgDia = {
   id: string;
@@ -311,6 +331,13 @@ function NovaComandaScreen() {
   // pendência. Resolvido no sucesso, em erro definitivo ou no "Recarregar" (tentativaFoiGravada).
   const [pendentes, setPendentes] = useState<Record<string, TentativaSemResposta>>({});
   const [conferindoPendente, setConferindoPendente] = useState(false);
+  // Saldo da cliente (igual ao web): disponível agora, o que esta comanda (fechada, reaberta) já usou
+  // — volta ao disponível na edição —, se a pessoa mexeu no valor do split de saldo à mão (para de
+  // recalcular, como o adiantado) e se o banco não tem a função (caminho antigo: sem saldo).
+  const [saldoCliente, setSaldoCliente] = useState(0);
+  const [saldoDestaComanda, setSaldoDestaComanda] = useState(0);
+  const [saldoEditado, setSaldoEditado] = useState(false);
+  const [semFuncaoSaldo, setSemFuncaoSaldo] = useState(false);
 
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
@@ -621,6 +648,9 @@ function NovaComandaScreen() {
     setDescontoEntrada('');
     setDescontoModo('percentual');
     setSplits([]);
+    setSaldoEditado(false);
+    setSaldoDestaComanda(0);
+    carregarSaldo(cliente.id, abertura);
 
     const linksIniciais: Record<string, string> = {};
     for (const ag of cliente.agendamentos) {
@@ -700,6 +730,9 @@ function NovaComandaScreen() {
     // Zera tudo ANTES de ler: nada da comanda anterior pode vazar para esta.
     setItens([]); setItensOriginais([]); setCargaFalhou(false); setCarregandoComanda(true);
     setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setShowExtras(false);
+    // Edição: o split de saldo reabre como foi gravado (não recalcula sozinho ao abrir).
+    setSaldoEditado(true); setSaldoDestaComanda(0);
+    carregarSaldo(cliente.id, abertura);
 
     // Só os atendimentos DESTA comanda: a mesma cliente pode ter mais de uma
     // comanda no dia, e misturá-las regravaria valores/pagamentos da outra.
@@ -790,6 +823,9 @@ function NovaComandaScreen() {
     })));
     setDescontoEntrada(descontoManual > 0 ? descontoManual.toFixed(2).replace('.', ',') : '');
     setItens([...agItems, ...extras]);
+    // O saldo que esta comanda já usou volta ao disponível na edição (editar_comanda_v2 devolve e reconsome).
+    setSaldoDestaComanda(Math.round(((rPags.data ?? []) as any[]).filter(p => p.metodo === 'saldo')
+      .reduce((soma: number, p) => soma + Number(p.valor), 0) * 100) / 100);
     setSplits(((rPags.data ?? []) as any[]).map(p => ({
       metodo:   p.metodo,
       valor:    Number(p.valor).toFixed(2).replace('.', ','),
@@ -805,6 +841,19 @@ function NovaComandaScreen() {
       pagamentoId:      p.id ?? null,
     })));
     setCarregandoComanda(false);
+  }
+
+  /**
+   * Saldo disponível da cliente (RPC saldo_disponivel_cliente). Sem cliente cadastrada: 0. Falha na
+   * leitura = 0 (a comanda segue sem saldo). Resposta de uma abertura antiga é ignorada. Igual ao web.
+   */
+  function carregarSaldo(clienteId: string, abertura: number) {
+    setSaldoCliente(0);
+    if (clienteId === '__sem__') return;
+    carregarSaldoDisponivel(supabase, clienteId).catch(() => 0).then(saldo => {
+      if (abertura !== aberturaRef.current) return;
+      setSaldoCliente(saldo);
+    });
   }
 
   /**
@@ -940,6 +989,53 @@ function NovaComandaScreen() {
   const agendamentoIdsNaComanda = itens.filter(i => i.agendamento_id).map(i => i.agendamento_id!);
   const descontoReservaN = somarTaxasReservaPagas(agendamentoIdsNaComanda, taxasReservaPagas);
   const { descontoReservaAplicado } = aplicarDescontoReserva(subtotal, descontoN, descontoReservaN);
+
+  // Saldo da cliente: só com cliente cadastrada e a função do banco (090). Usa no máximo o total a
+  // pagar depois da reserva e do desconto; na edição, o que esta comanda já usou volta ao disponível.
+  const podeUsarSaldo = !!clienteSel && clienteSel.id !== '__sem__' && !semFuncaoSaldo;
+  const totalAntesDoSaldo = Math.max(subtotal - descontoN - descontoReservaAplicado, 0);
+  const saldoUsavel = Math.round((saldoCliente + saldoDestaComanda) * 100) / 100;
+  const tetoSaldo = saldoParaUsar(saldoUsavel, totalAntesDoSaldo);
+  // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
+  // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
+  useEffect(() => {
+    setSplits(atual => {
+      const idx = atual.findIndex(s => s.metodo === 'saldo');
+      const semSaldo = atual.filter(s => s.metodo !== 'saldo');
+      if (!podeUsarSaldo) return idx < 0 ? atual : semSaldo;
+      const existente = idx >= 0 ? atual[idx] : null;
+      let valor: number;
+      if (saldoEditado) {
+        if (!existente) return atual;
+        const digitado = parseValorBR(existente.valor);
+        if (digitado <= tetoSaldo + 0.005) return atual;
+        valor = tetoSaldo;
+      } else {
+        valor = tetoSaldo;
+      }
+      if (valor <= 0) return idx < 0 ? atual : semSaldo;
+      const campo = valorParaCampo(valor);
+      if (existente && existente.valor === campo && idx === 0) return atual;
+      return [{ ...(existente ?? {}), metodo: 'saldo', valor: campo }, ...semSaldo];
+    });
+  }, [tetoSaldo, saldoEditado, podeUsarSaldo]);
+  const splitSaldo = splits.find(s => s.metodo === 'saldo') ?? null;
+  /** Valor do saldo digitado: limitado ao disponível e ao total a pagar; para de recalcular sozinho. */
+  function atualizarValorSaldo(valor: string) {
+    setSaldoEditado(true);
+    setSplits(prev => prev.map(s => s.metodo !== 'saldo' ? s
+      : { ...s, valor: parseValorBR(valor) > tetoSaldo + 0.005 ? valorParaCampo(tetoSaldo) : valor }));
+  }
+  /** "Não usar saldo": tira o split de saldo e para de recriá-lo. */
+  function naoUsarSaldo() {
+    setSaldoEditado(true);
+    setSplits(prev => prev.filter(s => s.metodo !== 'saldo'));
+  }
+  /** Depois de um erro do banco (ex.: "Saldo da cliente insuficiente"), relê o saldo. */
+  function recarregarSaldoAposErro() {
+    if (clienteSel && clienteSel.id !== '__sem__') carregarSaldo(clienteSel.id, aberturaRef.current);
+  }
+
   // Splits já convertidos em número (aceita '10,50', '10.50', '1.234,56', 'R$ 10,00')
   const splitsNumericos = splits.map(s => ({ ...s, valor: parseValorBR(s.valor) }));
   const resumo = resumoComanda({
@@ -1059,9 +1155,16 @@ function NovaComandaScreen() {
       }));
     } catch (e) {
       avisarErroFuncao(e, 'salvar a comanda');
+      recarregarSaldoAposErro();
       return;
     }
     if (resultadoEdicao.via === 'funcao') { concluirEdicao(); return; }
+    // Caminho antigo (sem a 090) não usa saldo: nada foi gravado; tira o split e pede outra forma.
+    if (splitsNumericos.some(sp => sp.metodo === 'saldo' && sp.valor > 0)) {
+      setSemFuncaoSaldo(true); setFechando(false);
+      Alert.alert('Não é possível salvar', MSG_SALDO_SEM_FUNCAO);
+      return;
+    }
 
     const falhar = (etapaFalha: string, erro: Parameters<typeof falharFechamento>[1]) => {
       setCargaFalhou(true);
@@ -1323,11 +1426,20 @@ function NovaComandaScreen() {
         resolverPendente(cartao);
       }
       avisarErroFuncao(e, 'fechar a comanda');
+      // Ex.: "Saldo da cliente insuficiente" (o saldo mudou em outro lugar): relê o disponível.
+      recarregarSaldoAposErro();
       return;
     }
     resolverPendente(cartao);
     if (resultadoFechamento.via === 'funcao') {
       concluirFechamento(chave, gruposFuncao, agIdsFuncao);
+      return;
+    }
+
+    // Caminho antigo (sem a 090) não usa saldo: nada foi gravado; tira o split e pede outra forma.
+    if (splitsNumericos.some(sp => sp.metodo === 'saldo' && sp.valor > 0)) {
+      setSemFuncaoSaldo(true); setFechando(false);
+      Alert.alert('Não é possível fechar', MSG_SALDO_SEM_FUNCAO);
       return;
     }
 
@@ -1576,7 +1688,7 @@ function NovaComandaScreen() {
               </View>
               <View style={{ gap: 6 }}>
                 {sucessoData.splits.map((s, i) => {
-                  const m = METODOS.find(x => x.key === s.metodo) ?? METODOS[0];
+                  const m = infoMetodo(s.metodo);
                   return (
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: m.bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, gap: 8 }}>
                       <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: m.cor, flex: 1 }}>
@@ -2278,6 +2390,46 @@ function NovaComandaScreen() {
             splits={splits} setSplits={setSplits} config={config}
             resumo={{ recebido, falta, troco }}
             permitirCortesia={podeDesconto}
+            topo={podeUsarSaldo && saldoUsavel > 0 ? (
+              <View style={{ marginBottom: 10, gap: 8 }}>
+                {/* Saldo da cliente disponível (na edição, inclui o que esta comanda já usou) */}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, paddingVertical: 10 }}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, flexShrink: 1 }}>
+                    {ROTULO_SALDO}: <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{formatarMoeda(saldoUsavel)}</SecretText> disponível
+                  </Text>
+                  {!splitSaldo && tetoSaldo > 0 && (
+                    <TouchableOpacity onPress={() => setSaldoEditado(false)} accessibilityRole="button" hitSlop={8}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto, textDecorationLine: 'underline' }}>Usar saldo</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {/* Split de saldo: valor limitado ao disponível e ao total; sem maquininha/parcelas */}
+                {splitSaldo && (
+                  <View style={{ backgroundColor: METODO_SALDO.bg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: PALETA_CLARA.border, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 32, gap: 8 }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: METODO_SALDO.cor, flex: 1 }}>{METODO_SALDO.label}</Text>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: PALETA_CLARA.text3 }}>R$</Text>
+                      <TextInput
+                        value={splitSaldo.valor}
+                        onChangeText={atualizarValorSaldo}
+                        keyboardType="decimal-pad" placeholder="0,00"
+                        placeholderTextColor={PALETA_CLARA.text4}
+                        accessibilityLabel="Valor usado do saldo da cliente"
+                        style={{ width: 80, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: PALETA_CLARA.text, textAlign: 'right' }}
+                      />
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: PALETA_CLARA.text3, flexShrink: 1 }}>
+                        Até {formatarMoeda(tetoSaldo)} nesta comanda
+                      </Text>
+                      <TouchableOpacity onPress={naoUsarSaldo} accessibilityRole="button" hitSlop={8}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: PALETA_CLARA.text2, textDecorationLine: 'underline' }}>Não usar saldo</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            ) : null}
           />
         </ScrollView>
 
