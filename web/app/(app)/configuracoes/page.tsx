@@ -752,9 +752,9 @@ function ConfiguracoesConteudo() {
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5 lg:items-start">
       {/* Índice: no computador sempre ao lado; no celular é a primeira tela */}
       <nav aria-label="Assuntos" className={`${noIndice ? '' : 'hidden lg:block'} flex flex-col gap-4 lg:gap-1 lg:rounded-[10px] lg:border lg:border-border lg:bg-surface lg:p-2 lg:sticky lg:top-4`}>
-        {GRUPOS.map(g => (
-          <div key={g.titulo}>
-            <p className="text-[12px] font-semibold text-text-3 px-1 lg:px-2.5 pt-1 lg:pt-2 pb-1.5 lg:pb-1">{g.titulo}</p>
+        {GRUPOS.map((g, gi) => (
+          <div key={g.titulo} className={gi > 0 ? 'lg:mt-1.5 lg:pt-2 lg:border-t lg:border-border-soft' : ''}>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-text-3 px-1 lg:px-2.5 pt-1 lg:pt-1.5 pb-1.5 lg:pb-1 select-none">{g.titulo}</p>
             <div className="rounded-[10px] border border-border bg-surface divide-y divide-[var(--color-border-soft)] lg:rounded-none lg:border-0 lg:bg-transparent lg:divide-y-0">
               {g.itens.map(it => {
                 const on = secao === it.key;

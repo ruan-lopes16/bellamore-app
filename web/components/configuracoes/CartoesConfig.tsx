@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, CreditCard, Loader2, Pencil, Plus, Star, Trash2, Undo2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { mensagemErroBanco } from '@shared/erros';
 import {
@@ -80,25 +81,38 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
   );
 }
 
+/** Grade de taxas em dois blocos: Débito (uma taxa) e Crédito (uma taxa por parcela). */
 function GradeEditor({ grade, max, onChange, desabilitado, vazioOk }: {
   grade: GradeTaxas; max: number; onChange: (g: GradeTaxas) => void; desabilitado: boolean; vazioOk?: boolean;
 }) {
   const ph = vazioOk ? 'usa a padrão' : '0,00';
+  const tituloBloco = 'text-[11px] font-bold uppercase tracking-[0.06em] text-text-3 mb-2';
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-      <CampoTaxa rotulo="Débito" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
-        onChange={v => onChange({ ...grade, debito: v })}/>
-      {Array.from({ length: max }, (_, i) => (
-        <CampoTaxa key={i} rotulo={`Crédito ${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
-          onChange={v => {
-            const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
-            credito[i] = v;
-            onChange({ ...grade, credito });
-          }}/>
-      ))}
+    <div className="grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-3">
+      <div className="rounded-xl border border-border-soft bg-bg/50 p-3">
+        <p className={tituloBloco}>Débito</p>
+        <CampoTaxa rotulo="À vista" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
+          onChange={v => onChange({ ...grade, debito: v })}/>
+      </div>
+      <div className="rounded-xl border border-border-soft bg-bg/50 p-3">
+        <p className={tituloBloco}>Crédito <span className="normal-case tracking-normal font-medium text-text-4">· até {max}x</span></p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {Array.from({ length: max }, (_, i) => (
+            <CampoTaxa key={i} rotulo={i === 0 ? '1x (à vista)' : `${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
+              onChange={v => {
+                const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
+                credito[i] = v;
+                onChange({ ...grade, credito });
+              }}/>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
+
+/** Pedido de confirmação mostrado no diálogo do app (no lugar do `window.confirm`). */
+type Confirmacao = { titulo: string; mensagem: string; rotulo: string; variante: 'danger' | 'warning'; acao: () => void };
 
 export function CartoesConfig({ empresaId }: { empresaId: string }) {
   const { pode } = usePermissoes();
@@ -114,6 +128,9 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   const [novaBandeira, setNovaBandeira] = useState('');
   const [nomesBandeira, setNomesBandeira] = useState<Record<string, string>>({});
   const [excecaoNova, setExcecaoNova] = useState('');
+  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const confirmacaoRef = useRef<Confirmacao | null>(null);
+  confirmacaoRef.current = confirmacao;
   const inicialRef = useRef('');
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
@@ -122,15 +139,24 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
 
   /** Fecha o editor; com alterações não salvas pede confirmação. */
   const fecharEditor = useCallback(() => {
-    if (ocupadoRef.current) return;
+    if (ocupadoRef.current || confirmacaoRef.current) return;
     const ed = editorRef.current;
-    if (ed && JSON.stringify(ed) !== inicialRef.current && !window.confirm('Descartar alterações?')) return;
+    if (ed && JSON.stringify(ed) !== inicialRef.current) {
+      setConfirmacao({
+        titulo: 'Descartar alterações?', mensagem: 'As alterações desta maquininha ainda não foram salvas.',
+        rotulo: 'Descartar', variante: 'warning', acao: () => setEditor(null),
+      });
+      return;
+    }
     setEditor(null);
   }, []);
 
   useEffect(() => {
     if (!editor) return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharEditor(); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (confirmacaoRef.current) setConfirmacao(null); else fecharEditor();
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [editor === null, fecharEditor]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -238,9 +264,13 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   function remover(m: Maquininha) {
     if (m.padrao) { setErro('Escolha outra maquininha padrão antes de remover esta'); return; }
     if (ativas.length <= 1) { setErro('Mantenha ao menos uma maquininha ativa'); return; }
-    if (!window.confirm(`Remover a maquininha "${m.nome}"? Pagamentos já registrados continuam como estão e você pode restaurá-la depois.`)) return;
-    void executar('remover a maquininha', async () => {
-      await salvarMaquininha(supabase, empresaId, { ...m, ativa: false }, m.taxas);
+    setConfirmacao({
+      titulo: `Remover a maquininha "${m.nome}"?`,
+      mensagem: 'Pagamentos já registrados continuam como estão e você pode restaurá-la depois.',
+      rotulo: 'Remover', variante: 'danger',
+      acao: () => void executar('remover a maquininha', async () => {
+        await salvarMaquininha(supabase, empresaId, { ...m, ativa: false }, m.taxas);
+      }),
     });
   }
 
@@ -284,8 +314,12 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   function excluirBandeiraAcao(id: string) {
     const b = cfg.bandeiras.find(x => x.id === id);
     if (!b) return;
-    if (!window.confirm(`Excluir a bandeira "${b.nome}"? As exceções de taxa dela também somem. Pagamentos já registrados continuam como estão.`)) return;
-    void executar('excluir a bandeira', () => excluirBandeira(supabase, empresaId, id));
+    setConfirmacao({
+      titulo: `Excluir a bandeira "${b.nome}"?`,
+      mensagem: 'As exceções de taxa dela também somem. Pagamentos já registrados continuam como estão.',
+      rotulo: 'Excluir', variante: 'danger',
+      acao: () => void executar('excluir a bandeira', () => excluirBandeira(supabase, empresaId, id)),
+    });
   }
 
   function alternarBandeira(id: string) {
@@ -438,12 +472,12 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
                   );
                 })}
                 {bandeirasSemExcecao.length > 0 && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-stretch gap-2">
                     <select value={excecaoNova} onChange={e => setExcecaoNova(e.target.value)} className={`${inputCls} cursor-pointer`}>
                       <option value="">Escolha uma bandeira…</option>
                       {bandeirasSemExcecao.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
                     </select>
-                    <button type="button" disabled={!excecaoNova || ocupado} className={`${btnSec} flex-shrink-0`}
+                    <button type="button" disabled={!excecaoNova || ocupado} className={`${btnSec} !h-10 flex-shrink-0`}
                       onClick={() => {
                         setEditor({ ...editor, excecoes: { ...editor.excecoes, [excecaoNova]: {
                           debito: editor.padraoGrade.debito,
@@ -467,6 +501,13 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
             </div>
           </div>
         </div>,
+        document.body)}
+
+      {confirmacao && createPortal(
+        <ConfirmDialog open title={confirmacao.titulo} message={confirmacao.mensagem}
+          confirmLabel={confirmacao.rotulo} variant={confirmacao.variante}
+          onCancel={() => setConfirmacao(null)}
+          onConfirm={() => { const a = confirmacao.acao; setConfirmacao(null); a(); }}/>,
         document.body)}
     </div>
   );
