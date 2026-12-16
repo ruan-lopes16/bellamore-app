@@ -23,6 +23,7 @@ import {
   colunasAlteradas, temAlteracoes,
 } from '@shared/configuracoes-empresa';
 import { validarNovaSenha, SENHA_MINIMA } from '@/lib/senha';
+import { regrasSaldoDaLinha, REGRAS_SALDO_SEM_109, TEXTO_REPASSE, type RegrasSaldo, type LinhaRegrasSaldo } from '@shared/saldo-cliente';
 
 const supabase = createClient();
 
@@ -319,6 +320,8 @@ function ConfiguracoesConteudo() {
   const [reservaValor, setReservaValor] = useState('0');
   const [saldoExpiraAtivo, setSaldoExpiraAtivo] = useState(false);
   const [saldoValidadeDias, setSaldoValidadeDias] = useState('90');
+  // 109: o que o saldo paga, troco como saldo e repasse da taxa (sem a 109: escondido e não enviado)
+  const [regrasSaldo, setRegrasSaldo] = useState<RegrasSaldo>(REGRAS_SALDO_SEM_109);
 
 
   // Campos empresa
@@ -431,6 +434,7 @@ function ConfiguracoesConteudo() {
         setReservaValor(String(empresa.taxa_reserva_valor ?? 0).replace('.', ','));
         setSaldoExpiraAtivo(empresa.saldo_expira_ativo ?? false);
         setSaldoValidadeDias(String(empresa.saldo_validade_dias != null ? empresa.saldo_validade_dias : 90));
+        setRegrasSaldo(regrasSaldoDaLinha(empresa as LinhaRegrasSaldo));
 
 
         if (empresa.horario_funcionamento) {
@@ -468,6 +472,15 @@ function ConfiguracoesConteudo() {
       taxa_reserva_valor: parseValorBR(reservaValor),
       saldo_expira_ativo:  saldoExpiraAtivo,
       saldo_validade_dias: saldoExpiraAtivo ? diasValidos(saldoValidadeDias) : null,
+      ...(regrasSaldo.disponivel ? {
+        saldo_paga_servicos:    regrasSaldo.pagaServicos,
+        saldo_paga_extras:      regrasSaldo.pagaExtras,
+        saldo_paga_produtos:    regrasSaldo.pagaProdutos,
+        saldo_paga_pacotes:     regrasSaldo.pagaPacotes,
+        saldo_aceita_troco:     regrasSaldo.aceitaTroco,
+        taxa_repasse_permitido: regrasSaldo.repassePermitido,
+        taxa_repasse_padrao:    regrasSaldo.repassePermitido && regrasSaldo.repassePadrao,
+      } : {}),
     };
   }
   type FormEmpresa = { dados: ReturnType<typeof dadosDoFormulario>; taxas: ReturnType<typeof taxasDoFormulario> };
@@ -1066,6 +1079,40 @@ function ConfiguracoesConteudo() {
             <p className="text-xs text-text-3">
               Vale para os próximos lançamentos. Cada lançamento pode ter outra validade.
             </p>
+            {regrasSaldo.disponivel && (() => {
+              const opcao = (k: Exclude<keyof RegrasSaldo, 'disponivel'>, titulo: string, desc?: string, travada = false) => (
+                <label key={k} className={`flex items-start gap-2.5 py-1.5 ${!podeEditarTaxa || travada ? 'opacity-60' : 'cursor-pointer'}`}>
+                  <input type="checkbox" checked={regrasSaldo[k]} disabled={!podeEditarTaxa || travada}
+                    onChange={e => setRegrasSaldo(r => ({ ...r, [k]: e.target.checked }))}
+                    className="mt-0.5 w-4 h-4 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }}/>
+                  <span>
+                    <span className="block text-sm text-text font-semibold">{titulo}</span>
+                    {desc && <span className="block text-xs text-text-3">{desc}</span>}
+                  </span>
+                </label>
+              );
+              return (
+                <>
+                  <div className="border-t border-border pt-3">
+                    <p className={labelCls}>O saldo pode pagar</p>
+                    <div className="grid sm:grid-cols-2 gap-x-6">
+                      {opcao('pagaServicos', 'Serviços (atendimentos)')}
+                      {opcao('pagaExtras', 'Serviços extras da comanda')}
+                      {opcao('pagaProdutos', 'Produtos')}
+                      {opcao('pagaPacotes', 'Pacotes')}
+                    </div>
+                    {opcao('aceitaTroco', 'Troco da comanda pode virar saldo',
+                      'Na comanda, o troco pode ficar como saldo da cliente em vez de ser devolvido (só com cliente cadastrada).')}
+                  </div>
+                  <div className="border-t border-border pt-3">
+                    <p className={labelCls}>Taxa da maquininha</p>
+                    {opcao('repassePermitido', 'Permitir repassar a taxa à cliente',
+                      `Cada pagamento no cartão ganha a opção na comanda. A cliente paga o acréscimo e o salão recebe o valor cheio. ${TEXTO_REPASSE}`)}
+                    {opcao('repassePadrao', 'Já vir marcado em todo pagamento no cartão', undefined, !regrasSaldo.repassePermitido)}
+                  </div>
+                </>
+              );
+            })()}
           </SectionCard>
 
           </>)}

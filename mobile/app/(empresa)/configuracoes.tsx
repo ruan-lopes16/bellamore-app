@@ -42,6 +42,7 @@ import { CampoConfig as Campo } from '@/components/configuracoes/CampoConfig';
 import { CardNotificacoesCelular } from '@/components/configuracoes/CardNotificacoesCelular';
 import { SeletorModoTema } from '@/components/configuracoes/SeletorModoTema';
 import { TrocarEmail } from '@/components/configuracoes/TrocarEmail';
+import { regrasSaldoDaLinha, TEXTO_REPASSE, type RegrasSaldo, type LinhaRegrasSaldo } from '@shared/saldo-cliente';
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -187,6 +188,8 @@ function Configuracoes() {
   // Saldo de cliente: expiração opcional (valor padrão dos próximos lançamentos)
   const [saldoExpiraAtivo, setSaldoExpiraAtivo] = useState(empresaAtiva?.saldo_expira_ativo ?? false);
   const [saldoValidadeDias, setSaldoValidadeDias] = useState(String(empresaAtiva?.saldo_validade_dias != null ? empresaAtiva.saldo_validade_dias : 90));
+  // 109: o que o saldo paga, troco como saldo e repasse da taxa (sem a 109: escondido e não enviado)
+  const [regrasSaldo, setRegrasSaldo] = useState<RegrasSaldo>(() => regrasSaldoDaLinha(empresaAtiva as LinhaRegrasSaldo | null));
 
   // Minha conta (as preferências de notificação ficam no card, salvas na hora)
   const [nomeUser,     setNomeUser]     = useState(user?.nome ?? '');
@@ -202,7 +205,7 @@ function Configuracoes() {
   const formEmpresa = {
     nomeEmpresa, segmento, telefoneEmp, cnpj, metaMensal, endereco, horarios,
     taxaAtiva, taxaModo, taxaValor, taxaAplicaCancelado, taxaAplicaFaltou, reservaAtiva, reservaModo, reservaValor,
-    saldoExpiraAtivo, saldoValidadeDias,
+    saldoExpiraAtivo, saldoValidadeDias, regrasSaldo,
   };
   const formPerfil = { nomeUser, telefoneUser, novaSenha, confirmaSenha };
   const [salvoEmpresa, setSalvoEmpresa] = useState(() => formEmpresa);
@@ -214,7 +217,7 @@ function Configuracoes() {
     setTaxaAtiva(s.taxaAtiva); setTaxaModo(s.taxaModo); setTaxaValor(s.taxaValor);
     setTaxaAplicaCancelado(s.taxaAplicaCancelado); setTaxaAplicaFaltou(s.taxaAplicaFaltou);
     setReservaAtiva(s.reservaAtiva); setReservaModo(s.reservaModo); setReservaValor(s.reservaValor);
-    setSaldoExpiraAtivo(s.saldoExpiraAtivo); setSaldoValidadeDias(s.saldoValidadeDias);
+    setSaldoExpiraAtivo(s.saldoExpiraAtivo); setSaldoValidadeDias(s.saldoValidadeDias); setRegrasSaldo(s.regrasSaldo);
   }
   function restaurarPerfil(s: typeof formPerfil) {
     setNomeUser(s.nomeUser); setTelefoneUser(s.telefoneUser); setNovaSenha(s.novaSenha); setConfirmaSenha(s.confirmaSenha);
@@ -237,6 +240,7 @@ function Configuracoes() {
       reservaValor: formatValorMonetarioInput(Number(e.taxa_reserva_valor ?? 0)),
       saldoExpiraAtivo: e.saldo_expira_ativo ?? false,
       saldoValidadeDias: String(e.saldo_validade_dias != null ? e.saldo_validade_dias : 90),
+      regrasSaldo: regrasSaldoDaLinha(e as LinhaRegrasSaldo),
     };
   }
 
@@ -431,6 +435,15 @@ function Configuracoes() {
       taxa_reserva_valor:   parseValorMonetario(f.reservaValor) ?? 0,
       saldo_expira_ativo:   f.saldoExpiraAtivo,
       saldo_validade_dias:  f.saldoExpiraAtivo ? diasValidos(f.saldoValidadeDias) : null,
+      ...(f.regrasSaldo.disponivel ? {
+        saldo_paga_servicos:    f.regrasSaldo.pagaServicos,
+        saldo_paga_extras:      f.regrasSaldo.pagaExtras,
+        saldo_paga_produtos:    f.regrasSaldo.pagaProdutos,
+        saldo_paga_pacotes:     f.regrasSaldo.pagaPacotes,
+        saldo_aceita_troco:     f.regrasSaldo.aceitaTroco,
+        taxa_repasse_permitido: f.regrasSaldo.repassePermitido,
+        taxa_repasse_padrao:    f.regrasSaldo.repassePermitido && f.regrasSaldo.repassePadrao,
+      } : {}),
     });
     const payloadEmpresa = naAbaEmpresa ? montarPayloadEmpresa({
       ehDona,
@@ -878,6 +891,36 @@ function Configuracoes() {
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
                 Vale para os próximos lançamentos. Cada lançamento pode ter outra validade.
               </Text>
+              {/* 109: o que o saldo paga, troco como saldo e repasse da taxa (igual ao web) */}
+              {regrasSaldo.disponivel && (() => {
+                const opcao = (k: Exclude<keyof RegrasSaldo, 'disponivel'>, titulo: string, desc?: string, travada = false) => (
+                  <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: travada ? 0.5 : 1 }}>
+                    <Switch value={regrasSaldo[k]} disabled={travada}
+                      onValueChange={(v) => setRegrasSaldo(r => ({ ...r, [k]: v }))}
+                      trackColor={{ false: C.border, true: C.primary }} thumbColor="#fff" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{titulo}</Text>
+                      {!!desc && <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{desc}</Text>}
+                    </View>
+                  </View>
+                );
+                const sub = { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text2, marginTop: 4 };
+                return (
+                  <>
+                    <Text style={sub}>O saldo pode pagar</Text>
+                    {opcao('pagaServicos', 'Serviços (atendimentos)')}
+                    {opcao('pagaExtras', 'Serviços extras da comanda')}
+                    {opcao('pagaProdutos', 'Produtos')}
+                    {opcao('pagaPacotes', 'Pacotes')}
+                    {opcao('aceitaTroco', 'Troco da comanda pode virar saldo',
+                      'Na comanda, o troco pode ficar como saldo da cliente em vez de ser devolvido (só com cliente cadastrada).')}
+                    <Text style={sub}>Taxa da maquininha</Text>
+                    {opcao('repassePermitido', 'Permitir repassar a taxa à cliente',
+                      `Cada pagamento no cartão ganha a opção na comanda. A cliente paga o acréscimo e o salão recebe o valor cheio. ${TEXTO_REPASSE}`)}
+                    {opcao('repassePadrao', 'Já vir marcado em todo pagamento no cartão', undefined, !regrasSaldo.repassePermitido)}
+                  </>
+                );
+              })()}
             </View>
           </View>
 

@@ -55,11 +55,11 @@ import {
 } from '@shared/comanda';
 import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
 import {
-  calcularDesconto, resumoComanda, montarPagamentos, parseValorBR, diffItensComanda,
+  calcularDesconto, resumoComanda, montarPagamentos, parseValorBR, diffItensComanda, taxaDoSplit,
   type ItemComandaOriginal, type ModoDesconto,
 } from '@shared/comanda-fechamento';
 import {
-  configIndisponivel, AVISO_CARTOES_SEM_TAXA, nomeBandeira,
+  configIndisponivel, AVISO_CARTOES_SEM_TAXA, nomeBandeira, acrescimoRepasse,
   type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { carregarConfigCartoes } from '@shared/taxas-cartao-consultas';
@@ -74,8 +74,10 @@ import { dataDoDia } from '@shared/agenda-grade';
 import { carregarCandidatosVinculo, carregarPendentesCliente } from '@shared/pacotes-consultas';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
-import { saldoParaUsar, ROTULO_SALDO } from '@shared/saldo-cliente';
-import { carregarSaldoDisponivel } from '@shared/saldo-cliente-consultas';
+import {
+  saldoParaUsar, ROTULO_SALDO, REGRAS_SALDO_SEM_109, limiteSaldoComanda, textoTiposSaldo, type RegrasSaldo,
+} from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel, carregarRegrasSaldo } from '@shared/saldo-cliente-consultas';
 import {
   montarPayloadFechamento, montarPayloadEdicao, fecharComandaNoBanco, editarComandaNoBanco,
   vinculosAlterados, restaurarValoresPeloCatalogo, ROTULO_SESSAO_PACOTE,
@@ -186,6 +188,8 @@ type Split = {
   maquininhaGravada?: string | null; bandeiraGravada?: string | null;
   /** `pagamentos.id` do reaberto: `editar_comanda` (090) mantém id/taxa/data se nada do cartão mudou. */
   pagamentoId?: string | null;
+  /** 109: cartão com a taxa repassada à cliente (o cartão passa valor + acréscimo). */
+  repassarTaxa?: boolean;
 };
 
 type ClienteComanda = {
@@ -234,6 +238,13 @@ function NovaComandaScreen() {
   const podeEditarFechada = pode('comanda.editar_fechada');
   const empresaId = empresaAtiva?.id ?? null;
   const qc = useQueryClient();
+  // 109: o que o saldo paga, troco como saldo e repasse da taxa (sem a 109: regras da 108). Igual ao web.
+  const [regrasSaldo, setRegrasSaldo] = useState<RegrasSaldo>(REGRAS_SALDO_SEM_109);
+  const [trocoParaSaldo, setTrocoParaSaldo] = useState(false);
+  useEffect(() => {
+    if (!empresaId) return;
+    carregarRegrasSaldo(supabase as any, empresaId).then(setRegrasSaldo);
+  }, [empresaId]);
   /** Estoque mudou (produtos vendidos, insumos dos atendimentos): atualiza a tela de Estoque e os alertas. */
   const invalidarEstoque = () => {
     qc.invalidateQueries({ queryKey: ['estoque'] });
@@ -650,6 +661,7 @@ function NovaComandaScreen() {
     setSplits([]);
     setSaldoEditado(false);
     setSaldoDestaComanda(0);
+    setTrocoParaSaldo(false);
     carregarSaldo(cliente.id, abertura);
 
     const linksIniciais: Record<string, string> = {};
@@ -731,8 +743,11 @@ function NovaComandaScreen() {
     setItens([]); setItensOriginais([]); setCargaFalhou(false); setCarregandoComanda(true);
     setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setShowExtras(false);
     // Edição: o split de saldo reabre como foi gravado (não recalcula sozinho ao abrir).
-    setSaldoEditado(true); setSaldoDestaComanda(0);
+    setSaldoEditado(true); setSaldoDestaComanda(0); setTrocoParaSaldo(false);
     carregarSaldo(cliente.id, abertura);
+    // 109: o troco desta comanda ficou como saldo? (sem a 109 a coluna não existe: fica false)
+    supabase.from('saldo_movimentos').select('id').eq('comanda_origem_id', comandaId).eq('tipo', 'credito').limit(1)
+      .then(({ data }) => { if (abertura === aberturaRef.current) setTrocoParaSaldo((data ?? []).length > 0); });
 
     // Só os atendimentos DESTA comanda: a mesma cliente pode ter mais de uma
     // comanda no dia, e misturá-las regravaria valores/pagamentos da outra.
@@ -839,6 +854,7 @@ function NovaComandaScreen() {
       bandeiraGravada:  p.bandeira ?? null,
       criadoEm:         p.created_at ?? null,
       pagamentoId:      p.id ?? null,
+      repassarTaxa:     Number(p.acrescimo_taxa ?? 0) > 0,
     })));
     setCarregandoComanda(false);
   }
@@ -863,6 +879,9 @@ function NovaComandaScreen() {
    */
   async function lerPagamentosDaComanda(comandaId: string) {
     const base = 'id,metodo,valor,bandeira,parcelas,taxa_perc,created_at';
+    // 109: acrescimo_taxa (repasse). Sem a 109 a coluna não existe: relê sem ela.
+    const r109 = await supabase.from('pagamentos').select(`${base},maquininha_id,acrescimo_taxa`).eq('comanda_id', comandaId).order('created_at');
+    if (!r109.error || !/acrescimo_taxa/.test(r109.error.message ?? '')) return r109;
     const r = await supabase.from('pagamentos').select(`${base},maquininha_id`).eq('comanda_id', comandaId).order('created_at');
     if (r.error && /maquininha_id/.test(r.error.message ?? '')) {
       return supabase.from('pagamentos').select(base).eq('comanda_id', comandaId).order('created_at');
@@ -996,7 +1015,9 @@ function NovaComandaScreen() {
   const podeUsarSaldo = !!clienteSel && clienteSel.id !== '__sem__' && !semFuncaoSaldo;
   const totalAntesDoSaldo = Math.max(subtotal - descontoN - descontoReservaAplicado, 0);
   const saldoUsavel = Math.round((saldoCliente + saldoDestaComanda) * 100) / 100;
-  const tetoSaldo = saldoParaUsar(saldoUsavel, totalAntesDoSaldo);
+  // 109: só os tipos de item liberados nas Configurações (o banco confere de novo).
+  const limiteTiposSaldo = limiteSaldoComanda(itens, descontoN + descontoReservaAplicado, totalAntesDoSaldo, regrasSaldo);
+  const tetoSaldo = saldoParaUsar(saldoUsavel, limiteTiposSaldo);
   // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
   // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
   useEffect(() => {
@@ -1047,6 +1068,13 @@ function NovaComandaScreen() {
     subtotal, desconto: descontoN, erroDesconto, descontoReserva: descontoReservaAplicado, splits: splitsNumericos,
   });
   const { total, recebido, falta, troco } = resumo;
+  // 109: troco como saldo e repasse da taxa (mesmas contas do web)
+  const podeGuardarTroco = regrasSaldo.disponivel && regrasSaldo.aceitaTroco && !!clienteSel && clienteSel.id !== '__sem__' && troco > 0.01;
+  const guardarTroco = podeGuardarTroco && trocoParaSaldo;
+  const acrescimoTotal = Math.round(splitsNumericos.reduce((s, x) => {
+    const cartao = x.metodo === 'credito' || x.metodo === 'debito';
+    return s + (cartao && x.repassarTaxa && regrasSaldo.repassePermitido ? acrescimoRepasse(x.valor, taxaDoSplit(x, config)) : 0);
+  }, 0) * 100) / 100;
   const comandaParcialAberta = !!clienteSel && !!comandasParciais[clienteSel.id];
   // Botão principal: "Fechar comanda" (comanda.fechar) ou "Salvar alterações" (comanda.editar_fechada),
   // mesma regra do web (resumo.podeFechar, itens > 0, carga da comanda fechada ok).
@@ -1157,6 +1185,7 @@ function NovaComandaScreen() {
         itens: itens.map(i => ({ ...i, item_id: i.item_id ?? i.novo_item_id })),
         splits: splitsNumericos, config,
         pacoteLinks: vinculosAlterados(pacoteLinksOriginais, pacoteLinks),
+        trocoParaSaldo: guardarTroco,
       }));
     } catch (e) {
       avisarErroFuncao(e, 'salvar a comanda');
@@ -1412,6 +1441,7 @@ function NovaComandaScreen() {
     const payload = montarPayloadFechamento({
       comandaId: '', empresaId, clienteId: clienteSel.id, desconto: descontoN,
       itens, pacoteLinks, splits: splitsNumericos, config,
+      trocoParaSaldo: guardarTroco,
     });
     const assinatura = assinaturaGravacao(payload);
     const chave = chaveDaTentativa(pendentes[cartao] ?? null, cartao, assinatura);
@@ -1730,7 +1760,12 @@ function NovaComandaScreen() {
                 const texto = gerarTextoRecibo({
                   nome: sucessoData.nome, valor: sucessoData.valor, dataIso: sucessoData.dataIso,
                   itens: sucessoData.itens,
-                  splits: sucessoData.splits.map(sp => ({ metodo: sp.metodo, valor: parseValorBR(sp.valor), bandeira: sp.bandeira, parcelas: sp.parcelas })),
+                  splits: sucessoData.splits.map(sp => {
+                    const v = parseValorBR(sp.valor);
+                    const cartao = sp.metodo === 'credito' || sp.metodo === 'debito';
+                    const acrescimo = cartao && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
+                    return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
+                  }),
                   desconto: sucessoData.desconto, descontoReserva: sucessoData.descontoReserva,
                   nomeBandeira: chave => nomeBandeira(config, chave),
                 });
@@ -2426,6 +2461,7 @@ function NovaComandaScreen() {
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: PALETA_CLARA.text3, flexShrink: 1 }}>
                         Até {formatarMoeda(tetoSaldo)} nesta comanda
+                        {limiteTiposSaldo < totalAntesDoSaldo - 0.005 ? `. ${textoTiposSaldo(regrasSaldo)}` : ''}
                       </Text>
                       <TouchableOpacity onPress={naoUsarSaldo} accessibilityRole="button" hitSlop={8}>
                         <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: PALETA_CLARA.text2, textDecorationLine: 'underline' }}>Não usar saldo</Text>
@@ -2435,7 +2471,21 @@ function NovaComandaScreen() {
                 )}
               </View>
             ) : null}
+            repasse={{ permitido: regrasSaldo.repassePermitido, padrao: regrasSaldo.repassePadrao }}
+            troco={{ podeGuardar: podeGuardarTroco, guardar: trocoParaSaldo, setGuardar: setTrocoParaSaldo }}
           />
+          {acrescimoTotal > 0 && (
+            <View style={{ marginTop: 10, borderRadius: 12, padding: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, gap: 4 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Taxa repassada</Text>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>+ {formatarMoeda(acrescimoTotal)}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>Cliente paga</Text>
+                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{formatarMoeda(recebido + acrescimoTotal)}</Text>
+              </View>
+            </View>
+          )}
         </ScrollView>
 
         {/* Footer — Fechar comanda */}

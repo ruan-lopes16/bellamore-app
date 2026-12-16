@@ -72,6 +72,8 @@ export type EstadoFechamentoComanda = {
   /** Splits com valor numérico (parseValorBR). */
   splits: SplitPagamento[];
   config: ConfigCartoes;
+  /** 109: o troco vira saldo da cliente (só com cliente cadastrada). */
+  trocoParaSaldo?: boolean;
 };
 
 /** Estado da tela ao salvar a edição de uma comanda fechada (estado completo, não diferença). */
@@ -90,6 +92,8 @@ export type EstadoEdicaoComanda = {
    * null desvincula. Atendimento fora do mapa mantém o vínculo gravado.
    */
   pacoteLinks?: Record<string, string | null>;
+  /** 109: o troco vira saldo da cliente (refeito a cada edição). */
+  trocoParaSaldo?: boolean;
 };
 
 export type PayloadLinha = { ag_servico_id: string; valor: number };
@@ -105,14 +109,19 @@ export type PayloadItem = {
 export type PayloadPagamento = {
   pagamento_id?: string | null; valor: number; metodo: string; parcelas: number;
   bandeira: string | null; maquininha_id: string | null; taxa_perc: number | null;
+  /** 109: cartão com a taxa repassada à cliente (o banco calcula o acréscimo). Só vai quando true. */
+  repassar_taxa?: true;
 };
 export type PayloadFechamento = {
   comanda_id: string; empresa_id: string; cliente_id: string | null; desconto: number;
   atendimentos: PayloadAtendimento[]; itens: PayloadItem[]; pagamentos: PayloadPagamento[];
+  /** 109: só vai quando true (sem a 109 a chave é ignorada pelo banco). */
+  troco_para_saldo?: true;
 };
 export type PayloadEdicao = {
   comanda_id: string; empresa_id: string; desconto: number;
   atendimentos: PayloadAtendimento[]; itens: PayloadItem[]; pagamentos: PayloadPagamento[];
+  troco_para_saldo?: true;
 };
 
 const centavos = (v: number) => Math.round(v * 100) / 100;
@@ -215,6 +224,7 @@ function montarPagamentosPayload(splits: SplitPagamento[], config: ConfigCartoes
       valor: l.valor, metodo: l.metodo, parcelas: l.parcelas, bandeira: l.bandeira,
       maquininha_id: l.maquininha_id ?? null, taxa_perc: l.taxa_perc,
     };
+    if (l.acrescimo_taxa) p.repassar_taxa = true;
     return comId ? { pagamento_id: validos[idx].pagamentoId ?? null, ...p } : p;
   });
 }
@@ -229,6 +239,7 @@ export function montarPayloadFechamento(e: EstadoFechamentoComanda): PayloadFech
     atendimentos: montarAtendimentos(e.itens, e.pacoteLinks),
     itens: e.itens.filter(i => i.tipo !== 'agendamento').map(i => montarItem(i, true)),
     pagamentos: montarPagamentosPayload(e.splits, e.config, false),
+    ...(e.trocoParaSaldo ? { troco_para_saldo: true as const } : {}),
   };
 }
 
@@ -250,6 +261,7 @@ export function montarPayloadEdicao(e: EstadoEdicaoComanda): PayloadEdicao {
     atendimentos: montarAtendimentos(e.itens, e.pacoteLinks && Object.keys(e.pacoteLinks).length > 0 ? e.pacoteLinks : null),
     itens,
     pagamentos: montarPagamentosPayload(e.splits, e.config, true),
+    ...(e.trocoParaSaldo ? { troco_para_saldo: true as const } : {}),
   };
 }
 

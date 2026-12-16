@@ -405,6 +405,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `006_clientes.sql`                 | Tabela `clientes` (separada de `auth.users`)           |
 | `007_produtos_qtd_por_unidade.sql` | Coluna `qtd_por_unidade` em produtos (para pct e cx)   |
 | `008_servico_produtos.sql`         | Tabela de receita de insumos por serviço               |
+| `109_saldo_troco_repasse_taxa.sql` | Repasse da taxa da maquininha, troco guardado como saldo e tipos de item que o saldo paga (aplicar depois da 108) |
 
 ---
 
@@ -436,6 +437,12 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Gestão de despesas com suporte a recorrentes
 - ✅ Despesas recorrentes permitem ajustar o valor apenas no mês vigente ao confirmar pagamento
 - ✅ Marcar despesa como paga com data e forma de pagamento
+
+### Comanda e saldo da cliente (109)
+- ✅ Repasse opcional da taxa da maquininha por pagamento no cartão: a cliente paga o acréscimo, o salão recebe o valor cheio; o acréscimo (`pagamentos.acrescimo_taxa`) não entra no faturamento nem na comissão
+- ✅ Troco da comanda pode virar saldo da cliente (crédito com `comanda_origem_id`, refeito ao editar a comanda, nunca abaixo do que já foi usado)
+- ✅ Configurações → Saldo de cliente: tipos de item que o saldo paga (serviços, extras, produtos, pacotes), troco como saldo, repasse permitido e marcado por padrão
+- ✅ Web e app com as mesmas regras (`shared/saldo-cliente.ts`); sem a 109 as telas escondem as opções e seguem a regra da 108
 
 ### Estoque
 - ✅ Catálogo de produtos com categorias e alertas de reposição

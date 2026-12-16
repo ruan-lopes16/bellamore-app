@@ -10,17 +10,20 @@
  * - pagamento reaberto (comanda fechada) mantém maquininha/bandeira gravadas mesmo desativadas;
  * - falta/troco vêm de `resumoComanda` (quem chama passa o resumo pronto);
  * - o pagamento com saldo da cliente (`metodo: 'saldo'`, só na comanda) não aparece aqui: a comanda o
- *   mostra no `topo` (valor limitado e "Não usar saldo"); ele entra no Recebido normalmente.
+ *   mostra no `topo` (valor limitado e "Não usar saldo"); ele entra no Recebido normalmente;
+ * - 109 (só a Comanda passa `repasse`/`troco`): repasse da taxa da maquininha por pagamento no cartão
+ *   e o destino do troco (devolver ou guardar como saldo da cliente).
  */
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { Check, X } from 'lucide-react-native';
 import { parseValorBR, taxaDoSplit, type SplitPagamento } from '@shared/comanda-fechamento';
 import {
-  fmtTaxa, valorLiquido, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, nomeBandeira, parcelasDisponiveis,
+  fmtTaxa, valorLiquido, acrescimoRepasse, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, nomeBandeira, parcelasDisponiveis,
   type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { formatarMoeda } from '@shared/moeda';
+import { TEXTO_REPASSE } from '@shared/saldo-cliente';
 import { useTema, PALETA_CLARA } from '@/lib/tema';
 
 /**
@@ -57,10 +60,14 @@ type Props<S extends SplitEditavel> = {
   desabilitado?: boolean;
   /** Conteúdo logo abaixo do título "Pagamento" (a comanda põe aqui o saldo da cliente). */
   topo?: ReactNode;
+  /** 109: repasse da taxa da maquininha (só a Comanda). Sem ele, nada de repasse. */
+  repasse?: { permitido: boolean; padrao: boolean };
+  /** 109: destino do troco (só a Comanda, com cliente cadastrada e a opção ligada). */
+  troco?: { podeGuardar: boolean; guardar: boolean; setGuardar: (v: boolean) => void };
 };
 
 export default function PagamentosEditor<S extends SplitEditavel>({
-  splits, setSplits, config, resumo, permitirCortesia, desabilitado = false, topo,
+  splits, setSplits, config, resumo, permitirCortesia, desabilitado = false, topo, repasse, troco: destinoTroco,
 }: Props<S>) {
   const { C } = useTema();
   const { recebido, falta, troco } = resumo;
@@ -70,8 +77,13 @@ export default function PagamentosEditor<S extends SplitEditavel>({
     setSplits(prev => [...prev, {
       metodo,
       valor: falta > 0 ? falta.toFixed(2).replace('.', ',') : '',
-      ...(cartao ? { maquininhaId: maquininhaPadrao(config)?.id ?? null } : {}),
+      ...(cartao ? { maquininhaId: maquininhaPadrao(config)?.id ?? null,
+        ...(repasse?.permitido && repasse.padrao ? { repassarTaxa: true } : {}),
+      } : {}),
     } as S]);
+  }
+  function atualizarSplitRepasse(idx: number, repassarTaxa: boolean) {
+    setSplits(prev => prev.map((s, i) => i === idx ? { ...s, repassarTaxa } : s));
   }
   function removerSplit(idx: number) { setSplits(prev => prev.filter((_, i) => i !== idx)); }
   function atualizarSplitBandeira(idx: number, bandeira: string) {
@@ -211,7 +223,36 @@ export default function PagamentosEditor<S extends SplitEditavel>({
                     Taxa não cadastrada para esta combinação
                   </Text>
                 )}
-                {isCard && taxa !== null && valorN > 0 && (
+                {/* 109: repasse da taxa à cliente (cartão com taxa > 0 e a opção ligada) */}
+                {isCard && taxa !== null && taxa > 0 && repasse?.permitido && (
+                  <TouchableOpacity onPress={() => atualizarSplitRepasse(i, !s.repassarTaxa)}
+                    accessibilityRole="checkbox" accessibilityState={{ checked: !!s.repassarTaxa }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+                    <View style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: s.repassarTaxa ? CL.primary : CL.text4, backgroundColor: s.repassarTaxa ? CL.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                      {s.repassarTaxa && <Check size={12} color="#fff" strokeWidth={3} />}
+                    </View>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: CL.text, flex: 1 }}>Repassar taxa da maquininha à cliente</Text>
+                  </TouchableOpacity>
+                )}
+                {isCard && taxa !== null && taxa > 0 && valorN > 0 && repasse?.permitido && s.repassarTaxa && (() => {
+                  const acrescimo = acrescimoRepasse(valorN, taxa);
+                  return (
+                    <View style={{ backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 10, padding: 10, gap: 4 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: CL.text2 }}>Taxa {fmtTaxa(taxa)}</Text>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: CL.text2 }}>+ {formatarMoeda(acrescimo)}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: CL.amber }}>Passar na maquininha</Text>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: CL.amber }}>{formatarMoeda(valorN + acrescimo)}</Text>
+                      </View>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: CL.text3 }}>
+                        O salão recebe {formatarMoeda(valorN)} líquidos. {TEXTO_REPASSE}
+                      </Text>
+                    </View>
+                  );
+                })()}
+                {isCard && taxa !== null && valorN > 0 && !(repasse?.permitido && s.repassarTaxa && taxa > 0) && (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', opacity: 0.75 }}>
                     <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: m.cor }}>Taxa {fmtTaxa(taxa)}</Text>
                     <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: m.cor }}>Líquido {formatarMoeda(valorLiquido(valorN, taxa))}</Text>
@@ -241,6 +282,31 @@ export default function PagamentosEditor<S extends SplitEditavel>({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.primaryTexto }}>Troco</Text>
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>{formatarMoeda(troco)}</Text>
+              </View>
+            )}
+            {/* 109: o troco pode ficar como saldo da cliente */}
+            {destinoTroco?.podeGuardar && troco > 0.01 && (
+              <View style={{ marginTop: 10, gap: 6 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text2 }}>O que fazer com o troco?</Text>
+                {([
+                  [false, 'Devolver em dinheiro', `A cliente leva ${formatarMoeda(troco)} agora.`],
+                  [true, 'Guardar como saldo da cliente', 'Fica no saldo para a próxima visita.'],
+                ] as const).map(([valor, titulo, desc]) => {
+                  const ativo = destinoTroco.guardar === valor;
+                  return (
+                    <TouchableOpacity key={String(valor)} onPress={() => destinoTroco.setGuardar(valor)}
+                      accessibilityRole="radio" accessibilityState={{ selected: ativo }}
+                      style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 10, borderWidth: 1, borderColor: ativo ? C.primary : C.border, backgroundColor: C.surface, padding: 10 }}>
+                      <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: ativo ? C.primary : C.text4, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+                        {ativo && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.primary }} />}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>{titulo}</Text>
+                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{desc}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
             {falta <= 0.01 && troco <= 0.01 && (
