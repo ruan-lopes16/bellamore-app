@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { limitesMes } from '@shared/periodos';
 import {
   carregarComissoesDoPeriodo, pagarComissoes, COLUNAS_COMISSAO_DETALHE, COLUNAS_COMISSAO_DETALHE_LEGADO,
-  COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO,
+  COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO, COLUNAS_COMISSAO_DETALHE_110,
 } from '@shared/comissoes-consultas';
 import { carregarComissoesPendentes } from '@shared/kpis-financeiros-consultas';
 import { fakeDb, opsDe } from './fixtures/fake-db';
@@ -14,7 +14,7 @@ describe('carregarComissoesDoPeriodo', () => {
     const { db, chamadas } = fakeDb();
     await carregarComissoesDoPeriodo(db, 'emp', SET);
     const [ops] = opsDe(chamadas, 'comissoes');
-    expect(ops).toContainEqual(['select', [COLUNAS_COMISSAO_DETALHE]]);
+    expect(ops).toContainEqual(['select', [COLUNAS_COMISSAO_DETALHE_110]]);
     expect(ops).toContainEqual(['eq', ['empresa_id', 'emp']]);
     expect(ops).toContainEqual(['gte', ['created_at', SET.startIso]]);
     expect(ops).toContainEqual(['lte', ['created_at', SET.endIso]]);
@@ -25,7 +25,7 @@ describe('carregarComissoesDoPeriodo', () => {
     const { db, chamadas } = fakeDb({ erroQuandoSelectContem: { comissoes: 'comanda_item_id' } });
     await carregarComissoesDoPeriodo(db, 'emp', SET);
     const selects = opsDe(chamadas, 'comissoes').map(ops => ops.find(([m]) => m === 'select')?.[1][0]);
-    expect(selects).toEqual([COLUNAS_COMISSAO_DETALHE, COLUNAS_COMISSAO_DETALHE_LEGADO]);
+    expect(selects).toEqual([COLUNAS_COMISSAO_DETALHE_110, COLUNAS_COMISSAO_DETALHE_LEGADO]);
   });
   it('pede o desconto_rateado do atendimento; sem a 090 refaz sem ele', async () => {
     expect(COLUNAS_COMISSAO_DETALHE).toContain('agendamentos(data_hora_inicio, valor, desconto_rateado,');
@@ -33,7 +33,13 @@ describe('carregarComissoesDoPeriodo', () => {
     const { db, chamadas } = fakeDb({ erroQuandoSelectContem: { comissoes: 'desconto_rateado' } });
     await carregarComissoesDoPeriodo(db, 'emp', SET);
     const selects = opsDe(chamadas, 'comissoes').map(ops => ops.find(([m]) => m === 'select')?.[1][0]);
-    expect(selects).toEqual([COLUNAS_COMISSAO_DETALHE, COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO]);
+    expect(selects).toEqual([COLUNAS_COMISSAO_DETALHE_110, COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO]);
+  });
+  it('sem a 110 (sem ajuste_descricao) usa as colunas da 090', async () => {
+    const { db, chamadas } = fakeDb({ erroQuandoSelectContem: { comissoes: 'ajuste_descricao' } });
+    await carregarComissoesDoPeriodo(db, 'emp', SET);
+    const selects = chamadas.filter(c => c.tabela === 'comissoes').map(c => c.ops.find(o => o[0] === 'select')![1][0]);
+    expect(selects).toEqual([COLUNAS_COMISSAO_DETALHE_110, COLUNAS_COMISSAO_DETALHE]);
   });
   it('profissional: filtra pelo próprio id', async () => {
     const { db, chamadas } = fakeDb();

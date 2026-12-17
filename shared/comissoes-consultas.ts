@@ -41,20 +41,21 @@ export async function carregarComissoesDoPeriodo(
   });
   // Banco sem a migration 085: coluna/relação de comanda_item_id não existe.
   const sem085 = (e: unknown) => e instanceof Error && /comanda_item/.test(e.message);
-  // Banco sem a 110: sem a coluna ajuste_descricao (segue pelas colunas anteriores).
+  // Banco sem a 110 (sem ajuste_descricao) tenta as colunas da 090; sem a 090 ou a 085, as anteriores.
+  const sem110 = (e: unknown) => e instanceof Error && /ajuste_descricao/.test(e.message);
   try {
     return await buscar(COLUNAS_COMISSAO_DETALHE_110);
   } catch (e) {
-    if (!(e instanceof Error && /ajuste_descricao/.test(e.message))) {
-      if (sem085(e)) return buscar(COLUNAS_COMISSAO_DETALHE_LEGADO);
-      if (!erroSemDescontoRateado(e)) throw e;
-    }
-  }
-  try {
-    return await buscar(COLUNAS_COMISSAO_DETALHE);
-  } catch (e) {
     if (sem085(e)) return buscar(COLUNAS_COMISSAO_DETALHE_LEGADO);
-    if (!erroSemDescontoRateado(e)) throw e;
+    if (!sem110(e) && !erroSemDescontoRateado(e)) throw e;
+    if (sem110(e)) {
+      try {
+        return await buscar(COLUNAS_COMISSAO_DETALHE);
+      } catch (e2) {
+        if (sem085(e2)) return buscar(COLUNAS_COMISSAO_DETALHE_LEGADO);
+        if (!erroSemDescontoRateado(e2)) throw e2;
+      }
+    }
   }
   // Sem a 090 (sem desconto_rateado): valor do atendimento sem desconto.
   try {

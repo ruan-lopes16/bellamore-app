@@ -40,12 +40,12 @@ const opsDe = (chamadas: Chamada[], tabela: string) => chamadas.filter(c => c.ta
 const SET = limitesMes('2026-09');
 
 describe('carregarDadosFinanceiros — mesmos filtros nas duas plataformas', () => {
-  it('consulta as 10 tabelas', async () => {
+  it('consulta as 11 tabelas', async () => {
     const { db, chamadas } = fakeDb();
     await carregarDadosFinanceiros(db, 'emp', SET);
     expect(chamadas.map(c => c.tabela).sort()).toEqual([
       'agendamentos', 'comanda_itens', 'comissoes', 'despesas', 'financeiro_ajustes_mensais',
-      'pagamentos', 'saldo_movimentos', 'taxas_cancelamento', 'taxas_reserva', 'vendas',
+      'pagamentos', 'receita_ajustes', 'saldo_movimentos', 'taxas_cancelamento', 'taxas_reserva', 'vendas',
     ]);
   });
   it('saldo: créditos pela pago_em, demais pela created_at; sem a migration 108 devolve []', async () => {
