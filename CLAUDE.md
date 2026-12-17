@@ -156,3 +156,10 @@
 - Reabrir comanda paga com saldo de crédito que venceu depois e salvar dá "Saldo da cliente insuficiente" (o banco só reconsome créditos válidos na data do pagamento original; crédito vencido depois dela não conta).
 - Adicionar saldo não tem chave de idempotência: queda de rede depois de gravar e novo toque duplicam o crédito (corrigir por "Devolver ou corrigir").
 - As migrations 107 e 108 precisam ser aplicadas no banco antes de usar as telas.
+
+### 2026-12-16 — Repasse da taxa, troco como saldo e tipos de item do saldo (109, sobre a PR do saldo)
+- A 109 precisa ser aplicada depois da 108; sem ela as telas escondem as opções novas (e não as gravam).
+- Troco guardado conta como crédito no faturamento na data de `fechada_at` (dinheiro recebido a mais), e o uso é abatido quando acontece.
+- O limite do saldo por tipo de item na tela arredonda para baixo; o banco rateia o desconto por item e pode aceitar 1 centavo a mais.
+- O acréscimo do repasse não aparece no detalhamento por forma de pagamento do Financeiro (fica só em `pagamentos.acrescimo_taxa` e no líquido).
+- Sem verificação visual das telas novas (web e app); testes de tela por varredura de código e PGlite para o banco.

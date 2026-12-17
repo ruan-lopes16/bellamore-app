@@ -376,7 +376,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
    a lista aberta com cantos arredondados, borda, sombra e as cores do tema. Onde não há
    suporte (Safari/iOS) continua a lista nativa do sistema. */
 @supports (appearance: base-select) {
-  select { appearance: base-select; }
+  /* base-select vira caixa flex com o texto no alto; centraliza na altura do campo. */
+  select { appearance: base-select; align-items: center; }
   select::picker-icon {
     color: var(--color-ink3);
     transition: rotate 150ms ease;

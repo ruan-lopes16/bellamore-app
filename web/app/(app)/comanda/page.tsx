@@ -60,7 +60,7 @@ import {
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
-  fmtTaxa, valorLiquido, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, nomeBandeira, parcelasDisponiveis,
+  fmtTaxa, valorLiquido, acrescimoRepasse, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, nomeBandeira, parcelasDisponiveis,
   type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { carregarConfigCartoes } from '@shared/taxas-cartao-consultas';
@@ -98,8 +98,10 @@ import {
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
 import { SucessoCheck } from '@/components/SucessoCheck';
-import { saldoParaUsar, ROTULO_SALDO } from '@shared/saldo-cliente';
-import { carregarSaldoDisponivel } from '@shared/saldo-cliente-consultas';
+import {
+  saldoParaUsar, ROTULO_SALDO, REGRAS_SALDO_SEM_109, limiteSaldoComanda, textoTiposSaldo, TEXTO_REPASSE, type RegrasSaldo,
+} from '@shared/saldo-cliente';
+import { carregarSaldoDisponivel, carregarRegrasSaldo } from '@shared/saldo-cliente-consultas';
 import { DURACAO } from '@shared/movimento';
 
 const supabase = createClient();
@@ -158,6 +160,8 @@ type Split = {
   maquininhaGravada?: string | null; bandeiraGravada?: string | null;
   /** `pagamentos.id` do split reaberto: `editar_comanda` (090) mantém id, taxa e data se nada mudou. */
   pagamentoId?: string | null;
+  /** 109: cartão com a taxa repassada à cliente (o cartão passa valor + acréscimo). */
+  repassarTaxa?: boolean;
 };
 
 type ClienteComanda = {
@@ -332,6 +336,9 @@ export default function ComandaPage() {
   const [saldoDestaComanda, setSaldoDestaComanda] = useState(0);
   const [saldoEditado, setSaldoEditado] = useState(false);
   const [semFuncaoSaldo, setSemFuncaoSaldo] = useState(false);
+  // 109: o que o saldo paga, troco como saldo e repasse da taxa (sem a 109: regras da 108).
+  const [regrasSaldo, setRegrasSaldo] = useState<RegrasSaldo>(REGRAS_SALDO_SEM_109);
+  const [trocoParaSaldo, setTrocoParaSaldo] = useState(false);
 
   // O aviso (toast) some sozinho
   useEffect(() => {
@@ -362,6 +369,7 @@ export default function ComandaPage() {
       if (data) {
         setEmpresaId(data.empresa_id);
         try {
+          carregarRegrasSaldo(supabase, data.empresa_id).then(setRegrasSaldo);
           setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
         } catch (e) {
           // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
@@ -684,6 +692,7 @@ export default function ComandaPage() {
     setSplits([]);
     setSaldoEditado(false);
     setSaldoDestaComanda(0);
+    setTrocoParaSaldo(false);
     carregarSaldo(cliente.id, abertura);
 
     // Atendimentos já vinculados a um pacote na Agenda (ou numa comanda
@@ -770,8 +779,11 @@ export default function ComandaPage() {
     setComandaExistenteId(comandaId);
     setErro(''); setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setItens([]); setItensOriginais([]); setCargaFalhou(false);
     // Edição: o split de saldo reabre como foi gravado (não recalcula sozinho ao abrir).
-    setSaldoEditado(true); setSaldoDestaComanda(0);
+    setSaldoEditado(true); setSaldoDestaComanda(0); setTrocoParaSaldo(false);
     carregarSaldo(cliente.id, abertura);
+    // 109: o troco desta comanda ficou como saldo? (sem a 109 a coluna não existe: fica false)
+    supabase.from('saldo_movimentos').select('id').eq('comanda_origem_id', comandaId).eq('tipo', 'credito').limit(1)
+      .then(({ data }: { data: unknown[] | null }) => { if (abertura === aberturaRef.current) setTrocoParaSaldo((data ?? []).length > 0); });
     // Só os atendimentos DESTA comanda: a mesma cliente pode ter mais de uma
     // comanda no dia, e misturá-las regravaria valores/pagamentos da outra.
     const agsDaComanda = cliente.agendamentos.filter(ag => ag.comanda_id === comandaId);
@@ -892,6 +904,7 @@ export default function ComandaPage() {
       bandeiraGravada:  p.bandeira ?? null,
       criadoEm:         p.created_at ?? null,
       pagamentoId:      p.id ?? null,
+      repassarTaxa:     Number(p.acrescimo_taxa ?? 0) > 0,
     })));
   }
 
@@ -916,6 +929,9 @@ export default function ComandaPage() {
   async function lerPagamentosDaComanda(comandaId: string) {
     // `id`: vai como `pagamento_id` para editar_comanda (090) reconhecer o pagamento reaberto.
     const base = 'id,metodo,valor,bandeira,parcelas,taxa_perc,created_at';
+    // 109: acrescimo_taxa (repasse). Sem a 109 a coluna não existe: relê sem ela.
+    const r109 = await supabase.from('pagamentos').select(`${base},maquininha_id,acrescimo_taxa`).eq('comanda_id', comandaId).order('created_at');
+    if (!r109.error || !/acrescimo_taxa/.test(r109.error.message ?? '')) return r109;
     const r = await supabase.from('pagamentos').select(`${base},maquininha_id`).eq('comanda_id', comandaId).order('created_at');
     if (r.error && /maquininha_id/.test(r.error.message ?? '')) {
       return supabase.from('pagamentos').select(base).eq('comanda_id', comandaId).order('created_at');
@@ -1020,6 +1036,7 @@ export default function ComandaPage() {
         itens: itens.map(i => (i.tipo === 'agendamento' ? i : { ...i, item_id: i.item_id ?? i.uid })),
         splits: splitsNumericos, config,
         pacoteLinks: vinculosAlterados(pacoteLinksOriginais, pacoteLinks),
+        trocoParaSaldo: guardarTroco,
       }));
       if (r.via === 'funcao') { concluirEdicao(); recarregarDia(); return; }
     } catch (e) {
@@ -1304,7 +1321,9 @@ export default function ComandaPage() {
   const podeUsarSaldo = !!clienteSel && clienteSel.id !== '__sem__' && !semFuncaoSaldo;
   const totalAntesDoSaldo = Math.max(subtotal - descontoN - descontoReservaAplicado, 0);
   const saldoUsavel = Math.round((saldoCliente + saldoDestaComanda) * 100) / 100;
-  const tetoSaldo = saldoParaUsar(saldoUsavel, totalAntesDoSaldo);
+  // 109: só os tipos de item liberados nas Configurações (o banco confere de novo).
+  const limiteTiposSaldo = limiteSaldoComanda(itens, descontoN + descontoReservaAplicado, totalAntesDoSaldo, regrasSaldo);
+  const tetoSaldo = saldoParaUsar(saldoUsavel, limiteTiposSaldo);
   // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
   // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
   useEffect(() => {
@@ -1337,6 +1356,13 @@ export default function ComandaPage() {
     subtotal, desconto: descontoN, erroDesconto, descontoReserva: descontoReservaAplicado, splits: splitsNumericos,
   });
   const { total, recebido, falta, troco } = resumo;
+  // 109: troco como saldo e repasse da taxa
+  const podeGuardarTroco = regrasSaldo.disponivel && regrasSaldo.aceitaTroco && !!clienteSel && clienteSel.id !== '__sem__' && troco > 0.01;
+  const guardarTroco = podeGuardarTroco && trocoParaSaldo;
+  const acrescimoTotal = Math.round(splitsNumericos.reduce((s, x) => {
+    const cartao = x.metodo === 'credito' || x.metodo === 'debito';
+    return s + (cartao && x.repassarTaxa && regrasSaldo.repassePermitido ? acrescimoRepasse(x.valor, taxaDoSplit(x, config)) : 0);
+  }, 0) * 100) / 100;
   // Taxas de reserva não lidas + comanda com atendimento: o desconto da reserva sairia R$ 0
   // (cobrança a mais). Bloqueia fechar/salvar até recarregar — mesma regra do app.
   const bloqueioTaxaReserva = erroTaxasReserva && agendamentoIdsNaComanda.length > 0
@@ -1360,8 +1386,14 @@ export default function ComandaPage() {
     setSplits(prev => [...prev, {
       metodo,
       valor: valorPre > 0 ? valorPre.toFixed(2).replace('.', ',') : '',
-      ...(cartao ? { maquininhaId: maquininhaPadrao(config)?.id ?? null } : {}),
+      ...(cartao ? {
+        maquininhaId: maquininhaPadrao(config)?.id ?? null,
+        ...(regrasSaldo.repassePermitido && regrasSaldo.repassePadrao ? { repassarTaxa: true } : {}),
+      } : {}),
     }]);
+  }
+  function atualizarSplitRepasse(idx: number, repassarTaxa: boolean) {
+    setSplits(prev => prev.map((s, i) => i === idx ? { ...s, repassarTaxa } : s));
   }
   function atualizarSplit(idx: number, valor: string) {
     setSplits(prev => prev.map((s, i) => {
@@ -1444,6 +1476,7 @@ export default function ComandaPage() {
       empresaId, clienteId: c.id, desconto: descontoN,
       itens: completarLinhasTiradas(itens, c.agendamentos),
       pacoteLinks, splits: splitsNumericos, config,
+      trocoParaSaldo: guardarTroco,
     });
     const assinatura = assinaturaGravacao(payload);
     const chave = chaveDaTentativa(pendentes[cartao] ?? null, cartao, assinatura);
@@ -2028,7 +2061,12 @@ export default function ComandaPage() {
                     const texto = gerarTextoRecibo({
                       nome: sucesso.nome, valor: sucesso.valor, dataIso: sucesso.data.toISOString(),
                       itens: sucesso.itens.map(i => ({ descricao: i.descricao, quantidade: i.quantidade, valor: i.valor })),
-                      splits: sucesso.splits.map(sp => ({ metodo: sp.metodo, valor: parseValorBR(sp.valor), bandeira: sp.bandeira, parcelas: sp.parcelas })),
+                      splits: sucesso.splits.map(sp => {
+                        const v = parseValorBR(sp.valor);
+                        const cartao = sp.metodo === 'credito' || sp.metodo === 'debito';
+                        const acrescimo = cartao && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
+                        return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
+                      }),
                       desconto: sucesso.desconto, descontoReserva: sucesso.descontoReserva,
                       nomeBandeira: chave => nomeBandeira(config, chave),
                     });
@@ -2327,6 +2365,12 @@ export default function ComandaPage() {
                         <Wallet size={14} strokeWidth={2} style={{ color: METODO_SALDO.cor }} className="flex-shrink-0"/>
                         <span>{ROTULO_SALDO}: <Secret>{fmtBRL(saldoUsavel)}</Secret> disponível</span>
                       </span>
+                      {/* 109: tipos de item desligados limitam o que o saldo paga */}
+                      {limiteTiposSaldo < totalAntesDoSaldo - 0.005 && (
+                        <span className="w-full text-xs text-text-3">
+                          Nesta comanda o saldo paga até <Secret>{fmtBRL(limiteTiposSaldo)}</Secret>. {textoTiposSaldo(regrasSaldo)}
+                        </span>
+                      )}
                       {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
                         <button type="button" onClick={usarSaldo}
                           className="text-xs font-semibold text-primary underline">
@@ -2465,13 +2509,40 @@ export default function ComandaPage() {
                                   </div>
                                 );
                               }
-                              if (!valorN) return null;
+                              // 109: repasse da taxa à cliente (cartão com taxa > 0 e a opção ligada)
+                              const podeRepassar = regrasSaldo.repassePermitido && taxa > 0;
+                              const repassar = podeRepassar && !!s.repassarTaxa;
+                              const acrescimo = repassar ? acrescimoRepasse(valorN, taxa) : 0;
                               const liq    = valorLiquido(valorN, taxa);
                               return (
-                                <div className="flex items-center justify-between text-xs opacity-70" style={{ color: m.cor }}>
-                                  <span>Taxa {fmtTaxa(taxa)}</span>
-                                  <span>Líquido {fmtBRL(liq)}</span>
-                                </div>
+                                <>
+                                  {podeRepassar && (
+                                    <label className="flex items-center gap-2.5 rounded-lg px-3 py-2 bg-surface2 cursor-pointer">
+                                      <input type="checkbox" checked={repassar}
+                                        onChange={e => atualizarSplitRepasse(i, e.target.checked)}
+                                        className="w-4 h-4 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }}/>
+                                      <span className="text-[13px] font-semibold text-text">Repassar taxa da maquininha à cliente</span>
+                                    </label>
+                                  )}
+                                  {!valorN ? null : repassar ? (
+                                    <div className="rounded-lg px-3 py-2.5 bg-amber-soft flex flex-col gap-1">
+                                      <div className="flex items-center justify-between text-[13px] text-text-2">
+                                        <span>Taxa {fmtTaxa(taxa)}</span>
+                                        <span className="tabular-nums">+ <Secret>{fmtBRL(acrescimo)}</Secret></span>
+                                      </div>
+                                      <div className="flex items-center justify-between text-sm font-bold text-amber">
+                                        <span>Passar na maquininha</span>
+                                        <span className="tabular-nums text-base"><Secret>{fmtBRL(valorN + acrescimo)}</Secret></span>
+                                      </div>
+                                      <p className="text-xs text-text-3">O salão recebe <Secret>{fmtBRL(valorN)}</Secret> líquidos. {TEXTO_REPASSE}</p>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center justify-between text-xs opacity-70" style={{ color: m.cor }}>
+                                      <span>Taxa {fmtTaxa(taxa)}</span>
+                                      <span>Líquido {fmtBRL(liq)}</span>
+                                    </div>
+                                  )}
+                                </>
                               );
                             })()}
                           </div>
@@ -2504,6 +2575,26 @@ export default function ComandaPage() {
                           <span className="text-sm font-semibold text-primary">Troco</span>
                           <span className="text-sm font-bold text-primary"><Secret>{fmtBRL(troco)}</Secret></span>
                         </div>
+                      )}
+                      {/* 109: o troco pode ficar como saldo da cliente (só com cliente cadastrada) */}
+                      {podeGuardarTroco && (
+                        <fieldset className="mt-3 flex flex-col gap-2">
+                          <legend className="text-[12.5px] font-semibold text-text-2 mb-2">O que fazer com o troco?</legend>
+                          {([
+                            [false, 'Devolver em dinheiro', `A cliente leva ${fmtBRL(troco)} agora.`],
+                            [true, 'Guardar como saldo da cliente', 'Fica no saldo para a próxima visita.'],
+                          ] as const).map(([valor, titulo, desc]) => (
+                            <label key={String(valor)} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 border border-border bg-surface cursor-pointer">
+                              <input type="radio" name="destino-troco" checked={trocoParaSaldo === valor}
+                                onChange={() => setTrocoParaSaldo(valor)}
+                                className="mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }}/>
+                              <span>
+                                <span className="block text-[13.5px] font-semibold text-text">{titulo}</span>
+                                <span className="text-xs text-text-3">{desc}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
                       )}
                       {falta <= 0.01 && troco <= 0.01 && (
                         <div className="flex items-center justify-center gap-1.5 mt-2">
@@ -2568,6 +2659,19 @@ export default function ComandaPage() {
                   <span className="font-semibold text-text">Total</span>
                   <span className="text-[22px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></span>
                 </div>
+                {/* 109: taxa repassada (não entra no total da comanda) */}
+                {acrescimoTotal > 0 && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-text-3">Taxa repassada</span>
+                      <span className="tabular-nums text-text">+ <Secret>{fmtBRL(acrescimoTotal)}</Secret></span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-text">Cliente paga</span>
+                      <span className="tabular-nums font-bold text-text"><Secret>{fmtBRL(recebido + acrescimoTotal)}</Secret></span>
+                    </div>
+                  </>
+                )}
                 {splits.length > 0 && (
                   <div className="flex items-center justify-between">
                     <span className="text-text-3">Recebido</span>

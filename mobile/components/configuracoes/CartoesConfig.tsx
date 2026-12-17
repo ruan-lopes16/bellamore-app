@@ -109,19 +109,33 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
 function GradeEditor({ grade, max, onChange, desabilitado, vazioOk }: {
   grade: GradeTaxas; max: number; onChange: (g: GradeTaxas) => void; desabilitado: boolean; vazioOk?: boolean;
 }) {
+  const { C } = useTema();
   const ph = vazioOk ? 'usa a padrão' : '0,00';
+  const bloco = { borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, gap: 8 } as const;
+  const tituloBloco = { fontFamily: F.b, fontSize: 11, letterSpacing: 0.6, color: C.text3 } as const;
+  // Dois blocos (Débito e Crédito por parcela), igual ao web.
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      <CampoTaxa rotulo="Débito" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
-        onChange={v => onChange({ ...grade, debito: v })} />
-      {Array.from({ length: max }, (_, i) => (
-        <CampoTaxa key={i} rotulo={`Crédito ${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
-          onChange={v => {
-            const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
-            credito[i] = v;
-            onChange({ ...grade, credito });
-          }} />
-      ))}
+    <View style={{ gap: 10 }}>
+      <View style={bloco}>
+        <Text style={tituloBloco}>DÉBITO</Text>
+        <View style={{ flexDirection: 'row' }}>
+          <CampoTaxa rotulo="À vista" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
+            onChange={v => onChange({ ...grade, debito: v })} />
+        </View>
+      </View>
+      <View style={bloco}>
+        <Text style={tituloBloco}>CRÉDITO <Text style={{ fontFamily: F.m, letterSpacing: 0, color: C.text4 }}>· até {max}x</Text></Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {Array.from({ length: max }, (_, i) => (
+            <CampoTaxa key={i} rotulo={i === 0 ? '1x (à vista)' : `${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
+              onChange={v => {
+                const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
+                credito[i] = v;
+                onChange({ ...grade, credito });
+              }} />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }

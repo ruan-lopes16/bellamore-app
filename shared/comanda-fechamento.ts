@@ -4,7 +4,7 @@
  * O valor cobrado por atendimento continua em shared/comanda.ts (agruparValoresPorAgendamento).
  */
 import { formatarMoeda } from './moeda';
-import { maquininhaPadrao, taxaDoCartao, valorLiquido, type ConfigCartoes } from './taxas-cartao';
+import { acrescimoRepasse, maquininhaPadrao, taxaDoCartao, valorLiquido, type ConfigCartoes } from './taxas-cartao';
 
 export type ModoDesconto = 'percentual' | 'valor';
 
@@ -100,6 +100,11 @@ export type SplitPagamento = {
    * (090), que mantém id, taxa, maquininha e data quando método/parcelas/bandeira/maquininha não mudaram.
    */
   pagamentoId?: string | null;
+  /**
+   * 109: cartão com a taxa repassada à cliente. O `valor` continua sendo o que abate da comanda;
+   * o cartão passa `valor + acrescimoRepasse(valor, taxa)` e o salão recebe o valor cheio.
+   */
+  repassarTaxa?: boolean;
 };
 
 export type ResumoComanda = {
@@ -134,6 +139,8 @@ export type LinhaPagamento = {
    * existe e o PostgREST recusaria o INSERT inteiro (PGRST204).
    */
   maquininha_id?: string | null;
+  /** 109: acréscimo do repasse da taxa. Só vai quando há repasse (a coluna não existe sem a 109). */
+  acrescimo_taxa?: number;
   status: 'pago';
   /** Só em pagamento reaberto na edição: mantém a data original. */
   created_at?: string;
@@ -208,11 +215,15 @@ export function montarPagamentos(
     // Cartão com taxa 0% configurada grava 0 (líquido = bruto); null só quando não há taxa cadastrada.
     // Pix/dinheiro não têm taxa: null.
     const comTaxa = taxa !== null && (cartao || taxa > 0);
+    // 109: com repasse o cartão passou valor + acréscimo, e o líquido sai desse total.
+    const acrescimo = cartao && s.repassarTaxa ? acrescimoRepasse(s.valor, taxa) : 0;
     const linha: LinhaPagamento = {
       empresa_id: ctx.empresaId, ...vinculo(), valor: centavos(s.valor), metodo: s.metodo,
       bandeira: cartao ? (s.bandeira ?? null) : null, parcelas,
-      taxa_perc: comTaxa ? taxa : null, valor_liquido: comTaxa ? valorLiquido(s.valor, taxa as number) : null,
+      taxa_perc: comTaxa ? taxa : null,
+      valor_liquido: comTaxa ? valorLiquido(centavos(s.valor) + acrescimo, taxa as number) : null,
       ...colunaMaquininha(cartao ? maquininhaDaLinha(s, parcelas) : null),
+      ...(acrescimo > 0 ? { acrescimo_taxa: acrescimo } : {}),
       status: 'pago',
     };
     if (s.criadoEm) linha.created_at = s.criadoEm;

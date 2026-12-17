@@ -60,6 +60,14 @@ export interface Empresa {
   taxa_reserva_valor: number;
   saldo_expira_ativo?: boolean;
   saldo_validade_dias?: number | null;
+  /** 109: o que o saldo paga, troco como saldo e repasse da taxa (ausentes sem a 109). */
+  saldo_paga_servicos?: boolean;
+  saldo_paga_extras?: boolean;
+  saldo_paga_produtos?: boolean;
+  saldo_paga_pacotes?: boolean;
+  saldo_aceita_troco?: boolean;
+  taxa_repasse_permitido?: boolean;
+  taxa_repasse_padrao?: boolean;
 }
 
 export interface EmpresaMembro {

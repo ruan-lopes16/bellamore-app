@@ -13,7 +13,8 @@ const METODOS: Record<string, string> = { dinheiro: 'Dinheiro', pix: 'PIX', cred
 export type DadosRecibo = {
   nome: string; valor: number; dataIso: string;
   itens: { descricao: string; quantidade: number; valor: number }[];
-  splits: { metodo: string; valor: number; bandeira?: string | null; parcelas?: number }[];
+  /** `acrescimo` (109): taxa do cartão repassada à cliente, somada ao que passou na maquininha. */
+  splits: { metodo: string; valor: number; bandeira?: string | null; parcelas?: number; acrescimo?: number }[];
   /** Desconto manual em R$ (sem a taxa de reserva). */
   desconto: number;
   /** Taxa de reserva já paga, descontada à parte. */
@@ -52,7 +53,8 @@ export function gerarTextoRecibo(d: DadosRecibo): string {
       let rotulo = METODOS[s.metodo] ?? s.metodo;
       if (s.bandeira) rotulo += ` ${d.nomeBandeira ? d.nomeBandeira(s.bandeira) : (NOMES_INICIAIS[s.bandeira] ?? s.bandeira)}`;
       if (s.metodo === 'credito' && (s.parcelas ?? 1) > 1) rotulo += ` ${s.parcelas}x`;
-      return `• ${rotulo} — ${formatarMoeda(s.valor)}`;
+      const extra = s.acrescimo && s.acrescimo > 0 ? ` (+ ${formatarMoeda(s.acrescimo)} da taxa do cartão)` : '';
+      return `• ${rotulo} — ${formatarMoeda(s.valor)}${extra}`;
     }),
   ].join('\n');
 }

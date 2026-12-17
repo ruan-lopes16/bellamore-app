@@ -94,6 +94,8 @@ export type MovimentoSaldo = {
   id: string; tipo: 'credito' | 'uso' | 'ajuste'; valor: number; metodo: string | null;
   pago_em: string | null; expira_em: string | null; created_at: string;
   observacao: string | null; agendamento_origem_id: string | null; credito_id: string | null;
+  /** 109: crédito nascido do troco desta comanda (sem a 109, ausente). */
+  comanda_origem_id?: string | null;
 };
 
 /** Data que o extrato mostra: crédito pela data do pagamento, o resto pela data do movimento. */
@@ -102,8 +104,97 @@ export function dataMovimento(m: Pick<MovimentoSaldo, 'tipo' | 'pago_em' | 'crea
 }
 
 /** Título de cada linha do extrato. */
-export function tituloMovimento(m: Pick<MovimentoSaldo, 'tipo' | 'agendamento_origem_id'>): string {
+export function tituloMovimento(m: Pick<MovimentoSaldo, 'tipo' | 'agendamento_origem_id' | 'comanda_origem_id'>): string {
+  if (m.tipo === 'credito' && m.comanda_origem_id) return 'Troco da comanda';
   if (m.tipo === 'credito') return m.agendamento_origem_id ? 'Pago ao agendar' : 'Saldo adicionado';
   if (m.tipo === 'uso') return 'Usado na comanda';
   return 'Correção ou devolução';
 }
+
+// ── Regras da migration 109: o que o saldo paga, troco como saldo e repasse da taxa ──────────
+
+/**
+ * Regras da empresa (colunas `saldo_paga_*`, `saldo_aceita_troco`, `taxa_repasse_*`). `disponivel`
+ * false = a 109 não está no banco (ou a leitura falhou): a comanda segue como na 108 (o saldo paga
+ * qualquer item, sem troco como saldo nem repasse) e as telas escondem as opções novas.
+ */
+export type RegrasSaldo = {
+  disponivel: boolean;
+  pagaServicos: boolean;
+  pagaExtras: boolean;
+  pagaProdutos: boolean;
+  pagaPacotes: boolean;
+  aceitaTroco: boolean;
+  repassePermitido: boolean;
+  repassePadrao: boolean;
+};
+
+/** Sem a 109: o saldo paga tudo (regra da 108); troco e repasse desligados. */
+export const REGRAS_SALDO_SEM_109: RegrasSaldo = {
+  disponivel: false, pagaServicos: true, pagaExtras: true, pagaProdutos: true, pagaPacotes: true,
+  aceitaTroco: false, repassePermitido: false, repassePadrao: false,
+};
+
+export const COLUNAS_REGRAS_SALDO =
+  'saldo_paga_servicos,saldo_paga_extras,saldo_paga_produtos,saldo_paga_pacotes,saldo_aceita_troco,taxa_repasse_permitido,taxa_repasse_padrao';
+
+export type LinhaRegrasSaldo = Partial<Record<
+  'saldo_paga_servicos' | 'saldo_paga_extras' | 'saldo_paga_produtos' | 'saldo_paga_pacotes' |
+  'saldo_aceita_troco' | 'taxa_repasse_permitido' | 'taxa_repasse_padrao', boolean | null>>;
+
+/** Linha de `empresas` → regras. Sem a coluna `saldo_paga_servicos` na linha, a 109 não existe. */
+export function regrasSaldoDaLinha(l: LinhaRegrasSaldo | null | undefined): RegrasSaldo {
+  if (!l || !('saldo_paga_servicos' in l)) return REGRAS_SALDO_SEM_109;
+  return {
+    disponivel: true,
+    pagaServicos: l.saldo_paga_servicos !== false,
+    pagaExtras: l.saldo_paga_extras !== false,
+    pagaProdutos: l.saldo_paga_produtos !== false,
+    pagaPacotes: l.saldo_paga_pacotes !== false,
+    aceitaTroco: !!l.saldo_aceita_troco,
+    repassePermitido: !!l.taxa_repasse_permitido,
+    repassePadrao: !!l.taxa_repasse_padrao,
+  };
+}
+
+/** Item da comanda como as telas o têm (só o que importa para o limite). */
+export type ItemLimiteSaldo = { tipo: 'agendamento' | 'servico' | 'produto' | 'pacote'; valor: number; quantidade: number };
+
+/** O saldo paga este tipo de item? */
+export function saldoPagaTipo(tipo: ItemLimiteSaldo['tipo'], r: RegrasSaldo): boolean {
+  if (tipo === 'agendamento') return r.pagaServicos;
+  if (tipo === 'servico') return r.pagaExtras;
+  if (tipo === 'produto') return r.pagaProdutos;
+  return r.pagaPacotes;
+}
+
+/**
+ * Quanto do total o saldo pode pagar: os itens liberados menos a parte deles no desconto
+ * (proporcional), limitado ao total. Arredonda para baixo no centavo: o banco rateia o desconto
+ * por item e pode diferir em 1 centavo, nunca aceitando menos do que a tela sugere.
+ */
+export function limiteSaldoComanda(itens: ItemLimiteSaldo[], desconto: number, total: number, r: RegrasSaldo): number {
+  const totalOk = Math.max(0, total);
+  if (r.pagaServicos && r.pagaExtras && r.pagaProdutos && r.pagaPacotes) return totalOk;
+  const linha = (i: ItemLimiteSaldo) => i.tipo === 'agendamento' ? i.valor : centavos(i.valor * i.quantidade);
+  const subtotal = itens.reduce((s, i) => s + linha(i), 0);
+  const liberado = itens.filter(i => saldoPagaTipo(i.tipo, r)).reduce((s, i) => s + linha(i), 0);
+  if (liberado <= 0 || subtotal <= 0) return 0;
+  const parteDesconto = desconto > 0 ? desconto * liberado / subtotal : 0;
+  return Math.max(0, Math.min(Math.floor((liberado - parteDesconto) * 100 + 1e-6) / 100, totalOk));
+}
+
+/** Tipos de item que o saldo paga, em texto ("Paga serviços e serviços extras. Produtos e pacotes não."). */
+export function textoTiposSaldo(r: RegrasSaldo): string {
+  const sim = [r.pagaServicos && 'serviços', r.pagaExtras && 'serviços extras', r.pagaProdutos && 'produtos', r.pagaPacotes && 'pacotes']
+    .filter(Boolean) as string[];
+  const nao = [!r.pagaServicos && 'serviços', !r.pagaExtras && 'serviços extras', !r.pagaProdutos && 'produtos', !r.pagaPacotes && 'pacotes']
+    .filter(Boolean) as string[];
+  const junta = (l: string[]) => l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`;
+  if (sim.length === 0) return 'O saldo não paga nenhum item.';
+  const base = `Paga ${junta(sim)}.`;
+  return nao.length > 0 ? `${base} ${junta(nao).replace(/^./, m => m.toUpperCase())} não.` : base;
+}
+
+/** Aviso sob o repasse da taxa (web e app, mesmo texto). */
+export const TEXTO_REPASSE = 'O acréscimo não entra no faturamento nem na comissão.';

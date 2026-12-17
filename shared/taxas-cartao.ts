@@ -31,6 +31,20 @@ export function valorLiquido(bruto: number, taxa: number): number {
   return Math.round(bruto * (1 - taxa) * 100) / 100;
 }
 
+/**
+ * Repasse da taxa à cliente (109): quanto somar ao `valor` para o salão receber o valor cheio.
+ * O cartão passa teto(valor ÷ (1 − taxa)) no centavo, então o líquido nunca fica abaixo do valor.
+ * Sem taxa (null, 0) ou valor ≤ 0 → 0. Espelho de `public.acrescimo_repasse`.
+ * @example acrescimoRepasse(220, 0.0499) // 11.56 → passa R$ 231,56 e o líquido é R$ 220,00
+ */
+export function acrescimoRepasse(valor: number, taxa: number | null | undefined): number {
+  if (!(valor > 0) || taxa == null || !(taxa > 0) || taxa >= 1) return 0;
+  const cent = Math.round(valor * 100);
+  // −1e-9: divisão exata (ex.: 50% de R$ 100) não pode subir 1 centavo por ruído de ponto flutuante.
+  const cobrado = Math.ceil(cent / (1 - taxa) - 1e-9);
+  return (cobrado - cent) / 100;
+}
+
 /** Decimal (0.0499) → texto do campo de percentual ("4,99"). */
 export function taxaParaCampo(taxa: number): string {
   return (taxa * 100).toFixed(2).replace('.', ',');
