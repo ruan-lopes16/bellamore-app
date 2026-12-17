@@ -50,12 +50,18 @@ aplicada** e é reescrita aqui com o mesmo número.
   `id, empresa_id, comanda_id, alteracao_id, agendamento_id null, comanda_item_id null,
   profissional_id, valor numeric(10,2) (≠ 0, com sinal), data_ref timestamptz, created_at`.
   RLS: lê quem tem Financeiro/Relatórios (mesma regra de `comissoes`); escrita só pela função.
-- `comissoes.alteracao_id uuid null` — marca a linha de **ajuste de comissão**. A linha de ajuste
-  repete `agendamento_id`/`comanda_item_id` e o `percentual` da linha original, com
-  `valor_servico` = diferença (pode ser negativa: `comissoes` só tem o check `comissoes_origem`, da 085) e
-  `created_at = now()`.
+- `comissoes.alteracao_id uuid null` e `comissoes.ajuste_descricao text null` — marcam a linha de
+  **ajuste de comissão**. A linha de ajuste não aponta para atendimento nem item (`agendamento_id` e
+  `comanda_item_id` nulos: o índice único de item e a FK sem cascata da 085 impedem repetir o item);
+  o check `comissoes_origem` passa a aceitar `alteracao_id`. `valor_servico` com sinal, `percentual`
+  da linha original.
 
 ## Regras da gravação (função `editar_comanda_v3(p jsonb)`)
+
+Implementação: `editar_comanda_v3` (security invoker, como a v2) tira um retrato do estado
+(receita e comissão por atendimento/extra), chama a `editar_comanda_v2` sem mudanças, move as datas,
+tira outro retrato e grava a diferença. Os passos internos são funções definer que só rodam dentro
+da v3 (chave `app.comanda_v3` local à transação = id da comanda).
 
 Parte da `editar_comanda_v2` (109) — mesmas permissões (`comanda.editar_fechada`, comanda inteira
 visível), mesmas travas de produto/pacote/quantidade, mesmo rateio e mesmos pagamentos — com:
@@ -70,9 +76,11 @@ visível), mesmas travas de produto/pacote/quantidade, mesmo rateio e mesmos pag
    - `receita_ajustes`: **−d** com `data_ref` = data (nova) do atendimento / `fechada_at` (nova)
      da comanda para extras, e **+d** com `data_ref = now()`. O mês da data do atendimento soma o
      valor de antes; o mês atual recebe a diferença.
-   - `comissoes`: linha de ajuste de `d × percentual` em `now()` para a profissional do item. A
-     linha original **não** é reescrita (desliga `sincronizar_comissao_valor` nesta gravação com
-     uma chave local à transação). Comissão original paga **não bloqueia** mais.
+   - `comissoes`: a linha original continua sendo acertada pelos triggers de hoje (075/085, também
+     quando já paga). Para o mês dela não mudar, entra um **par** de ajustes por profissional e
+     percentual: **−d** na data da linha original (status = o da original: paga fica paga) e **+d**
+     em `now()` (pendente). Resultado: mês original com a comissão de antes; mês atual com a
+     diferença, positiva ou negativa. Item extra removido com comissão paga continua recusado (085).
    - Mesmo mês (data do atendimento e hoje no mesmo mês): os dois lançamentos se anulam no mês;
      o resultado é igual ao de hoje, com histórico.
 3. **Item extra adicionado ou removido** na reabertura: tratado como valor de 0 → x ou x → 0
@@ -107,7 +115,8 @@ visível), mesmas travas de produto/pacote/quantidade, mesmo rateio e mesmos pag
   (como vendas/taxas hoje).
 - Comissões: a linha de ajuste já entra pelas consultas de `comissoes` por `created_at`; a
   negativa desconta do total a pagar. Listas de comissão mostram "Ajuste da comanda de dd/mm".
-- Taxas de cartão, pagamentos e saldo: sem mudança (pagamento novo conta na data em que foi feito).
+- Taxas de cartão, pagamentos e saldo: sem mudança em relação à edição de hoje (pagamento novo ou
+  alterado é gravado com `created_at = fechada_at`, que acompanha a troca de dia).
 
 ## Fora do escopo
 
