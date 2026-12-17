@@ -285,7 +285,10 @@ export default function Sidebar({
         style={{
           background:    'var(--color-nav-bg)',
           borderTop:     '1px solid var(--color-border)',
-          minHeight:     'var(--bm-mobile-nav-height)',
+          // border-box: o min-height inclui o padding da safe area. Com só a altura da nav, no
+          // iPhone ela ficava ~14px menor que o espaço reservado (`--bm-mobile-nav-space`) e
+          // sobrava uma faixa de fundo entre o rodapé da Comanda e o menu.
+          minHeight:     'var(--bm-mobile-nav-space)',
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}>
         {mobileNavFiltrado.map(({ href, label, icon: Icon }) => {
