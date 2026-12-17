@@ -56,6 +56,7 @@
 - Alerta de aniversariantes mostra os próximos 7 dias, com hoje em destaque (2026-11-02).
 - Pasta do projeto mantém o nome com acento ("App de estética").
 - Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
+- Comanda fechada por engano pode ser reaberta (desfaz o fechamento inteiro; atendimentos voltam a Confirmado para trocar a data), com a permissão `comanda.editar_fechada` (2026-12-16).
 
 ---
 
@@ -163,3 +164,10 @@
 - O limite do saldo por tipo de item na tela arredonda para baixo; o banco rateia o desconto por item e pode aceitar 1 centavo a mais.
 - O acréscimo do repasse não aparece no detalhamento por forma de pagamento do Financeiro (fica só em `pagamentos.acrescimo_taxa` e no líquido).
 - Sem verificação visual das telas novas (web e app); testes de tela por varredura de código e PGlite para o banco.
+
+### 2026-12-16 — Reabrir comanda (110)
+- A 110 precisa ser aplicada no banco; sem ela o botão "Reabrir comanda" responde que ainda não está disponível.
+- A venda de produtos e os pacotes novos da comanda não têm vínculo gravado com ela: a função acha pelo instante do fechamento (`created_at = fechada_at`). Comanda antiga (antes da 090/096) com produto ou pacote é recusada.
+- Pacote "a cobrar" volta a pendente com o valor da linha do item (se houver dois iguais do mesmo pacote, pega o primeiro que bate).
+- Sem verificação visual do botão (web e app). No web, comanda só com extras continua sem abrir, então também não reabre.
+- Testes do web que já falhavam antes desta entrega: api-equipe (3), pacotes-valor-permissao, permissoes-matriz. O `tsc` do app acusa erro já existente em `hooks/useAgenda.ts`.

@@ -66,6 +66,8 @@ import {
 import { carregarConfigCartoes } from '@shared/taxas-cartao-consultas';
 import { calcularDesconto, resumoComanda, montarPagamentos, taxaDoSplit, parseValorBR, diffItensComanda, type ItemComandaOriginal, type ModoDesconto } from '@shared/comanda-fechamento';
 import { mensagemErroBanco } from '@shared/erros';
+import { reabrirComanda, TITULO_REABRIR_COMANDA, MSG_REABRIR_COMANDA, ROTULO_REABRIR_COMANDA } from '@shared/comanda-reabrir';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { aplicarDescontoReserva, somarTaxasReservaPagas } from '@shared/taxa-reserva';
 import {
   agruparValoresPorAgendamento, marcarAgendamentosFechados, cartoesComandaDoDia, completarLinhasTiradas,
@@ -315,6 +317,9 @@ export default function ComandaPage() {
   const [descontoModo,    setDescontoModo]    = useState<ModoDesconto>('percentual');
   const [splits,     setSplits]     = useState<Split[]>([]);
   const [fechando,   setFechando]   = useState(false);
+  // Reabrir comanda fechada (110): confirmação e gravação em voo.
+  const [confirmaReabrir, setConfirmaReabrir] = useState(false);
+  const [reabrindo,       setReabrindo]       = useState(false);
   const [toast,      setToast]      = useState('');
   const [sucesso,    setSucesso]    = useState<SucessoRecibo | null>(null);
   const [erro,       setErro]       = useState('');
@@ -1170,6 +1175,25 @@ export default function ComandaPage() {
     } finally {
       setConferindoPendente(false);
     }
+  }
+
+  /**
+   * Desfaz o fechamento da comanda aberta para edição (`reabrir_comanda`, 110). Os atendimentos voltam
+   * para "A fechar" (e para a agenda como confirmados, onde a data pode ser trocada).
+   */
+  async function confirmarReabrir() {
+    if (!empresaId || !comandaExistenteId || reabrindo) return;
+    setReabrindo(true);
+    const falha = await reabrirComanda(supabase, empresaId, comandaExistenteId);
+    setReabrindo(false);
+    setConfirmaReabrir(false);
+    if (falha) { setErro(falha); return; }
+    setErro('');
+    setClienteSel(null);
+    setComandaExistenteId(null);
+    setToast('Comanda reaberta. Os atendimentos voltaram para a agenda.');
+    recarregarDia();
+    fetchBacklog(empresaId);
   }
 
   /** Pós-sucesso da edição (função 090 ou caminho antigo): tela de sucesso com o recibo e backlog. */
@@ -2705,6 +2729,12 @@ export default function ComandaPage() {
                   )}
                 </button>
                 </div>
+                {comandaExistenteId && podeEditarFechada && (
+                  <button type="button" onClick={() => setConfirmaReabrir(true)} disabled={fechando || reabrindo}
+                    className="mt-2 w-full h-9 rounded-lg border border-[var(--color-border)] text-[13px] font-semibold text-text-2 hover:bg-bg transition disabled:opacity-50">
+                    {reabrindo ? 'Reabrindo...' : ROTULO_REABRIR_COMANDA}
+                  </button>
+                )}
                 {bloqueioPacoteParcial && (
                   <div className="mt-2 text-center">
                     <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
@@ -2759,6 +2789,17 @@ export default function ComandaPage() {
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmaReabrir}
+        title={TITULO_REABRIR_COMANDA}
+        message={MSG_REABRIR_COMANDA}
+        confirmLabel={ROTULO_REABRIR_COMANDA}
+        cancelLabel="Voltar"
+        variant="warning"
+        loading={reabrindo}
+        onConfirm={confirmarReabrir}
+        onCancel={() => { if (!reabrindo) setConfirmaReabrir(false); }}
+      />
     </div>
   );
 }

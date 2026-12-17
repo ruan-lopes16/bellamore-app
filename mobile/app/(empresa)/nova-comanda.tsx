@@ -37,6 +37,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { podeMexerNoAgendamento } from '@shared/agendamentos';
 import { mensagemErroBanco } from '@shared/erros';
+import { reabrirComanda, TITULO_REABRIR_COMANDA, MSG_REABRIR_COMANDA, ROTULO_REABRIR_COMANDA } from '@shared/comanda-reabrir';
 import { supabase } from '@/lib/supabase';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -322,6 +323,7 @@ function NovaComandaScreen() {
   // fechamento) não troca a config boa por configIndisponivel() — igual à tela de Vendas.
   const configCarregadaRef = useRef(false);
   const [fechando, setFechando] = useState(false);
+  const [reabrindo, setReabrindo] = useState(false);  // reabrir comanda fechada (110) em voo
   const [sucessoData, setSucessoData] = useState<{
     nome: string; valor: number; telefone?: string;
     splits: Split[]; itensCount: number;
@@ -1279,6 +1281,33 @@ function NovaComandaScreen() {
   }
 
   /** Pós-sucesso da edição (pela função ou pelo caminho em passos): o mesmo de sempre. */
+  /**
+   * Desfaz o fechamento da comanda aberta para edição (`reabrir_comanda`, 110), depois de confirmar.
+   * Os atendimentos voltam para a agenda como confirmados (onde a data pode ser trocada).
+   */
+  function pedirReabrir() {
+    if (!empresaId || !comandaExistenteId || reabrindo || fechando) return;
+    const comandaId = comandaExistenteId;
+    Alert.alert(TITULO_REABRIR_COMANDA, MSG_REABRIR_COMANDA, [
+      { text: 'Voltar', style: 'cancel' },
+      { text: ROTULO_REABRIR_COMANDA, style: 'destructive', onPress: async () => {
+        setReabrindo(true);
+        const falha = await reabrirComanda(supabase, empresaId, comandaId);
+        setReabrindo(false);
+        if (falha) { Alert.alert('Não foi possível reabrir', falha); return; }
+        invalidarFinanceiro(qc);
+        invalidarEstoque();
+        invalidarAgenda(qc);
+        carregarBacklog();
+        carregarDia();
+        setClienteSel(null);
+        setComandaExistenteId(null);
+        voltarParaLista();
+        Alert.alert('Comanda reaberta', 'Os atendimentos voltaram para a agenda.');
+      } },
+    ]);
+  }
+
   function concluirEdicao() {
     if (!clienteSel) return;
     setFechando(false);
@@ -2485,6 +2514,15 @@ function NovaComandaScreen() {
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{formatarMoeda(recebido + acrescimoTotal)}</Text>
               </View>
             </View>
+          )}
+          {emEdicao && podeEditarFechada && (
+            <TouchableOpacity onPress={pedirReabrir} disabled={reabrindo || fechando} activeOpacity={0.7}
+              style={{ marginTop: 14, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
+                alignItems: 'center', justifyContent: 'center', opacity: reabrindo || fechando ? 0.5 : 1 }}>
+              {reabrindo ? <ActivityIndicator color={C.text3} /> : (
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text2 }}>{ROTULO_REABRIR_COMANDA}</Text>
+              )}
+            </TouchableOpacity>
           )}
         </ScrollView>
 
