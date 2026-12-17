@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ratearDescontoCentavos } from '@shared/comanda-fechamento';
 import {
   montarPayloadFechamento, montarPayloadEdicao, fecharComandaNoBanco, editarComandaNoBanco,
-  vinculosAlterados, MSG_VINCULO_EDICAO_SEM_105,
+  vinculosAlterados, MSG_VINCULO_EDICAO_SEM_105, MSG_DATA_SEM_110,
   ErroGravacaoComanda, type EstadoFechamentoComanda, type EstadoEdicaoComanda, type ItemComandaTela,
   assinaturaGravacao, chaveDaTentativa, tentativaFoiGravada, mensagemFalhaGravacao, ehComandaJaFechada,
   AVISO_COMANDA_JA_FECHADA, AVISO_REPETIR_ALTERADO, type TentativaSemResposta,
@@ -237,23 +237,40 @@ describe('fecharComandaNoBanco / editarComandaNoBanco', () => {
     expect(chamadas).toHaveLength(0);
   });
 
-  it('chama editar_comanda_v2 com { p } (105); sem ela, cai na editar_comanda', async () => {
+  const semFn = (...faltam: string[]) => (fn: string) => (faltam.includes(fn)
+    ? { data: null, error: { code: 'PGRST202', message: 'not found' } } : { data: null, error: null });
+
+  it('chama editar_comanda_v3 com { p } (110); sem ela a v2 (105); sem as duas a editar_comanda', async () => {
     const { db, rpcs } = fakeDb({ rpc: () => ({ data: null, error: null }) });
     await expect(editarComandaNoBanco(db, payloadEd)).resolves.toEqual({ via: 'funcao' });
-    expect(rpcs).toEqual([{ fn: 'editar_comanda_v2', args: { p: payloadEd } }]);
+    expect(rpcs).toEqual([{ fn: 'editar_comanda_v3', args: { p: payloadEd } }]);
 
-    const sem105 = fakeDb({ rpc: (fn: string) => (fn === 'editar_comanda_v2'
-      ? { data: null, error: { code: 'PGRST202', message: 'not found' } } : { data: null, error: null }) });
+    const sem110 = fakeDb({ rpc: semFn('editar_comanda_v3') });
+    await expect(editarComandaNoBanco(sem110.db, payloadEd)).resolves.toEqual({ via: 'funcao' });
+    expect(sem110.rpcs.map(r => r.fn)).toEqual(['editar_comanda_v3', 'editar_comanda_v2']);
+
+    const sem105 = fakeDb({ rpc: semFn('editar_comanda_v3', 'editar_comanda_v2') });
     await expect(editarComandaNoBanco(sem105.db, payloadEd)).resolves.toEqual({ via: 'funcao' });
-    expect(sem105.rpcs.map(r => r.fn)).toEqual(['editar_comanda_v2', 'editar_comanda']);
+    expect(sem105.rpcs.map(r => r.fn)).toEqual(['editar_comanda_v3', 'editar_comanda_v2', 'editar_comanda']);
   });
 
   it('mudança de vínculo sem a 105 é recusada (a 093 zeraria o atendimento sem o vínculo)', async () => {
     const comVinculo = montarPayloadEdicao({ comandaId: 'C', empresaId: 'E', desconto: 0, itens: [at('AG1', 0)], splits: [], config, pacoteLinks: { AG1: 'PC1' } });
-    const { db, rpcs } = fakeDb({ rpc: (fn: string) => (fn === 'editar_comanda_v2'
-      ? { data: null, error: { code: 'PGRST202', message: 'not found' } } : { data: null, error: null }) });
+    const { db, rpcs } = fakeDb({ rpc: semFn('editar_comanda_v3', 'editar_comanda_v2') });
     await expect(editarComandaNoBanco(db, comVinculo)).rejects.toThrow(MSG_VINCULO_EDICAO_SEM_105);
-    expect(rpcs.map(r => r.fn)).toEqual(['editar_comanda_v2']);
+    expect(rpcs.map(r => r.fn)).toEqual(['editar_comanda_v3', 'editar_comanda_v2']);
+  });
+
+  it('110: data_hora_inicio só nos atendimentos com dia trocado; sem a 110 a troca é recusada', async () => {
+    const comData = montarPayloadEdicao({ comandaId: 'C', empresaId: 'E', desconto: 0, itens: [at('AG1', 120), at('AG2', 50)],
+      splits: [], config, datas: { AG1: '2026-12-02T10:00:00-03:00' } });
+    expect(comData.atendimentos).toEqual([
+      { agendamento_id: 'AG1', valor: 120, data_hora_inicio: '2026-12-02T10:00:00-03:00' },
+      { agendamento_id: 'AG2', valor: 50 },
+    ]);
+    const { db, rpcs } = fakeDb({ rpc: semFn('editar_comanda_v3') });
+    await expect(editarComandaNoBanco(db, comData)).rejects.toThrow(MSG_DATA_SEM_110);
+    expect(rpcs.map(r => r.fn)).toEqual(['editar_comanda_v3']);
   });
 
   it('sem a 090 (PGRST202) → via antigo, sem tocar tabela nenhuma', async () => {

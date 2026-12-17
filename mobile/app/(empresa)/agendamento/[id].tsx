@@ -42,7 +42,7 @@ import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda } from '@shared/moeda';
 import { escolherCobrancaCancelamento } from '@/lib/taxaCancelamento';
 import { avisoTaxaPagaAoExcluir, confirmarAlerta } from '@/lib/statusAtendimento';
-import { contatosCliente, precisaConfirmarStatus, type StatusAg } from '@shared/agenda';
+import { contatosCliente, precisaConfirmarStatus, rotuloAgendadoEm, rotuloComandaFechadaEm, type StatusAg } from '@shared/agenda';
 import { invalidarAgenda } from '@shared/agenda-consultas';
 import { BotoesStatus } from '@/components/atendimento/BotoesStatus';
 import { AvaliacaoAtendimento } from '@/components/atendimento/AvaliacaoAtendimento';
@@ -637,6 +637,11 @@ function AgendamentoDetalhe() {
               value={ag.profissional?.nome ?? '—'}
             />
             <InfoRow icon={<DollarSign size={13} color={C.primaryTexto} strokeWidth={2} />} label="Valor" value={formatarMoeda(ag.valor)} />
+            {/* Quando foi agendado e quando a comanda fechou (Brasília) */}
+            {ag.created_at && (
+              <InfoRow icon={<Clock size={13} color={C.primaryTexto} strokeWidth={2} />} label="Registro"
+                value={[rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(detalhe?.fechadaAt)].filter(Boolean).join('\n')} />
+            )}
             {ag.observacao && (
               <InfoRow icon={<FileText size={13} color={C.primaryTexto} strokeWidth={2} />} label="Observação" value={ag.observacao} last />
             )}

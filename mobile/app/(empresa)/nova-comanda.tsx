@@ -68,7 +68,13 @@ import { valorCobradoAtendimento } from '@shared/kpis-financeiros';
 import {
   carregarBacklogComandas, carregarComandasSoExtrasDoDia, carregarComissoesPagasDosItens,
 } from '@shared/comanda-consultas';
-import { limitesDias, chaveDiaExibido, hojeBRT } from '@shared/periodos';
+import { limitesDias, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataBR, rotuloDataHoraBRT } from '@shared/periodos';
+import {
+  simularEdicaoComanda, carregarAlteracoesComanda, instanteBRT, mascararDataBR, mascararHora, diaDeDataBR, horaValida,
+  ROTULO_DIA_HORA, type ResumoAlteracao, type AlteracaoComanda,
+} from '@shared/comanda-alteracoes';
+import { ResumoAlteracaoModal } from '@/components/comanda/ResumoAlteracaoModal';
+import { HistoricoAlteracoes } from '@/components/comanda/HistoricoAlteracoes';
 import { invalidarAgenda } from '@shared/agenda-consultas';
 import { dataDoDia } from '@shared/agenda-grade';
 import { carregarCandidatosVinculo, carregarPendentesCliente } from '@shared/pacotes-consultas';
@@ -283,6 +289,25 @@ function NovaComandaScreen() {
   const [itensOriginais, setItensOriginais] = useState<ItemComandaOriginal[]>([]);
   // Contador das aberturas de comanda: resposta de uma abertura antiga é ignorada
   const aberturaRef = useRef(0);
+  // 110: dia e hora de cada atendimento na comanda fechada (gravados em 'yyyy-MM-dd'/'HH:mm' e os
+  // textos dos campos em 'DD/MM/AAAA'/'HH:mm'), resumo da simulação, histórico e "Fechada em".
+  const [datasOriginais, setDatasOriginais] = useState<Record<string, { dia: string; hora: string }>>({});
+  const [datasTexto,     setDatasTexto]     = useState<Record<string, { data: string; hora: string }>>({});
+  const [resumoAlteracao, setResumoAlteracao] = useState<ResumoAlteracao | null>(null);
+  const [alteracoes, setAlteracoes] = useState<AlteracaoComanda[]>([]);
+  const [fechadaEm, setFechadaEm] = useState<{ at: string | null; original: string | null }>({ at: null, original: null });
+  /** Atendimentos com dia/hora trocados (agendamentoId → instante ISO) e se algum campo está incompleto. */
+  const { datasAlteradas, datasInvalidas } = useMemo(() => {
+    const out: Record<string, string> = {};
+    let invalidas = false;
+    for (const [agId, t] of Object.entries(datasTexto)) {
+      const dia = diaDeDataBR(t.data);
+      if (!dia || !horaValida(t.hora)) { invalidas = true; continue; }
+      const o = datasOriginais[agId];
+      if (o && (o.dia !== dia || o.hora !== t.hora)) out[agId] = instanteBRT(dia, t.hora);
+    }
+    return { datasAlteradas: out, datasInvalidas: invalidas };
+  }, [datasTexto, datasOriginais]);
   // Carga da comanda fechada falhou: bloqueia o Salvar (itens/pagamentos não foram lidos)
   const [cargaFalhou, setCargaFalhou] = useState(false);
   // Comanda fechada sendo lida do banco (itens/pagamentos ainda não chegaram)
@@ -732,6 +757,31 @@ function NovaComandaScreen() {
    * do diff) e `comissao_paga`, pagamentos com a taxa/data de quando foram gravados. Toda resposta
    * de uma abertura que já não é a mais recente é ignorada (aberturaRef).
    */
+  /**
+   * 110: dia e hora editáveis de cada atendimento, histórico e "Fechada em" da comanda fechada (igual
+   * ao web). Sem a 110 o histórico vem vazio e o select de fechada_original_at falha (sem rótulo).
+   */
+  function carregarDadosDaComandaFechada(comandaId: string, agsDaComanda: AgDia[], abertura: number) {
+    const originais: Record<string, { dia: string; hora: string }> = {};
+    const textos: Record<string, { data: string; hora: string }> = {};
+    for (const ag of agsDaComanda) {
+      const dia = chaveDiaBRT(ag.data_hora_inicio);
+      const hora = horaBRT(ag.data_hora_inicio);
+      originais[ag.id] = { dia, hora };
+      textos[ag.id] = { data: rotuloDataBR(dia), hora };
+    }
+    setDatasOriginais(originais); setDatasTexto(textos); setResumoAlteracao(null); setAlteracoes([]);
+    setFechadaEm({ at: null, original: null });
+    carregarAlteracoesComanda(supabase, comandaId)
+      .then(l => { if (abertura === aberturaRef.current) setAlteracoes(l); })
+      .catch(() => { /* histórico é só leitura: a falha não impede a edição */ });
+    supabase.from('comandas').select('fechada_at, fechada_original_at').eq('id', comandaId).maybeSingle()
+      .then(({ data }) => {
+        const c = data as { fechada_at: string | null; fechada_original_at: string | null } | null;
+        if (abertura === aberturaRef.current && c) setFechadaEm({ at: c.fechada_at, original: c.fechada_original_at });
+      });
+  }
+
   async function abrirComandaFechada(cliente: ClienteComanda) {
     const abertura = ++aberturaRef.current;
     const comandaId = cliente.comandaId;
@@ -753,6 +803,7 @@ function NovaComandaScreen() {
     // comanda no dia, e misturá-las regravaria valores/pagamentos da outra.
     // Comanda só com extras não tem atendimento nenhum (lista vazia).
     const agsDaComanda = cliente.agendamentos.filter(ag => ag.comanda_id === comandaId);
+    carregarDadosDaComandaFechada(comandaId, agsDaComanda, abertura);
     // Vínculo de pacote semeado do banco. 105: a edição pode vincular/desvincular; os originais
     // guardam o gravado para mandar só a diferença (igual ao web).
     const linksExistentes: Record<string, string> = {};
@@ -1166,28 +1217,40 @@ function NovaComandaScreen() {
    * Qualquer falha avisa com a etapa e trava o Salvar (cargaFalhou): parte pode já ter sido
    * gravada e a base do diff ficou velha — é preciso reabrir a comanda para não duplicar itens.
    */
-  async function editarComanda(comandaId: string) {
+  async function editarComanda(comandaId: string, confirmado = false) {
     if (cargaFalhou || carregandoComanda) {
       Alert.alert('Comanda não carregada', 'Não foi possível ler a comanda — volte e abra-a de novo antes de salvar.');
       return;
     }
     if (!clienteSel || !empresaId || fechando || !podeEditarFechada) return;
     if (bloqueioTaxaReserva) { Alert.alert('Não é possível salvar', bloqueioTaxaReserva); return; }
+    if (datasInvalidas) { Alert.alert('Confira o dia e a hora', 'Use o dia no formato DD/MM/AAAA e a hora no formato HH:MM.'); return; }
     setFechando(true);
 
     // 0. Caminho principal: `editar_comanda` (090) grava o estado completo numa transação (qualquer
     //    erro desfaz tudo). Extra novo vai com o id gerado na tela ao incluir (novo_item_id), o mesmo
     //    em toda nova tentativa. Sem a 090 (`via: 'antigo'`) segue o caminho em passos abaixo.
+    //    110: antes de gravar, simula no banco e mostra o resumo (datas, valores, comissão de cada
+    //    profissional no mês atual); "Confirmar" chama de novo com `confirmado`.
     let resultadoEdicao: Awaited<ReturnType<typeof editarComandaNoBanco>>;
     try {
-      resultadoEdicao = await editarComandaNoBanco(supabase, montarPayloadEdicao({
+      const payload = montarPayloadEdicao({
         comandaId, empresaId, desconto: descontoN,
         itens: itens.map(i => ({ ...i, item_id: i.item_id ?? i.novo_item_id })),
         splits: splitsNumericos, config,
         pacoteLinks: vinculosAlterados(pacoteLinksOriginais, pacoteLinks),
         trocoParaSaldo: guardarTroco,
-      }));
+        datas: datasAlteradas,
+      });
+      if (!confirmado) {
+        const resumo = await simularEdicaoComanda(supabase, payload);
+        // Não é erro: mostra o resumo e espera o "Confirmar".
+        if (resumo && resumo.mudancas.length > 0) { setFechando(false); setResumoAlteracao(resumo); return; }
+      }
+      resultadoEdicao = await editarComandaNoBanco(supabase, payload);
+      setResumoAlteracao(null);
     } catch (e) {
+      setResumoAlteracao(null);
       avisarErroFuncao(e, 'salvar a comanda');
       recarregarSaldoAposErro(e);
       return;
@@ -2113,10 +2176,55 @@ function NovaComandaScreen() {
             <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
               {clienteSel ? resumoCabecalhoComanda(clienteSel.agendamentos) : ''}{emEdicao ? ' · editando' : ''}
             </Text>
+            {emEdicao && fechadaEm.at && (
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+                Fechada em {rotuloDataHoraBRT(fechadaEm.at)}
+                {fechadaEm.original && fechadaEm.original !== fechadaEm.at ? ` · originalmente ${rotuloDataHoraBRT(fechadaEm.original)}` : ''}
+              </Text>
+            )}
           </View>
         </View>
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 20 }}>
+
+          {/* ── 110: dia e hora dos atendimentos e histórico (comanda fechada) ── */}
+          {emEdicao && Object.keys(datasTexto).length > 0 && (
+            <View>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
+                {ROTULO_DIA_HORA}
+              </Text>
+              <View style={{ borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+                {Object.entries(datasTexto).map(([agId, t], idx) => {
+                  const ag = clienteSel?.agendamentos.find(a => a.id === agId);
+                  const mudou = !!datasAlteradas[agId];
+                  const campo = { borderWidth: 1, borderColor: C.border, borderRadius: 8, backgroundColor: C.bg,
+                    paddingHorizontal: 8, paddingVertical: 6, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text,
+                    opacity: podeEditarFechada && !fechando ? 1 : 0.6 } as const;
+                  return (
+                    <View key={agId} style={{ padding: 12, gap: 8, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
+                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
+                        {ag?.servico?.nome ?? 'Atendimento'}
+                        {mudou ? <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.amberTexto }}>  alterado</Text> : null}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TextInput value={t.data} placeholder="DD/MM/AAAA" placeholderTextColor={C.text4}
+                          keyboardType="number-pad" maxLength={10} editable={podeEditarFechada && !fechando}
+                          accessibilityLabel="Dia do atendimento"
+                          onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], data: mascararDataBR(v) } }))}
+                          style={[campo, { flex: 1 }]} />
+                        <TextInput value={t.hora} placeholder="HH:MM" placeholderTextColor={C.text4}
+                          keyboardType="number-pad" maxLength={5} editable={podeEditarFechada && !fechando}
+                          accessibilityLabel="Hora do atendimento"
+                          onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], hora: mascararHora(v) } }))}
+                          style={[campo, { width: 84 }]} />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+              <HistoricoAlteracoes alteracoes={alteracoes} />
+            </View>
+          )}
 
           {/* ── Itens ── */}
           <View>
@@ -2601,6 +2709,12 @@ function NovaComandaScreen() {
           </View>
         </View>
       </View>
+      <ResumoAlteracaoModal
+        resumo={resumoAlteracao}
+        gravando={fechando}
+        onVoltar={() => setResumoAlteracao(null)}
+        onConfirmar={() => { if (comandaExistenteId) editarComanda(comandaExistenteId, true); }}
+      />
     </KeyboardAvoidingView>
   );
 }

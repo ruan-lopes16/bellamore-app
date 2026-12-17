@@ -56,6 +56,7 @@
 - Alerta de aniversariantes mostra os próximos 7 dias, com hoje em destaque (2026-11-02).
 - Pasta do projeto mantém o nome com acento ("App de estética").
 - Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
+- Comanda fechada pode ser reaberta e editada com a permissão `comanda.editar_fechada`: trocar o dia leva agenda, comanda e comissão pendente para a nova data; mudança de valor fica no mês atual como ajuste (receita e comissão da profissional, positivo ou negativo) e o mês original não muda; antes de salvar a tela mostra o resumo, e cada alteração fica no histórico da comanda (2026-12-17).
 
 ---
 
@@ -163,3 +164,13 @@
 - O limite do saldo por tipo de item na tela arredonda para baixo; o banco rateia o desconto por item e pode aceitar 1 centavo a mais.
 - O acréscimo do repasse não aparece no detalhamento por forma de pagamento do Financeiro (fica só em `pagamentos.acrescimo_taxa` e no líquido).
 - Sem verificação visual das telas novas (web e app); testes de tela por varredura de código e PGlite para o banco.
+
+### 2026-12-17 — Reabrir comanda com ajustes no mês atual (110)
+- A 110 precisa ser aplicada depois da 109. Sem ela a edição salva como antes (v2), sem resumo nem histórico, e a troca de dia é recusada com aviso.
+- A comissão original continua acertada pelos gatilhos 075/085 (mesmo paga); o par de ajuste devolve o mês dela. Na lista de comissões do mês original aparecem a linha original (valor novo) e a de ajuste.
+- Pagamento novo ou alterado na edição continua com `created_at = fechada_at` (como na v2).
+- Rankings (serviços, profissionais, clientes) não somam os ajustes; entram no faturamento, Financeiro, Relatórios e Equipe.
+- Comissão já paga não muda de data na troca de dia. Produto, pacote e quantidade continuam travados na edição.
+- No web, comanda só com extras continua sem abrir (e sem reabrir).
+- Sem verificação visual das telas novas (web e app). Testes do banco em PGlite; telas por varredura de código.
+- Testes do web que já falhavam antes: api-equipe (3), pacotes-valor-permissao, permissoes-matriz. O `tsc` do app acusa erro já existente em `hooks/useAgenda.ts`.

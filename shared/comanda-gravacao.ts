@@ -94,11 +94,15 @@ export type EstadoEdicaoComanda = {
   pacoteLinks?: Record<string, string | null>;
   /** 109: o troco vira saldo da cliente (refeito a cada edição). */
   trocoParaSaldo?: boolean;
+  /** 110: agendamentoId → novo início (ISO), só dos atendimentos com dia/hora trocados. */
+  datas?: Record<string, string>;
 };
 
 export type PayloadLinha = { ag_servico_id: string; valor: number };
 export type PayloadAtendimento = {
   agendamento_id: string; valor?: number; linhas?: PayloadLinha[]; pacote_cliente_id?: string | null;
+  /** 110: novo início (ISO) quando o dia/hora do atendimento foi trocado na reabertura. */
+  data_hora_inicio?: string;
 };
 export type PayloadItem = {
   item_id?: string; tipo: 'servico' | 'produto' | 'pacote'; descricao: string; quantidade: number; valor_unit: number;
@@ -122,6 +126,8 @@ export type PayloadEdicao = {
   comanda_id: string; empresa_id: string; desconto: number;
   atendimentos: PayloadAtendimento[]; itens: PayloadItem[]; pagamentos: PayloadPagamento[];
   troco_para_saldo?: true;
+  /** 110: só confere e devolve o resumo das mudanças (nada fica gravado). */
+  simular?: true;
 };
 
 const centavos = (v: number) => Math.round(v * 100) / 100;
@@ -258,7 +264,8 @@ export function montarPayloadEdicao(e: EstadoEdicaoComanda): PayloadEdicao {
     comanda_id: e.comandaId,
     empresa_id: e.empresaId,
     desconto: centavos(e.desconto),
-    atendimentos: montarAtendimentos(e.itens, e.pacoteLinks && Object.keys(e.pacoteLinks).length > 0 ? e.pacoteLinks : null),
+    atendimentos: montarAtendimentos(e.itens, e.pacoteLinks && Object.keys(e.pacoteLinks).length > 0 ? e.pacoteLinks : null)
+      .map(a => (e.datas?.[a.agendamento_id] ? { ...a, data_hora_inicio: e.datas[a.agendamento_id] } : a)),
     itens,
     pagamentos: montarPagamentosPayload(e.splits, e.config, true),
     ...(e.trocoParaSaldo ? { troco_para_saldo: true as const } : {}),
@@ -283,7 +290,7 @@ type ErroRpc = { code?: string | null; message?: string | null } | null | undefi
  * Qualquer outro código passa por `mensagemErroBanco`: tradução fixa (PGRST301 = sessão expirada,
  * 22P02, 23505, 57014...) ou mensagem genérica em português (o texto técnico fica no console).
  */
-function erroDaFuncao(e: NonNullable<ErroRpc>, acao: string, semRespostaMsg: string): ErroGravacaoComanda {
+export function erroDaFuncao(e: NonNullable<ErroRpc>, acao: string, semRespostaMsg: string): ErroGravacaoComanda {
   if (!e.code) return new ErroGravacaoComanda(semRespostaMsg, null, true);
   const msg = e.message ?? '';
   const daFuncao = (e.code === 'P0001' || e.code === '42501') && !!msg && !/row-level security/i.test(msg);
@@ -426,12 +433,21 @@ export const ROTULO_SESSAO_PACOTE = 'Sessão de pacote';
 export const MSG_VINCULO_EDICAO_SEM_105 =
   'Para mudar o pacote de uma comanda já fechada, o banco precisa da atualização 105. Desfaça a mudança do pacote para salvar o resto.';
 
+export const MSG_DATA_SEM_110 = 'Para trocar o dia de uma comanda fechada, o banco precisa da atualização 110.';
+
 /**
- * Salva a edição de comanda fechada numa transação: `editar_comanda_v2` (105, com vínculo de pacote),
- * senão `editar_comanda` (090/093). Mudança de vínculo sem a 105 é recusada (a 093 ignora o vínculo e
- * gravaria o atendimento zerado sem ele). Sem nenhuma das duas: `{ via: 'antigo' }`.
+ * Salva a edição de comanda fechada numa transação: `editar_comanda_v3` (110: troca de dia, ajustes no
+ * mês atual e histórico), senão `editar_comanda_v2` (105, com vínculo de pacote), senão `editar_comanda`
+ * (090/093). Troca de dia sem a 110 e mudança de vínculo sem a 105 são recusadas (a 093 ignora o vínculo
+ * e gravaria o atendimento zerado sem ele). Sem nenhuma: `{ via: 'antigo' }`.
  */
 export async function editarComandaNoBanco(db: ClienteDbRpc, payload: PayloadEdicao): Promise<ResultadoGravacaoComanda> {
+  const v3 = await db.rpc('editar_comanda_v3', { p: payload });
+  if (!v3.error) return { via: 'funcao' };
+  if (v3.error.code !== 'PGRST202') throw erroDaFuncao(v3.error, 'editar a comanda', SEM_RESPOSTA_EDITAR);
+  if (payload.atendimentos.some(a => a.data_hora_inicio)) {
+    throw new ErroGravacaoComanda(MSG_DATA_SEM_110, 'PGRST202', false);
+  }
   const v2 = await db.rpc('editar_comanda_v2', { p: payload });
   if (!v2.error) return { via: 'funcao' };
   if (v2.error.code !== 'PGRST202') throw erroDaFuncao(v2.error, 'editar a comanda', SEM_RESPOSTA_EDITAR);

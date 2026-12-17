@@ -15,7 +15,7 @@ import { MessageCircle, Phone, Star, UserRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { ConteudoComanda } from '@/components/ConteudoComanda';
-import { contatosCliente } from '@shared/agenda';
+import { contatosCliente, rotuloAgendadoEm, rotuloComandaFechadaEm } from '@shared/agenda';
 import { carregarDetalheAtendimento } from '@shared/atendimento-detalhe-consultas';
 import type { DetalheAtendimento as DetalheComanda } from '@shared/atendimento-detalhe';
 import { carregarAvaliacao, salvarAvaliacao } from '@shared/agenda-consultas';
@@ -28,6 +28,8 @@ export type AgDoDetalhe = {
   id: string;
   comanda_id?: string | null;
   status?: string | null;
+  /** Quando o atendimento foi agendado (agendamentos.created_at). */
+  created_at?: string | null;
   cliente: { id: string; nome: string; telefone?: string | null } | null;
 };
 
@@ -64,9 +66,17 @@ const botao = 'press flex-1 flex items-center justify-center gap-1.5 h-9 rounded
 export function DetalheAtendimento({ ag, comanda, empresaId, podeAlterar }: { ag: AgDoDetalhe; comanda: EstadoComanda; empresaId?: string | null; podeAlterar?: boolean }) {
   const contatos = contatosCliente(ag.cliente?.telefone);
   const temComanda = !!ag.comanda_id;
+  const agendadoEm = rotuloAgendadoEm(ag.created_at);
+  const fechadaEm = temComanda ? rotuloComandaFechadaEm(comanda.detalhe?.fechadaAt) : null;
 
   return (
     <div className="flex flex-col gap-4 mt-3">
+      {(agendadoEm || fechadaEm) && (
+        <div className="flex flex-col gap-0.5 text-[12px] text-text-3">
+          {agendadoEm && <p>{agendadoEm}</p>}
+          {fechadaEm && <p>{fechadaEm}</p>}
+        </div>
+      )}
       {podeAlterar && ag.status === 'concluido' && ag.cliente && empresaId && (
         <AvaliacaoDetalhe key={ag.id} agendamentoId={ag.id} empresaId={empresaId} clienteId={ag.cliente.id}/>
       )}

@@ -1,6 +1,6 @@
 /** Acesso ao banco da Equipe (web e app). Toda consulta lança erro em vez de devolver lista vazia. */
-import { buscarComDescontoRateado, carregarComissoesDoPeriodo, carregarComissoesPendentes, carregarServicosExtras, type ClienteDb } from './kpis-financeiros-consultas';
-import { receitaExtrasPorProfissional } from './kpis-financeiros';
+import { buscarComDescontoRateado, carregarComissoesDoPeriodo, carregarComissoesPendentes, carregarServicosExtras, carregarReceitaAjustes, type ClienteDb } from './kpis-financeiros-consultas';
+import { receitaAjustesPorProfissional, receitaExtrasPorProfissional } from './kpis-financeiros';
 import { pendentesPorProfissional } from './comissoes';
 import { limitesMes } from './periodos';
 import { mensagemErroBanco } from './erros';
@@ -20,7 +20,7 @@ const COLUNAS_MEMBRO = 'id, user_id, role, percentual_comissao, tipo_contrato, a
 
 /**
  * Equipe da empresa (dona, gestoras e profissionais; ativas primeiro) com o mês 'yyyy-MM' em Brasília:
- * faturado (sem pacote + extras), atendimentos (todos os concluídos) e comissões pendentes do mês/anteriores.
+ * faturado (sem pacote + extras + ajustes de comandas reabertas), atendimentos (todos os concluídos) e comissões pendentes do mês/anteriores.
  */
 export async function carregarEquipe(db: ClienteDb, empresaId: string, mesChave: string): Promise<MembroEquipe[]> {
   const mes = limitesMes(mesChave);
@@ -40,15 +40,20 @@ export async function carregarEquipe(db: ClienteDb, empresaId: string, mesChave:
       carregarServicosExtras(db, empresaId, mes),
       carregarComissoesPendentes(db, empresaId),
       carregarComissoesDoPeriodo(db, empresaId, mes),
+      carregarReceitaAjustes(db, empresaId, mes),
     ]);
   } catch (e) {
     throw new Error(mensagemErroBanco({ message: e instanceof Error ? e.message : String(e) }, 'carregar a equipe'));
   }
-  const [rMembros, ags, extras, pendentes, doMes] = resultado;
+  const [rMembros, ags, extras, pendentes, doMes, ajustes] = resultado;
   const comMes: Record<string, number> = {};
   for (const c of doMes) comMes[c.profissional_id] = Math.round(((comMes[c.profissional_id] ?? 0) + Number(c.valor_comissao ?? 0)) * 100) / 100;
   if (rMembros.error) throw new Error(mensagemErroBanco(rMembros.error, 'carregar a equipe'));
-  const stats = estatisticasDoMes(ags, receitaExtrasPorProfissional(extras));
+  const extrasPorProf = receitaExtrasPorProfissional(extras);
+  for (const [k, v] of Object.entries(receitaAjustesPorProfissional(ajustes))) {
+    extrasPorProf[k] = Math.round(((extrasPorProf[k] ?? 0) + v) * 100) / 100;
+  }
+  const stats = estatisticasDoMes(ags, extrasPorProf);
   const pend = pendentesPorProfissional(pendentes, mes);
   return ((rMembros.data ?? []) as Record<string, unknown>[]).map(m => {
     const uid = m.user_id as string;
