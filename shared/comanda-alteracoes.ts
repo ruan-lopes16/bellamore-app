@@ -39,6 +39,35 @@ export function instanteBRT(dia: string, hora: string): string {
   return `${dia}T${hora}:00-03:00`;
 }
 
+/** Máscara do campo de dia do app: só dígitos, 'DD/MM/AAAA'. */
+export function mascararDataBR(texto: string): string {
+  const d = texto.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+
+/** Máscara do campo de hora do app: só dígitos, 'HH:mm'. */
+export function mascararHora(texto: string): string {
+  const d = texto.replace(/\D/g, '').slice(0, 4);
+  return d.length <= 2 ? d : `${d.slice(0, 2)}:${d.slice(2)}`;
+}
+
+/** 'DD/MM/AAAA' → 'yyyy-MM-dd' se for um dia de verdade; senão null. */
+export function diaDeDataBR(texto: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
+  if (!m) return null;
+  const [, dd, mm, aaaa] = m;
+  const d = new Date(Date.UTC(Number(aaaa), Number(mm) - 1, Number(dd)));
+  if (d.getUTCFullYear() !== Number(aaaa) || d.getUTCMonth() !== Number(mm) - 1 || d.getUTCDate() !== Number(dd)) return null;
+  return `${aaaa}-${mm}-${dd}`;
+}
+
+/** 'HH:mm' válido (00:00–23:59)? */
+export function horaValida(texto: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(texto);
+}
+
 const comSinal = (v: number) => (v > 0 ? `+${formatarMoeda(v)}` : formatarMoeda(v));
 
 /** Texto de uma mudança, igual no resumo e no histórico. */

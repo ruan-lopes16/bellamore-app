@@ -17,4 +17,15 @@ describe('reabrir comanda — telas', () => {
     expect(web).toMatch(/Fechada em/);
     expect(web).not.toMatch(/comanda-reabrir/);
   });
+
+  const app = ler('mobile/app/(empresa)/nova-comanda.tsx');
+  it('app: as mesmas peças do web', () => {
+    expect(app).toMatch(/simularEdicaoComanda\(/);
+    expect(app).toMatch(/<ResumoAlteracaoModal/);
+    expect(app).toMatch(/<HistoricoAlteracoes/);
+    expect(app).toMatch(/ROTULO_DIA_HORA/);
+    expect(app).toMatch(/datas: datasAlteradas/);
+    expect(app).toMatch(/Fechada em/);
+    expect(app).not.toMatch(/comanda-reabrir/);
+  });
 });

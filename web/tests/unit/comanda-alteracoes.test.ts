@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  instanteBRT, linhasMudanca, linhasResumoAlteracao, simularEdicaoComanda, carregarAlteracoesComanda,
+  instanteBRT, linhasMudanca, mascararDataBR, mascararHora, diaDeDataBR, horaValida, linhasResumoAlteracao, simularEdicaoComanda, carregarAlteracoesComanda,
   type ResumoAlteracao,
 } from '@shared/comanda-alteracoes';
 import type { PayloadEdicao } from '@shared/comanda-gravacao';
@@ -12,6 +12,18 @@ const payload: PayloadEdicao = { comanda_id: 'c', empresa_id: 'e', desconto: 0, 
 describe('comanda-alteracoes (110)', () => {
   it('instanteBRT monta o instante de Brasília', () => {
     expect(instanteBRT('2026-12-02', '10:00')).toBe('2026-12-02T10:00:00-03:00');
+  });
+
+  it('máscaras e validação do dia e da hora do app', () => {
+    expect(mascararDataBR('0212')).toBe('02/12');
+    expect(mascararDataBR('02122026x9')).toBe('02/12/2026');
+    expect(mascararHora('930')).toBe('93:0');
+    expect(mascararHora('0930')).toBe('09:30');
+    expect(diaDeDataBR('02/12/2026')).toBe('2026-12-02');
+    expect(diaDeDataBR('31/02/2026')).toBeNull();
+    expect(diaDeDataBR('2/12/2026')).toBeNull();
+    expect(horaValida('09:30')).toBe(true);
+    expect(horaValida('24:00')).toBe(false);
   });
 
   it('linhasMudanca descreve data e valor', () => {
