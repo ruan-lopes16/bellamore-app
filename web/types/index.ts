@@ -42,6 +42,8 @@ export interface Empresa {
   taxa_reserva_ativa: boolean;
   taxa_reserva_modo: 'percentual' | 'fixo';
   taxa_reserva_valor: number;
+  saldo_expira_ativo?: boolean;
+  saldo_validade_dias?: number | null;
 }
 
 export interface EmpresaMembro {

@@ -1,5 +1,5 @@
 export type AgendamentoStatus = 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'faltou';
-export type PagamentoMetodo  = 'dinheiro' | 'pix' | 'credito' | 'debito' | 'cortesia';
+export type PagamentoMetodo  = 'dinheiro' | 'pix' | 'credito' | 'debito' | 'cortesia' | 'saldo';
 export type PagamentoStatus  = 'pendente' | 'pago' | 'estornado';
 export type ComissaoStatus   = 'pendente' | 'pago';
 export type DespesaStatus    = 'pendente' | 'pago';
@@ -21,6 +21,7 @@ export const PAGAMENTO_METODO_LABEL: Record<PagamentoMetodo, string> = {
   credito:  'Crédito',
   debito:   'Débito',
   cortesia: 'Cortesia',
+  saldo:    'Saldo da cliente',
 };
 
 /** Duração de serviço legível: 45 -> '45 min', 60 -> '1h', 90 -> '1h30'. */

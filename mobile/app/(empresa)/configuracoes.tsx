@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Store, Phone, MapPin, FileText, User, Lock, Target,
-  Camera, LogOut, Save, ChevronLeft, ChevronRight, Image as ImageIcon, Percent,
+  Camera, LogOut, Save, ChevronLeft, ChevronRight, Image as ImageIcon, Percent, CalendarDays,
 } from 'lucide-react-native';
 import {
   useFonts,
@@ -84,6 +84,12 @@ function initials(nome: string) {
 }
 
 // ── Tela principal ───────────────────────────────────────────
+
+/** Dias de validade do saldo: inteiro maior que zero, ou null. */
+function diasValidos(v: string): number | null {
+  const n = Number(v.trim());
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 
 function Configuracoes() {
   const { C } = useTema();
@@ -178,6 +184,10 @@ function Configuracoes() {
     formatValorMonetarioInput(Number(empresaAtiva?.taxa_reserva_valor ?? 0))
   );
 
+  // Saldo de cliente: expiração opcional (valor padrão dos próximos lançamentos)
+  const [saldoExpiraAtivo, setSaldoExpiraAtivo] = useState(empresaAtiva?.saldo_expira_ativo ?? false);
+  const [saldoValidadeDias, setSaldoValidadeDias] = useState(String(empresaAtiva?.saldo_validade_dias != null ? empresaAtiva.saldo_validade_dias : 90));
+
   // Minha conta (as preferências de notificação ficam no card, salvas na hora)
   const [nomeUser,     setNomeUser]     = useState(user?.nome ?? '');
   const [telefoneUser, setTelefoneUser] = useState(maskPhone(user?.telefone ?? ''));
@@ -192,6 +202,7 @@ function Configuracoes() {
   const formEmpresa = {
     nomeEmpresa, segmento, telefoneEmp, cnpj, metaMensal, endereco, horarios,
     taxaAtiva, taxaModo, taxaValor, taxaAplicaCancelado, taxaAplicaFaltou, reservaAtiva, reservaModo, reservaValor,
+    saldoExpiraAtivo, saldoValidadeDias,
   };
   const formPerfil = { nomeUser, telefoneUser, novaSenha, confirmaSenha };
   const [salvoEmpresa, setSalvoEmpresa] = useState(() => formEmpresa);
@@ -203,6 +214,7 @@ function Configuracoes() {
     setTaxaAtiva(s.taxaAtiva); setTaxaModo(s.taxaModo); setTaxaValor(s.taxaValor);
     setTaxaAplicaCancelado(s.taxaAplicaCancelado); setTaxaAplicaFaltou(s.taxaAplicaFaltou);
     setReservaAtiva(s.reservaAtiva); setReservaModo(s.reservaModo); setReservaValor(s.reservaValor);
+    setSaldoExpiraAtivo(s.saldoExpiraAtivo); setSaldoValidadeDias(s.saldoValidadeDias);
   }
   function restaurarPerfil(s: typeof formPerfil) {
     setNomeUser(s.nomeUser); setTelefoneUser(s.telefoneUser); setNovaSenha(s.novaSenha); setConfirmaSenha(s.confirmaSenha);
@@ -223,6 +235,8 @@ function Configuracoes() {
       reservaAtiva: e.taxa_reserva_ativa ?? false,
       reservaModo: (e.taxa_reserva_modo as 'percentual' | 'fixo') ?? 'percentual',
       reservaValor: formatValorMonetarioInput(Number(e.taxa_reserva_valor ?? 0)),
+      saldoExpiraAtivo: e.saldo_expira_ativo ?? false,
+      saldoValidadeDias: String(e.saldo_validade_dias != null ? e.saldo_validade_dias : 90),
     };
   }
 
@@ -388,6 +402,10 @@ function Configuracoes() {
       Alert.alert('CNPJ', 'CNPJ inválido. Verifique os dígitos.');
       return;
     }
+    if (naAbaEmpresa && podeEditarTaxa && saldoExpiraAtivo && diasValidos(saldoValidadeDias) == null) {
+      Alert.alert('Saldo de cliente', 'Informe a validade em dias.');
+      return;
+    }
     setSalvando(true);
 
     // Empresa: dados só a dona; taxas só com config.taxas (o trigger da 083 recusa outras colunas).
@@ -411,6 +429,8 @@ function Configuracoes() {
       taxa_reserva_ativa:   f.reservaAtiva,
       taxa_reserva_modo:    f.reservaModo,
       taxa_reserva_valor:   parseValorMonetario(f.reservaValor) ?? 0,
+      saldo_expira_ativo:   f.saldoExpiraAtivo,
+      saldo_validade_dias:  f.saldoExpiraAtivo ? diasValidos(f.saldoValidadeDias) : null,
     });
     const payloadEmpresa = naAbaEmpresa ? montarPayloadEmpresa({
       ehDona,
@@ -829,6 +849,35 @@ function Configuracoes() {
                   />
                 </>
               )}
+            </View>
+          </View>
+
+          {/* ── Saldo de cliente ── */}
+          <View style={{ marginHorizontal: 16, marginTop: 16 }}>
+            <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 18, gap: 14 }}>
+              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text }}>
+                Saldo de cliente
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Switch value={saldoExpiraAtivo} onValueChange={setSaldoExpiraAtivo}
+                  trackColor={{ false: C.border, true: C.primary }} thumbColor="#fff" />
+                <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
+                  Saldo de cliente expira?
+                </Text>
+              </View>
+              {saldoExpiraAtivo && (
+                <Campo
+                  label="Validade (dias)"
+                  icon={<CalendarDays size={16} color={C.text3} />}
+                  value={saldoValidadeDias}
+                  onChange={(v) => setSaldoValidadeDias(v.replace(/\D/g, ''))}
+                  placeholder="90"
+                  keyboardType="numeric"
+                />
+              )}
+              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+                Vale para os próximos lançamentos. Cada lançamento pode ter outra validade.
+              </Text>
             </View>
           </View>
 

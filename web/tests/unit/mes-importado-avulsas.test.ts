@@ -31,7 +31,7 @@ const opts = { periodo: 'mes' as const, isOwner: false, retiradasPeriodo: 0, fmt
 describe('sem fechamento importado: nada muda', () => {
   const k = calcularKpisFinanceiros(dados(false), SET);
   it('avulsas exibidas = receitas ao vivo', () => {
-    expect(k.avulsasForaDoFechamento).toEqual({ servicosExtras: 80, vendas: 130, taxasCancelamento: 50, taxasReserva: 30 });
+    expect(k.avulsasForaDoFechamento).toEqual({ servicosExtras: 80, vendas: 130, taxasCancelamento: 50, taxasReserva: 30, saldoClientes: 0 });
     expect(notaAvulsasNoFechamento(k)).toBeNull();
   });
   it('Financeiro mostra os cartões de extras e taxas', () => {
@@ -50,10 +50,10 @@ describe('mês importado inteiro: avulsas incluídas no fechamento', () => {
   const k = calcularKpisFinanceiros(dados(true), SET);
   it('bruto é o importado e as avulsas exibidas zeram', () => {
     expect(k.bruto).toBe(1000);
-    expect(k.avulsasForaDoFechamento).toEqual({ servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0 });
+    expect(k.avulsasForaDoFechamento).toEqual({ servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0, saldoClientes: 0 });
   });
   it('nota única diz que estão incluídas no fechamento importado', () => {
-    expect(notaAvulsasNoFechamento(k)).toBe('Serviços extras, vendas e taxas de Setembro 2026 estão incluídos no fechamento importado.');
+    expect(notaAvulsasNoFechamento(k)).toBe('Serviços extras, vendas, taxas e saldo de clientes de Setembro 2026 estão incluídos no fechamento importado.');
   });
   it('Financeiro (web e app) sem cartões de extras/taxas', () => {
     expect(cartoesReceitasAvulsas(k)).toEqual([]);

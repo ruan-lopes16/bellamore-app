@@ -3,8 +3,10 @@
 /**
  * Campo "Cliente pagou adiantado?" do agendamento (Agenda e perfil da cliente). Valor livre que
  * nasce com o total do atendimento (tudo pago) e forma de pagamento opcional. A regra de gravação
- * e validação fica em `@shared/taxa-reserva` (buildPagamentoAdiantadoInsert / validarPagamentoAdiantado).
+ * e validação fica em `@shared/taxa-reserva` (validarPagamentoAdiantado); o valor vira crédito no saldo da
+ * cliente (`buildCreditoSaldoInsert` em `@shared/saldo-cliente`), com validade opcional.
  */
+import { useEffect, useState } from 'react';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import { formatarMoeda } from '@shared/moeda';
 import type { MetodoPagamentoTaxa } from '@shared/taxa-reserva';
@@ -16,7 +18,8 @@ export const METODOS_ADIANTADO: { key: MetodoPagamentoTaxa; label: string }[] = 
   { key: 'debito', label: 'Débito' },
 ];
 
-export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, metodo, onMetodo, total, inputClass }: {
+export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, metodo, onMetodo, total, inputClass,
+  validadeDias, onValidadeDias, diasPadrao, saldoDisponivel }: {
   ligado: boolean;
   onLigado: (v: boolean) => void;
   valor: string;
@@ -26,10 +29,26 @@ export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, meto
   onMetodo: (m: MetodoPagamentoTaxa | null) => void;
   total: number;
   inputClass: string;
+  /** Dias de validade do crédito; null = não expira; 0 = campo vazio/inválido (a tela barra ao salvar). */
+  validadeDias: number | null;
+  onValidadeDias: (d: number | null) => void;
+  /** Validade padrão da empresa (null = não expira): volta ao desmarcar "Não expira". */
+  diasPadrao: number | null;
+  /** Saldo que a cliente já tem (antes deste pagamento). */
+  saldoDisponivel: number;
 }) {
   const pago = parseValorBR(valor);
+  // O que a pessoa digita fica como texto (pode ficar vazio); só números inteiros >= 1 sobem para a tela.
+  const [texto, setTexto] = useState(validadeDias ? String(validadeDias) : '');
+  useEffect(() => {
+    if (validadeDias && validadeDias !== parseInt(texto, 10)) setTexto(String(validadeDias));
+  }, [validadeDias]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saldoFinal = saldoDisponivel + (pago > 0 ? pago : 0);
   return (
     <div>
+      {saldoDisponivel > 0 && (
+        <p className="text-[12px] font-semibold text-text-2 mb-1.5">Saldo disponível: {formatarMoeda(saldoDisponivel)}</p>
+      )}
       <label className="flex items-center gap-2 cursor-pointer">
         <input type="checkbox" checked={ligado} onChange={e => onLigado(e.target.checked)}
           className="w-4 h-4 rounded border-border accent-primary"/>
@@ -46,9 +65,7 @@ export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, meto
           <p className="text-[11px] text-text-3 mt-1">
             {total <= 0
               ? 'Escolha o serviço: o valor é preenchido com o total do atendimento.'
-              : pago >= total - 0.005
-              ? 'Tudo pago. Na comanda o atendimento já aparece quitado.'
-              : `Na comanda o valor é descontado; faltará ${formatarMoeda(Math.max(0, total - pago))}.`}
+              : `Vira saldo da cliente: ${formatarMoeda(saldoFinal)} no total. A comanda usa o saldo automaticamente.`}
           </p>
           <div className="flex flex-wrap gap-1.5 mt-2" role="group" aria-label="Forma do pagamento adiantado">
             {METODOS_ADIANTADO.map(m => (
@@ -61,6 +78,25 @@ export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, meto
               </button>
             ))}
           </div>
+          <label className="flex items-center gap-2 mt-2 text-[12px] text-text-2">
+            <input type="checkbox" checked={validadeDias == null}
+              onChange={e => onValidadeDias(e.target.checked ? null : (diasPadrao ?? 90))}
+              className="w-4 h-4 rounded border-border accent-primary"/>
+            Não expira
+          </label>
+          {validadeDias != null && (
+            <div className="flex items-center gap-2 mt-1">
+              <input inputMode="numeric" value={texto} aria-label="Validade do saldo em dias"
+                onChange={e => {
+                  const t = e.target.value.replace(/\D/g, '');
+                  setTexto(t);
+                  const n = parseInt(t, 10);
+                  onValidadeDias(n >= 1 ? n : 0);
+                }}
+                className={`${inputClass} w-28`}/>
+              <span className="text-[12px] text-text-3">dias de validade</span>
+            </div>
+          )}
         </div>
       )}
     </div>

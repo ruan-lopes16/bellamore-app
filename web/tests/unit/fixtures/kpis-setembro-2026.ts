@@ -61,5 +61,6 @@ export function fixtureSetembro(): DadosFinanceiros {
     ],
     fechamentos: [],
     servicosExtras: [],
+    saldoMovimentos: [],
   };
 }

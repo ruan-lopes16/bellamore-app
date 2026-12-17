@@ -249,3 +249,12 @@ describe('taxa 0% e "0.xxx" (correções pontuais)', () => {
     expect(parseValorBR('10.50')).toBe(10.5);
   });
 });
+
+describe('montarPagamentos — saldo da cliente', () => {
+  const CONFIG_VAZIA: ConfigCartoes = { legado: false, bandeiras: [], maquininhas: [] };
+  it('split de saldo vai sem taxa e sem maquininha', () => {
+    const linhas = montarPagamentos([{ metodo: 'saldo', valor: 150 }], { empresaId: 'e', config: CONFIG_VAZIA, total: 150 });
+    expect(linhas[0]).toMatchObject({ metodo: 'saldo', valor: 150, taxa_perc: null, valor_liquido: null, maquininha_id: null });
+    expect(taxaDoSplit({ metodo: 'saldo' }, CONFIG_VAZIA)).toBe(0);
+  });
+});

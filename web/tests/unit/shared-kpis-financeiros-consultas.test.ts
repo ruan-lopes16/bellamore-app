@@ -40,13 +40,26 @@ const opsDe = (chamadas: Chamada[], tabela: string) => chamadas.filter(c => c.ta
 const SET = limitesMes('2026-09');
 
 describe('carregarDadosFinanceiros — mesmos filtros nas duas plataformas', () => {
-  it('consulta as 9 tabelas', async () => {
+  it('consulta as 10 tabelas', async () => {
     const { db, chamadas } = fakeDb();
     await carregarDadosFinanceiros(db, 'emp', SET);
     expect(chamadas.map(c => c.tabela).sort()).toEqual([
       'agendamentos', 'comanda_itens', 'comissoes', 'despesas', 'financeiro_ajustes_mensais',
-      'pagamentos', 'taxas_cancelamento', 'taxas_reserva', 'vendas',
+      'pagamentos', 'saldo_movimentos', 'taxas_cancelamento', 'taxas_reserva', 'vendas',
     ]);
+  });
+  it('saldo: créditos pela pago_em, demais pela created_at; sem a migration 108 devolve []', async () => {
+    const { db, chamadas } = fakeDb();
+    await carregarDadosFinanceiros(db, 'emp', SET);
+    const [ops] = opsDe(chamadas, 'saldo_movimentos');
+    expect(ops).toContainEqual(['eq', ['empresa_id', 'emp']]);
+    expect(ops.some(([m, a]) => m === 'or' && String(a[0]).includes('pago_em.gte.2026-09-01T03:00:00.000Z'))).toBe(true);
+    const sem = fakeDb({}, 'saldo_movimentos');
+    const semErro = { from: (t: string) => t === 'saldo_movimentos'
+      ? new Proxy({}, { get: (_a, p) => p === 'then' ? undefined : () => (p === 'range' ? Promise.resolve({ data: null, error: { message: 'relation "public.saldo_movimentos" does not exist' } }) : semErro.from(t)) })
+      : sem.db.from(t) };
+    const d = await carregarDadosFinanceiros(semErro, 'emp', SET);
+    expect(d.saldoMovimentos).toEqual([]);
   });
   it('agendamentos: todos os status (para % de cancelamento), limites em Brasília, ordem estável', async () => {
     const { db, chamadas } = fakeDb();

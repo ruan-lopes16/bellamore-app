@@ -61,6 +61,7 @@ import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { colunaCobrarTaxaExiste } from '@shared/taxas-atendimento';
 import { mensagemErroBanco } from '@shared/erros';
 
+import { carregarSaldoEmAberto } from '@shared/saldo-cliente-consultas';
 const supabase = createClient();
 
 // ── Tipos ─────────────────────────────────────────────────────
@@ -1092,6 +1093,14 @@ export default function FinanceiroPage() {
   const [mesRef,   setMesRef]   = useState(new Date());
   const [visao,    setVisao]    = useState<'mes' | 'geral'>('mes');
   const [empresaId,setEmpresaId]= useState<string | null>(null);
+  // Saldo de clientes em aberto (hoje, não depende do mês): já recebido, ainda falta atender. null = sem dado.
+  const [saldoEmAberto, setSaldoEmAberto] = useState<number | null>(null);
+  useEffect(() => {
+    if (!empresaId) return;
+    let vivo = true;
+    carregarSaldoEmAberto(supabase, empresaId).then(v => { if (vivo) setSaldoEmAberto(v); }).catch(() => { if (vivo) setSaldoEmAberto(null); });
+    return () => { vivo = false; };
+  }, [empresaId]);
   // As permissões já vêm resolvidas do servidor (contexto), então a 1ª carga não precisa esperar.
   const permissoes = usePermissoes();
   const { pode } = permissoes;
@@ -1461,6 +1470,10 @@ export default function FinanceiroPage() {
           ...(isOwner && retiradasMes > 0 ? [
             { rotulo: 'Retiradas da dona', valor: -retiradasMes,  tipo: 'linha' as const },
             { rotulo: 'Após retiradas',    valor: aposRetiradas,  tipo: 'subtotal' as const },
+          ] : []),
+          // Fora da conta do mês: saldo de hoje que as clientes já pagaram e ainda não usaram.
+          ...(saldoEmAberto ? [
+            { rotulo: 'Saldo de clientes em aberto hoje (já recebido, falta atender)', valor: saldoEmAberto, tipo: 'detalhe' as const },
           ] : []),
         ];
         const mesAnteriorNome = format(subMonths(mesRef, 1), 'MMMM', { locale: ptBR });

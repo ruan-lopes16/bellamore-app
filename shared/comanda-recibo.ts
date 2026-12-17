@@ -8,7 +8,7 @@ import { BANDEIRAS_INICIAIS } from './taxas-cartao';
 import { chaveDiaBRT, horaBRT, rotuloDataBR } from './periodos';
 import { toWhatsApp } from './mascaras';
 
-const METODOS: Record<string, string> = { dinheiro: 'Dinheiro', pix: 'PIX', credito: 'Crédito', debito: 'Débito', cortesia: 'Cortesia' };
+const METODOS: Record<string, string> = { dinheiro: 'Dinheiro', pix: 'PIX', credito: 'Crédito', debito: 'Débito', cortesia: 'Cortesia', saldo: 'Saldo da cliente' };
 
 export type DadosRecibo = {
   nome: string; valor: number; dataIso: string;

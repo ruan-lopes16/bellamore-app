@@ -32,6 +32,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { SecretText } from '@/components/Secret';
 import { OlhoPadrao } from '@/components/CabecalhoTela';
 import { usePermissoes } from '@/lib/permissions';
+import { SaldoCliente } from '@/components/SaldoCliente';
 import { podeArquivarCliente, podeEditarAnamnese, opcoesRemoverCliente } from '@shared/permissoes';
 import {
   normalizarAnamnese, restricoesAnamnese, anamnesePreenchida, ehRestricao,
@@ -204,7 +205,8 @@ function ClientePerfil() {
   const insets = useSafeAreaInsets();
   const [aba, setAba] = useState<Aba>('historico');
   const qc = useQueryClient();
-  const { pode } = usePermissoes();
+  const permissoes = usePermissoes();
+  const { pode } = permissoes;
   const empresaId = useAuthStore((s) => s.empresaAtiva?.id);
 
   const { data: cliente, isLoading, isError, refetch } = useClienteDetalhe(id);
@@ -539,6 +541,13 @@ function ClientePerfil() {
               </View>
             ))}
           </View>
+        )}
+
+        {/* ── Saldo da cliente ── */}
+        {empresaId && id && (
+          <SaldoCliente empresaId={empresaId} clienteId={id}
+            podeAjustar={permissoes.isOwner || permissoes.papel === 'gestor'}
+            onMudou={() => { void qc.invalidateQueries({ queryKey: ['cliente-detalhe'] }); void qc.invalidateQueries({ queryKey: ['saldo-em-aberto'] }); }}/>
         )}
 
         {/* ── Abas ── */}
