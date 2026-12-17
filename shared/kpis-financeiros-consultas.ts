@@ -21,7 +21,7 @@ import { chaveDiaBRT, type Limites } from './periodos';
 import type {
   AgendamentoFinRow, ComissaoFinRow, DadosFinanceiros, DespesaFinRow,
   PagamentoFinRow, ServicoExtraFinRow, TaxaPagaFinRow, TaxaReservaFinRow, VendaFinRow,
-  ComandaReservaRow, TaxaReservaComandaRow, SaldoMovFinRow,
+  ComandaReservaRow, TaxaReservaComandaRow, SaldoMovFinRow, ReceitaAjusteFinRow,
 } from './kpis-financeiros';
 import { parteReservaNaoDescontada } from './kpis-financeiros';
 import type { FinanceiroFechamentoRow } from './fechamentos-mensais';
@@ -220,6 +220,21 @@ async function carregarSaldoMovimentos(db: ClienteDb, empresaId: string, l: Limi
   }
 }
 
+/** Ajustes de receita das comandas reabertas (110) com data_ref no período. Banco sem a 110 → []. */
+export async function carregarReceitaAjustes(db: ClienteDb, empresaId: string, l: Limites): Promise<ReceitaAjusteFinRow[]> {
+  try {
+    return await buscarTodasOuLancar<ReceitaAjusteFinRow>((de, ate) => db.from('receita_ajustes')
+      .select('id, valor, data_ref, profissional_id')
+      .eq('empresa_id', empresaId)
+      .gte('data_ref', l.startIso).lte('data_ref', l.endIso)
+      .order('data_ref').order('id')
+      .range(de, ate));
+  } catch (e) {
+    if (e instanceof Error && /receita_ajustes/.test(e.message) && /(does not exist|schema cache|PGRST205|42P01)/i.test(e.message)) return [];
+    throw e;
+  }
+}
+
 export const COLUNAS_RETIRADA =
   'id,empresa_id,tipo,valor,data,descricao,metodo,parcelado,total_parcelas,valor_parcela,primeira_parcela_em,convertido_em,created_at';
 
@@ -229,7 +244,7 @@ export const COLUNAS_RETIRADA =
  * sobre o mesmo resultado — calcularKpisFinanceiros recorta sozinho.
  */
 export async function carregarDadosFinanceiros(db: ClienteDb, empresaId: string, l: Limites): Promise<DadosFinanceiros> {
-  const [agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos] =
+  const [agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos, receitaAjustes] =
     await Promise.all([
       buscarComDescontoRateado<AgendamentoFinRow>(COLUNAS_AGENDAMENTO_FIN, COLUNAS_AGENDAMENTO_FIN_LEGADO,
         colunas => (de, ate) => db.from('agendamentos')
@@ -277,8 +292,9 @@ export async function carregarDadosFinanceiros(db: ClienteDb, empresaId: string,
         .range(de, ate)),
       carregarServicosExtras(db, empresaId, l),
       carregarSaldoMovimentos(db, empresaId, l),
+      carregarReceitaAjustes(db, empresaId, l),
     ]);
-  return { agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos };
+  return { agendamentos, vendas, taxasCancelamento, taxasReserva, pagamentos, comissoes, despesas, fechamentos, servicosExtras, saldoMovimentos, receitaAjustes };
 }
 
 export type ComissaoPendenteRow = { id: string; profissional_id: string; valor_comissao: number | string; created_at: string };

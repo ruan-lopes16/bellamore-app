@@ -22,6 +22,8 @@ export type ComissaoDetalheRow = {
   status: string;
   created_at: string;
   comanda_item_id?: string | null;
+  /** 110: comissão de ajuste de comanda reaberta ('Ajuste da comanda de DD/MM/AAAA'). */
+  ajuste_descricao?: string | null;
   /** Serviço extra da comanda (migration 085): descrição e comanda de origem. */
   item?: { descricao: string | null; comanda?: { fechada_at: string | null; cliente?: { nome: string | null } | null } | null } | null;
   profissional?: { nome: string | null } | null;
@@ -66,6 +68,7 @@ export function normalizarComissao(r: ComissaoDetalheRow): ComissaoItem {
   // Extra com o embed oculto pelo RLS: sem atendimento e sem item, mas com comanda_item_id
   const extraOculto = !ag && !extra && !!r.comanda_item_id;
   const ehExtra = !!extra || extraOculto;
+  const ajuste = r.ajuste_descricao ?? null;
   return {
     id: r.id,
     profissionalId: r.profissional_id,
@@ -76,9 +79,9 @@ export function normalizarComissao(r: ComissaoDetalheRow): ComissaoItem {
     valorComissao: num(r.valor_comissao),
     status: r.status === 'pago' ? 'pago' : 'pendente',
     criadaEm: r.created_at,
-    dataAtendimento: ag?.data_hora_inicio ?? extra?.comanda?.fechada_at ?? (ehExtra ? r.created_at : null),
-    valorAtendimento: ag && ag.valor != null ? valorCobradoAtendimento(ag) : ehExtra ? num(r.valor_servico) : null,
-    servicoNome: ehExtra ? `${extra?.descricao || 'Serviço'} (extra)` : ag?.servico?.nome || 'Serviço',
+    dataAtendimento: ajuste ? r.created_at : ag?.data_hora_inicio ?? extra?.comanda?.fechada_at ?? (ehExtra ? r.created_at : null),
+    valorAtendimento: ajuste ? null : ag && ag.valor != null ? valorCobradoAtendimento(ag) : ehExtra ? num(r.valor_servico) : null,
+    servicoNome: ajuste ?? (ehExtra ? `${extra?.descricao || 'Serviço'} (extra)` : ag?.servico?.nome || 'Serviço'),
     servicoCategoria: ag?.servico?.categoria ?? null,
     servicoCategoriaId: ag?.servico?.categoria_id ?? null,
     clienteNome: ag?.cliente?.nome || extra?.comanda?.cliente?.nome || '—',

@@ -133,6 +133,9 @@ export function valorSaldoReceita(m: SaldoMovFinRow): number {
   return m.tipo === 'credito' ? v : -v;
 }
 
+/** Ajuste de receita de comanda reaberta (migration 110): com sinal, conta pela data_ref. */
+export type ReceitaAjusteFinRow = { id: string; valor: Valor; data_ref: string; profissional_id: string | null };
+
 export type DadosFinanceiros = {
   agendamentos: AgendamentoFinRow[];
   vendas: VendaFinRow[];
@@ -147,11 +150,13 @@ export type DadosFinanceiros = {
   servicosExtras: ServicoExtraFinRow[];
   /** Créditos (por pago_em), usos e ajustes (por created_at) do saldo da cliente. */
   saldoMovimentos: SaldoMovFinRow[];
+  /** Pares de ajuste das comandas reabertas (110): −diferença no mês original, +diferença no mês da edição. */
+  receitaAjustes?: ReceitaAjusteFinRow[];
 };
 
 export const DADOS_VAZIOS: DadosFinanceiros = {
   agendamentos: [], vendas: [], taxasCancelamento: [], taxasReserva: [],
-  pagamentos: [], comissoes: [], despesas: [], fechamentos: [], servicosExtras: [], saldoMovimentos: [],
+  pagamentos: [], comissoes: [], despesas: [], fechamentos: [], servicosExtras: [], saldoMovimentos: [], receitaAjustes: [],
 };
 
 export type KpisFinanceiros = {
@@ -202,9 +207,11 @@ export type ReceitasAvulsas = {
   taxasReserva: number;
   /** Créditos pagos menos usos e ajustes do saldo da cliente (pode ser negativo). */
   saldoClientes: number;
+  /** Diferenças de valor das comandas reabertas (110), no mês de cada lado do par (pode ser negativo). */
+  ajustesComandas: number;
 };
 
-const AVULSAS_ZERADAS: ReceitasAvulsas = { servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0, saldoClientes: 0 };
+const AVULSAS_ZERADAS: ReceitasAvulsas = { servicosExtras: 0, vendas: 0, taxasCancelamento: 0, taxasReserva: 0, saldoClientes: 0, ajustesComandas: 0 };
 
 export const KPIS_ZERADOS: KpisFinanceiros = {
   receitaServicos: 0, receitaServicosExtras: 0, receitaVendas: 0, receitaTaxasCancelamento: 0, receitaTaxasReserva: 0,
@@ -307,6 +314,7 @@ export function recortarDados(d: DadosFinanceiros, l: Limites): DadosFinanceiros
     fechamentos: d.fechamentos,
     servicosExtras: (d.servicosExtras ?? []).filter(x => contemInstante(l, x.fechada_at)),
     saldoMovimentos: (d.saldoMovimentos ?? []).filter(m => contemInstante(l, dataSaldoMov(m))),
+    receitaAjustes: (d.receitaAjustes ?? []).filter(x => contemInstante(l, x.data_ref)),
   };
 }
 
@@ -348,7 +356,9 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
   d.taxasCancelamento.forEach(t => somarEm(cancMes, chaveMesBRT(t.paga_em as string), num(t.valor)));
   d.taxasReserva.forEach(t => somarEm(reservaMes, chaveMesBRT(t.paga_em as string), valorTaxaReservaReceita(t)));
   d.saldoMovimentos.forEach(m => somarEm(saldoMes, chaveMesBRT(dataSaldoMov(m)), valorSaldoReceita(m)));
-  for (const m of [vendasMes, extrasMes, cancMes, reservaMes, saldoMes]) {
+  const ajustesMes: Record<string, number> = {};
+  (d.receitaAjustes ?? []).forEach(x => somarEm(ajustesMes, chaveMesBRT(x.data_ref), num(x.valor)));
+  for (const m of [vendasMes, extrasMes, cancMes, reservaMes, saldoMes, ajustesMes]) {
     for (const [k, v] of Object.entries(m)) somarEm(receitaMes, k, v);
   }
   d.comissoes.forEach(c => somarEm(comissaoMes, chaveMesBRT(c.created_at), num(c.valor_comissao)));
@@ -380,6 +390,7 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
     avulsas.taxasCancelamento += cancMes[k] ?? 0;
     avulsas.taxasReserva += reservaMes[k] ?? 0;
     avulsas.saldoClientes += saldoMes[k] ?? 0;
+    avulsas.ajustesComandas += ajustesMes[k] ?? 0;
   }
 
   const despesas = d.despesas.reduce((s, x) => s + num(x.valor), 0);
@@ -426,6 +437,7 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
       taxasCancelamento: arredondar(avulsas.taxasCancelamento),
       taxasReserva: arredondar(avulsas.taxasReserva),
       saldoClientes: arredondar(avulsas.saldoClientes),
+      ajustesComandas: arredondar(avulsas.ajustesComandas),
     },
   };
 }
@@ -440,11 +452,11 @@ export function calcularKpisFinanceiros(dados: DadosFinanceiros, l: Limites): Kp
 export function notaAvulsasNoFechamento(k: Pick<KpisFinanceiros, 'mesesComFechamento'>): string | null {
   if (k.mesesComFechamento.length === 0) return null;
   const meses = k.mesesComFechamento.map(rotuloMesAno).join(', ');
-  return `Serviços extras, vendas, taxas e saldo de clientes de ${meses} estão incluídos no fechamento importado.`;
+  return `Serviços extras, vendas, taxas, saldo de clientes e ajustes de comandas de ${meses} estão incluídos no fechamento importado.`;
 }
 
 export type CartaoReceitaAvulsa = {
-  id: 'servicosExtras' | 'taxasCancelamento' | 'taxasReserva' | 'saldoClientes';
+  id: 'servicosExtras' | 'taxasCancelamento' | 'taxasReserva' | 'saldoClientes' | 'ajustesComandas';
   rotulo: string;
   valor: number;
   sub: string | null;
@@ -461,9 +473,10 @@ export function cartoesReceitasAvulsas(k: Pick<KpisFinanceiros, 'avulsasForaDoFe
     { id: 'taxasCancelamento', rotulo: 'Taxas de cancelamento', valor: a.taxasCancelamento, sub: null },
     { id: 'taxasReserva', rotulo: 'Taxas de reserva', valor: a.taxasReserva, sub: 'fora das comandas' },
     { id: 'saldoClientes', rotulo: 'Saldo de clientes', valor: a.saldoClientes, sub: 'pago adiantado, menos o usado' },
+    { id: 'ajustesComandas', rotulo: 'Ajustes de comandas', valor: a.ajustesComandas, sub: 'comandas reabertas' },
   ];
-  // Saldo pode ser negativo (mês só com usos): aparece sempre que for diferente de zero.
-  return lista.filter(c => (c.id === 'saldoClientes' ? c.valor !== 0 : c.valor > 0));
+  // Saldo e ajustes podem ser negativos: aparecem sempre que forem diferentes de zero.
+  return lista.filter(c => (c.id === 'saldoClientes' || c.id === 'ajustesComandas' ? c.valor !== 0 : c.valor > 0));
 }
 
 /**
@@ -643,6 +656,17 @@ export function receitaExtrasPorProfissional(extras: Pick<ServicoExtraFinRow, 'p
   for (const x of extras) {
     if (!x.profissional_id) continue;
     out[x.profissional_id] = (out[x.profissional_id] ?? 0) + valorServicoExtra(x);
+  }
+  for (const k of Object.keys(out)) out[k] = arredondar(out[k]);
+  return out;
+}
+
+/** Ajustes de receita de comanda reaberta por profissional (Equipe). Sem profissional não é atribuído. */
+export function receitaAjustesPorProfissional(rows: Pick<ReceitaAjusteFinRow, 'profissional_id' | 'valor'>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of rows) {
+    if (!x.profissional_id) continue;
+    out[x.profissional_id] = (out[x.profissional_id] ?? 0) + num(x.valor);
   }
   for (const k of Object.keys(out)) out[k] = arredondar(out[k]);
   return out;

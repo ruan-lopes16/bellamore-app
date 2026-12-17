@@ -25,6 +25,9 @@ export const COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO = `${COLUNAS_COMISSAO_DETALHE
 export const COLUNAS_COMISSAO_DETALHE = COLUNAS_COMISSAO_DETALHE_SEM_DESCONTO
   .replace('agendamento:agendamentos(data_hora_inicio, valor,', 'agendamento:agendamentos(data_hora_inicio, valor, desconto_rateado,');
 
+/** 110: + a descrição da comissão de ajuste de comanda reaberta. */
+export const COLUNAS_COMISSAO_DETALHE_110 = `${COLUNAS_COMISSAO_DETALHE}, ajuste_descricao`;
+
 /** Comissões geradas no período (created_at), mais recentes primeiro. `profissionalId` = tela da profissional. */
 export async function carregarComissoesDoPeriodo(
   db: ClienteDb, empresaId: string, l: Limites, opcoes: { profissionalId?: string } = {},
@@ -38,6 +41,15 @@ export async function carregarComissoesDoPeriodo(
   });
   // Banco sem a migration 085: coluna/relação de comanda_item_id não existe.
   const sem085 = (e: unknown) => e instanceof Error && /comanda_item/.test(e.message);
+  // Banco sem a 110: sem a coluna ajuste_descricao (segue pelas colunas anteriores).
+  try {
+    return await buscar(COLUNAS_COMISSAO_DETALHE_110);
+  } catch (e) {
+    if (!(e instanceof Error && /ajuste_descricao/.test(e.message))) {
+      if (sem085(e)) return buscar(COLUNAS_COMISSAO_DETALHE_LEGADO);
+      if (!erroSemDescontoRateado(e)) throw e;
+    }
+  }
   try {
     return await buscar(COLUNAS_COMISSAO_DETALHE);
   } catch (e) {
