@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
 /**
- * Migration 110 (reabrir_comanda) em cima da cadeia 090 → 109, em PGlite (nada de banco real).
+ * Migration 110 (editar_comanda_v3: troca de dia, ajustes no mês atual e histórico) em cima da cadeia 090 → 109, em PGlite (nada de banco real).
  * Montagem igual à do teste da 109 (saldo-troco-repasse-109-pglite).
  */
 const raiz = join(process.cwd(), '..');
@@ -23,6 +23,7 @@ const PR = id('f', 4);
 const PK = id('f', 5);
 const cmd = (n: number) => id('c0', n);
 const ag = (n: number) => id('ab', n);
+const ex = (n: number) => id('ee', n);
 
 let db: PGlite;
 
@@ -37,9 +38,9 @@ async function admin<T = Record<string, unknown>>(q: string, p: unknown[] = []):
   await db.exec('reset role');
   return (await db.query<T>(q, p)).rows;
 }
-async function erro(fn: () => Promise<unknown>): Promise<string> {
-  try { await fn(); } catch (e) { return (e as Error).message; }
-  return '(sem erro)';
+async function erro(fn: () => Promise<unknown>): Promise<{ code?: string; message: string }> {
+  try { await fn(); } catch (e) { return { code: (e as { code?: string }).code, message: (e as Error).message }; }
+  return { message: '(sem erro)' };
 }
 
 beforeAll(async () => {
@@ -65,10 +66,10 @@ beforeAll(async () => {
   await db.exec(fixture('schema-pendencias-100.sql'));
   await db.exec(`
     insert into empresas (id, owner_id, nome) values ('${E}', '${DONA}', 'Bellamore');
-    insert into users (id, nome, email) values ('${DONA}', 'Dona', 'd@x.com'), ('${P1}', 'P1', 'p1@x.com'),
-      ('${P2}', 'P2', 'p2@x.com');
+    insert into users (id, nome, email) values ('${DONA}', 'Dona', 'd@x.com'), ('${P1}', 'Ana', 'p1@x.com'),
+      ('${P2}', 'Bia', 'p2@x.com');
     insert into empresa_membros (empresa_id, user_id, percentual_comissao, role, ativo) values
-      ('${E}', '${P1}', 40, 'profissional', true), ('${E}', '${P2}', 40, 'profissional', true);
+      ('${E}', '${P1}', 40, 'profissional', true), ('${E}', '${P2}', 50, 'profissional', true);
     insert into clientes values ('${CL}', '${E}');
     insert into servicos values ('${SV}', '${E}', 'Drenagem');
     insert into produtos (id, empresa_id, nome, estoque_atual) values ('${PR}', '${E}', 'Creme', 10);
@@ -94,6 +95,10 @@ beforeAll(async () => {
       if new.tipo = 'saida' then update public.produtos set estoque_atual = estoque_atual - new.quantidade where id = new.produto_id; end if;
       if new.tipo = 'entrada' then update public.produtos set estoque_atual = estoque_atual + new.quantidade where id = new.produto_id; end if;
       return new; end $$;
+    -- A fixture não traz as datas do atendimento (a 110 usa).
+    alter table agendamentos add column if not exists data_hora_inicio timestamptz;
+    alter table agendamentos add column if not exists data_hora_fim timestamptz;
+    grant select on users to authenticated;
   `);
   await db.exec(migr('107_pagamento_metodo_saldo.sql'));
   await db.exec(migr('108_saldo_cliente.sql'));
@@ -108,113 +113,145 @@ beforeAll(async () => {
   await db.exec(migr('110_reabrir_comanda.sql')); // idempotente
 }, 120_000);
 
-const novoAg = (n: number, valor: number, prof = P1) =>
-  admin(`insert into agendamentos (id, empresa_id, profissional_id, cliente_id, servico_id, valor, status)
-    values ($1, $2, $3, $4, $5, $6, 'confirmado')`, [ag(n), E, prof, CL, SV, valor]);
-const fechar = (n: number, valor: number, pagamentos: unknown[], extra: Record<string, unknown> = {}) =>
-  db.query('select public.fechar_comanda($1::jsonb)', [JSON.stringify({
+/** Atendimento em 2026-11-28 10:00–11:00 (Brasília) fechado hoje com comissão de Ana (40%). */
+async function fecharEmNovembro(n: number, valor: number, extras: unknown[] = []) {
+  await admin(`insert into agendamentos (id, empresa_id, profissional_id, cliente_id, servico_id, valor, status,
+      data_hora_inicio, data_hora_fim)
+    values ($1, $2, $3, $4, $5, $6, 'confirmado', '2026-11-28T13:00:00Z', '2026-11-28T14:00:00Z')`,
+    [ag(n), E, P1, CL, SV, valor]);
+  await como(P1);
+  await db.query('select public.fechar_comanda($1::jsonb)', [JSON.stringify({
     comanda_id: cmd(n), empresa_id: E, cliente_id: CL, desconto: 0,
-    atendimentos: [{ agendamento_id: ag(n), valor }], itens: [], pagamentos, ...extra,
+    atendimentos: [{ agendamento_id: ag(n), valor }], itens: extras,
+    pagamentos: [{ valor: valor + extras.reduce((s: number, x) => s + (x as { valor_unit: number }).valor_unit, 0), metodo: 'pix' }],
   })]);
-const reabrir = (n: number) => db.query('select public.reabrir_comanda($1, $2)', [E, cmd(n)]);
-const saldo = async () => {
-  await como(DONA);
-  return Number((await db.query<{ s: string }>('select public.saldo_disponivel_cliente($1) as s', [CL])).rows[0].s);
+  // O fechamento foi "em novembro": comanda, comissões e pagamentos no dia do atendimento.
+  await admin(`update comandas set fechada_at = '2026-11-28T21:00:00Z' where id = $1`, [cmd(n)]);
+  await admin(`update comissoes set created_at = '2026-11-28T21:00:00Z'
+    where agendamento_id = $1 or comanda_item_id in (select id from comanda_itens where comanda_id = $2)`, [ag(n), cmd(n)]);
+  await admin(`update pagamentos set created_at = '2026-11-28T21:00:00Z' where comanda_id = $1`, [cmd(n)]);
+}
+const v3 = (n: number, valor: number, extra: Record<string, unknown> = {}) =>
+  db.query<{ r: string | null }>('select public.editar_comanda_v3($1::jsonb) as r', [JSON.stringify({
+    comanda_id: cmd(n), empresa_id: E, desconto: 0,
+    atendimentos: [{ agendamento_id: ag(n), valor }], itens: [],
+    pagamentos: [{ valor, metodo: 'pix' }], ...extra,
+  })]);
+const somaMes = async (tabela: 'receita_ajustes' | 'comissoes', mes: string) => {
+  const col = tabela === 'receita_ajustes' ? 'valor' : 'valor_comissao';
+  const data = tabela === 'receita_ajustes' ? 'data_ref' : 'created_at';
+  const [r] = await admin<{ s: string | null }>(`select sum(${col}) s from ${tabela}
+    where to_char(${data} at time zone 'America/Sao_Paulo', 'YYYY-MM') = $1`, [mes]);
+  return Number(r.s ?? 0);
 };
-const estoque = async () => Number((await admin<{ e: string }>('select estoque_atual e from produtos where id = $1', [PR]))[0].e);
-const conta = async (tabela: string, onde: string, p: unknown[]) =>
-  Number((await admin<{ n: string }>(`select count(*) n from ${tabela} where ${onde}`, p))[0].n);
+const mesAtual = new Date().toISOString().slice(0, 7);
 
-describe('110 — reabrir comanda', () => {
-  it('desfaz tudo: atendimento volta a confirmado, estoque, venda, saldo, comissões e pagamentos', async () => {
-    await admin(`insert into saldo_movimentos (empresa_id, cliente_id, tipo, valor, metodo, pago_em)
-      values ($1, $2, 'credito', 50, 'pix', now())`, [E, CL]);
-    const saldoAntes = await saldo();
-    await novoAg(1, 100);
+describe('110 — editar_comanda_v3', () => {
+  it('só troca de dia: atendimento, comanda e comissão pendente vão para a nova data; sem ajuste de valor', async () => {
+    await fecharEmNovembro(1, 100);
     await como(P1);
-    await fechar(1, 100, [{ valor: 30, metodo: 'saldo' }, { valor: 120, metodo: 'pix' }], {
-      itens: [
-        { tipo: 'produto', produto_id: PR, quantidade: 2, valor_unit: 15, descricao: 'Creme' },
-        { tipo: 'servico', servico_id: SV, profissional_id: P1, quantidade: 1, valor_unit: 20, descricao: 'Extra' },
-      ],
-    });
-    expect(await estoque()).toBe(8);
-    expect(await saldo()).toBe(saldoAntes - 30);
-    expect(await conta('comissoes', 'empresa_id = $1', [E])).toBeGreaterThan(0);
-
-    await como(P1);
-    await reabrir(1);
-
-    expect(await admin(`select status::text, comanda_id, desconto_rateado from agendamentos where id = $1`, [ag(1)]))
-      .toEqual([{ status: 'confirmado', comanda_id: null, desconto_rateado: '0.00' }]);
-    expect(await conta('comandas', 'id = $1', [cmd(1)])).toBe(0);
-    expect(await conta('pagamentos', 'comanda_id = $1', [cmd(1)])).toBe(0);
-    expect(await conta('comissoes', 'empresa_id = $1', [E])).toBe(0);
-    expect(await conta('vendas', `observacao = 'Via comanda'`, [])).toBe(0);
-    expect(await estoque()).toBe(10);
-    expect(await conta('estoque_movimentos', `tipo = 'entrada' and motivo = 'Estorno da comanda reaberta — Creme'`, [])).toBe(1);
-    expect(await saldo()).toBe(saldoAntes);
+    const [{ r }] = (await v3(1, 100, {
+      atendimentos: [{ agendamento_id: ag(1), valor: 100, data_hora_inicio: '2026-12-02T13:00:00Z' }],
+    })).rows;
+    expect(r).not.toBeNull();
+    expect(await admin(`select data_hora_inicio, data_hora_fim from agendamentos where id = $1`, [ag(1)]))
+      .toEqual([{ data_hora_inicio: new Date('2026-12-02T13:00:00Z'), data_hora_fim: new Date('2026-12-02T14:00:00Z') }]);
+    const [c] = await admin<{ fechada_at: Date; fechada_original_at: Date }>(
+      `select fechada_at, fechada_original_at from comandas where id = $1`, [cmd(1)]);
+    expect(c.fechada_at.toISOString()).toBe('2026-12-02T21:00:00.000Z');
+    expect(c.fechada_original_at.toISOString()).toBe('2026-11-28T21:00:00.000Z');
+    const [cm] = await admin<{ created_at: Date }>(`select created_at from comissoes where agendamento_id = $1`, [ag(1)]);
+    expect(cm.created_at.toISOString()).toBe('2026-12-02T21:00:00.000Z');
+    expect(await admin(`select count(*)::int n from receita_ajustes where comanda_id = $1`, [cmd(1)])).toEqual([{ n: 0 }]);
+    const [alt] = await admin<{ mudancas: { tipo: string }[] }>(`select mudancas from comanda_alteracoes where id = $1`, [r]);
+    expect(alt.mudancas.map(m => m.tipo)).toEqual(['data']);
   });
 
-  it('o atendimento reaberto fecha de novo normalmente', async () => {
+  it('valor sobe em comanda de outro mês: novembro fica igual, mês atual recebe +20 e +8 de comissão', async () => {
+    await fecharEmNovembro(2, 100);
+    const novAntes = await somaMes('receita_ajustes', '2026-11');
     await como(P1);
-    await fechar(1, 100, [{ valor: 100, metodo: 'pix' }]);
-    expect((await admin<{ s: string }>(`select status::text s from agendamentos where id = $1`, [ag(1)]))[0].s).toBe('concluido');
+    const [{ r: alt2 }] = (await v3(2, 120, { pagamentos: [{ valor: 120, metodo: 'pix' }] })).rows;
+    expect(await admin(`select valor from agendamentos where id = $1`, [ag(2)])).toEqual([{ valor: '120.00' }]);
+    const pares = await admin<{ valor: string; data_ref: Date }>(
+      `select valor, data_ref from receita_ajustes where comanda_id = $1 order by data_ref`, [cmd(2)]);
+    expect(pares.map(p => p.valor)).toEqual(['-20.00', '20.00']);
+    expect(pares[0].data_ref.toISOString()).toBe('2026-11-28T13:00:00.000Z');
+    expect(await somaMes('receita_ajustes', '2026-11')).toBe(novAntes - 20);
+    // Comissão: a original virou 48 (trigger 075); o par devolve novembro a 40 e põe +8 agora.
+    const com = await admin<{ valor_comissao: string; status: string; alteracao_id: string | null }>(
+      `select valor_comissao, status::text, alteracao_id from comissoes
+        where agendamento_id = $1 or alteracao_id = $2
+        order by created_at, valor_comissao`, [ag(2), alt2]);
+    const nov = com.filter((_, i) => i < 2).reduce((s, c) => s + Number(c.valor_comissao), 0);
+    expect(nov).toBe(40);
+    expect(com.at(-1)).toMatchObject({ valor_comissao: '8.00', status: 'pendente' });
   });
 
-  it('pacote vendido na comanda sai junto com a venda dele', async () => {
-    await novoAg(2, 100);
-    await como(P1);
-    await fechar(2, 100, [{ valor: 400, metodo: 'pix' }], {
-      itens: [{ tipo: 'pacote', pacote_id: PK, quantidade: 1, valor_unit: 300, descricao: 'Pacote 10' }],
-    });
-    expect(await conta('pacote_clientes', 'comanda_id = $1', [cmd(2)])).toBe(1);
-    await como(P1);
-    await reabrir(2);
-    expect(await conta('pacote_clientes', 'pacote_id = $1', [PK])).toBe(0);
-    expect(await conta('vendas', `observacao = 'Pacote(s) via comanda'`, [])).toBe(0);
-  });
-
-  it('recusa com comissão paga e não muda nada', async () => {
-    await novoAg(3, 100);
-    await como(P1);
-    await fechar(3, 100, [{ valor: 100, metodo: 'pix' }]);
+  it('comissão original já paga: o ajuste do mês original sai pago e o do mês atual pendente', async () => {
+    await fecharEmNovembro(3, 100);
     await admin(`update comissoes set status = 'pago' where agendamento_id = $1`, [ag(3)]);
     await como(P1);
-    expect(await erro(() => reabrir(3))).toBe('A comissão de um atendimento desta comanda já foi paga. Não é possível reabrir.');
-    expect(await conta('comandas', 'id = $1', [cmd(3)])).toBe(1);
-    expect(await conta('pagamentos', 'comanda_id = $1', [cmd(3)])).toBe(1);
+    const [{ r }] = (await v3(3, 90, { pagamentos: [{ valor: 90, metodo: 'pix' }] })).rows;
+    const ajustes = await admin<{ valor_comissao: string; status: string }>(
+      `select valor_comissao, status::text from comissoes where alteracao_id = $1 order by created_at`, [r]);
+    expect(ajustes).toEqual([{ valor_comissao: '4.00', status: 'pago' }, { valor_comissao: '-4.00', status: 'pendente' }]);
   });
 
-  it('recusa sem a permissão e comanda de outra profissional', async () => {
-    await novoAg(4, 100);
+  it('serviço extra incluído e retirado vira par de ajuste (receita e comissão)', async () => {
+    await fecharEmNovembro(4, 100, [{ item_id: ex(1), tipo: 'servico', servico_id: SV, profissional_id: P2,
+      quantidade: 1, valor_unit: 30, descricao: 'Esfoliação' }]);
+    const [{ id: extraId }] = await admin<{ id: string }>(`select id from comanda_itens where comanda_id = $1`, [cmd(4)]);
     await como(P1);
-    await fechar(4, 100, [{ valor: 100, metodo: 'pix' }]);
+    const [{ r }] = (await v3(4, 100, { itens: [], pagamentos: [{ valor: 100, metodo: 'pix' }] })).rows;
+    const rec = await admin<{ valor: string; alvo_id: string }>(
+      `select valor, alvo_id from receita_ajustes where alteracao_id = $1 order by data_ref`, [r]);
+    expect(rec).toEqual([{ valor: '30.00', alvo_id: extraId }, { valor: '-30.00', alvo_id: extraId }]);
+    const com = await admin<{ valor_comissao: string; profissional_id: string }>(
+      `select valor_comissao, profissional_id from comissoes where alteracao_id = $1 order by created_at`, [r]);
+    expect(com).toEqual([{ valor_comissao: '15.00', profissional_id: P2 }, { valor_comissao: '-15.00', profissional_id: P2 }]);
+  });
+
+  it('nada mudou: não grava alteração', async () => {
+    await fecharEmNovembro(5, 100);
+    await como(P1);
+    const [{ r }] = (await v3(5, 100)).rows;
+    expect(r).toBeNull();
+    expect(await admin(`select count(*)::int n from comanda_alteracoes where comanda_id = $1`, [cmd(5)])).toEqual([{ n: 0 }]);
+  });
+
+  it('simular devolve o resumo e não grava nada', async () => {
+    await fecharEmNovembro(6, 100);
+    await como(P1);
+    const e = await erro(() => v3(6, 150, {
+      simular: true, pagamentos: [{ valor: 150, metodo: 'pix' }],
+      atendimentos: [{ agendamento_id: ag(6), valor: 150, data_hora_inicio: '2026-12-03T13:00:00Z' }],
+    }));
+    expect(e.code).toBe('BM001');
+    const resumo = JSON.parse(e.message);
+    expect(resumo.total_antes).toBe(100);
+    expect(resumo.total_depois).toBe(150);
+    expect(resumo.mudancas.map((m: { tipo: string }) => m.tipo).sort()).toEqual(['data', 'valor']);
+    expect(resumo.comissoes).toEqual([{ profissional_id: P1, nome: 'Ana', valor: 20 }]);
+    expect(await admin(`select valor from agendamentos where id = $1`, [ag(6)])).toEqual([{ valor: '100.00' }]);
+    expect(await admin(`select count(*)::int n from comanda_alteracoes where comanda_id = $1`, [cmd(6)])).toEqual([{ n: 0 }]);
+  });
+
+  it('funções internas não rodam fora da v3 e a v3 exige a permissão', async () => {
+    await como(P1);
+    expect((await erro(() => db.query('select public.comanda_estado_ajuste($1)', [cmd(1)]))).message)
+      .toBe('Use a edição da comanda.');
     await como(P1, 'comanda.editar_fechada');
-    expect(await erro(() => reabrir(4))).toBe('Você não tem permissão para reabrir comanda fechada.');
-    await como(P2, 'agenda.gerenciar_outras');
-    expect(await erro(() => reabrir(4))).toMatch(/outra profissional/);
-    await como(DONA);
-    await reabrir(4);
-    expect(await conta('comandas', 'id = $1', [cmd(4)])).toBe(0);
+    expect((await erro(() => v3(1, 100))).message).toBe('Você não tem permissão para editar comanda fechada.');
   });
 
-  it('recusa quando o troco guardado como saldo já foi usado', async () => {
-    await admin(`delete from saldo_movimentos where cliente_id = $1`, [CL]);
-    await novoAg(5, 100);
+  it('o histórico só é lido por quem vê a comanda', async () => {
     await como(P1);
-    await fechar(5, 100, [{ valor: 120, metodo: 'dinheiro' }], { troco_para_saldo: true });
-    await novoAg(6, 10);
-    await como(P1);
-    await fechar(6, 10, [{ valor: 10, metodo: 'saldo' }]);
-    await como(P1);
-    expect(await erro(() => reabrir(5))).toMatch(/O troco guardado desta comanda já foi usado/);
-    expect(await conta('comandas', 'id = $1', [cmd(5)])).toBe(1);
-    // Reabrindo antes a que usou, o troco volta inteiro e a primeira reabre.
-    await como(P1);
-    await reabrir(6);
-    await como(P1);
-    await reabrir(5);
-    expect(await conta('saldo_movimentos', 'cliente_id = $1', [CL])).toBe(0);
+    const vis = await db.query<{ n: number }>(`select count(*)::int n from comanda_alteracoes where comanda_id = $1`, [cmd(1)]);
+    expect(vis.rows[0].n).toBe(1);
   });
+});
+
+it('receita do mês atual soma os ajustes positivos', async () => {
+  expect(await somaMes('receita_ajustes', mesAtual)).toBe(20 - 10 - 30);
 });
