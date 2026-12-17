@@ -2,7 +2,7 @@
  * Regras puras da Agenda, compartilhadas por web e app.
  * Datas e horas sempre em Brasília (UTC−3) via `periodos.ts`.
  */
-import { chaveDiaBRT, diaDaSemana, horaBRT, instanteMs, somarDias } from './periodos';
+import { chaveDiaBRT, diaDaSemana, horaBRT, instanteMs, rotuloDataHoraBRT, somarDias } from './periodos';
 import { parseValorBR } from './comanda-fechamento';
 import { faturamentoPrevistoDia } from './kpis-financeiros';
 import { MOTIVOS_BLOQUEIO } from './bloqueios';
@@ -206,3 +206,13 @@ export function resumoDoDia(
 
 /** Links de contato da cliente: a regra mora em `shared/clientes.ts`; reexportada para a agenda. */
 export { contatosCliente } from './clientes';
+
+/** 'Agendado em 20/11 às 14:05' (agendamentos.created_at, Brasília); null sem a data. */
+export function rotuloAgendadoEm(createdAt: string | null | undefined): string | null {
+  return createdAt ? `Agendado em ${rotuloDataHoraBRT(createdAt)}` : null;
+}
+
+/** 'Comanda fechada em 28/11 às 18:42' (comandas.fechada_at, Brasília); null sem comanda fechada. */
+export function rotuloComandaFechadaEm(fechadaAt: string | null | undefined): string | null {
+  return fechadaAt ? `Comanda fechada em ${rotuloDataHoraBRT(fechadaAt)}` : null;
+}

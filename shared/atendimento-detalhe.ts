@@ -114,6 +114,8 @@ export type DetalheAtendimento = {
   descontoReserva: number;
   total: number;
   outrosAtendimentos: OutroAtendimento[];
+  /** Quando a comanda foi fechada (comandas.fechada_at); null sem comanda visível. */
+  fechadaAt: string | null;
 };
 
 /**
@@ -131,6 +133,7 @@ function detalheVazio(situacao: SituacaoDetalhe): DetalheAtendimento {
     descontoReserva: 0,
     total: 0,
     outrosAtendimentos: [],
+    fechadaAt: null,
   };
 }
 
@@ -210,5 +213,6 @@ export function montarDetalheAtendimento(entrada: EntradaDetalhe): DetalheAtendi
     descontoReserva,
     total: comanda.valor_total - comanda.desconto,
     outrosAtendimentos,
+    fechadaAt: comanda.fechada_at,
   };
 }

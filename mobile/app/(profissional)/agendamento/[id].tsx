@@ -34,7 +34,7 @@ import { formatarMoeda } from '@shared/moeda';
 import { podeMexerNoAgendamento } from '@shared/agendamentos';
 import { escolherCobrancaCancelamento } from '@/lib/taxaCancelamento';
 import { confirmarAlerta } from '@/lib/statusAtendimento';
-import { contatosCliente, precisaConfirmarStatus, type StatusAg } from '@shared/agenda';
+import { contatosCliente, precisaConfirmarStatus, rotuloAgendadoEm, rotuloComandaFechadaEm, type StatusAg } from '@shared/agenda';
 import { mensagemErroBanco } from '@shared/erros';
 import { invalidarAgenda } from '@shared/agenda-consultas';
 import { BotoesStatus } from '@/components/atendimento/BotoesStatus';
@@ -96,6 +96,19 @@ function useAgendamento(id: string) {
   });
 }
 
+/** Quando a comanda do atendimento fechou (comandas.fechada_at); null sem comanda ou sem acesso. */
+function useComandaFechadaEm(comandaId: string | null) {
+  return useQuery({
+    queryKey: ['comanda-fechada-em', comandaId],
+    enabled: !!comandaId,
+    staleTime: 1000 * 30,
+    queryFn: async () => {
+      const { data } = await supabase.from('comandas').select('fechada_at').eq('id', comandaId!).maybeSingle();
+      return (data as { fechada_at: string | null } | null)?.fechada_at ?? null;
+    },
+  });
+}
+
 // ── Tela ─────────────────────────────────────────────────────
 
 function AgendamentoProfissional() {
@@ -107,6 +120,7 @@ function AgendamentoProfissional() {
 
   const [atualizando, setAtualizando] = useState(false);
   const { data: ag, isLoading }       = useAgendamento(id);
+  const { data: fechadaAt }           = useComandaFechadaEm(ag?.comanda_id ?? null);
 
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
@@ -314,6 +328,12 @@ function AgendamentoProfissional() {
                 label: 'Valor do serviço',
                 value: formatarMoeda(ag.valor),
               },
+              // Quando foi agendado e quando a comanda fechou (Brasília)
+              ...(ag.created_at ? [{
+                icon: <Clock size={13} color={C.primaryTexto} strokeWidth={2} />,
+                label: 'Registro',
+                value: [rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(fechadaAt)].filter(Boolean).join('\n'),
+              }] : []),
             ].map((row, i, arr) => (
               <View
                 key={row.label}
