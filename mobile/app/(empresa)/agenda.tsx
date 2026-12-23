@@ -24,14 +24,14 @@ import {
   useAgendamentoDia, useContinuacoesVespera, useProfissionais, useDiasComAgendamento,
   CATEGORIA_CONFIG,
   useBloqueiosDia, useBloqueiosPendentes, useCriarBloqueio,
-  useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio,
+  useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio, useEditarBloqueio,
   type AgendamentoCompleto, type ProfissionalAgenda, type BloqueioAgenda,
 } from '@/hooks/useAgenda';
 import { useAuthStore } from '@/stores/authStore';
 import { usePreferenciaAgenda } from '@/hooks/usePreferenciaAgenda';
 import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
-import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { rotuloMesAno } from '@shared/periodos';
@@ -250,6 +250,8 @@ function Agenda() {
   const [modalBloqueio, setModalBloqueio] = useState(false);
   const [sheetPendentes, setSheetPendentes] = useState(false);
   const remover = useRemoverBloqueio();
+  const editarBloqueio = useEditarBloqueio();
+  const [bloqueioEditar, setBloqueioEditar] = useState<BloqueioAgenda | null>(null);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<BloqueioAgenda | null>(null);
 
   const {
@@ -373,7 +375,9 @@ function Agenda() {
         backgroundColor: b.situacao === 'pendente' ? 'rgba(201,82,127,0.06)' : C.roseSoft,
         padding: 10, marginBottom: 6, flexDirection: 'row', alignItems: 'flex-start', gap: 8,
       }}>
-        <View style={{ flex: 1 }}>
+        <TouchableOpacity style={{ flex: 1 }} onPress={() => setBloqueioEditar(b)}
+          disabled={!podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '')}
+          accessibilityRole="button" accessibilityLabel={`Editar bloqueio ${b.titulo || motivoBloqueioLabel(b.motivo)}`}>
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>
             {b.titulo || motivoBloqueioLabel(b.motivo)}
           </Text>
@@ -381,7 +385,10 @@ function Agenda() {
             {horaBRT(b.data_inicio)}–{horaBRT(b.data_fim)}
             {b.situacao === 'pendente' ? '  · aguardando aprovação' : ''}
           </Text>
-        </View>
+          {podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '') && (
+            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text2, marginTop: 2 }}>Toque para editar</Text>
+          )}
+        </TouchableOpacity>
         {podeRemover && (
           <TouchableOpacity
             onPress={() => setBloqueioParaRemover(b)}
@@ -658,6 +665,20 @@ function Agenda() {
           recusar.mutate(id, { onError: (e: any) => Alert.alert('Erro', e?.message ?? 'Não foi possível recusar.') })
         }
       />
+      {bloqueioEditar && (
+        <BloqueioModal
+          key={bloqueioEditar.id}
+          visible
+          podeAprovarBloqueios={podeAprovarBloqueios}
+          meuUserId={user?.id ?? ''}
+          meuNome={user?.nome ?? 'Você'}
+          membros={profissionais.map((p) => ({ id: p.id, nome: p.nome }))}
+          dataInicial={dataDoDia(dia)}
+          bloqueio={bloqueioEditar}
+          onClose={() => setBloqueioEditar(null)}
+          onEditar={(id, dados) => editarBloqueio.mutateAsync({ id, dados })}
+        />
+      )}
       <ConfirmarRemoverBloqueio
         visible={!!bloqueioParaRemover}
         bloqueio={bloqueioParaRemover}

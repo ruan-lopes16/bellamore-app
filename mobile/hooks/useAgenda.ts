@@ -1,10 +1,11 @@
+import { mensagemErroBanco } from '@shared/erros';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import type { Agendamento } from '@/types';
 import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
-import { montarInsertBloqueio, type MontarInsertBloqueioInput } from '@shared/bloqueios';
+import { montarInsertBloqueio, type MontarInsertBloqueioInput, MSG_BLOQUEIO_NAO_EDITADO, type BloqueioUpdate } from '@shared/bloqueios';
 import { chaveDiaBRT, limitesDias, limitesMes } from '@shared/periodos';
 import { buscarTodasPaginas } from '@shared/paginacao';
 import { TODAS, type FiltroProfissional } from '@shared/agenda-grade';
@@ -333,6 +334,33 @@ export function useCriarBloqueio() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bloqueios-dia'] });
       qc.invalidateQueries({ queryKey: ['bloqueios-pendentes'] });
+    },
+  });
+}
+
+/**
+ * Edita um bloqueio: quem aprova, qualquer um; a profissional, só o próprio pedido pendente
+ * (policies 083 e 111). A situação não muda. Zero linhas = a RLS barrou, ou o pedido foi aprovado
+ * ou removido enquanto a tela estava aberta.
+ */
+export function useEditarBloqueio() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, dados }: { id: string; dados: BloqueioUpdate }) => {
+      const { data, error } = await supabase
+        .from('agenda_bloqueios')
+        .update(dados)
+        .eq('id', id)
+        .select('id');
+      if (error) throw new Error(mensagemErroBanco(error, 'salvar o bloqueio'));
+      if (!data || data.length === 0) throw new Error(MSG_BLOQUEIO_NAO_EDITADO);
+      return id;
+    },
+    // Também no erro: o pedido pode ter mudado no servidor.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['bloqueios-dia'] });
+      qc.invalidateQueries({ queryKey: ['bloqueios-pendentes'] });
+      qc.invalidateQueries({ queryKey: ['bloqueios-prof-dia'] });
     },
   });
 }

@@ -419,6 +419,8 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 
 ### Agenda
 - ✅ Visão semanal e mensal
+- ✅ Checkboxes para escolher quais profissionais ver no Dia, na Semana e no Mês (com `agenda.ver_equipe`)
+- ✅ Edição de bloqueio no web e no app: quem aprova edita qualquer um; a profissional, só o próprio pedido pendente (migration 111)
 - ✅ Criação de agendamentos com busca de cliente/serviço/profissional
 - ✅ Mudança de status com dropdown clicável
 - ✅ Validação de conflito de horário (trigger no banco)

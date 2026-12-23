@@ -28,10 +28,10 @@ import {
   useAgendaProfissional, useContinuacoesVesperaProfissional, useKpisDiaProfissional, useDiasProfissional,
   useBloqueiosProfissionalDia, useCriarBloqueioProfissional,
 } from '@/hooks/useProfissional';
-import { CATEGORIA_CONFIG, useRemoverBloqueio, type AgendamentoCompleto } from '@/hooks/useAgenda';
+import { CATEGORIA_CONFIG, useRemoverBloqueio, useEditarBloqueio, type AgendamentoCompleto, type BloqueioAgenda } from '@/hooks/useAgenda';
 import { BloqueioModal } from '@/components/BloqueioModal';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
-import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
@@ -207,6 +207,8 @@ function AgendaProfissional() {
   const erroDia = erroAgendamentos || erroBloqueios;
   const criarBloqueio = useCriarBloqueioProfissional();
   const remover = useRemoverBloqueio();
+  const editarBloqueio = useEditarBloqueio();
+  const [bloqueioEditar, setBloqueioEditar] = useState<BloqueioAgenda | null>(null);
   const [modalBloqueio, setModalBloqueio] = useState(false);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<typeof bloqueios[number] | null>(null);
   // Faixa de clientes agendadas recarrega quando a lista do dia muda; busca igual à do web.
@@ -441,7 +443,9 @@ function AgendaProfissional() {
                           flexDirection: 'row', alignItems: 'flex-start', gap: 8,
                         }}
                       >
-                        <View style={{ flex: 1 }}>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => setBloqueioEditar(b)}
+                          disabled={!podeEditarBloqueio(b, false, user?.id ?? '')}
+                          accessibilityRole="button" accessibilityLabel={`Editar bloqueio ${b.titulo || motivoBloqueioLabel(b.motivo)}`}>
                           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>
                             {b.titulo || motivoBloqueioLabel(b.motivo)}
                           </Text>
@@ -449,7 +453,10 @@ function AgendaProfissional() {
                             {horaBRT(b.data_inicio)}–{horaBRT(b.data_fim)}
                             {b.situacao === 'pendente' ? '  · aguardando aprovação' : ''}
                           </Text>
-                        </View>
+                          {podeEditarBloqueio(b, false, user?.id ?? '') && (
+                            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text2, marginTop: 2 }}>Toque para editar</Text>
+                          )}
+                        </TouchableOpacity>
                         {podeRemover && (
                           <TouchableOpacity
                             onPress={() => setBloqueioParaRemover(b)}
@@ -485,6 +492,20 @@ function AgendaProfissional() {
         }}
       />
 
+      {bloqueioEditar && (
+        <BloqueioModal
+          key={bloqueioEditar.id}
+          visible
+          podeAprovarBloqueios={false}
+          meuUserId={user?.id ?? ''}
+          meuNome={user?.nome ?? 'Você'}
+          membros={[]}
+          dataInicial={dataDoDia(dia)}
+          bloqueio={bloqueioEditar}
+          onClose={() => setBloqueioEditar(null)}
+          onEditar={(id, dados) => editarBloqueio.mutateAsync({ id, dados })}
+        />
+      )}
       <ConfirmarRemoverBloqueio
         visible={!!bloqueioParaRemover}
         bloqueio={bloqueioParaRemover}

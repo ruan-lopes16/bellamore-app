@@ -3,15 +3,21 @@ import { Modal, View, Text, TextInput, TouchableOpacity, ScrollView, Alert } fro
 import { format } from 'date-fns';
 import { X } from 'lucide-react-native';
 import {
-  MOTIVOS_BLOQUEIO, podeSelecionarEscopoGeral,
-  type MontarInsertBloqueioInput, type EscopoBloqueio, type MotivoBloqueio,
+  MOTIVOS_BLOQUEIO, podeSelecionarEscopoGeral, formDoBloqueio, montarUpdateBloqueio, periodoDoFormBloqueio,
+  type BloqueioUpdate, type FormBloqueio, type MontarInsertBloqueioInput, type EscopoBloqueio, type MotivoBloqueio,
 } from '@shared/bloqueios';
+import { carregarAtendimentosNoPeriodo, type AtendimentoNoPeriodo } from '@shared/agenda-consultas';
+import { horaBRT } from '@shared/periodos';
+import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/stores/authStore';
+import type { BloqueioAgenda } from '@/hooks/useAgenda';
 import { useTema } from '@/lib/tema';
 
 type SubmitInput = Omit<MontarInsertBloqueioInput, 'podeAprovarBloqueios' | 'meuUserId' | 'empresaId'>;
 
 /**
- * Modal nativo de criação de bloqueio de agenda para a área `(empresa)`.
+ * Modal nativo de bloqueio de agenda: cria ou, com `bloqueio` + `onEditar`, edita um existente
+ * (quem abre usa `key` com o id, para o formulário começar preenchido).
  *
  * Quem tem a permissão `agenda.aprovar_bloqueios` (`podeSelecionarEscopoGeral(podeAprovarBloqueios) === true`) vê o alternador
  * "Um profissional" / "Toda a agenda" e a lista de membros; quem não tem vê
@@ -20,7 +26,7 @@ type SubmitInput = Omit<MontarInsertBloqueioInput, 'podeAprovarBloqueios' | 'meu
  * com a `situacao` final — "pendente" dispara o alerta de aguardo.
  */
 export function BloqueioModal({
-  visible, podeAprovarBloqueios, membros, dataInicial, onClose, onSubmit,
+  visible, podeAprovarBloqueios, meuUserId, membros, dataInicial, bloqueio, onClose, onSubmit, onEditar,
 }: {
   visible: boolean;
   podeAprovarBloqueios: boolean;
@@ -28,33 +34,67 @@ export function BloqueioModal({
   meuNome: string;
   membros: { id: string; nome: string }[];
   dataInicial: Date;
+  /** Preenchido = editar este bloqueio. */
+  bloqueio?: BloqueioAgenda | null;
   onClose: () => void;
-  onSubmit: (input: SubmitInput) => Promise<{ situacao: 'aprovado' | 'pendente' }>;
+  onSubmit?: (input: SubmitInput) => Promise<{ situacao: 'aprovado' | 'pendente' }>;
+  onEditar?: (id: string, dados: BloqueioUpdate) => Promise<unknown>;
 }) {
   const { C } = useTema();
   const ehGestao = podeSelecionarEscopoGeral(podeAprovarBloqueios);
-  const [escopo, setEscopo] = useState<EscopoBloqueio>('profissional');
-  const [profId, setProfId] = useState('');
-  const [motivo, setMotivo] = useState<MotivoBloqueio>('folga');
-  const [titulo, setTitulo] = useState('');
-  const [dataBl, setDataBl] = useState(format(dataInicial, 'yyyy-MM-dd'));
-  const [horaIni, setHoraIni] = useState('08:00');
-  const [horaFim, setHoraFim] = useState('09:00');
+  const empresaId = useAuthStore((st) => st.empresaAtiva?.id);
+  const inicial = bloqueio ? formDoBloqueio(bloqueio) : null;
+  const variosDias = !!inicial && inicial.dataFim !== inicial.dataInicio;
+  const [escopo, setEscopo] = useState<EscopoBloqueio>(inicial?.escopo ?? 'profissional');
+  const [profId, setProfId] = useState(inicial?.profissionalId ?? '');
+  const [motivo, setMotivo] = useState<MotivoBloqueio>(inicial?.motivo ?? 'folga');
+  const [titulo, setTitulo] = useState(inicial?.titulo ?? '');
+  const [dataBl, setDataBl] = useState(inicial?.dataInicio ?? format(dataInicial, 'yyyy-MM-dd'));
+  const [dataFimBl, setDataFimBl] = useState(inicial?.dataFim ?? '');
+  const [horaIni, setHoraIni] = useState(inicial?.horaInicio ?? '08:00');
+  const [horaFim, setHoraFim] = useState(inicial?.horaFim ?? '09:00');
   const [salvando, setSalvando] = useState(false);
 
+  /** Atendimentos já marcados no horário: só pergunta (o bloqueio impede novos, não desmarca ninguém). */
+  function confirmarComAtendimentos(ags: AtendimentoNoPeriodo[]): Promise<boolean> {
+    const linhas = ags.slice(0, 4).map((a) => `${horaBRT(a.data_hora_inicio)}–${horaBRT(a.data_hora_fim)} · ${a.cliente?.nome ?? 'Sem cliente'}`);
+    if (ags.length > 4) linhas.push(`e mais ${ags.length - 4}`);
+    return new Promise((ok) => Alert.alert(
+      'Já há atendimento nesse horário',
+      `${linhas.join('\n')}\n\n${ags.length === 1 ? 'Ele continua marcado.' : 'Eles continuam marcados.'} O bloqueio só impede novos.`,
+      [{ text: 'Voltar', style: 'cancel', onPress: () => ok(false) }, { text: 'Salvar mesmo assim', onPress: () => ok(true) }],
+      { cancelable: true, onDismiss: () => ok(false) },
+    ));
+  }
+
   async function salvar() {
-    const di = new Date(`${dataBl}T${horaIni}:00`);
-    const df = new Date(`${dataBl}T${horaFim}:00`);
-    if (Number.isNaN(di.getTime()) || Number.isNaN(df.getTime())) {
-      Alert.alert('Data ou hora inválida', 'Use o formato AAAA-MM-DD e HH:MM.'); return;
-    }
-    if (df <= di) { Alert.alert('Horário inválido', 'O fim deve ser após o início.'); return; }
-    if (ehGestao && escopo === 'profissional' && !profId) { Alert.alert('Escolha o profissional'); return; }
+    const form: FormBloqueio = {
+      escopo, profissionalId: profId, motivo, titulo,
+      dataInicio: dataBl, dataFim: variosDias ? dataFimBl : dataBl, horaInicio: horaIni, horaFim,
+    };
+    // Horários sempre em Brasília, nunca no fuso do aparelho.
+    const periodo = periodoDoFormBloqueio(form, ehGestao);
+    if ('erro' in periodo) { Alert.alert('Confira o bloqueio', periodo.erro); return; }
     setSalvando(true);
     try {
+      if (empresaId) {
+        // Falha só na conferência não impede salvar.
+        const ags = await carregarAtendimentosNoPeriodo(supabase, {
+          empresaId, inicioIso: periodo.inicio, fimIso: periodo.fim,
+          profissionalId: !ehGestao ? meuUserId : escopo === 'geral' ? null : profId,
+        }).catch(() => [] as AtendimentoNoPeriodo[]);
+        if (ags.length > 0 && !(await confirmarComAtendimentos(ags))) { setSalvando(false); return; }
+      }
+      if (bloqueio) {
+        await onEditar?.(bloqueio.id, montarUpdateBloqueio(form, periodo, ehGestao));
+        setSalvando(false);
+        onClose();
+        return;
+      }
+      if (!onSubmit) return;
       const { situacao } = await onSubmit({
         escopo, profissionalId: profId || null, motivo, titulo,
-        dataInicio: di.toISOString(), dataFim: df.toISOString(),
+        dataInicio: periodo.inicio, dataFim: periodo.fim,
       });
       setSalvando(false);
       onClose();
@@ -79,9 +119,16 @@ export function BloqueioModal({
         <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderColor: C.border }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>Bloquear horário</Text>
+              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>
+                {!bloqueio ? 'Bloquear horário' : ehGestao ? 'Editar bloqueio' : 'Editar pedido de bloqueio'}
+              </Text>
               {/* Profissional (padrão 2026-12): o bloqueio é sempre dela; o aviso fica sob o título. */}
-              {!ehGestao && (
+              {bloqueio?.situacao === 'pendente' && (
+                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 3 }}>
+                  Continua aguardando aprovação.
+                </Text>
+              )}
+              {!ehGestao && !bloqueio && (
                 <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 3 }}>
                   Vai para aprovação da dona ou gestora.
                 </Text>
@@ -133,9 +180,15 @@ export function BloqueioModal({
               <TextInput value={titulo} onChangeText={setTitulo} placeholder="Ex: Dentista, Viagem..." style={inputStyle} placeholderTextColor={C.text4} />
             </View>
             <View style={{ gap: 6 }}>
-              <Text style={rotulo}>Data</Text>
+              <Text style={rotulo}>{variosDias ? 'Primeiro dia' : 'Data'}</Text>
               <TextInput value={dataBl} onChangeText={setDataBl} placeholder="AAAA-MM-DD" style={inputStyle} placeholderTextColor={C.text4} />
             </View>
+            {variosDias && (
+              <View style={{ gap: 6 }}>
+                <Text style={rotulo}>Último dia</Text>
+                <TextInput value={dataFimBl} onChangeText={setDataFimBl} placeholder="AAAA-MM-DD" style={inputStyle} placeholderTextColor={C.text4} />
+              </View>
+            )}
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={rotulo}>Início</Text>
@@ -153,9 +206,9 @@ export function BloqueioModal({
                 <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text2 }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={salvar} disabled={salvando}
-                style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: C.rose, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.6 : 1 }}>
+                style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: bloqueio ? C.primary : C.rose, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.6 : 1 }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>
-                  {salvando ? 'Salvando...' : ehGestao ? 'Bloquear' : 'Pedir bloqueio'}
+                  {salvando ? 'Salvando...' : bloqueio ? 'Salvar' : ehGestao ? 'Bloquear' : 'Pedir bloqueio'}
                 </Text>
               </TouchableOpacity>
             </View>

@@ -203,6 +203,31 @@ export function juntarContagens(
 }
 
 /**
+ * Profissionais marcadas na agenda: `null` = todas (inclui quem foi desativada e ainda tem
+ * atendimento). Marcar uma a uma até completar a lista também vira `null`.
+ */
+export type SelecaoProfissionais = string[] | null;
+
+/** Marca/desmarca uma profissional. A última marcada não desmarca (a agenda nunca fica sem ninguém). */
+export function alternarProfissional(sel: SelecaoProfissionais, id: string, todas: string[]): SelecaoProfissionais {
+  const atuais = sel ?? todas;
+  const novas = atuais.includes(id) ? atuais.filter((x) => x !== id) : todas.filter((x) => x === id || atuais.includes(x));
+  if (novas.length === 0) return sel;
+  return todas.every((x) => novas.includes(x)) ? null : novas;
+}
+
+/** Filtro equivalente à seleção: uma só = o id dela; duas ou mais = `TODAS` (recortado por `daSelecao`). */
+export function filtroDaSelecao(sel: SelecaoProfissionais): FiltroProfissional {
+  return sel?.length === 1 ? sel[0] : TODAS;
+}
+
+/** Itens (atendimentos, bloqueios) das profissionais marcadas. `quem` nulo = vale para todas. */
+export function daSelecao<T>(itens: T[], sel: SelecaoProfissionais, quem: (i: T) => string | null | undefined): T[] {
+  if (!sel) return itens;
+  return itens.filter((i) => { const id = quem(i); return !id || sel.includes(id); });
+}
+
+/**
  * Filtro inicial da agenda da empresa: "Todas" só quando a preferência é `'todas'` E a pessoa tem
  * `agenda.ver_equipe` (a gestora pode mudar a preferência de outras pessoas pelo banco, então a
  * tela não confia só nela). Senão, a própria pessoa. Só vale para o valor inicial: a troca manual

@@ -202,13 +202,23 @@ describe('página: seletor, carga e bloqueios em Semana e Mês', () => {
     expect(agenda).not.toContain('Nunca existe modo');
   });
   it('"Todas as profissionais" no seletor só com agenda.ver_equipe', () => {
-    expect(agenda).toMatch(/ehGestao[^\n]*\{ value: TODAS, label: 'Todas as profissionais' \}/);
+    expect(agenda).toMatch(/\{ehGestao && profissionaisEmpresa\.length > 1 && \(\s*<div[^>]*>\s*<SeletorProfissionais/);
   });
   it('carga do dia e do mês paginada, filtrando profissional só fora de "Todas"', () => {
     expect(agenda).toContain('buscarPaginas(');
     expect(agenda).toMatch(/filtro !== TODAS\) q = q\.eq\('profissional_id', filtro\)/);
     expect(agenda).toContain("from('agenda_bloqueios')");
     expect(agenda).toContain('setBloqueiosMes(');
+  });
+  it('algumas profissionais: dia/semana, mês e resumo filtram pelos ids marcados', () => {
+    expect(agenda.match(/else if \(algumas\) q = q\.in\('profissional_id', algumas\);/g)).toHaveLength(2);
+    expect(agenda).toContain('algumas ?? (filtro === TODAS ? null : filtro)');
+    expect(agenda).toContain('const algumas = filtro === TODAS ? variasProfs : null;');
+  });
+  it('editar bloqueio disponível em Dia, Semana e Mês', () => {
+    expect(agenda.match(/onEditarBloqueio=\{setBloqueioEditar\}/g)).toHaveLength(3);
+    expect(agenda).toMatch(/\.update\(montarUpdateBloqueio\(form, periodo, ehGestao\)\)[\s\S]{0,250}\.select\(/);
+    expect(agenda).toContain('setErro(MSG_BLOQUEIO_NAO_EDITADO)');
   });
   it('Semana (ListaDia) recebe os bloqueios do dia e Mês marca os dias', () => {
     expect(agenda).toMatch(/<ListaDia[^>]*bloqueios=\{bloqueiosDaLista\}/);

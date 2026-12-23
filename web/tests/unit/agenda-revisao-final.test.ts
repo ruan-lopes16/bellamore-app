@@ -49,7 +49,9 @@ describe('agendar no web: hora sempre em Brasília (nunca no fuso do navegador)'
     const ini = cod.indexOf('function NovoBloqueioModal(');
     const trecho = cod.slice(ini, ini + 4000);
     expect(trecho).not.toMatch(/new Date\(`\$\{dataBl\}T\$\{hora(Ini|Fim)\}:00`\)/);
-    expect(trecho).toContain('instanteBRT(dataBl');
+    // O período sai da função única de shared, que usa instanteBRT.
+    expect(trecho).toContain('periodoDoFormBloqueio(form, ehGestao)');
+    expect(ler('shared/bloqueios.ts')).toContain('instanteBRT(f.dataInicio, f.horaInicio)');
   });
 
   it('o app usa a mesma função de shared (sem cópia local)', () => {
