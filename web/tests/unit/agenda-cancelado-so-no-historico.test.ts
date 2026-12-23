@@ -24,18 +24,20 @@ describe('agenda web — cancelado oculto', () => {
     expect(src).toMatch(/agsVisiveis\s*=\s*useMemo\(\s*\n?\s*\(\)\s*=>\s*ags\.filter\(a => a\.status !== 'cancelado'\),\s*\n?\s*\[ags\],?\s*\n?\s*\)/);
   });
 
-  it('as três chamadas de view recebem agsVisiveis, não o ags cru', () => {
-    // TimelineView recebe agsVisiveis; ListaDia (semana + mês) recebe agsDaLista, que é
+  it('as três chamadas de view recebem a lista sem cancelados, não o ags cru', () => {
+    // TimelineView recebe agsVisiveis; SemanaView e ListaDia recebem agsDaLista, que é
     // agsVisiveis filtrado pela barra de busca (nunca o ags cru, com cancelados).
-    expect((src.match(/ags=\{agsVisiveis\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    // agsDaTela = agsVisiveis recortado ao dia (Dia e Mês) ou à semana carregada.
+    expect(src).toMatch(/agsDaTela = useMemo\(\s*\(\) => porSemana \? agsVisiveis : agsVisiveis\.filter\(/);
+    expect((src.match(/ags=\{agsDaTela\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
     expect((src.match(/ags=\{agsDaLista\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
-    expect(src).toMatch(/agsDaLista = useMemo\(\s*\(\) => filtrarPorBusca\(agsVisiveis,/);
+    expect(src).toMatch(/agsDaLista = useMemo\(\s*\(\) => filtrarPorBusca\(agsDaTela,/);
     // Nenhum call site pode continuar passando ags={ags}.
     expect(src).not.toMatch(/ags=\{ags\}/);
     // O Exportar também precisa da lista filtrada — senão o PDF/XLSX sai com
     // a linha cancelada que já sumiu da tela (mudarStatus não refaz o fetch).
     expect(src).not.toMatch(/getLinhas=\{\(\) => ags\}/);
-    expect(src).toMatch(/getLinhas=\{\(\) => agsVisiveis\.map/);
+    expect(src).toMatch(/getLinhas=\{\(\) => agsDaTela\.map/);
   });
 
   it('mantém "faltou" visível e riscado na timeline', () => {

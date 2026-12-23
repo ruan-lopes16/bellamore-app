@@ -57,7 +57,7 @@
 - Pasta do projeto mantém o nome com acento ("App de estética").
 - Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
 - Comanda fechada pode ser reaberta e editada com a permissão `comanda.editar_fechada`: trocar o dia leva agenda, comanda e comissão pendente para a nova data; mudança de valor fica no mês atual como ajuste (receita e comissão da profissional, positivo ou negativo) e o mês original não muda; antes de salvar a tela mostra o resumo, e cada alteração fica no histórico da comanda (2026-12-17).
-- Semana do web continua em lista (o dono testou a ideia das faixas por profissional e preferiu a lista); checkboxes escolhem quais profissionais ver no Dia, na Semana e no Mês. Bloqueio: quem aprova edita qualquer um; a profissional edita só o próprio pedido pendente, que continua pendente; atendimento no horário só gera aviso (2026-12-22).
+- Semana do web é um kanban: um dia por coluna e uma faixa por profissional. Quem ver é escolhido numa lista suspensa com checkboxes (não botões soltos), que vale no Dia, na Semana e no Mês. Bloqueio: quem aprova edita qualquer um; a profissional edita só o próprio pedido pendente, que continua pendente; atendimento no horário só gera aviso (2026-12-22).
 
 ---
 
@@ -176,10 +176,11 @@
 - Sem verificação visual das telas novas (web e app). Testes do banco em PGlite; telas por varredura de código.
 - Testes do web que já falhavam antes: api-equipe (3), pacotes-valor-permissao, permissoes-matriz. O `tsc` do app acusa erro já existente em `hooks/useAgenda.ts`.
 
-### 2026-12-22 — Editar bloqueio e checkboxes de profissionais (111)
+### 2026-12-22 — Editar bloqueio, Semana em faixas e escolha de profissionais (111)
 - A 111 precisa ser aplicada no SQL Editor. Sem ela a gestão já edita; a profissional recebe o aviso de que não foi possível salvar.
 - Editar um pedido pendente não gera novo aviso para a gestão (a notificação antiga mantém a data original).
 - A escolha dos checkboxes não é gravada: ao reabrir vale "Minha agenda abre em".
-- O app não tem os checkboxes, só a edição de bloqueio, e ela não teve verificação visual.
+- O app não tem a Semana em faixas nem a escolha de profissionais, só a edição de bloqueio, e ela não teve verificação visual.
 - No app, se a conferência de atendimentos no horário falhar, o bloqueio é salvo sem aviso.
-- O web foi verificado no navegador com dados fictícios (dona e profissional; Dia, Semana em lista e Mês).
+- Atendimento que cruza a meia-noite aparece na Semana só no dia em que começa.
+- O web foi verificado no navegador com dados fictícios (dona e profissional; Dia, Semana, Mês e celular).

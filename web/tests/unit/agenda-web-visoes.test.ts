@@ -215,12 +215,14 @@ describe('página: seletor, carga e bloqueios em Semana e Mês', () => {
     expect(agenda).toContain('algumas ?? (filtro === TODAS ? null : filtro)');
     expect(agenda).toContain('const algumas = filtro === TODAS ? variasProfs : null;');
   });
-  it('editar bloqueio disponível em Dia, Semana e Mês', () => {
+  it('Semana em faixas recebe os 7 dias; editar bloqueio disponível em Dia, Semana e Mês', () => {
+    expect(agenda).toMatch(/<SemanaView\s+ags=\{agsDaLista\}\s+bloqueios=\{bloqueiosDaTela\}\s+dias=\{semana\}/);
+    expect(agenda).toContain('limitesSemanaDe(chaveDiaExibido(data))');
     expect(agenda.match(/onEditarBloqueio=\{setBloqueioEditar\}/g)).toHaveLength(3);
     expect(agenda).toMatch(/\.update\(montarUpdateBloqueio\(form, periodo, ehGestao\)\)[\s\S]{0,250}\.select\(/);
     expect(agenda).toContain('setErro(MSG_BLOQUEIO_NAO_EDITADO)');
   });
-  it('Semana (ListaDia) recebe os bloqueios do dia e Mês marca os dias', () => {
+  it('Mês (ListaDia) recebe os bloqueios do dia e marca os dias', () => {
     expect(agenda).toMatch(/<ListaDia[^>]*bloqueios=\{bloqueiosDaLista\}/);
     expect(agenda).toMatch(/<MesView[^>]*diasBloqueados=\{diasBloqueadosMes\}/);
     expect(agenda).toContain('<BloqueiosDoDia');

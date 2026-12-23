@@ -17,7 +17,7 @@ export type BloqueioItem = {
 };
 
 /**
- * Bloqueios do dia como itens da lista (visões Semana e Mês). Quem chama já passa só os
+ * Bloqueios do dia como itens da lista (visão Mês). Quem chama já passa só os
  * bloqueios visíveis do dia (`bloqueiosVisiveis` + `bloqueiosDoDia`), com o mesmo filtro da Timeline.
  * Remover segue a regra da Timeline: quem aprova, ou quem criou um pendente.
  */

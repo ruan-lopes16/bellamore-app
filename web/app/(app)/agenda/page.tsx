@@ -13,8 +13,9 @@
  * ## Arquivos ao lado
  * - `visoes.ts`          — regras puras: janela do dia, posições, filtro "todas", semana/mês
  * - `MesView.tsx`        — calendário mensal (atendimentos e bloqueios por dia)
- * - `SeletorProfissionais.tsx` — checkboxes de quais profissionais ver
- * - `BloqueiosDoDia.tsx` — bloqueios do dia como itens nas visões Semana e Mês
+ * - `SemanaView.tsx`     — semana em colunas por dia, uma faixa por profissional
+ * - `SeletorProfissionais.tsx` — lista com checkboxes de quais profissionais ver
+ * - `BloqueiosDoDia.tsx` — bloqueios do dia como itens na visão Mês
  *
  * ## Otimistic UI
  * Mudanças de status são aplicadas na UI antes da confirmação do banco.
@@ -47,6 +48,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { Sk } from '@/components/Skeleton';
 import { SearchSelect } from '@/components/SearchSelect';
+import { SemanaView } from './SemanaView';
 import { SeletorProfissionais } from './SeletorProfissionais';
 import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
@@ -2380,6 +2382,23 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
   );
 }
 
+/** Detalhes do atendimento aberto na Semana (mesmo conteúdo do detalhe da lista e da Timeline). */
+function DetalheDaSemana({ ag, empresaId, cor, podeAlterar, onStatus, onEditar, onClose }: {
+  ag: Ag; empresaId: string; cor: string; podeAlterar: boolean;
+  onStatus: (id: string, s: string) => void; onEditar: (ag: Ag) => void; onClose: () => void;
+}) {
+  const comanda = useDetalheComanda(ag);
+  useScrollLock();
+  return (
+    <ModalDetalhe onClose={onClose}>
+      <AgCard ag={ag} empresaId={empresaId} statusInline cor={cor} somenteLeitura={!podeAlterar}
+        onStatus={(id, st) => { onClose(); onStatus(id, st); }}
+        onEditar={a => { onClose(); onEditar(a); }}/>
+      <DetalheAtendimento ag={ag} comanda={comanda} empresaId={empresaId} podeAlterar={podeAlterar}/>
+    </ModalDetalhe>
+  );
+}
+
 // ── Tela principal ────────────────────────────────────────────
 
 export default function AgendaPage() {
@@ -2424,6 +2443,8 @@ export default function AgendaPage() {
   const [bloqueiosPendentes, setBloqueiosPendentes] = useState<BloqueioPendente[]>([]);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<Bloqueio | null>(null);
   const [bloqueioEditar, setBloqueioEditar] = useState<Bloqueio | null>(null);
+  /** Atendimento aberto na Semana (só o id, para refletir a troca de status otimista). */
+  const [agSemanaId, setAgSemanaId] = useState<string | null>(null);
 
   const { pode } = usePermissoes();
   // Ver a agenda da equipe e aprovar bloqueios são permissões independentes.
@@ -2446,6 +2467,9 @@ export default function AgendaPage() {
     [profissionaisEmpresa, algumas],
   );
   const chaveDiaSel = chaveDiaExibido(dataSel);
+  /** A Semana carrega os 7 dias; as outras visões, só o dia. */
+  const porSemana = view === 'semana';
+  const chaveCarga = porSemana ? chaveDiaExibido(semanaDoDia(dataSel)[0]) : chaveDiaSel;
 
   // Cancelado não aparece na agenda — vive só no histórico da cliente.
   // `ags` cru continua sendo a fonte de verdade do revert otimista em
@@ -2454,6 +2478,12 @@ export default function AgendaPage() {
     () => ags.filter(a => a.status !== 'cancelado'),
     [ags],
   );
+  // Ao trocar de visão, `ags` ainda tem o período anterior até a carga chegar: Dia e Mês mostram só o dia escolhido.
+  const agsDaTela = useMemo(
+    () => porSemana ? agsVisiveis : agsVisiveis.filter(a => chaveDiaBRT(a.data_hora_inicio) === chaveDiaSel),
+    [agsVisiveis, porSemana, chaveDiaSel],
+  );
+
   // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
   // filtro de profissional da tela. Recarrega quando a lista do dia muda (novo, status, exclusão).
   const [agendadas, setAgendadas] = useState<{ resumo: ResumoAgendadas | null; carregando: boolean; erro: boolean }>(
@@ -2473,8 +2503,8 @@ export default function AgendaPage() {
   // Busca na lista do dia/mês: cliente, serviço ou profissional (ignora acentos e maiúsculas).
   const [busca, setBusca] = useState('');
   const agsDaLista = useMemo(
-    () => filtrarPorBusca(agsVisiveis, busca, a => [a.cliente?.nome, a.servico?.nome, a.profissional?.nome]),
-    [agsVisiveis, busca],
+    () => filtrarPorBusca(agsDaTela, busca, a => [a.cliente?.nome, a.servico?.nome, a.profissional?.nome]),
+    [agsDaTela, busca],
   );
 
   function showErro(msg: string) {
@@ -2527,13 +2557,15 @@ export default function AgendaPage() {
   const reqDia = useRef(0);
   const reqMes = useRef(0);
 
-  // Busca agendamentos + bloqueios do dia selecionado (Brasília). Em "Todas", de todas as
+  // Busca agendamentos + bloqueios do dia (ou da semana, na visão Semana) selecionado (Brasília). Em "Todas", de todas as
   // profissionais — paginado, porque o PostgREST corta em 1000 linhas sem avisar.
   const fetchDia = useCallback(async (data: Date, empId: string) => {
     if (!filtro) return;
     const req = ++reqDia.current;
     setLoading(true);
-    const { startIso: iniDia, endIso: fimDia } = limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
+    const { startIso: iniDia, endIso: fimDia } = porSemana
+      ? limitesSemanaDe(chaveDiaExibido(data))
+      : limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
 
     try {
       const [rows, blRows, vesperaRows] = await Promise.all([
@@ -2564,7 +2596,7 @@ export default function AgendaPage() {
           .order('data_inicio').order('id')
           .range(de, ate)),
         // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
-        carregarContinuacoesDaVespera<Ag>(supabase, {
+        porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
           empresaId: empId,
           dia: chaveDiaExibido(data),
           profissionalId: filtro === TODAS ? null : filtro,
@@ -2583,10 +2615,10 @@ export default function AgendaPage() {
     } catch (e) {
       if (req !== reqDia.current) return;
       // Mantém o que já estava na tela: lista vazia aqui pareceria "dia sem atendimentos".
-      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, 'carregar a agenda do dia'));
+      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
     }
     setLoading(false);
-  }, [filtro, algumas]);
+  }, [filtro, algumas, porSemana]);
 
   // Contagem por dia e bloqueios da grade da visão Mês (42 dias, domingo primeiro).
   const fetchMes = useCallback(async (mes: Date, empId: string) => {
@@ -2690,9 +2722,12 @@ export default function AgendaPage() {
 
   useEffect(() => {
     if (!empresaId) return;
-    fetchDia(dataSel, empresaId);
-    if (view === 'mes') fetchMes(dataSel, empresaId);
-  }, [dataSel, empresaId, view, fetchDia, fetchMes]);
+    fetchDia(dataDoDia(chaveCarga), empresaId);
+  }, [chaveCarga, empresaId, fetchDia]);
+
+  useEffect(() => {
+    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
+  }, [dataSel, empresaId, view, fetchMes]);
 
   /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
   function navDia(dir: number) {
@@ -2701,6 +2736,9 @@ export default function AgendaPage() {
     if (!semana.some(s => isSameDay(s, novaData)))
       setSemana(semanaDoDia(novaData));
   }
+
+  /** Semana inteira para trás ou para a frente, mantendo o dia da semana. */
+  function navSemana(dir: number) { selecionarDia(addDays(dataSel, 7 * dir)); }
 
   function navMes(dir: number) {
     setDataSel(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
@@ -2870,14 +2908,14 @@ export default function AgendaPage() {
           <ExportButton
             disabled={loading || !!erroDia}
             variant="icone"
-            definicao={definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
-            getLinhas={() => agsVisiveis.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
+            definicao={porSemana ? definicaoAgenda(semanaAgendadas.startDate, semanaAgendadas.endDate) : definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
+            getLinhas={() => agsDaTela.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
           />
         }
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
           {/* Toggle view */}
-          {/* Dia = grade com uma coluna por profissional; Semana = lista do dia escolhido na semana; Mês = calendário. */}
+          {/* Dia = grade com uma coluna por profissional; Semana = um dia por coluna, uma faixa por profissional; Mês = calendário. */}
           <div className="w-full sm:w-auto flex p-[3px] rounded-lg" style={{ background: 'var(--color-bg2)' }} role="group" aria-label="Visão da agenda">
             {([
               { key: 'timeline', label: 'Dia'    },
@@ -2891,6 +2929,11 @@ export default function AgendaPage() {
                   : { color: 'var(--color-ink3)', fontWeight: 500 }}>{label}</button>
             ))}
           </div>
+          {ehGestao && profissionaisEmpresa.length > 1 && (
+            <div className="w-full sm:w-60">
+              <SeletorProfissionais profissionais={profissionaisEmpresa} selecao={selecao} padraoId={meuUserId} onMudar={mudarSelecao}/>
+            </div>
+          )}
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <button type="button" onClick={() => setModalBloq(true)}
               className="press flex items-center gap-1.5 px-3 h-10 rounded-lg text-sm font-semibold border transition hover:brightness-[0.97]"
@@ -2912,15 +2955,32 @@ export default function AgendaPage() {
         </div>
       </CabecalhoTela>
 
-      {ehGestao && profissionaisEmpresa.length > 1 && (
-        <div className="mb-4">
-          <SeletorProfissionais profissionais={profissionaisEmpresa} selecao={selecao} padraoId={meuUserId} onMudar={mudarSelecao}/>
+      {/* Semana no computador: anda de 7 em 7 dias (os dias são o cabeçalho da grade) */}
+      {porSemana && (
+        <div className="hidden md:flex items-center gap-2 mb-4">
+          <button type="button" onClick={() => navSemana(-1)} aria-label="Semana anterior"
+            className="w-10 h-10 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg transition">
+            <ChevronLeft size={17}/>
+          </button>
+          <button type="button" onClick={() => navSemana(1)} aria-label="Próxima semana"
+            className="w-10 h-10 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg transition">
+            <ChevronRight size={17}/>
+          </button>
+          <p className="ml-1 text-[16px] font-semibold text-text">
+            {format(semana[0], semana[0].getMonth() === semana[6].getMonth() ? 'd' : "d 'de' MMMM", { locale: ptBR })} a {format(semana[6], "d 'de' MMMM", { locale: ptBR })}
+          </p>
+          {!semana.some(d => chaveDiaExibido(d) === hojeBRT()) && (
+            <button type="button" onClick={() => selecionarDia(dataDoDia(hojeBRT()))}
+              className="h-10 px-3 rounded-lg border border-border bg-surface text-[13px] font-semibold text-primary hover:bg-bg transition">
+              Voltar para hoje
+            </button>
+          )}
         </div>
       )}
 
-      {/* Navegador de semana — visível em Semana e Timeline */}
+      {/* Navegador de dias — Timeline sempre; na Semana só no celular, que mostra um dia por vez */}
       {(view === 'semana' || view === 'timeline') && (
-        <div className="mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full">
+        <div className={`mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full ${porSemana ? 'md:hidden' : ''}`}>
           <button onClick={() => navDia(-1)} aria-label="Dia anterior"
             className="w-7 sm:w-9 h-14 rounded-md flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
             <ChevronLeft size={17}/>
@@ -2960,10 +3020,32 @@ export default function AgendaPage() {
       )}
 
       {view === 'semana' ? (
-        <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onEditarBloqueio={setBloqueioEditar} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
+        <SemanaView
+          ags={agsDaLista}
+          bloqueios={bloqueiosDaTela}
+          dias={semana}
+          diaSel={chaveDiaSel}
+          profissionais={profissionaisNaTela}
+          filtro={filtro}
+          loading={loading}
+          buscando={busca.trim() !== ''}
+          corDe={ag => corDoAg(ag, categoriasCustom)}
+          servicosDe={nomesServicosDoAg}
+          podeEditar={b => podeEditarBloqueio(b, podeAprovarBloqueios, meuUserId)}
+          onAbrir={ag => setAgSemanaId(ag.id)}
+          onEditarBloqueio={setBloqueioEditar}
+          onAbrirDia={d => { selecionarDia(d); setView('timeline'); }}
+          onAgendar={({ dia, hora, profId }) => {
+            if (profId !== meuUserId && !podeOutras) {
+              showErro('Você só pode agendar na sua própria agenda. Fale com a dona ou a gestora.');
+              return;
+            }
+            selecionarDia(dataDoDia(dia)); setModalParams({ hora, profId }); setModal(true);
+          }}
+        />
       ) : view === 'timeline' ? (
         <TimelineView
-          ags={agsVisiveis}
+          ags={agsDaTela}
           vespera={vespera}
           bloqueios={bloqueiosDaLista}
           profissionaisEmpresa={profissionaisNaTela}
@@ -3141,6 +3223,15 @@ export default function AgendaPage() {
           }}
         />
       )}
+
+      {/* Detalhes do atendimento aberto na Semana */}
+      {(() => {
+        const ag = view === 'semana' && agSemanaId ? agsVisiveis.find(a => a.id === agSemanaId) : undefined;
+        return ag && (
+          <DetalheDaSemana ag={ag} empresaId={empresaId ?? ''} cor={corDoAg(ag, categoriasCustom)} podeAlterar={podeAlterarAg(ag)}
+            onStatus={mudarStatus} onEditar={setAgEditar} onClose={() => setAgSemanaId(null)}/>
+        );
+      })()}
 
       {/* Modal de avaliação pós-atendimento */}
       {avaliacaoAg && empresaId && (
