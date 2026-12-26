@@ -28,7 +28,7 @@ export default function EsqueciSenhaPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg px-4">
+    <div className="entrada min-h-screen flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm">
 
         <div className="text-center mb-8">

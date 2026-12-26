@@ -1,5 +1,7 @@
 'use client';
 
+import { Retrato } from '@/components/Retrato';
+
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { SENHA_MINIMA, validarSenhaMinima } from '@/lib/senha';
 import { useState, useEffect, useRef } from 'react';
@@ -486,7 +488,7 @@ function rotuloPapel(role: 'owner' | 'gestor' | 'profissional') {
   return role === 'owner' ? 'Dona' : role === 'gestor' ? 'Gestora' : 'Profissional';
 }
 
-function Avatar({ nome, ativo, tamanho = 32 }: { nome: string; ativo: boolean; tamanho?: number }) {
+function Avatar({ nome, foto, ativo, tamanho = 32 }: { nome: string; foto?: string | null; ativo: boolean; tamanho?: number }) {
   let hue = 0;
   for (let i = 0; i < nome.length; i++) hue = (hue * 31 + nome.charCodeAt(i)) % 360;
   // Cor fixa por pessoa (derivada do nome): a mesma em toda visita.
@@ -494,7 +496,7 @@ function Avatar({ nome, ativo, tamanho = 32 }: { nome: string; ativo: boolean; t
   return (
     <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
       style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.36, color: cor, background: `color-mix(in oklab, ${cor} 14%, transparent)` }}>
-      {iniciais(nome)}
+      <Retrato nome={nome} src={foto}>{iniciais(nome)}</Retrato>
     </span>
   );
 }
@@ -521,7 +523,7 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
       <tr onClick={onAbrir} className="cursor-pointer transition hover:bg-bg" style={{ opacity: prof.ativo ? 1 : 0.62 }}>
         <td className="px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+            <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo}/>
             <div className="min-w-0 max-w-[220px]">
               <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
               <p className="xl:hidden text-[12px] text-text-3 break-words">{papel}</p>
@@ -545,7 +547,7 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
   return (
       <button type="button" onClick={onAbrir} className="w-full flex items-center gap-3 px-4 py-3 text-left transition active:bg-bg"
         style={{ opacity: prof.ativo ? 1 : 0.62 }}>
-        <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+        <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo}/>
         <div className="flex-1 min-w-0">
           <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
           <p className="text-[12px] text-text-3 break-words">
@@ -602,7 +604,7 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
         onClick={e => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="flex items-start gap-3 p-5 pb-4">
-          <Avatar nome={prof.user.nome} ativo={prof.ativo} tamanho={44}/>
+          <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo} tamanho={44}/>
           <div className="flex-1 min-w-0">
             <h2 className="text-[17px] font-semibold text-text break-words">{prof.user.nome}</h2>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">

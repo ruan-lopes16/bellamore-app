@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -69,12 +71,12 @@ export default function CadastroPage() {
   const inputClass = "w-full h-11 px-3.5 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg px-4">
+    <div className="entrada min-h-screen flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm">
 
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4">
-            <span className="text-white text-xl font-bold font-serif">✦</span>
+            <Image unoptimized src="/icon.png" width={56} height={56} alt="Bellamore" />
           </div>
           <h1 className="font-serif text-3xl text-text leading-tight">Criar conta</h1>
           <p className="text-text-3 text-sm mt-1">Acesso mediante convite do administrador</p>

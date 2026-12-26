@@ -1,5 +1,7 @@
 'use client';
 
+import { Retrato } from '@/components/Retrato';
+
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -813,7 +815,7 @@ export default function ClientePerfilPage() {
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-11 h-11 rounded-full flex items-center justify-center text-[14px] font-semibold flex-shrink-0"
               style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-              {iniciais(cliente.nome)}
+              <Retrato nome={cliente.nome}>{iniciais(cliente.nome)}</Retrato>
             </span>
             <div className="min-w-0">
               <h1 className="text-[22px] lg:text-[26px] truncate" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>

@@ -1,0 +1,170 @@
+/** Verificações rápidas do artefato entregue, sem servidor ou Supabase. */
+import {chromium} from '../web/node_modules/playwright/index.mjs'
+import {mkdirSync} from 'node:fs'
+import {strict as assert} from 'node:assert'
+import {fileURLToPath} from 'node:url'
+const base=new URL('Bellamore.html',import.meta.url).href
+const galeria=new URL('Galeria.html',import.meta.url).href
+const out=fileURLToPath(new URL('build/verificacao/',import.meta.url))
+mkdirSync(out,{recursive:true})
+mkdirSync(new URL('previas/',import.meta.url),{recursive:true})
+const rotas=['dashboard','agenda','clientes','clientes/c1','comanda','vendas','financeiro','comissoes','relatorios','equipe','servicos','pacotes','estoque','notificacoes','configuracoes','login','cadastro','criar-empresa','convite/aceitar','esqueci-senha','redefinir-senha','verificar-email','offline']
+const navegador=await chromium.launch({channel:process.env.BROWSER || 'chrome'})
+const falhas=[]
+async function capturar(p,nome){
+  await p.waitForTimeout(360)
+  await p.screenshot({path:fileURLToPath(new URL('previas/'+nome+'.png',import.meta.url)),animations:'disabled'})
+}
+async function pagina(width,height=844,reduce=false){
+  const tab=await navegador.newPage({viewport:{width,height},timezoneId:'America/Sao_Paulo',reducedMotion:reduce?'reduce':'no-preference',locale:'pt-BR'})
+  tab.setDefaultTimeout(5000)
+  tab.on('pageerror',e=>falhas.push([width,tab.url().split('#')[1],e.message]))
+  tab.on('console',msg=>{if(msg.type()==='error')falhas.push([width,tab.url().split('#')[1],msg.text().slice(0,150)])})
+  tab.on('request',r=>{if(/^https?:/.test(r.url()))falhas.push(['Conexão externa',r.url()])})
+  await tab.goto(base)
+  await tab.waitForSelector('.seguinte')
+  return tab
+}
+async function percorrer(width){
+  const p=await pagina(width,width>1100?930:844)
+  for(const rota of rotas){
+    await p.evaluate(r=>{window.scrollTo(0,0);location.hash='/'+r},rota)
+    const modo=rotas.indexOf(rota)<15
+    await p.waitForTimeout(170)
+    const estado=await p.evaluate(()=>{
+      const corpo=document.querySelector('.area,.entrada')
+      const texto=corpo?.innerText||''
+      const excesso=Math.max(document.body.scrollWidth,document.documentElement.scrollWidth,corpo?.scrollWidth||0)-innerWidth
+      const botoes=Array.from(document.querySelectorAll('.barra button,.bm-faixa button,.entrada button')).filter(b=>{
+        if(!b.offsetWidth || b.getBoundingClientRect().right<=innerWidth+2) return false
+        for(let pai=b.parentElement;pai;pai=pai.parentElement) if(['scroll','auto'].includes(getComputedStyle(pai).overflowX)&&pai.scrollWidth>pai.clientWidth)return false
+        return true
+      }).map(b=>b.innerText.slice(0,42))
+      return {texto:texto.slice(0,85),excesso,botoes,barras:document.querySelectorAll('.barra').length,erro:/Erro ao abrir o cenário|Não foi possível carregar|Sessão expirada|undefined|NaN/.test(texto)}
+    })
+    if(!estado.texto.trim() || estado.erro || estado.barras!==Number(modo) || estado.excesso>2 || estado.botoes.length) falhas.push([width,rota,estado])
+    if([390,1440].includes(width))await p.screenshot({path:out+width+'-'+rota.replace('/','-')+'.png',animations:'disabled'})
+  }
+  console.log(width+' px · '+rotas.length+' telas')
+  await p.close()
+}
+async function fluxos(){
+  const p=await pagina(1440,920)
+  await capturar(p,'painel')
+  await p.getByRole('button',{name:'Ocultar valores'}).click()
+  await p.waitForSelector('html[data-privacy=on]')
+  await p.getByRole('button',{name:'Mostrar valores'}).click()
+  const grafico=p.getByRole('slider')
+  await grafico.focus()
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await grafico.getAttribute('aria-valuenow'),'16')
+  await p.keyboard.press('Control+k')
+  await p.locator('.campo-global input').fill('julia costa')
+  await p.keyboard.press('Enter')
+  await p.waitForURL('**#/clientes/c2')
+  await p.getByText('Júlia Costa',{exact:true}).first().waitFor()
+  await p.locator('.bm-rail-item[href="#/dashboard"]').click()
+  await p.locator('.seguinte').click()
+  await p.keyboard.press('Escape')
+  await p.locator('.detalhe').waitFor({state:'detached'})
+  await p.locator('.seguinte').click()
+  await capturar(p,'detalhe')
+  await p.getByRole('button',{name:'Abrir comanda',exact:true}).click()
+  await p.getByText(/Ainda faltam R\$.*95,00/).first().waitFor()
+  await capturar(p,'comanda')
+  await p.getByRole('button',{name:'PIX',exact:true}).first().click()
+  await p.getByRole('button',{name:/Fechar comanda/}).last().click()
+  await p.locator('.bm-sucesso').first().waitFor()
+  await capturar(p,'recibo')
+  assert.equal(await p.locator('.proxima-automatica input').isChecked(),false)
+  await p.locator('.proxima-automatica input').check()
+  await p.locator('.recibo').waitFor({state:'detached',timeout:7500})
+  await p.locator('.bm-rail-item[href="#/dashboard"]').click()
+  await p.locator('.seguinte').waitFor()
+  assert.equal(await p.locator('.seguinte').getByText('Marina Alves').count(),0)
+  assert.match(await p.locator('.hoje-itens').innerText(),/4 concluídos/)
+  await p.evaluate(()=>location.hash='/clientes')
+  const campo=p.locator('input[placeholder*="Buscar por nome"]').first()
+  await campo.fill('Marina')
+  await p.locator('.identidade').click()
+  await p.getByText('Comparar com o original').click()
+  assert.equal(await campo.inputValue(),'Marina')
+  await p.locator('.voltar-novo').click()
+  assert.equal(await campo.inputValue(),'Marina')
+  await p.locator('.identidade').click()
+  await p.locator('.perfil>button').filter({hasText:'Beatriz'}).click()
+  assert.equal(await p.locator('.bm-rail-item[href="#/financeiro"]').count(),0)
+  await p.locator('.bm-rail-item[href="#/dashboard"]').click()
+  await p.locator('main h1').waitFor()
+  await p.reload()
+  await p.locator('.identidade').click()
+  await p.locator('.perfil>button').filter({hasText:'Beatriz'}).click()
+  await p.locator('.curva.escuro').waitFor()
+  await p.keyboard.press('Control+k')
+  await p.locator('.campo-global input').fill('financeiro')
+  await p.locator('.sem-resultados').waitFor()
+  await p.keyboard.press('Escape')
+  await p.locator('.buscador').waitFor({state:'detached'})
+  await capturar(p,'profissional')
+  await p.setViewportSize({width:390,height:844})
+  await capturar(p,'profissional-celular')
+  await p.setViewportSize({width:1440,height:920})
+  await p.locator('.identidade').click()
+  await p.locator('.perfil>button').filter({hasText:'Leonardo'}).click()
+  await p.locator('.bm-rail-item[href="#/financeiro"]').waitFor()
+  await p.goto(base+'#/vendas')
+  await p.locator('button:has(.embalagem)').filter({hasText:'Balm labial'}).click()
+  await p.locator('main').getByText('1 no carrinho').waitFor()
+  await capturar(p,'carrinho')
+  await p.getByRole('button',{name:'PIX',exact:true}).first().click()
+  await p.getByRole('button',{name:/Finalizar venda/}).last().click()
+  await p.getByText('Venda finalizada').waitFor()
+  await p.goto(galeria)
+  const frame=p.frameLocator('iframe')
+  await frame.locator('.seguinte').waitFor()
+  await capturar(p,'galeria')
+  await frame.locator('.seguinte').click()
+  await frame.getByRole('button',{name:'Abrir comanda',exact:true}).click()
+  await frame.getByText(/Ainda faltam R\$.*95,00/).first().waitFor()
+  assert.match(await p.locator('#externo').getAttribute('href'),/#\/comanda\?atendimento=.+/)
+  await frame.locator('.bm-rail-item[href="#/agenda"]').click()
+  await p.waitForURL('**#/agenda')
+  await p.locator('#celular').click()
+  await p.locator('#proxima').click()
+  await p.waitForURL('**#/comanda')
+  await frame.locator('.bm-comanda-shell').waitFor()
+  await p.close()
+  const celular=await pagina(390,844,true)
+  await celular.locator('.seguinte').click()
+  const movimentos=await celular.locator('.detalhe').evaluate(el=>el.getAnimations({subtree:true}).flatMap(a=>a.effect.getKeyframes().filter(k=>k.transform||k.scale)))
+  assert.equal(movimentos.length,0)
+  await celular.locator('.detalhe .icone').click()
+  await celular.locator('.bm-criar:visible').first().click()
+  await celular.locator('.bm-modal').waitFor()
+  await celular.close()
+  const caixa=await pagina(390)
+  await capturar(caixa,'celular')
+  await caixa.locator('.seguinte').click()
+  await capturar(caixa,'detalhe-celular')
+  await caixa.getByRole('button',{name:'Abrir comanda',exact:true}).click()
+  await caixa.getByText(/Ainda faltam R\$.*95,00/).first().waitFor()
+  await caixa.getByRole('button',{name:'PIX',exact:true}).first().click()
+  await caixa.getByRole('button',{name:/Fechar comanda/}).last().click()
+  await caixa.getByText('Comanda fechada',{exact:true}).waitFor()
+  await capturar(caixa,'recibo-celular')
+  await caixa.setViewportSize({width:320,height:568})
+  await caixa.waitForTimeout(1600)
+  assert.equal(await caixa.locator('.recibo').evaluate(r=>r.scrollWidth<=r.clientWidth),true)
+  await caixa.getByRole('button',{name:/Ir agora para Isabela/}).click()
+  await caixa.locator('.recibo').waitFor({state:'detached'})
+  await caixa.close()
+  console.log('Fluxos do painel, busca, pagamento, comparação, perfis, galeria e movimento reduzido passaram.')
+}
+try {
+  if(!process.argv.includes('--fluxos')){
+    await Promise.all([320,390,768,1024,1440].map(percorrer))
+    console.log('Ocorrências',JSON.stringify(falhas))
+  }
+  await fluxos()
+  assert.deepEqual(falhas,[])
+} finally {await navegador.close()}

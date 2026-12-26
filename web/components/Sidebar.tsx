@@ -19,6 +19,8 @@ import { pode, type Acesso, type PermissoesUsuario } from '@/lib/permissions';
 import SeletorEmpresa, { type OpcaoEmpresa } from '@/components/SeletorEmpresa';
 import { desinscreverPushDoNavegador } from '@/components/SwRegister';
 import { DURACAO, sentidoTroca } from '@shared/movimento';
+import { BarraEstudio } from './BarraEstudio';
+import type { PerfilAtual } from '@/lib/auth/perfil';
 
 const supabase = createClient();
 
@@ -67,6 +69,7 @@ function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: n
 }
 
 export default function Sidebar({
+  perfil,
   empresaId,
   empresaNome,
   empresaLogo,
@@ -74,6 +77,7 @@ export default function Sidebar({
   permissoes,
   vinculos,
 }: {
+  perfil?: (PerfilAtual & { id: string }) | null;
   empresaId: string;
   empresaNome: string;
   empresaLogo: string | null;
@@ -237,6 +241,8 @@ export default function Sidebar({
 
   return (
     <>
+      {perfil && <BarraEstudio key={empresaId + pathname} perfil={perfil} empresaId={empresaId}
+        empresaNome={empresaNome} permissoes={permissoes} vinculos={vinculos} alertas={alertCount} sair={sair} />}
       {/* ── Menu desktop: capa do fichário ─────────────────────── */}
       <aside id="menu-lateral" className="bm-lateral hidden lg:flex fixed top-0 left-0 h-screen w-[var(--bm-rail)] flex-col z-40"
         style={{ background: 'var(--color-rail)' }}>
@@ -246,7 +252,7 @@ export default function Sidebar({
           <div className="flex items-center gap-3">
             {empresaLogo ? (
               <Image src={empresaLogo} alt={empresaNome} width={36} height={36} unoptimized
-                className="w-10 h-10 rounded-lg object-contain flex-shrink-0"
+                className="w-9 h-9 rounded-lg object-contain flex-shrink-0"
                 style={{ background: '#FBFAF8' }} />
             ) : (
               <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"

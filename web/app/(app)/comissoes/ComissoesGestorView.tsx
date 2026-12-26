@@ -1,5 +1,7 @@
 'use client';
 
+import { Retrato } from '@/components/Retrato';
+
 /**
  * @file comissoes/ComissoesGestorView.tsx
  * Comissões da equipe. Fonte, períodos e regras ÚNICOS, os mesmos do app
@@ -405,7 +407,7 @@ export default function ComissoesGestorView() {
                     className="w-full flex items-center gap-3 px-4 py-3 text-left transition hover:bg-bg focus-visible:!outline-offset-[-2px]">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0"
                       style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-                      {iniciais(prof.nome)}
+                      <Retrato nome={prof.nome}>{iniciais(prof.nome)}</Retrato>
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[14px] font-semibold text-text break-words">{prof.nome}</span>

@@ -1,5 +1,26 @@
 # App de Estética — Documentação do Projeto
 
+### Interface integrada da Bellamore • 26/12/2026
+
+A versão do produto está em [web](web/), incluindo o PWA, e [mobile](mobile/), com Expo. A interface mantém a navegação por setores e o roxo da marca. Usa a sessão, a empresa ativa e as permissões do Supabase. Os retratos vêm do cadastro quando disponíveis. Nos demais casos aparecem as iniciais.
+
+- **Busca geral** — abra a lupa ou use **Ctrl+K** ou **⌘K** na web. Pesquise uma tela, serviço ou cliente pelo nome, telefone ou e-mail. Use as setas e Enter para abrir e Esc para fechar. A consulta é feita ao digitar e o catálogo é descartado ao fechar. A área profissional do Expo oferece apenas os destinos do próprio perfil.
+- **Início e Agenda** — consulte a evolução por dia no gráfico, filtre a fila e abra o próximo horário. Os detalhes dão acesso à ficha e à comanda conforme o perfil. A ação **Agendar** abre o formulário e **Agora** leva à hora atual na grade.
+- **Comanda e Vendas** — ao concluir, o recibo permanece disponível no celular. O avanço para a próxima cliente em cinco segundos só ocorre se a pessoa ativar essa opção. O carrinho é atualizado imediatamente, inclusive com movimento reduzido.
+- **Privacidade e movimento** — o olho controla os valores sensíveis. No web, eles ficam ocultos até que a preferência seja lida. A interface respeita a redução de movimento do sistema nas novas interações.
+
+Para executar, configure as variáveis públicas do Supabase no ambiente local. No web, use `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` e execute `npm run dev` em `web/`. No Expo, use as variáveis de [mobile/.env.example](mobile/.env.example) e execute `npm start` em `mobile/`. Essa integração de interface não exige uma nova migração.
+
+As capturas do [painel](prototipo/previas/app-painel.png), da [agenda](prototipo/previas/app-agenda.png), do [atendimento](prototipo/previas/app-atendimento.png), do [recibo](prototipo/previas/app-recibo.png) e das vendas [no celular](prototipo/previas/app-vendas.png) e [no computador](prototipo/previas/app-carrinho.png) mostram o build web com dados fictícios de teste. A galeria abaixo registra a proposta anterior. O seletor de perfis simulados e a comparação visual são exclusivos da demonstração.
+
+### Protótipo interativo da Bellamore • 21/12/2026
+
+**[Explorar as 23 telas](prototipo/Galeria.html)** · [Abrir o app offline](prototipo/Bellamore.html) · [Ver o atendimento e a venda em vídeo](prototipo/previas/Interacoes.mp4) · [Guia de avaliação e referências](prototipo/DESIGN.md)
+
+Abra a galeria no navegador e alterne entre **Janela** e **Celular**. Em **Início**, clique em **Próximo horário** para acompanhar o atendimento da Marina até o fechamento da comanda. Use **Ctrl+K** para buscar uma cliente, serviço ou tela. Pela foto do perfil, alterne entre proprietária, gestor e profissional ou escolha **Comparar com o original**.
+
+Os dados são fictícios e voltam ao estado inicial ao recarregar. A simulação usa os componentes do app web e funciona sem servidor. Para levar a galeria a outro computador, mantenha os dois arquivos HTML na mesma pasta. O arquivo `Bellamore.html` também funciona sozinho.
+
 > Sistema de gestão para salões e estúdios de estética.  
 > Stack: **Next.js 14 (App Router)** + **Supabase** + **Tailwind CSS**
 

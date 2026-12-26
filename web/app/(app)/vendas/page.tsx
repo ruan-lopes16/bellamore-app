@@ -38,6 +38,9 @@ import { Sk } from '@/components/Skeleton';
 import { Secret } from '@/components/privacy';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { SearchSelect } from '@/components/SearchSelect';
+import { SucessoCheck } from '@/components/SucessoCheck';
+import { filtrarPorBusca } from '@shared/busca';
+import { Embalagem, indicarCarrinho, CarregandoProdutos, prefereMenosMovimento } from './Vitrine';
 import { statusEstoque, rotuloCategoriaProduto, formatarQuantidadeBR } from '@shared/estoque';
 import {
   fmtTaxa, valorLiquido, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas,
@@ -259,13 +262,7 @@ export default function VendasPage() {
   );
   const produtosFiltrados = useMemo(() => {
     const porCategoria = categoriaFiltro ? produtos.filter(p => p.categoria === categoriaFiltro) : produtos;
-    if (!busca.trim()) return porCategoria;
-    const q = busca.toLowerCase();
-    return porCategoria.filter(p =>
-      p.nome.toLowerCase().includes(q) ||
-      (p.categoria ?? '').toLowerCase().includes(q) ||
-      rotuloCategoriaProduto(p.categoria ?? '').toLowerCase().includes(q)
-    );
+    return filtrarPorBusca(porCategoria, busca, p => [p.nome, p.categoria, rotuloCategoriaProduto(p.categoria ?? '')]);
   }, [produtos, busca, categoriaFiltro]);
 
   // ── Totais (mesma regra da comanda)
@@ -422,10 +419,8 @@ export default function VendasPage() {
       {/* ══════════ PÓS-VENDA (igual ao app) ══════════ */}
       {aba === 'pdv' && sucesso && (
         <div className={`max-w-md mx-auto ${panel} p-6 flex flex-col items-center gap-4`}>
-          <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--color-green-soft)' }}>
-            <Check size={24} className="text-green" strokeWidth={2.6}/>
-          </div>
-          <div className="text-center">
+          <SucessoCheck tamanho={48} icone={24} />
+          <div className="text-center" role="status">
             <p className="text-[18px] font-semibold text-text">Venda finalizada</p>
             <p className="text-[22px] font-semibold text-text mt-1 whitespace-nowrap"><Secret>{fmtBRL(sucesso.total)}</Secret></p>
             <p className="text-[12.5px] text-text-3 mt-0.5">{sucesso.cliente ? sucesso.cliente.nome : 'Venda avulsa'} · {rotuloDataHoraBRT(sucesso.dataIso)}</p>
@@ -435,18 +430,18 @@ export default function VendasPage() {
             {sucesso.itens.map((i, idx) => (
               <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 text-[13.5px]">
                 <span className="text-text break-words">{i.descricao} × {i.quantidade}</span>
-                <span className="font-medium text-text flex-shrink-0 whitespace-nowrap">{fmtBRL(i.valor * i.quantidade)}</span>
+                <span className="font-medium text-text flex-shrink-0 whitespace-nowrap"><Secret>{fmtBRL(i.valor * i.quantidade)}</Secret></span>
               </div>
             ))}
             {sucesso.desconto > 0 && (
               <div className="flex items-center justify-between px-3 py-2 text-[13.5px] text-green font-medium">
-                <span>Desconto</span><span className="whitespace-nowrap">− {fmtBRL(sucesso.desconto)}</span>
+                <span>Desconto</span><span className="whitespace-nowrap"><Secret>− {fmtBRL(sucesso.desconto)}</Secret></span>
               </div>
             )}
             {sucesso.splits.map((sp, idx) => (
               <div key={`p${idx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
                 <span className="text-text-2">{rotuloPagamento(config, { metodo: sp.metodo, valor: 0, bandeira: sp.bandeira ?? null, parcelas: sp.parcelas ?? null })}</span>
-                <span className="text-text-3 whitespace-nowrap">{fmtBRL(parseValorBR(sp.valor))}</span>
+                <span className="text-text-3 whitespace-nowrap"><Secret>{fmtBRL(parseValorBR(sp.valor))}</Secret></span>
               </div>
             ))}
           </div>
@@ -496,6 +491,7 @@ export default function VendasPage() {
                 <input
                   value={busca}
                   onChange={e => setBusca(e.target.value)}
+                  aria-label="Buscar produto"
                   placeholder="Buscar produto"
                   className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-border bg-surface text-text text-[16px] sm:text-sm placeholder:text-text-4 focus:outline-none focus:border-[var(--color-primary)] transition"
                 />
@@ -503,7 +499,7 @@ export default function VendasPage() {
               {categorias.length > 1 && (
                 <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                   {[null, ...categorias].map(c => (
-                    <button key={c ?? 'todos'} type="button" onClick={() => setCategoriaFiltro(c)}
+                    <button key={c ?? 'todos'} type="button" aria-pressed={categoriaFiltro === c} onClick={() => setCategoriaFiltro(c)}
                       className={`h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap border transition ${
                         categoriaFiltro === c ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                       }`}
@@ -523,9 +519,7 @@ export default function VendasPage() {
             )}
 
             {loading ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5">
-                {[1,2,3,4,5,6,7,8].map(i => <Sk key={i} className="h-[104px] rounded-[10px]"/>)}
-              </div>
+              <CarregandoProdutos />
             ) : produtosFiltrados.length === 0 ? (
               <div className={`${panel} text-center py-12`}>
                 <Package size={24} className="mx-auto mb-2 text-text-4"/>
@@ -539,17 +533,22 @@ export default function VendasPage() {
                   const noCart = cart.find(i => i.produtoId === p.id);
                   const status = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0);
                   const semEstoque = p.estoque_atual <= 0;
+                  const limite = !!noCart && noCart.quantidade >= p.estoque_atual;
                   const acabando = status !== 'ok';
                   return (
-                    <button key={p.id} type="button" onClick={() => setCart(prev => adicionarAoCarrinho(prev, p))}
-                      disabled={semEstoque || carrinhoTravado}
+                    <button key={p.id} type="button" onClick={evento => {
+                        setCart(prev => adicionarAoCarrinho(prev, p));
+                        if (evento.detail) indicarCarrinho(evento.currentTarget);
+                      }}
+                      disabled={semEstoque || carrinhoTravado || limite}
                       className={`w-full text-left transition flex items-center gap-3 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5 sm:min-h-[104px] sm:rounded-[10px] sm:border sm:bg-surface ${
-                        semEstoque ? 'opacity-50 cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
+                        semEstoque ? 'opacity-50 cursor-not-allowed' : limite || carrinhoTravado ? 'cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
                       } ${noCart ? 'sm:border-[var(--color-primary)] sm:shadow-[inset_0_0_0_1px_var(--color-primary)]' : 'sm:border-border'}`}>
+                      <Embalagem nome={p.nome}/>
                       <div className="flex-1 min-w-0 sm:flex-none sm:w-full">
-                        <p className="text-[13.5px] font-semibold text-text break-words sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
+                        <p className="text-[13.5px] font-semibold text-text [overflow-wrap:anywhere] sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
                         <p className={`text-[12px] ${acabando ? 'font-medium' : 'text-text-3'}`} style={acabando ? { color: 'var(--color-rose)' } : undefined}>
-                          {semEstoque ? 'Sem estoque' : `${acabando ? 'Acabando: ' : ''}${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
+                          {semEstoque ? 'Sem estoque' : limite ? 'Limite do estoque' : `${acabando ? 'Acabando: ' : ''}${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
                         </p>
                       </div>
                       <p className="text-[14px] font-semibold text-text whitespace-nowrap sm:mt-auto sm:pt-2">{fmtBRL(p.preco_venda)}</p>
@@ -570,9 +569,9 @@ export default function VendasPage() {
           {/* ── Carrinho: itens, cliente, pagamento e total num painel só (igual à comanda) ── */}
           <section ref={carrinhoRef} className={`${panel} flex flex-col lg:sticky lg:top-6 lg:max-h-[calc(100dvh-48px)] min-w-0 scroll-mt-4`}>
             <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
-              <h2 className="text-[14.5px] font-semibold text-text">Carrinho</h2>
+              <h2 data-carrinho className="text-[14.5px] font-semibold text-text">Carrinho</h2>
               <div className="flex items-center gap-3">
-                <span className="text-[12.5px] text-text-3">{rotuloItens}</span>
+                <span className="text-[12.5px] text-text-3" role="status">{rotuloItens}<span className="sr-only"> no carrinho</span></span>
                 {cart.length > 0 && !carrinhoTravado && (
                   <button onClick={() => setCart([])} className="text-[12.5px] text-text-3 hover:text-red transition">Limpar</button>
                 )}
@@ -874,7 +873,7 @@ export default function VendasPage() {
                     <p className="text-[12px] text-text-3">{rotuloItens}</p>
                     <p className="text-[18px] font-semibold text-text whitespace-nowrap leading-tight"><Secret>{fmtBRL(total)}</Secret></p>
                   </div>
-                  <button type="button" onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  <button type="button" data-carrinho onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: prefereMenosMovimento() ? 'instant' : 'smooth', block: 'start' })}
                     className="press h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold"
                     style={{ background: 'var(--color-primary)' }}>
                     Ver carrinho

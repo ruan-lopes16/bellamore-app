@@ -50,7 +50,8 @@ export function useAgendaProfissional(dia: Date) {
           *,
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
           profissional:users!agendamentos_profissional_id_fkey(id, nome, foto_url),
-          servico:servicos(id, nome, duracao_minutos, categoria)
+          servico:servicos(id, nome, duracao_minutos, categoria),
+          agendamento_servicos(ordem, servico:servicos(nome))
         `)
         .eq('empresa_id', empresaId!)
         .eq('profissional_id', userId!)

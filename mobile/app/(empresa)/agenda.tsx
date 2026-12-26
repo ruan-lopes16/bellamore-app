@@ -38,6 +38,7 @@ import { rotuloMesAno } from '@shared/periodos';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
 import { BarraBusca } from '@/components/BarraBusca';
+import { HoraAtual, useHoraDaAgenda } from '@/components/agenda/HoraAtual';
 import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
 import { VisaoMes } from '@/components/agenda/VisaoMes';
@@ -233,6 +234,7 @@ function Agenda() {
   // Dia exibido ("AAAA-MM-DD", Brasília) e visão (Dia / Mês, na mesma tela).
   const hoje = hojeBRT();
   const [dia, setDia] = useState(hoje);
+  const agora = useHoraDaAgenda(dia);
   const [visao, setVisao] = useState<VisaoAgenda>('dia');
   const [mesVisto, setMesVisto] = useState(hoje.slice(0, 7));
   // Escolha manual na tela (null = ainda não mexeu). Não altera a preferência salva.
@@ -434,10 +436,11 @@ function Agenda() {
         refreshControl={
           <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />
         }
-        stickyHeaderIndices={[0]}
+        ref={agora.rolagem}
+        stickyHeaderIndices={agora.fixo ? [0] : []}
       >
         {/* ── Header sticky ── */}
-        <View style={{ backgroundColor: C.bg }}>
+        <View onLayout={agora.cabecalho} style={{ backgroundColor: C.bg }}>
           {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
           <FaixaTopo>
             <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
@@ -588,8 +591,11 @@ function Agenda() {
         </View>
 
         {visao === 'dia' && !erroDia && (
-          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
-            style={{ marginHorizontal: 24, marginBottom: 14 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 14 }}>
+            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
+              style={{ flex: 1 }} />
+            {!buscando && horas.includes(agora.hora) && (filtro !== TODAS || colunas.length > 0) && <HoraAtual agora={agora} />}
+          </View>
         )}
 
         {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
@@ -607,6 +613,7 @@ function Agenda() {
           </View>
         ) : filtro === TODAS ? (
           <TimelineColunas
+            agora={agora}
             colunas={colunas}
             horas={horas}
             dia={dia}
@@ -615,15 +622,14 @@ function Agenda() {
               renderCelula(profissionalId, ags, bloqPorColuna.get(profissionalId)?.[hora] ?? [], hora, conts)}
           />
         ) : (
-          <View style={{ paddingHorizontal: 24 }}>
+          <View onLayout={agora.grade} style={{ paddingHorizontal: 24 }}>
             {horas.map((hora) => (
-              <View key={hora} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
+              <View key={hora} onLayout={e => agora.linha(hora, e)} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
                 {/* Hora */}
                 <View style={{ minWidth: 44, alignItems: 'flex-end', paddingTop: 0 }}>
                   <Text style={{
                     fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 12, color: C.text2,
-                    letterSpacing: -0.3, marginTop: -6,
+                    fontSize: 12, color: agora.hora === hora ? C.primaryTexto : C.text2, letterSpacing: -0.3, marginTop: -6,
                   }}>
                     {String(hora).padStart(2, '0')}:00
                   </Text>
@@ -631,7 +637,7 @@ function Agenda() {
 
                 {/* Conteúdo */}
                 <View style={{ flex: 1 }}>
-                  <View style={{ height: 1, backgroundColor: C.linha, marginBottom: 6 }} />
+                  <View style={{ height: agora.hora === hora ? 2 : 1, backgroundColor: agora.hora === hora ? C.accent : C.linha, marginBottom: 6 }} />
                   {renderCelula(filtro, agPorHora[hora] ?? [], bloqPorHora[hora] ?? [], hora, contPorHora[hora] ?? [])}
                 </View>
               </View>

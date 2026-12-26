@@ -23,7 +23,8 @@ export type CategoriaServico =
   | 'maquiagem'
   | 'outros';
 
-export interface AgendamentoCompleto extends Agendamento {
+/** A grade recebe somente os campos selecionados de cada relação. */
+export interface AgendamentoCompleto extends Omit<Agendamento, 'cliente' | 'profissional' | 'servico'> {
   cliente:      { id: string; nome: string; telefone?: string; foto_url?: string };
   profissional: { id: string; nome: string; foto_url?: string };
   servico:      { id: string; nome: string; duracao_minutos: number; categoria?: string; categoria_id?: string | null };

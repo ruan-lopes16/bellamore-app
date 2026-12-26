@@ -1,5 +1,7 @@
 'use client';
 
+import { Retrato } from '@/components/Retrato';
+
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -214,7 +216,7 @@ function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
   return (
     <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
       style={{ width: tam, height: tam, fontSize: tam > 32 ? 13 : 11.5, background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-      {iniciais(nome)}
+      <Retrato nome={nome}>{iniciais(nome)}</Retrato>
     </span>
   );
 }

@@ -1,13 +1,15 @@
 'use client';
 
+import Image from 'next/image';
+
 export default function OfflinePage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-bg gap-5 px-4 text-center">
+    <div className="entrada min-h-screen flex flex-col items-center justify-center bg-bg gap-5 px-4 text-center">
       <div
         className="w-16 h-16 rounded-2xl flex items-center justify-center"
         style={{ background: 'var(--color-primary)', boxShadow: '0 4px 20px rgba(44,23,80,0.25)' }}
       >
-        <span className="text-white text-2xl font-bold font-serif">✦</span>
+        <Image unoptimized src="/icon.png" width={56} height={56} alt="Bellamore" />
       </div>
       <div>
         <h1 className="font-serif text-2xl text-text mb-1">Sem conexão</h1>

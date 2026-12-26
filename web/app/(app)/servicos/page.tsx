@@ -1,7 +1,8 @@
 'use client';
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
@@ -805,6 +806,12 @@ export default function ServicosPage() {
         </div>
       )}
 
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="busca" abrir={valor => {
+          setFiltroCat('todos');
+          setBusca(valor);
+        }} />
+      </Suspense>
       {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
       <CabecalhoTela titulo="Serviços e pacotes"
         apoio={loading || erroCarga ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}

@@ -53,7 +53,8 @@ export function useDashboard(
           *,
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome),
           profissional:users!agendamentos_profissional_id_fkey(id, nome),
-          servico:servicos(id, nome, duracao_minutos)
+          servico:servicos(id, nome, duracao_minutos),
+          agendamento_servicos(ordem, servico:servicos(nome))
         `)
         .eq('empresa_id', empresaId!)
         .gte('data_hora_inicio', limHoje.startIso)
@@ -62,7 +63,8 @@ export function useDashboard(
         .order('data_hora_inicio', { ascending: true });
 
       if (error) throw error;
-      return data as (Agendamento & {
+      return data as (Omit<Agendamento, 'cliente' | 'profissional' | 'servico'> & {
+        agendamento_servicos: { ordem: number; servico: { nome: string } | null }[];
         cliente: { id: string; nome: string; foto_url?: string };
         profissional: { id: string; nome: string };
         servico: { id: string; nome: string; duracao_minutos: number };

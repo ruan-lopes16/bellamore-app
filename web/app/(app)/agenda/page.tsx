@@ -28,7 +28,9 @@
 
 import { SkGradeAgenda } from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
+import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
 import {
   format, addDays, addMonths, subMonths,
@@ -1882,7 +1884,7 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
 function TimelineView({
   ags, vespera = [], bloqueios, profissionaisEmpresa, filtro, loading, empresaId, categoriasCustom, onStatus, dataSel, onEditar, onNovo, onEditarBloqueio, onPedirRemoverBloqueio, onAvisoBloqueio, meuUserId, podeAlterar,
 }: {
-  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string }[];
+  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string; foto_url?: string | null }[];
   /** Atendimentos da véspera que passam da meia-noite: bloco recortado a partir de 00:00, fora do resumo. */
   vespera?: Ag[];
   /** Profissional escolhida ou "todas" (já validado contra `agenda.ver_equipe`). */
@@ -1925,7 +1927,7 @@ function TimelineView({
     if (loading || !scrollRef.current) return;
     const agoraIso = new Date().toISOString();
     const top = topoAgora(agoraIso, chaveDiaBRT(agoraIso), janela) ?? 0;
-    scrollRef.current.scrollTop = Math.max(0, top - 100);
+    scrollRef.current.scrollTop = Math.max(0, top - 143);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
@@ -1952,12 +1954,22 @@ function TimelineView({
     return Array.from(set);
   }, [ags, categoriasCustom]);
 
-  // Linha de "agora"
-  const agoraTop = topoAgora(new Date().toISOString(), chaveDia, janela);
+  // Atualiza linha e atalho sem refazer a consulta nem mover a grade durante a leitura.
+  const [agora, setAgora] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const atualizar = () => { if (!document.hidden) setAgora(new Date().toISOString()); };
+    const timer = window.setInterval(atualizar, 30_000);
+    document.addEventListener('visibilitychange', atualizar);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', atualizar);
+    };
+  }, []);
+  const agoraTop = topoAgora(agora, chaveDia, janela);
+  const fotos = useMemo(() => new Map(profissionaisEmpresa.map(p => [p.id, p.foto_url])), [profissionaisEmpresa]);
 
   if (loading) {
-    // Só a grade: o cabeçalho e a faixa da semana reais já estão acima (a tela inteira de
-    // skeleton aqui duplicava a faixa roxa e a semana).
+    // Mesmo skeleton da navegação (cabeçalho real + semana + grade do dia).
     return <SkGradeAgenda />;
   }
 
@@ -1972,8 +1984,17 @@ function TimelineView({
   return (
     <div className="flex flex-col gap-2 min-w-0">
       {/* Legenda: cor de cada categoria de serviço presente no dia */}
-      {categoriasPresentes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      {(categoriasPresentes.length > 0 || agoraTop !== null) && (
+        <div className="legenda-dia flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          {agoraTop !== null && (
+            <button type="button" className="ir-agora" title="Voltar ao horário atual"
+              onClick={() => scrollRef.current?.scrollTo({
+                top: Math.max(0, agoraTop - 143),
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+              })}>
+              Agora · {horaBRT(agora)}
+            </button>
+          )}
           {categoriasPresentes.map(c => {
             const info = infoCategoria(c, categoriasCustom);
             return (
@@ -2001,8 +2022,9 @@ function TimelineView({
             const qtd = itens.filter(a => a.status !== 'cancelado').length;
             return (
               <div key={prof.id}
-                className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
+                className="bm-cabecalho-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
                 title={prof.nome}>
+                <Retrato nome={prof.nome} src={fotos.get(prof.id)} tam={26} equipe />
                 <p className="text-[13.5px] font-semibold text-text whitespace-nowrap leading-none truncate">{prof.nome}</p>
                 <span className="ml-auto text-[12px] text-text-3 whitespace-nowrap tabular-nums">{qtd} atend.</span>
               </div>
@@ -2036,7 +2058,7 @@ function TimelineView({
 
               return (
                 <div key={prof.id}
-                  className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
+                  className="bm-coluna-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
                   style={{ height: alturaTotal }}
                   onClick={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -2438,7 +2460,7 @@ export default function AgendaPage() {
   // Profissionais da empresa — base das colunas da timeline (independe de haver
   // agendamento no dia; sem isso a timeline e os bloqueios só apareciam em dias
   // com atendimento). Mesma fonte de dados que membrosAtivos, só que ordenada.
-  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string }[]>([]);
+  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string; foto_url?: string | null }[]>([]);
   const [membrosAtivos,      setMembrosAtivos]      = useState<{ id: string; nome: string }[]>([]);
   const [bloqueiosPendentes, setBloqueiosPendentes] = useState<BloqueioPendente[]>([]);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<Bloqueio | null>(null);
@@ -2535,15 +2557,15 @@ export default function AgendaPage() {
           supabase.from('categorias_servico').select('*')
             .eq('empresa_id', membro.empresa_id).order('nome'),
           souGestao
-            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id)
                 .in('role', ['owner', 'gestor', 'profissional']).eq('ativo', true)
-            : supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            : supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id).eq('user_id', user.id),
         ]);
         setCategoriasCustom((cats ?? []) as CategoriaCustom[]);
         const membrosMapeados = ((profs ?? []) as any[])
-          .map((m) => ({ id: m.user?.id, nome: m.user?.nome }))
+          .map((m) => ({ id: m.user?.id, nome: m.user?.nome, foto_url: m.user?.foto_url }))
           .filter((m: { id?: string; nome?: string }) => m.id && m.nome);
         setMembrosAtivos(membrosMapeados);
         setProfissionaisEmpresa(
@@ -2887,6 +2909,14 @@ export default function AgendaPage() {
 
   return (
     <div className="bm-page">
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="novo" pronto={!!empresaId && !!meuUserId && !!filtroProfissional}
+          abrir={valor => {
+            if (valor !== '1' || modal || agEditar) return;
+            setModalParams({});
+            setModal(true);
+          }} />
+      </Suspense>
       {/* Toast de erro */}
       {toastErro && (
         <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">

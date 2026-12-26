@@ -4,6 +4,9 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import type { AppContext } from '@/lib/auth/server-context';
+import { obterPerfil } from '@/lib/auth/perfil';
+import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, type LinhaAtendimento } from './atendimentos';
+import { FilaHoje } from './AgendaHoje';
 import MetaPessoalCard from './MetaPessoalCard';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
@@ -15,10 +18,6 @@ import { carregarInicioProfissional } from '@shared/inicio-profissional';
 import { formatarMoeda as fmt } from '@shared/moeda';
 import { saudacao, primeiroNome } from '@shared/saudacao';
 
-const STATUS_LABEL: Record<string, string> = {
-  agendado: 'Agendado', confirmado: 'Confirmado', concluido: 'Concluído', faltou: 'Faltou',
-};
-
 /**
  * Dashboard pessoal da profissional — números dela, não da empresa.
  * "Fat. bruto do mês" soma valor_servico (preço do serviço, não a
@@ -27,11 +26,12 @@ const STATUS_LABEL: Record<string, string> = {
  * (as mesmas funções do app mobile) e datas em Brasília via @shared/periodos.
  */
 export default async function DashboardProfissionalView({
-  supabase, empresaId, userId, empresa, mes,
+  supabase, empresaId, userId, empresa, mes, permissoes,
 }: {
   supabase: AppContext['supabase'];
   empresaId: string;
   userId: string;
+  permissoes: AppContext['permissoes'];
   empresa: { nome: string; logo_url?: string | null };
   /** `?mes=yyyy-MM` da URL (padrão: mês atual). */
   mes?: string;
@@ -40,12 +40,11 @@ export default async function DashboardProfissionalView({
   const hojeStr  = hojeBRT();
   const diaLabel = format(new Date(`${hojeStr}T12:00:00`), "EEEE, d 'de' MMMM", { locale: ptBR });
   const limHoje  = limitesDias(hojeStr, hojeStr);
-  const { data: euUsuario } = await supabase.from('users').select('nome').eq('id', userId).maybeSingle();
-  const textoSaudacao = saudacao(primeiroNome(euUsuario?.nome), new Date());
+  const perfil = obterPerfil(supabase, userId);
 
   const [{ data: agendaHoje, error: erroAgenda }, inicio, { data: membro, error: erroMembro }, { data: historico, error: erroHistorico }] = await Promise.all([
     supabase.from('agendamentos')
-      .select('id, data_hora_inicio, status, valor, desconto_rateado, pacote_cliente_id, cliente:clientes!agendamentos_cliente_id_fkey(nome), servico:servicos(nome)')
+      .select(`${CAMPOS_ATENDIMENTO},desconto_rateado`)
       .eq('empresa_id', empresaId).eq('profissional_id', userId)
       .gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
       .neq('status', 'cancelado')
@@ -88,7 +87,10 @@ export default async function DashboardProfissionalView({
   }
   const { emRisco, naoRetornou } = classificarClientesReconquista(Array.from(visitasPorCliente.values()));
 
-  const ags       = (agendaHoje ?? []) as any[];
+  const textoSaudacao = saudacao(primeiroNome((await perfil).nome), new Date());
+  const ags = (agendaHoje ?? []) as unknown as LinhaAtendimento[];
+  const itens = atendimentosDoPainel(ags, userId, permissoes);
+  const concluidos = ags.filter(a => a.status === 'concluido').length;
   // Previsto do dia: sem cancelados, faltas nem sessões de pacote (mesma regra do app).
   const fatHoje   = faturamentoPrevistoDia(ags);
   const mesKey   = inicio.mes;
@@ -97,9 +99,9 @@ export default async function DashboardProfissionalView({
   const { ticket, ticketAnterior } = inicio;
 
   const cartoes = [
-    { label: 'Agenda hoje',       value: String(ags.length), sub: `${ags.filter(a => a.status === 'concluido').length} concluído(s)`, icon: CalendarDays, color: 'var(--color-accent)' },
-    { label: 'Fat. hoje',         value: fmt(fatHoje),               sub: 'Meus atendimentos',                                          icon: Wallet,       color: 'var(--color-primary)' },
-    { label: 'Comissão do mês',   value: fmt(inicio.comissao), sub: inicio.comissaoPendente > 0 ? `${fmt(inicio.comissaoPendente)} pendente` : 'Em dia', icon: BadgeDollarSign, color: 'var(--color-amber)' },
+    { label: 'Agenda hoje',       value: String(ags.length), sub: `${concluidos} ${concluidos === 1 ? 'concluído' : 'concluídos'}`, icon: CalendarDays, color: 'var(--color-accent)' },
+    { label: 'Previsto hoje',         value: fmt(fatHoje),               sub: 'Meus atendimentos',                                          icon: Wallet,       color: 'var(--color-primary)' },
+    { label: 'Comissão do mês',   value: fmt(inicio.comissao), sub: inicio.comissaoPendente > 0 ? `A receber ${fmt(inicio.comissaoPendente)}` : 'Em dia', icon: BadgeDollarSign, color: 'var(--color-amber)' },
     { label: 'Clientes agendadas', value: String(inicio.agendadasMes.clientes), sub: inicio.agendadasSemana ? `no mês · ${inicio.agendadasSemana.clientes} nesta semana` : 'no mês', icon: Users, color: 'var(--color-accent)' },
     { label: 'Atendimentos',      value: String(inicio.atendimentos), sub: 'concluídos no mês',                                         icon: CheckCircle2, color: 'var(--color-green)' },
     { label: 'Ticket médio',      value: ticket !== null ? fmt(ticket) : '—',
@@ -108,7 +110,7 @@ export default async function DashboardProfissionalView({
   ];
 
   return (
-    <div className="bm-page max-w-5xl mx-auto w-full">
+    <div className="painel-pessoal bm-page max-w-5xl mx-auto w-full">
       <TrocaMesProvider mes={mesKey} hoje={hojeStr}>
       {/* Header (padrão do dono, 2026-12): logo + olho; título com a saudação; mês em pílula. */}
       <div className="mb-5 flex flex-col gap-4">
@@ -147,7 +149,7 @@ export default async function DashboardProfissionalView({
         ) : (
           <>
             <div className="flex items-center gap-3 mt-3">
-              {inicio.deltaBruto !== null && (
+              {inicio.deltaBruto !== null && Math.abs(inicio.deltaBruto) >= 0.5 && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: inicio.deltaBruto >= 0 ? 'rgba(52,201,146,0.20)' : 'rgba(232,114,154,0.20)', borderRadius: 999, padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, color: inicio.deltaBruto >= 0 ? '#A8F0D4' : '#F4B8CE' }}>
                   {inicio.deltaBruto >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
                   <Secret>{inicio.deltaBruto >= 0 ? '+' : '-'}{Math.abs(inicio.deltaBruto).toFixed(0)}%</Secret>
@@ -157,7 +159,7 @@ export default async function DashboardProfissionalView({
                 Comissão <Secret>{fmt(inicio.comissao)}</Secret>
               </span>
             </div>
-            <LinhaDesempenho atual={inicio.linhaAtual} anterior={inicio.linhaAnterior} totalDias={inicio.diasDoMes}
+            <LinhaDesempenho key={mesKey} atual={inicio.linhaAtual} anterior={inicio.linhaAnterior} totalDias={inicio.diasDoMes}
               rotuloAtual={nomeMes(mesKey)} rotuloAnterior={nomeMes(inicio.anterior)} />
           </>
         )}
@@ -180,40 +182,17 @@ export default async function DashboardProfissionalView({
 
       <MetaPessoalCard metaInicial={metaMensalPessoal} faturamentoBrutoMes={inicio.bruto} empresaId={empresaId} />
 
-      {/* Agenda de hoje */}
       <div className="mb-7">
-        <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>
+        <p className="flex items-center justify-between gap-2 font-semibold mb-2.5">
           Agenda de hoje
+          <Link href="/agenda" className="text-[13px] text-primary hover:underline">Abrir agenda</Link>
         </p>
         {ags.length === 0 ? (
-          <div className="rounded-2xl p-6 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink4)' }}>Nenhum atendimento hoje.</p>
+          <div className="rounded-2xl p-6 text-center bg-surface border border-border">
+            <p className="text-[13px] text-text-3">Nenhum atendimento hoje.</p>
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            {ags.map((ag) => (
-              <Link key={ag.id} href="/agenda"
-                className="press flex items-center gap-3 p-3.5 rounded-2xl"
-                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-                <div className="flex flex-col items-center flex-shrink-0" style={{ width: 46 }}>
-                  <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-ink)' }}>
-                    {format(new Date(ag.data_hora_inicio), 'HH:mm')}
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate" style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 600, color: 'var(--color-ink)' }}>
-                    {ag.cliente?.nome ?? 'Cliente'} · {ag.servico?.nome ?? 'Serviço'}
-                  </p>
-                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink4)', marginTop: 1 }}>
-                    {STATUS_LABEL[ag.status] ?? ag.status}
-                  </p>
-                </div>
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--color-primary)', flexShrink: 0 }}>
-                  <Secret>{fmt(Number(ag.valor))}</Secret>
-                </p>
-              </Link>
-            ))}
-          </div>
+          <FilaHoje itens={itens} />
         )}
       </div>
 
