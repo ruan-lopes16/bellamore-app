@@ -31,7 +31,7 @@ describe('carregarMovimentosMes', () => {
     const ops = opsDe(chamadas, 'estoque_movimentos')[0];
     const sel = ops.find(([m]) => m === 'select')![1][0] as string;
     expect(sel).toContain('produto_id');
-    expect(sel).toContain('produto:produtos(nome, unidade)');
+    expect(sel).toContain('produto:produtos(nome, unidade');
     expect(ops).toContainEqual(['gte', ['created_at', '2026-10-01T03:00:00.000Z']]);
     expect(ops).toContainEqual(['lte', ['created_at', '2026-11-01T02:59:59.999Z']]);
     expect(ops).toContainEqual(['order', ['created_at', { ascending: false }]]);

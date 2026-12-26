@@ -8,16 +8,22 @@
  * - `produtos`           — catálogo de produtos com estoque_atual e estoque_minimo
  * - `estoque_movimentos` — log de entradas/saídas (trigger no banco atualiza estoque_atual)
  *
+ * ## Abas
+ * - Hoje          — Comprei, Usei, Vendi, Perdi ou venceu + lista de compras (HojeEstoque)
+ * - Produtos      — cadastro e movimentação por produto
+ * - Dinheiro      — parado, pago, a pagar e para onde foi (DinheiroEstoque; exige financeiro.ver)
+ * - Movimentações — histórico do mês
+ *
  * ## Fluxo de movimentação
- * 1. Usuário clica em "Saída" ou "Entrada" na linha do produto → abre MovModal já nesse tipo
- * 2. Seleciona Entrada ou Saída + informa quantidade
- * 3. Ao confirmar: INSERT em estoque_movimentos
+ * 1. "Saída"/"Entrada" na linha do produto, ou "Usei"/"Perdi" em Hoje → abre MovModal já nesse tipo
+ * 2. Informa quantidade; na saída, o motivo é obrigatório (shared/estoque-motivos.ts). "Vendi" leva
+ *    para Vendas: saída avulsa ficaria fora do faturamento
+ * 3. Ao confirmar: INSERT em estoque_movimentos (funções das migrations 088 e 112)
  *    → trigger `trg_atualizar_estoque` atualiza produtos.estoque_atual automaticamente
  *    → UI é atualizada localmente sem novo fetch
  *
- * ## Receita de insumos (servico_produtos)
- * Produtos também são debitados automaticamente ao concluir agendamentos
- * via ConsumoModal na página de Agenda. Ver agenda/page.tsx.
+ * ## Compra
+ * "Comprei" (CompraModal) grava entrada, custo médio e despesa numa função só (112).
  *
  * ## Unidades especiais (pct e cx)
  * Quando unidade = 'pct' ou 'cx', o campo `qtd_por_unidade` indica
@@ -27,6 +33,7 @@
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import {
   Plus, Package2, DollarSign,
   Search, Edit3, X, ArrowUp, ArrowDown, ChevronDown,
@@ -52,12 +59,17 @@ import {
 } from '@shared/estoque';
 import {
   carregarProdutosEstoque, carregarMovimentosMes, movimentarEstoque, carregarUnidadesVisiveis,
+  carregarComprasDisponiveis, registrarSaida,
   type ProdutoEstoque, type MovimentoEstoque,
 } from '@shared/estoque-consultas';
+import { GRUPOS_MOTIVO, MOTIVOS_SAIDA, erroMotivoSaida, type GrupoMotivo, type MotivoSaida } from '@shared/estoque-motivos';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import { chaveMesBRT, somarMeses, rotuloMesAno, rotuloDataHoraBRT } from '@shared/periodos';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { UnidadesModal } from './UnidadesModal';
+import { CompraModal } from './CompraModal';
+import { HojeEstoque } from './HojeEstoque';
+import { DinheiroEstoque } from './DinheiroEstoque';
 import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
@@ -428,14 +440,25 @@ function ItemDaMovimentacao({ produto }: { produto: Produto }) {
   );
 }
 
-function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
-  produto: Produto;
+function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', grupo, podeVender, onComprar, onClose, onSalvo }: {
+  /** null = escolher na janela (aberta pela aba Hoje). */
+  produto: Produto | null;
+  produtos: Produto[];
   tipoInicial?: 'entrada' | 'saida';
+  /** "Usei" ou "Perdi ou venceu": já é saída e mostra só os motivos do grupo. */
+  grupo?: 'uso' | 'perda';
+  podeVender: boolean;
+  /** Troca a entrada simples pela compra com valor (só com a migration 112). */
+  onComprar?: (produto: Produto | null) => void;
   onClose: () => void;
-  onSalvo: (novoEstoque: number, tipo: 'entrada' | 'saida', qtd: number) => void;
+  onSalvo: (produto: Produto, novoEstoque: number, tipo: 'entrada' | 'saida', qtd: number) => void;
 }) {
   useScrollLock();
 
+  const [produtoId, setProdutoId] = useState(produtoInicial?.id ?? '');
+  const produto = produtoInicial ?? produtos.find(p => p.id === produtoId) ?? null;
+  const [motivo,   setMotivo]   = useState<MotivoSaida | null>(null);
+  const [todos,    setTodos]    = useState(!grupo);
   const [tipo,     setTipo]     = useState<'entrada' | 'saida'>(tipoInicial);
   const [qtd,      setQtd]      = useState('');
   const [obs,      setObs]      = useState('');
@@ -444,15 +467,20 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
   const [sucesso,  setSucesso]  = useState<{ tipo: 'entrada' | 'saida'; qtd: number; novoEstoque: number } | null>(null);
 
   const qtdNum = parseQuantidadeBR(qtd);
-  const novoEstoque = tipo === 'entrada'
-    ? produto.estoque_atual + qtdNum
-    : produto.estoque_atual - qtdNum;
+  const saldo = produto?.estoque_atual ?? 0;
+  const novoEstoque = tipo === 'entrada' ? saldo + qtdNum : saldo - qtdNum;
+  const eVenda = tipo === 'saida' && motivo === 'venda';
+  // Em venda, só o aviso com o caminho para Vendas (senão ele ficaria abaixo da dobra).
+  const gruposVisiveis: GrupoMotivo[] = eVenda ? ['venda'] : todos ? GRUPOS_MOTIVO.map(g => g.key) : [grupo!];
 
   /** Não fecha enquanto grava: o saldo da lista só atualiza pelo callback depois do sucesso. */
   const fechar = () => { if (!salvando) onClose(); };
 
   async function salvar() {
+    if (!produto) { setErro('Escolha o produto.'); return; }
     if (qtdNum <= 0) { setErro('Informe uma quantidade válida.'); return; }
+    const erroMotivo = tipo === 'saida' ? erroMotivoSaida(motivo, obs) : null;
+    if (erroMotivo) { setErro(erroMotivo); return; }
     if (tipo === 'saida' && qtdNum > produto.estoque_atual) {
       setErro(`Estoque insuficiente. Disponível: ${formatarQuantidadeBR(produto.estoque_atual)} ${produto.unidade}`);
       return;
@@ -461,9 +489,10 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
 
     // A função confere o saldo no banco e devolve o saldo real; o trigger atualiza produtos.estoque_atual
     try {
-      const r = await movimentarEstoque(supabase, {
-        empresaId: produto.empresa_id, produto, tipo, quantidade: qtdNum, motivo: obs,
-      });
+      const dados = { empresaId: produto.empresa_id, produto, quantidade: qtdNum };
+      const r = tipo === 'saida'
+        ? await registrarSaida(supabase, { ...dados, motivo, detalhe: obs })
+        : await movimentarEstoque(supabase, { ...dados, tipo, motivo: obs });
       // Mostra confirmação de sucesso antes de fechar o modal
       setSucesso({ tipo, qtd: qtdNum, novoEstoque: r.novoSaldo });
     } catch (e) {
@@ -474,12 +503,12 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
   }
 
   useEffect(() => {
-    if (!sucesso) return;
-    const t = setTimeout(() => onSalvo(sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
+    if (!sucesso || !produto) return;
+    const t = setTimeout(() => onSalvo(produto, sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
     return () => clearTimeout(t);
   }, [sucesso]);
 
-  if (sucesso) {
+  if (sucesso && produto) {
     const cor = sucesso.tipo === 'entrada' ? 'var(--color-green)' : 'var(--color-red)';
     const bg  = sucesso.tipo === 'entrada' ? 'var(--color-green-soft)' : 'var(--color-red-soft)';
     return (
@@ -507,8 +536,10 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h2 className="text-[17px] font-semibold text-text">Movimentar estoque</h2>
-            <p className="text-xs text-text-3 mt-0.5 break-words max-w-[220px]">{produto.nome}</p>
+            <h2 className="text-[17px] font-semibold text-text">
+              {grupo === 'uso' ? 'O que você usou?' : grupo === 'perda' ? 'O que perdeu ou venceu?' : 'Movimentar estoque'}
+            </h2>
+            {produto && <p className="text-xs text-text-3 mt-0.5 break-words max-w-[220px]">{produto.nome}</p>}
           </div>
           <button onClick={fechar}
             className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition" aria-label="Fechar">
@@ -518,8 +549,16 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
 
         <div className="p-5 flex flex-col gap-4">
 
-          {/* Tipo: entrada / saída */}
-          <div className="grid grid-cols-2 gap-2">
+          {!produtoInicial && (
+            <div>
+              <label className={labelClass}>Produto *</label>
+              <SearchSelect value={produtoId} onChange={v => { setProdutoId(v); setErro(''); }} placeholder="Qual produto?"
+                options={produtos.map(p => ({ value: p.id, label: p.nome, sub: `${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}` }))}/>
+            </div>
+          )}
+
+          {/* Tipo: entrada / saída ("Usei" e "Perdi" já são saída) */}
+          {!grupo && <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setTipo('entrada')}
               className={`h-12 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold border-2 transition ${
                 tipo === 'entrada'
@@ -538,10 +577,52 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
               <ArrowDown size={16} strokeWidth={2.5}/>
               Saída
             </button>
-          </div>
+          </div>}
+
+          {tipo === 'entrada' && onComprar && (
+            <button type="button" onClick={() => onComprar(produto)}
+              className="text-left text-[13px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
+              Foi uma compra? Registre com o valor pago
+            </button>
+          )}
 
           {/* Item à vista: categoria, saldo, mínimo e barra até o mínimo */}
-          <ItemDaMovimentacao produto={produto}/>
+          {produto && <ItemDaMovimentacao produto={produto}/>}
+
+          {/* Motivo da saída: obrigatório */}
+          {tipo === 'saida' && (
+            <div className="flex flex-col gap-3" role="group" aria-label="Motivo da saída">
+              {GRUPOS_MOTIVO.filter(g => gruposVisiveis.includes(g.key)).map(g => (
+                <div key={g.key}>
+                  <p className={labelClass}>{todos ? g.rotulo : 'Motivo *'}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {MOTIVOS_SAIDA.filter(m => m.grupo === g.key).map(m => {
+                      const on = motivo === m.key;
+                      return (
+                        <button key={m.key} type="button" aria-pressed={on} onClick={() => { setMotivo(m.key); setErro(''); }}
+                          className={`min-h-9 px-3 py-1.5 rounded-full border text-[13px] font-medium transition ${on ? 'text-white border-transparent' : 'border-border text-text-2 hover:bg-bg'}`}
+                          style={on ? { background: 'var(--color-primary)' } : undefined}>{m.rotulo}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {(!todos || eVenda) && (
+                <button type="button" onClick={() => { setTodos(true); if (eVenda) setMotivo(null); }} className="self-start text-[13px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
+                  Foi outro motivo
+                </button>
+              )}
+            </div>
+          )}
+
+          {eVenda ? (
+            <div className="rounded-xl p-4 text-[13.5px] text-text-2" style={{ background: 'var(--color-primary-soft)' }}>
+              <p>Venda se registra em Vendas ou na comanda da cliente: assim o dinheiro entra no faturamento e o estoque baixa sozinho.</p>
+              {podeVender && (
+                <Link href="/vendas" className="mt-3 h-10 px-4 rounded-lg text-white text-sm font-bold inline-flex items-center" style={{ background: 'var(--color-primary)' }}>Ir para Vendas</Link>
+              )}
+            </div>
+          ) : <>
 
           {/* Quantidade */}
           <div>
@@ -550,7 +631,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
               <input value={qtd} onChange={e => setQtd(e.target.value)}
                 inputMode="decimal" placeholder="0" autoFocus className={inputClass}/>
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm">
-                {produto.unidade}
+                {produto?.unidade}
               </span>
             </div>
             {/* Atalhos: somam à quantidade digitada */}
@@ -566,7 +647,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
           </div>
 
           {/* Como fica o estoque depois */}
-          {qtdNum > 0 && (
+          {produto && qtdNum > 0 && (
             <div className={`rounded-xl px-4 py-3 flex items-center justify-between ${
               novoEstoque < 0 ? 'bg-red/10' : novoEstoque <= produto.estoque_minimo && produto.estoque_minimo > 0 ? 'bg-amber/10' : tipo === 'entrada' ? 'bg-green/10' : 'bg-bg'
             }`}>
@@ -582,11 +663,13 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
           {/* Motivo */}
           <div>
             <label className={labelClass}>
-              Motivo <span className="text-text-4 normal-case font-normal">(opcional)</span>
+              {tipo === 'saida' && motivo === 'outro' ? 'Qual foi o motivo? *'
+                : <>{tipo === 'saida' ? 'Detalhe' : 'Motivo'} <span className="text-text-4 normal-case font-normal">(opcional)</span></>}
             </label>
-            <input value={obs} onChange={e => setObs(e.target.value)}
-              placeholder="Ex: compra fornecedor / uso em atendimento" className={inputClass}/>
+            <input value={obs} onChange={e => { setObs(e.target.value); setErro(''); }} maxLength={200}
+              placeholder={tipo === 'saida' ? 'Ex: sala 2, cliente alérgica, frasco vazou' : 'Ex: veio de outra unidade'} className={inputClass}/>
           </div>
+          </>}
 
           {erro && <p className="text-red text-sm">{erro}</p>}
 
@@ -595,7 +678,7 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
               className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">
               Cancelar
             </button>
-            <button onClick={salvar} disabled={qtdNum <= 0 || salvando}
+            <button onClick={salvar} disabled={!produto || qtdNum <= 0 || salvando || eVenda || (tipo === 'saida' && !motivo)}
               className={`flex-1 h-10 rounded-xl text-white text-sm font-bold transition disabled:opacity-50 ${
                 tipo === 'entrada' ? 'bg-green hover:opacity-90' : 'bg-red hover:opacity-90'
               }`}>
@@ -610,12 +693,17 @@ function MovModal({ produto, tipoInicial = 'entrada', onClose, onSalvo }: {
 
 // ── Tela principal ────────────────────────────────────────────
 
+type Aba = 'hoje' | 'produtos' | 'dinheiro' | 'movimentacoes';
+type ModalMovState = { produto: Produto | null; tipo: 'entrada' | 'saida'; grupo?: 'uso' | 'perda' };
+
 export default function EstoquePage() {
   const empresaAtiva = useEmpresaAtiva();
   const { pode } = usePermissoes();
 
   // ── Estado: aba ───────────────────────────────────────────────
-  const [aba, setAba] = useState<'produtos' | 'movimentacoes'>('produtos');
+  const [aba, setAba] = useState<Aba>('hoje');
+  const podeDinheiro = pode('financeiro.ver');
+  const podeVender = pode('vendas.acessar');
 
   // ── Estado: produtos ──────────────────────────────────────────
   const [produtos,  setProdutos]  = useState<Produto[]>([]);
@@ -629,7 +717,12 @@ export default function EstoquePage() {
   const [abertoId,     setAbertoId]     = useState<string | null>(null);
   const [modalProd, setModalProd] = useState<ProdutoModalState | null>(null);
   // Entrada/Saída abrem a mesma janela já no tipo escolhido na linha.
-  const [modalMov,  setModalMov]  = useState<{ produto: Produto; tipo: 'entrada' | 'saida' } | null>(null);
+  const [modalMov,  setModalMov]  = useState<ModalMovState | null>(null);
+  // Compra com valor e despesa (só com a migration 112); a lista traz os produtos já escolhidos.
+  const [compras,     setCompras]     = useState(false);
+  const [modalCompra, setModalCompra] = useState<Produto[] | null>(null);
+  /** Sobe a cada gravação: a aba Dinheiro refaz a consulta. */
+  const [versao,      setVersao]      = useState(0);
 
   // ── Estado: unidades de medida (ajuste exige a migration 088) ──
   const [visiveis,           setVisiveis]           = useState<string[] | null>(null);
@@ -659,10 +752,13 @@ export default function EstoquePage() {
       const membro = { empresa_id: empresaAtiva.empresaId };
       if (!membro) return;
       setEmpresaId(membro.empresa_id);
-      const [prods, un] = await Promise.all([
+      carregarMovimentos(membro.empresa_id, mesMov);
+      const [prods, un, comprasOk] = await Promise.all([
         carregarProdutosEstoque(supabase, membro.empresa_id),
         carregarUnidadesVisiveis(supabase, membro.empresa_id),
+        carregarComprasDisponiveis(supabase, membro.empresa_id),
       ]);
+      setCompras(comprasOk);
       setProdutos(prods);
       setVisiveis(un.unidades);
       setUnidadesDisponivel(un.disponivel);
@@ -675,7 +771,7 @@ export default function EstoquePage() {
 
   useEffect(() => { carregarInicial(); }, []);
 
-  // ── Busca movimentações (lazy — só ao abrir a aba) ────────────
+  // ── Busca movimentações (a aba Hoje usa as do mês atual) ───────
   async function carregarMovimentos(empId: string, mes: string) {
     const req = ++reqMov.current;
     setLoadingMov(true); setErroMov('');
@@ -696,6 +792,27 @@ export default function EstoquePage() {
   function abrirAbaMovimentacoes() {
     setAba('movimentacoes');
     if (!movCarregado && empresaId) carregarMovimentos(empresaId, mesMov);
+  }
+
+  /** Hoje mostra sempre o mês atual, mesmo depois de navegar por outros meses em Movimentações. */
+  function trocarAba(nova: Aba) {
+    if (nova === 'movimentacoes') { abrirAbaMovimentacoes(); return; }
+    setAba(nova);
+    const atual = chaveMesBRT(new Date());
+    if (nova === 'hoje' && empresaId && (mesMov !== atual || !movCarregado)) {
+      setMesMov(atual);
+      carregarMovimentos(empresaId, atual);
+    }
+  }
+
+  /** Compra gravada: saldo e custo mudaram no banco. Relê sem trocar a tela pelo esqueleto. */
+  async function onCompraSalva(mensagem: string) {
+    setModalCompra(null); setVersao(v => v + 1); setMovCarregado(false);
+    showToast(mensagem);
+    if (!empresaId) return;
+    if (aba === 'hoje' || aba === 'movimentacoes') carregarMovimentos(empresaId, mesMov);
+    try { setProdutos(await carregarProdutosEstoque(supabase, empresaId)); }
+    catch { setErroCarga('A compra foi registrada, mas não foi possível atualizar a lista de produtos.'); }
   }
 
   function abrirHistoricoProduto(p: Produto) {
@@ -758,7 +875,8 @@ export default function EstoquePage() {
     );
     // Movimentações já carregadas ficam velhas: marca para recarregar (já, se a aba estiver visível)
     setMovCarregado(false);
-    if (aba === 'movimentacoes' && empresaId) carregarMovimentos(empresaId, mesMov);
+    if ((aba === 'hoje' || aba === 'movimentacoes') && empresaId) carregarMovimentos(empresaId, mesMov);
+    setVersao(v => v + 1);
     setModalMov(null);
     showToast(
       tipo === 'entrada'
@@ -858,12 +976,29 @@ export default function EstoquePage() {
         variant="underline"
         className="mb-4"
         tabs={[
+          { key: 'hoje',          label: 'Hoje' },
           { key: 'produtos',      label: 'Produtos' },
+          ...(podeDinheiro ? [{ key: 'dinheiro', label: 'Dinheiro' }] : []),
           { key: 'movimentacoes', label: 'Movimentações' },
         ]}
         active={aba}
-        onChange={key => key === 'movimentacoes' ? abrirAbaMovimentacoes() : setAba(key as 'produtos' | 'movimentacoes')}
+        onChange={key => trocarAba(key as Aba)}
       />
+
+      {aba === 'hoje' && !erroCarga && (
+        <HojeEstoque
+          loading={loading} alertas={alertas} semProdutos={produtos.length === 0}
+          movimentos={movimentos} loadingMov={loadingMov} erroMov={erroMov}
+          compras={compras} podeVender={podeVender}
+          onComprar={setModalCompra}
+          onEntrada={() => setModalMov({ produto: null, tipo: 'entrada' })}
+          onSaida={grupo => setModalMov({ produto: null, tipo: 'saida', grupo })}
+          onVerMovimentos={() => { setFiltroProdId(''); setFiltroTipo('todos'); abrirAbaMovimentacoes(); }}/>
+      )}
+
+      {aba === 'dinheiro' && podeDinheiro && empresaId && (
+        <DinheiroEstoque empresaId={empresaId} versao={versao} valorParado={loading || erroCarga ? null : resumo.valorTotal}/>
+      )}
 
       {/* ── ABA: PRODUTOS ──────────────────────────────────────── */}
       {aba === 'produtos' && <>
@@ -1236,9 +1371,23 @@ export default function EstoquePage() {
       {modalMov && (
         <MovModal
           produto={modalMov.produto}
+          produtos={produtos}
           tipoInicial={modalMov.tipo}
+          grupo={modalMov.grupo}
+          podeVender={podeVender}
+          onComprar={compras ? p => { setModalMov(null); setModalCompra(p ? [p] : []); } : undefined}
           onClose={() => setModalMov(null)}
-          onSalvo={(novoEst, tipo, qtd) => onMovSalvo(modalMov.produto, novoEst, tipo, qtd)}/>
+          onSalvo={onMovSalvo}/>
+      )}
+      {modalCompra && empresaId && (
+        <CompraModal
+          empresaId={empresaId}
+          produtos={produtos}
+          visiveis={visiveis}
+          iniciais={modalCompra}
+          podeLancarDespesa={pode('despesas.gerenciar')}
+          onClose={() => setModalCompra(null)}
+          onSalvo={onCompraSalva}/>
       )}
     </div>
   );
