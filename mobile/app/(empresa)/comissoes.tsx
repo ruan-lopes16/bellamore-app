@@ -1,11 +1,17 @@
-import { useState } from 'react';
+/**
+ * @file (empresa)/comissoes.tsx
+ * Comissões da equipe, igual ao web (ComissoesGestorView): 3 números, lista de profissionais e,
+ * ao tocar numa delas, bruto, comissão e serviços feitos. "Ver histórico" troca a lista pelas
+ * comissões uma a uma; o voltar do Android retorna à lista.
+ */
+import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   RefreshControl, StatusBar, Alert, Modal,
-  ActivityIndicator,
+  ActivityIndicator, BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Banknote } from 'lucide-react-native';
+import { Banknote, ChevronDown, ChevronLeft, List } from 'lucide-react-native';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -14,12 +20,12 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { usePermissoes } from '@/lib/permissions';
 import { useComissoesGestor } from '@/hooks/useComissoesGestor';
 import { PERIODOS_COMISSAO, rotuloPeriodoComissao, chaveDiaBRT, rotuloDataBR, type PeriodoComissao } from '@shared/periodos';
 import {
-  FILTROS_COMISSAO, filtrarComissoes, agruparComissoesPorData, rotuloPercentualComissao,
+  FILTROS_COMISSAO, filtrarComissoes, agruparComissoesPorData, rotuloPercentualComissao, proporcaoPaga,
   type ComissoesDaProfissional, type FiltroComissao,
 } from '@shared/comissoes';
 import { SecretText } from '@/components/Secret';
@@ -95,6 +101,63 @@ function ModalPagamento({
   );
 }
 
+// ── Resumo de uma profissional ────────────────────────────────
+
+/** Bruto, comissão e serviços feitos no período, com o que já foi pago e o que falta. */
+function ResumoProfissional({ prof, podePagar, onPagar, onHistorico }: {
+  prof: ComissoesDaProfissional;
+  podePagar: boolean;
+  onPagar: () => void;
+  onHistorico: () => void;
+}) {
+  const { C } = useTema();
+  const rotulo = { fontFamily: F.r, fontSize: 12, color: C.text3 };
+  const numero = { fontFamily: F.s, fontSize: 17, color: C.text, marginTop: 2 };
+  const linha = { fontFamily: F.r, fontSize: 12.5, color: C.text2 };
+  return (
+    <View style={{ paddingHorizontal: 14, paddingTop: 2, paddingBottom: 14 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 }}>
+        <View style={{ width: '50%', paddingRight: 8 }}>
+          <Text style={rotulo}>Bruto dos serviços</Text>
+          <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={numero}>{formatarMoeda(prof.bruto)}</SecretText>
+        </View>
+        <View style={{ width: '50%' }}>
+          <Text style={rotulo}>Comissão ({rotuloPercentualComissao(prof.percentual)})</Text>
+          <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={numero}>{formatarMoeda(prof.total)}</SecretText>
+        </View>
+        <View style={{ width: '50%' }}>
+          <Text style={rotulo}>Serviços feitos</Text>
+          <Text style={numero}>{prof.servicos}</Text>
+        </View>
+      </View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden', marginTop: 14 }}>
+        <View style={{ height: 6, borderRadius: 3, width: `${proporcaoPaga(prof) * 100}%`, backgroundColor: C.green }} />
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, marginTop: 6 }}>
+        <Text style={linha}>Já pago <SecretText style={linha}>{formatarMoeda(prof.pago)}</SecretText></Text>
+        <Text style={linha}>
+          {prof.pendente !== 0 ? <>A pagar <SecretText style={linha}>{formatarMoeda(prof.pendente)}</SecretText></> : 'Nada a pagar'}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+        {prof.pendente > 0 && podePagar && (
+          <TouchableOpacity onPress={onPagar} accessibilityRole="button"
+            style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: C.primary, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.s, fontSize: 13.5, color: '#fff' }}>
+              Pagar <SecretText style={{ fontFamily: F.s, fontSize: 13.5, color: '#fff' }}>{formatarMoeda(prof.pendente)}</SecretText>
+            </Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity onPress={onHistorico} accessibilityRole="button"
+          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <List size={16} color={C.text} strokeWidth={2} />
+          <Text style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }}>Ver histórico</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 // ── Tela principal ───────────────────────────────────────────
 
 function Comissoes() {
@@ -105,8 +168,21 @@ function Comissoes() {
   const [filtro, setFiltro] = useState<FiltroComissao>('todas');
   const [pagandoId, setPagandoId] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
-  /** Profissional cujo detalhe aparece abaixo da lista (null = a primeira). */
-  const [selId, setSelId] = useState<string | null>(null);
+  /** Profissional com o resumo aberto na lista (null = todas fechadas). */
+  const [abertaId, setAbertaId] = useState<string | null>(null);
+  /** Profissional do histórico na tela (null = lista). O nome fica para períodos sem comissão dela. */
+  const [historico, setHistorico] = useState<{ id: string; nome: string } | null>(null);
+  const noHistorico = historico !== null;
+  useFocusEffect(useCallback(() => {
+    if (!noHistorico) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setHistorico(null); return true; });
+    return () => sub.remove();
+  }, [noHistorico]));
+  function abrirHistorico(p: ComissoesDaProfissional) {
+    setFiltro('todas');
+    setBusca('');
+    setHistorico({ id: p.profissionalId, nome: p.nome });
+  }
 
   // Trava de permissão dentro da tela (a rota também é alcançável pela Equipe ou por deep link).
   const { pode } = usePermissoes();
@@ -121,10 +197,10 @@ function Comissoes() {
   const rotulo = rotuloPeriodoComissao(periodo, limites);
   const podeAvancar = deslocamento < 0;
 
-  const selecionada = profissionais.find((p) => p.profissionalId === selId) ?? profissionais[0] ?? null;
-  // Detalhe da selecionada: filtro (todas/pendentes/pagas) + busca por cliente ou serviço.
-  const detalhe = selecionada
-    ? filtrarPorBusca(filtrarComissoes(selecionada.itens, filtro), busca, (c) => [c.clienteNome, c.servicoNome])
+  const doHistorico = historico ? profissionais.find((p) => p.profissionalId === historico.id) ?? null : null;
+  // Histórico: filtro (todas/pendentes/pagas) + busca por cliente ou serviço.
+  const detalhe = doHistorico
+    ? filtrarPorBusca(filtrarComissoes(doHistorico.itens, filtro), busca, (c) => [c.clienteNome, c.servicoNome])
     : [];
   const grupos = agruparComissoesPorData(detalhe, periodo);
   const agruparMeses = periodo === 'trimestre' || periodo === 'semestre' || periodo === 'ano';
@@ -155,23 +231,33 @@ function Comissoes() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
 
+      {/* A key volta a rolagem ao topo na troca entre lista e histórico. */}
       <ScrollView
+        key={historico?.id ?? 'lista'}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => refetch()} tintColor={C.accent} />}
       >
         <FaixaTopo>
-          <CabecalhoTela rotulo="Caixa" titulo="Comissões" marginBottom={12}
+          <CabecalhoTela rotulo="Caixa" titulo={historico ? `Histórico de ${historico.nome}` : 'Comissões'} marginBottom={12}
             acoesTopo={
               <BotaoExportar
                 redondo
                 definicao={pronto && !isError ? definicaoComissoes(rotulo) : null}
-                getLinhas={() => profissionais.flatMap((p) => p.itens).map((c) => ({ profissional: c.profissionalNome, dia: chaveDiaBRT(c.dataAtendimento ?? c.criadaEm), servico: c.servicoNome, valorServico: c.valorServico, percentual: c.percentual, comissao: c.valorComissao, pago: c.status === 'pago' }))}
+                getLinhas={() => (historico ? doHistorico?.itens ?? [] : profissionais.flatMap((p) => p.itens)).map((c) => ({ profissional: c.profissionalNome, dia: chaveDiaBRT(c.dataAtendimento ?? c.criadaEm), servico: c.servicoNome, valorServico: c.valorServico, percentual: c.percentual, comissao: c.valorComissao, pago: c.status === 'pago' }))}
                 cor={C.text2}
               />
             } />
         </FaixaTopo>
+
+        {historico && (
+          <TouchableOpacity onPress={() => setHistorico(null)} accessibilityRole="button" accessibilityLabel="Voltar para Comissões"
+            style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, marginHorizontal: 12, marginBottom: 6, minHeight: 40, paddingRight: 10 }}>
+            <ChevronLeft size={17} color={C.primaryTexto} strokeWidth={2} />
+            <Text style={{ fontFamily: F.s, fontSize: 13.5, color: C.primaryTexto }}>Comissões</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Período: seletor compacto + navegação (nunca o futuro) */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}
@@ -209,7 +295,7 @@ function Comissoes() {
         )}
 
         {/* Os 3 números do período numa faixa */}
-        <View style={[painel, { flexDirection: 'row', marginBottom: 14 }]}>
+        {!historico && <View style={[painel, { flexDirection: 'row', marginBottom: 14 }]}>
           {[
             { label: 'Comissões', val: resumo.total, cor: C.text },
             { label: 'Já pago', val: resumo.pago, cor: C.text },
@@ -222,103 +308,96 @@ function Comissoes() {
               </SecretText>
             </View>
           ))}
-        </View>
+        </View>}
 
         {!pronto || isError ? (
           !isError ? <SkLista linhas={4} style={{ marginHorizontal: 0 }} /> : null
-        ) : profissionais.length === 0 ? (
+        ) : !historico && profissionais.length === 0 ? (
           <View style={[painel, { alignItems: 'center', paddingVertical: 32 }]}>
             <Banknote size={22} color={C.text4} />
             <Text style={{ fontFamily: F.s, fontSize: 14.5, color: C.text, marginTop: 8 }}>Sem comissões</Text>
             <Text style={{ fontFamily: F.r, fontSize: 12.5, color: C.text3, marginTop: 2 }}>Nenhuma comissão neste período.</Text>
           </View>
-        ) : (
-          <>
-            {/* Uma linha por profissional, "Pagar" ao lado */}
-            <View style={[painel, { marginBottom: 14 }]}>
-              {profissionais.map((p, idx) => {
-                const sel = p.profissionalId === selecionada?.profissionalId;
-                return (
-                  <View key={p.profissionalId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: C.bg, backgroundColor: sel ? C.primarySoft : 'transparent' }}>
-                    <TouchableOpacity onPress={() => setSelId(p.profissionalId)} accessibilityState={{ selected: sel }}
-                      style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? C.surface : C.primarySoft }}>
-                        <Text style={{ fontFamily: F.s, fontSize: 11.5, color: C.primaryTexto }}>{iniciais(p.nome)}</Text>
-                      </View>
+        ) : historico ? (
+          <View style={painel}>
+            <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {FILTROS_COMISSAO.map(({ key, label }) => {
+                  const ativo = filtro === key;
+                  return (
+                    <TouchableOpacity key={key} onPress={() => setFiltro(key)}
+                      style={{ height: 30, paddingHorizontal: 12, borderRadius: 15, justifyContent: 'center', backgroundColor: ativo ? C.primary : C.surface, borderWidth: ativo ? 0 : 1, borderColor: C.border }}>
+                      <Text style={{ fontFamily: F.m, fontSize: 12.5, color: ativo ? '#fff' : C.text2 }}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente ou serviço" />
+            </View>
+
+            {detalhe.length === 0 ? (
+              <Text style={{ textAlign: 'center', paddingVertical: 24, fontFamily: F.r, fontSize: 13, color: C.text3 }}>
+                {busca.trim() ? `Nada encontrado para “${busca.trim()}”.` : doHistorico ? 'Nenhuma comissão neste filtro.' : 'Nenhuma comissão neste período.'}
+              </Text>
+            ) : grupos.map((g) => (
+              <View key={g.chave}>
+                {agruparMeses && (
+                  <Text style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2, fontFamily: F.m, fontSize: 12, color: C.text3 }}>{g.rotulo}</Text>
+                )}
+                {g.itens.map((c) => {
+                  const pago = c.status === 'pago';
+                  return (
+                    <View key={c.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }}>{p.nome}</Text>
+                        <Text style={{ fontFamily: F.m, fontSize: 13.5, color: C.text }}>{c.servicoNome}</Text>
                         <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>
-                          {p.pendente > 0 ? 'a pagar ' : 'tudo pago · '}
-                          <SecretText style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>{formatarMoeda(p.pendente > 0 ? p.pendente : p.total)}</SecretText>
-                          {p.percentual !== null ? ` · ${rotuloPercentualComissao(p.percentual)}` : ''}
+                          {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm)).slice(0, 5)}{c.clienteNome ? ` · ${c.clienteNome}` : ''}
                         </Text>
                       </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <SecretText style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }}>{formatarMoeda(c.valorComissao)}</SecretText>
+                        <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>de <SecretText style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>{formatarMoeda(c.valorServico)}</SecretText></Text>
+                        <View style={{ marginTop: 3, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: pago ? C.greenSoft : C.amberSoft }}>
+                          <Text style={{ fontFamily: F.m, fontSize: 11, color: pago ? C.greenTexto : C.amberTexto }}>{pago ? 'Pago' : 'Pendente'}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={{ fontFamily: F.s, fontSize: 14.5, color: C.text, marginHorizontal: 16, marginBottom: 8 }}>Profissionais</Text>
+            <View style={painel}>
+              {profissionais.map((p, idx) => {
+                const aberta = p.profissionalId === abertaId;
+                return (
+                  <View key={p.profissionalId} style={{ borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: C.border }}>
+                    <TouchableOpacity onPress={() => setAbertaId(aberta ? null : p.profissionalId)}
+                      accessibilityRole="button" accessibilityState={{ expanded: aberta }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 }}>
+                      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }}>
+                        <Text style={{ fontFamily: F.s, fontSize: 12, color: C.primaryTexto }}>{iniciais(p.nome)}</Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontFamily: F.s, fontSize: 14, color: C.text }}>{p.nome}</Text>
+                        <Text style={{ fontFamily: F.r, fontSize: 12.5, color: C.text3 }}>
+                          {p.pendente !== 0 ? <>A pagar <SecretText style={{ fontFamily: F.r, fontSize: 12.5, color: C.text3 }}>{formatarMoeda(p.pendente)}</SecretText></> : 'Tudo pago'}
+                        </Text>
+                      </View>
+                      <View style={{ transform: [{ rotate: aberta ? '180deg' : '0deg' }] }}>
+                        <ChevronDown size={18} color={C.text3} strokeWidth={2} />
+                      </View>
                     </TouchableOpacity>
-                    {p.pendente > 0 && podePagar && (
-                      <TouchableOpacity onPress={() => setPagando(p)} accessibilityRole="button"
-                        style={{ height: 34, paddingHorizontal: 14, borderRadius: 8, backgroundColor: C.primary, justifyContent: 'center' }}>
-                        <Text style={{ fontFamily: F.s, fontSize: 13, color: '#fff' }}>Pagar</Text>
-                      </TouchableOpacity>
+                    {aberta && (
+                      <ResumoProfissional prof={p} podePagar={podePagar} onPagar={() => setPagando(p)} onHistorico={() => abrirHistorico(p)} />
                     )}
                   </View>
                 );
               })}
             </View>
-
-            {/* Detalhe da selecionada: atendimento por atendimento */}
-            {selecionada && (
-              <View style={painel}>
-                <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border }}>
-                  <View>
-                    <Text style={{ fontFamily: F.s, fontSize: 14.5, color: C.text }}>{selecionada.nome}</Text>
-                    <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>Detalhe de {rotulo}</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
-                    {FILTROS_COMISSAO.map(({ key, label }) => {
-                      const ativo = filtro === key;
-                      return (
-                        <TouchableOpacity key={key} onPress={() => setFiltro(key)}
-                          style={{ height: 30, paddingHorizontal: 12, borderRadius: 15, justifyContent: 'center', backgroundColor: ativo ? C.primary : C.surface, borderWidth: ativo ? 0 : 1, borderColor: C.border }}>
-                          <Text style={{ fontFamily: F.m, fontSize: 12.5, color: ativo ? '#fff' : C.text2 }}>{label}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente ou serviço" />
-                </View>
-
-                {detalhe.length === 0 ? (
-                  <Text style={{ textAlign: 'center', paddingVertical: 24, fontFamily: F.r, fontSize: 13, color: C.text3 }}>
-                    {busca.trim() ? `Nada encontrado para “${busca.trim()}”.` : 'Nenhuma comissão neste filtro.'}
-                  </Text>
-                ) : grupos.map((g) => (
-                  <View key={g.chave}>
-                    {agruparMeses && (
-                      <Text style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2, fontFamily: F.m, fontSize: 12, color: C.text3 }}>{g.rotulo}</Text>
-                    )}
-                    {g.itens.map((c) => {
-                      const pago = c.status === 'pago';
-                      return (
-                        <View key={c.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontFamily: F.m, fontSize: 13.5, color: C.text }}>{c.servicoNome}</Text>
-                            <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>
-                              {rotuloDataBR(chaveDiaBRT(c.dataAtendimento ?? c.criadaEm)).slice(0, 5)}{c.clienteNome ? ` · ${c.clienteNome}` : ''}
-                            </Text>
-                          </View>
-                          <View style={{ alignItems: 'flex-end' }}>
-                            <SecretText style={{ fontFamily: F.s, fontSize: 13.5, color: C.text }}>{formatarMoeda(c.valorComissao)}</SecretText>
-                            <View style={{ marginTop: 3, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: pago ? C.greenSoft : C.amberSoft }}>
-                              <Text style={{ fontFamily: F.m, fontSize: 11, color: pago ? C.greenTexto : C.amberTexto }}>{pago ? 'Pago' : 'Pendente'}</Text>
-                            </View>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
-              </View>
-            )}
           </>
         )}
       </ScrollView>

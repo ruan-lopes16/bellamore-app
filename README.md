@@ -296,6 +296,10 @@ O CSS do shimmer está em `globals.css`:
 ### `Sidebar` (`components/Sidebar.tsx`)
 Navegação lateral fixa. Define os links de navegação em um array `NAV` — para adicionar uma nova página, basta adicionar um item ao array.
 
+**Tela atual:** cor cheia (`--color-rail-on`, definida nos dois temas) com o menu aberto; recolhido, a mesma peça vira um quadrado aceso atrás do ícone.
+
+**Recolher:** no computador, "Recolher menu" deixa só os ícones (64 px), com o nome ao passar o mouse. O estado fica em `<html data-menu="icones">` e no navegador (`lib/menu-lateral.ts`). Menu, topo e conteúdo leem a mesma largura, `--bm-rail`: tela nova que dependa do menu deve usar essa variável, nunca `15rem` fixo.
+
 ---
 
 ## Utilitários
@@ -412,6 +416,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 ## Funcionalidades Implementadas
 
 ### UX Global
+- ✅ Menu lateral recolhível para só os ícones, com animação (web, computador)
 - ✅ Skeleton loading em todas as telas (shimmer animado)
 - ✅ `SearchSelect` em todos os campos de seleção (busca em tempo real)
 - ✅ Máscaras de input: telefone, CNPJ, CPF, CEP
@@ -440,6 +445,11 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Gestão de despesas com suporte a recorrentes
 - ✅ Despesas recorrentes permitem ajustar o valor apenas no mês vigente ao confirmar pagamento
 - ✅ Marcar despesa como paga com data e forma de pagamento
+
+### Comissões (gestão, web e app)
+- ✅ Entrada com os 3 números do período e a lista de profissionais, todas fechadas
+- ✅ Tocar numa profissional abre bruto, comissão e serviços feitos (`comissoesPorProfissional`: `bruto` e `servicos`, com o extra da comanda e sem contar ajuste), com o pago e o que falta
+- ✅ "Ver histórico": comissões uma a uma, com filtro e busca (no web em `/comissoes?historico=<id>`; exportar leva só as dela)
 
 ### Comanda e saldo da cliente (109)
 - ✅ Repasse opcional da taxa da maquininha por pagamento no cartão: a cliente paga o acréscimo, o salão recebe o valor cheio; o acréscimo (`pagamentos.acrescimo_taxa`) não entra no faturamento nem na comissão

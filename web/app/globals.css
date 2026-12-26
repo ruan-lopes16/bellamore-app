@@ -85,6 +85,9 @@
   --color-rail-ink:    #DCD2EE;
   --color-rail-muted:  #9C89C0;
   --color-rail-line:   rgba(255,255,255,0.10);
+  /* Tela atual no menu: fundo lilás e texto ameixa */
+  --color-rail-on:     #D3C0FF;
+  --color-rail-on-ink: #2C1750;
   --color-nav-border: var(--color-border-soft);
 }
 
@@ -138,6 +141,8 @@
   --color-rail:       #1B1426;
   --color-rail-ink:   #D6CCE8;
   --color-rail-muted: #8D7BAE;
+  --color-rail-on:     #BFA6FF;
+  --color-rail-on-ink: #1B1426;
 
   /* Bottom nav mobile no escuro */
   --color-nav-bg:     rgba(14,13,16,0.88);
@@ -260,6 +265,10 @@ html { scrollbar-gutter: stable; }
 
 /* Linha que entra/sai: o filho direto precisa de overflow:hidden e min-height:0. */
 .bm-linha { display:grid; grid-template-rows:1fr; }
+/* Dobra: abre e fecha o conteúdo no lugar (o fechado leva `inert`). */
+.bm-dobra { display:grid; grid-template-rows:0fr; transition: grid-template-rows var(--bm-dur-tela) var(--bm-curva-chegada); }
+.bm-dobra[data-aberta] { grid-template-rows:1fr; }
+.bm-dobra > div { overflow:hidden; min-height:0; }
 .bm-linha > * { min-height:0; overflow:hidden; }
 .bm-linha-entra { animation: bm-linha-entra 240ms var(--bm-curva-chegada) backwards; }
 .bm-linha-sai   { animation: bm-linha-sai var(--bm-dur-saida) var(--bm-curva-saida) forwards; pointer-events:none; }
@@ -282,13 +291,14 @@ html { scrollbar-gutter: stable; }
   cursor: default;
 }
 
-/* Marcador da lateral: a divisória ativa desliza até o novo item. */
+/* Marcador da lateral: a cor cheia desliza até o novo item. */
 .bm-rail-marca {
+  background: var(--color-rail-on);
   transition: transform var(--bm-dur-tela) var(--bm-curva-chegada), height var(--bm-dur-tela) var(--bm-curva-chegada);
 }
 .bm-rail-marca[data-instantaneo] { transition: none; }
-/* Com o marcador posto, ele pinta a divisória; o item ativo fica sem fundo próprio. */
-.bm-rail-nav[data-marca] .bm-rail-item.is-active { background: transparent !important; }
+/* Com o marcador posto, ele pinta o fundo; o item ativo fica sem fundo próprio. */
+.bm-rail-nav[data-marca] .bm-rail-item.is-active { background: transparent; }
 
 /* Status do bloco da agenda e chips: troca de cor sem piscar. */
 .bm-cor-suave { transition: background-color var(--bm-dur-estado) ease, border-color var(--bm-dur-estado) ease, color var(--bm-dur-estado) ease; }
@@ -416,7 +426,7 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
 /* Reduzir movimento: some o deslocamento, fica o esmaecer, a cor e o desfoque do olho. */
 @media (prefers-reduced-motion: reduce) {
   :root { --bm-move: 0; }
-  .bm-rail-marca { transition: none; }
+  .bm-rail-marca, .bm-dobra { transition: none; }
   .sk { animation: none; }
 }
 
@@ -487,9 +497,14 @@ html:has(.bm-modal) { overflow: hidden; }
 }
 
 /* Menu lateral (capa do fichário): hover discreto nos itens não ativos */
-.bm-rail-item { transition: background-color 120ms ease, color 120ms ease; }
+.bm-rail-item { color: var(--color-rail-ink); transition: background-color 120ms ease, color 120ms ease; }
+.bm-rail-item > svg { color: var(--color-rail-muted); }
+.bm-rail-item.is-active { background: var(--color-rail-on); color: var(--color-rail-on-ink); }
+.bm-rail-item.is-active > svg { color: inherit; }
+.bm-rail-item.is-active .bm-rail-contador { background: var(--color-rail-on-ink) !important; }
 .bm-rail-item:not(.is-active):hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
 .bm-rail-item:focus-visible { outline: 2px solid #C9B3FF; outline-offset: -2px; }
+.bm-rail-item.is-active:focus-visible { outline-offset: 2px; }
 .bm-linha-pendencia { transition: background-color 120ms ease; }
 .bm-linha-pendencia:hover { background: var(--color-surface2); }
 

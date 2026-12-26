@@ -58,6 +58,9 @@
 - Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
 - Comanda fechada pode ser reaberta e editada com a permissão `comanda.editar_fechada`: trocar o dia leva agenda, comanda e comissão pendente para a nova data; mudança de valor fica no mês atual como ajuste (receita e comissão da profissional, positivo ou negativo) e o mês original não muda; antes de salvar a tela mostra o resumo, e cada alteração fica no histórico da comanda (2026-12-17).
 - Semana do web é um kanban: um dia por coluna e uma faixa por profissional. Quem ver é escolhido numa lista suspensa com checkboxes (não botões soltos), que vale no Dia, na Semana e no Mês. Bloqueio: quem aprova edita qualquer um; a profissional edita só o próprio pedido pendente, que continua pendente; atendimento no horário só gera aviso (2026-12-22).
+- Tudo que for visual é feito e conferido no tema claro e no escuro (2026-12-26).
+- Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido (2026-12-26).
+- Comissões (gestão): entra nos 3 números e na lista fechada; tocar na profissional mostra bruto, comissão e serviços feitos (cada serviço conta, inclusive o extra da comanda); as comissões uma a uma ficam em "Ver histórico" (2026-12-26).
 
 ---
 
@@ -184,3 +187,13 @@
 - No app, se a conferência de atendimentos no horário falhar, o bloqueio é salvo sem aviso.
 - Atendimento que cruza a meia-noite aparece na Semana só no dia em que começa.
 - O web foi verificado no navegador com dados fictícios (dona e profissional; Dia, Semana, Mês e celular).
+
+### 2026-12-26 — Menu lateral recolhível (web)
+- A escolha fica no navegador, não na conta: em outro computador o menu começa aberto.
+- Em telas baixas o menu recolhido rola sem barra visível; o fim esmaecido é a única indicação de que há mais itens.
+
+### 2026-12-26 — Comissões por profissional e marcação do menu
+- "Serviços feitos" conta linhas de comissão: extra com quantidade maior que 1 conta como um serviço.
+- Ajuste de comanda reaberta muda o bruto e a comissão do mês atual, mas não conta como serviço.
+- No app, sair do histórico volta para o topo da lista (a profissional continua aberta).
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.
