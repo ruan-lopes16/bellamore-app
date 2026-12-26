@@ -32,6 +32,18 @@ describe('useScrollLock', () => {
     expect(document.body.style.width).toBe('100%');
   });
 
+  it('marca o html so enquanto houver trava (barra de navegacao no PWA do iOS)', () => {
+    const html = document.documentElement;
+    const debaixo = renderHook(() => useScrollLock());
+    const emCima  = renderHook(() => useScrollLock());
+    expect(html).toHaveClass('bm-travado');
+
+    emCima.unmount();
+    expect(html).toHaveClass('bm-travado');
+    debaixo.unmount();
+    expect(html).not.toHaveClass('bm-travado');
+  });
+
   it('restaura a posicao exata ao desmontar', () => {
     definirScroll(320);
 

@@ -893,10 +893,13 @@ export default function RelatoriosPage() {
       {aba === 'comissoes' && !erroCarga && (
         <div className="flex flex-col gap-4">
           {!loading && comissoesPorProf.length > 0 && (
-            <Faixa cols="grid-cols-3">
+            // No celular a contagem desce: em três colunas o valor em reais era cortado.
+            <Faixa cols="grid-cols-2 sm:grid-cols-3 max-sm:[&>*:nth-child(2)]:border-r-0">
               <KpiCard label="A pagar" value={fmtBRL(resumoCom.pendente)} loading={false} />
               <KpiCard label="Já pago" value={fmtBRL(resumoCom.pago)} loading={false} />
-              <KpiCard label="Comissões no período" value={String(resumoCom.quantidade)} loading={false} />
+              <div className="col-span-2 sm:col-span-1 max-sm:border-t border-[var(--color-border-soft)]">
+                <KpiCard label="Comissões no período" value={String(resumoCom.quantidade)} loading={false} />
+              </div>
             </Faixa>
           )}
 

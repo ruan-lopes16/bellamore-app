@@ -3,8 +3,10 @@ import { Schibsted_Grotesk } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
+import './menu-lateral.css';
 import { Providers } from './providers';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';
+import { MENU_NOFLASH_SCRIPT } from '@/lib/menu-lateral';
 
 /** Fonte única do sistema (redesign Fichário, 2026-12-07): títulos, rótulos e números. */
 const ui = Schibsted_Grotesk({
@@ -45,9 +47,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${ui.variable} h-full`}>
+    <html lang="pt-BR" className={`${ui.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRIVACY_NOFLASH_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: MENU_NOFLASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>

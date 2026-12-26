@@ -54,6 +54,8 @@ export type ComissaoItem = {
   servicoCategoria: string | null;
   servicoCategoriaId: string | null;
   clienteNome: string;
+  /** Linha de ajuste de comanda reaberta (110): entra nos valores, não é um serviço feito. */
+  ajuste: boolean;
 };
 
 /**
@@ -85,6 +87,7 @@ export function normalizarComissao(r: ComissaoDetalheRow): ComissaoItem {
     servicoCategoria: ag?.servico?.categoria ?? null,
     servicoCategoriaId: ag?.servico?.categoria_id ?? null,
     clienteNome: ag?.cliente?.nome || extra?.comanda?.cliente?.nome || '—',
+    ajuste: ajuste !== null,
   };
 }
 
@@ -123,6 +126,10 @@ export type ComissoesDaProfissional = {
   profissionalId: string;
   nome: string;
   itens: ComissaoItem[];
+  /** Valor dos serviços que geraram as comissões do período (com os ajustes). */
+  bruto: number;
+  /** Serviços feitos: cada serviço conta, inclusive o extra da comanda; ajuste não conta. */
+  servicos: number;
   total: number;
   pendente: number;
   pago: number;
@@ -152,6 +159,8 @@ export function comissoesPorProfissional(itens: ComissaoItem[]): ComissoesDaProf
       profissionalId,
       nome: doProf[0].profissionalNome,
       itens: doProf,
+      bruto: arredondar(doProf.reduce((t, c) => t + c.valorServico, 0)),
+      servicos: doProf.filter(c => !c.ajuste).length,
       total: r.total, pendente: r.pendente, pago: r.pago,
       atendimentos: new Set(doProf.filter(c => c.agendamentoId).map(c => c.agendamentoId)).size,
       percentual: percentuais.size === 1 ? doProf[0].percentual : null,
@@ -159,6 +168,12 @@ export function comissoesPorProfissional(itens: ComissaoItem[]): ComissoesDaProf
     });
   }
   return out.sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/** Parte já paga, de 0 a 1, para a barra. Ajuste negativo não passa dos limites. */
+export function proporcaoPaga(p: { total: number; pago: number; pendente: number }): number {
+  if (p.total <= 0) return p.pendente === 0 ? 1 : 0;
+  return Math.min(1, Math.max(0, p.pago / p.total));
 }
 
 export type GrupoComissoes = { chave: string; rotulo: string; itens: ComissaoItem[] };

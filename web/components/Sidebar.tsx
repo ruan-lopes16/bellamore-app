@@ -5,13 +5,15 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
   Bell, Settings, LogOut, Receipt, ShoppingCart, MoreHorizontal, Percent, X, ChevronRight,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { SETORES_NAV, RODAPE_NAV, rotaAtiva, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
 import { carregarContagensSino, contarAvisosNaoLidos } from '@shared/notificacoes-consultas';
 import { badgesDoMenu, EVENTO_SINO } from '@/lib/sino';
 import { useScrollLock } from '@/lib/useScrollLock';
-import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
+import { alternarMenu, assinarMenu, menuRecolhido } from '@/lib/menu-lateral';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { pode, type Acesso, type PermissoesUsuario } from '@/lib/permissions';
 import SeletorEmpresa, { type OpcaoEmpresa } from '@/components/SeletorEmpresa';
@@ -57,7 +59,7 @@ const useLayoutEffectSeguro = typeof window === 'undefined' ? useEffect : useLay
 function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: number; title?: string }) {
   return (
     <span title={title}
-      className="ml-auto text-[10.5px] font-bold text-white px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
+      className="bm-rail-contador ml-auto text-[10.5px] font-bold text-white px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
       style={{ background: cor }}>
       {n > max ? `${max}+` : n}
     </span>
@@ -99,6 +101,28 @@ export default function Sidebar({
     }, DURACAO.saida);
   }, []);
   useEffect(() => () => { if (saidaMais.current) window.clearTimeout(saidaMais.current); }, []);
+
+  /*
+   * Menu recolhido: só os ícones. O visual vem do CSS (html[data-menu]); aqui ficam o botão e a
+   * dica com o nome do item, que sai do <aside> porque o <nav> corta o que passa da largura.
+   */
+  const recolhido = useSyncExternalStore(assinarMenu, menuRecolhido, () => false);
+  const [dica, setDica] = useState<{ texto: string; top: number } | null>(null);
+  const mostrarDica = (el: HTMLElement, texto: string) => {
+    const b = el.getBoundingClientRect();
+    setDica({ texto, top: b.top + b.height / 2 });
+  };
+  /** Na rolagem a dica segue o item apontado ou focado; sem nenhum, some. */
+  const reposicionarDica = (nav: HTMLElement) => {
+    const item = nav.querySelector<HTMLElement>('.bm-rail-item:hover') ?? nav.querySelector<HTMLElement>('.bm-rail-item:focus-visible');
+    if (item) mostrarDica(item, item.querySelector('.bm-rail-rotulo')?.textContent ?? '');
+    else setDica(null);
+  };
+  const comDica = (texto: string) => {
+    const mostrar = (e: React.SyntheticEvent<HTMLElement>) => mostrarDica(e.currentTarget, texto);
+    const esconder = () => setDica(null);
+    return { onMouseEnter: mostrar, onFocus: mostrar, onMouseLeave: esconder, onBlur: esconder };
+  };
 
   /*
    * Folhear o fichário: a divisória ativa da lateral desliza até o novo item e a tela nova entra
@@ -202,16 +226,10 @@ export default function Sidebar({
     const { href, label, icon: Icon } = item;
     const active = isActive(href);
     return (
-      <Link key={href} href={href} aria-current={active ? 'page' : undefined}
-        className={`bm-rail-item relative z-[1] flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] rounded-l-lg${active ? ' is-active' : ''}`}
-        style={{
-          color:      active ? 'var(--color-ink)' : 'var(--color-rail-ink)',
-          background: active ? 'var(--color-bg)' : undefined,
-          fontWeight: active ? 650 : 500,
-        }}>
-        <Icon size={16} strokeWidth={active ? 2.2 : 1.8}
-          style={{ color: active ? 'var(--color-primary)' : 'var(--color-rail-muted)' }} />
-        <span className="truncate">{label}</span>
+      <Link key={href} href={href} aria-current={active ? 'page' : undefined} {...comDica(label)}
+        className={`bm-rail-item relative z-[1] flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg${active ? ' is-active' : ''}`}>
+        <Icon size={16} strokeWidth={active ? 2.2 : 1.8} />
+        <span className="bm-rail-rotulo truncate">{label}</span>
         {contadorDe(href)}
       </Link>
     );
@@ -220,25 +238,25 @@ export default function Sidebar({
   return (
     <>
       {/* ── Menu desktop: capa do fichário ─────────────────────── */}
-      <aside className="hidden lg:flex fixed top-0 left-0 h-screen w-60 flex-col z-40"
+      <aside id="menu-lateral" className="bm-lateral hidden lg:flex fixed top-0 left-0 h-screen w-[var(--bm-rail)] flex-col z-40"
         style={{ background: 'var(--color-rail)' }}>
 
         {/* Estúdio */}
-        <div className="pl-5 pr-4 pt-5 pb-4">
+        <div className="bm-rail-topo pl-5 pr-4 pt-5 pb-4">
           <div className="flex items-center gap-3">
             {empresaLogo ? (
               <Image src={empresaLogo} alt={empresaNome} width={36} height={36} unoptimized
-                className="w-9 h-9 rounded-lg object-contain flex-shrink-0"
+                className="w-10 h-10 rounded-lg object-contain flex-shrink-0"
                 style={{ background: '#FBFAF8' }} />
             ) : (
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(255,255,255,0.10)' }}>
                 <span className="text-sm font-bold" style={{ color: 'var(--color-rail-ink)' }}>
                   {empresaNome.trim().charAt(0).toUpperCase() || 'B'}
                 </span>
               </div>
             )}
-            <div className="min-w-0">
+            <div className="bm-rail-rotulo min-w-0">
               <p className="text-[14px] font-bold truncate" style={{ color: '#FFFFFF', lineHeight: 1.2 }}>{empresaNome}</p>
               <p className="text-[12px] truncate" style={{ color: 'var(--color-rail-muted)' }}>{empresaSegmento}</p>
             </div>
@@ -249,16 +267,17 @@ export default function Sidebar({
         </div>
 
         {/* Setores */}
-        <nav ref={navRef} className="bm-rail-nav relative flex-1 overflow-y-auto pl-3 pb-4 flex flex-col" aria-label="Menu principal">
-          {/* Divisória ativa que desliza; posição e altura postas pelo efeito acima. */}
+        <nav ref={navRef} onScroll={e => { if (recolhido) reposicionarDica(e.currentTarget); }} className="bm-rail-nav relative flex-1 overflow-y-auto px-3 pb-4 flex flex-col" aria-label="Menu principal">
+          {/* Item ativo em cor cheia, que desliza; posição e altura postas pelo efeito acima. Com o
+              menu recolhido sobra a largura do ícone, e a mesma peça vira o quadrado do ícone aceso. */}
           <span ref={marcaRef} aria-hidden data-instantaneo=""
-            className="bm-rail-marca absolute left-3 right-0 top-0 h-9 rounded-l-lg pointer-events-none"
-            style={{ background: 'var(--color-bg)', opacity: 0 }} />
+            className="bm-rail-marca absolute inset-x-3 top-0 h-9 rounded-lg pointer-events-none"
+            style={{ opacity: 0 }} />
           {setoresFiltrados.map((setor, i) => (
             <div key={setor.titulo ?? 'inicio'} className={i === 0 ? '' : 'mt-4'}>
               {setor.titulo && (
-                <p className="pl-3 pb-1.5 text-[11.5px] font-semibold" style={{ color: 'var(--color-rail-muted)' }}>
-                  {setor.titulo}
+                <p className="bm-rail-titulo pl-3 pb-1.5 text-[11.5px] font-semibold" style={{ color: 'var(--color-rail-muted)' }}>
+                  <span className="bm-rail-rotulo">{setor.titulo}</span>
                 </p>
               )}
               <div className="flex flex-col gap-px">
@@ -269,15 +288,26 @@ export default function Sidebar({
         </nav>
 
         {/* Rodapé */}
-        <div className="pl-3 pb-4 pt-3 flex flex-col gap-px" style={{ borderTop: '1px solid var(--color-rail-line)' }}>
+        <div className="px-3 pb-4 pt-3 flex flex-col gap-px" style={{ borderTop: '1px solid var(--color-rail-line)' }}>
+          <button type="button" onClick={() => { setDica(null); alternarMenu(); }}
+            aria-expanded={!recolhido} aria-controls="menu-lateral"
+            {...comDica('Expandir menu')}
+            className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg w-full text-left"
+            style={{ color: 'var(--color-rail-muted)' }}>
+            {recolhido ? <PanelLeftOpen size={16} strokeWidth={1.8} /> : <PanelLeftClose size={16} strokeWidth={1.8} />}
+            <span className="bm-rail-rotulo truncate">{recolhido ? 'Expandir menu' : 'Recolher menu'}</span>
+          </button>
           {rodapeFiltrado.map(itemRail)}
-          <button onClick={sair}
-            className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-l-lg w-full text-left"
+          <button onClick={sair} {...comDica('Sair')}
+            className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg w-full text-left"
             style={{ color: 'var(--color-rail-muted)' }}>
             <LogOut size={16} strokeWidth={1.8} />
-            Sair
+            <span className="bm-rail-rotulo truncate">Sair</span>
           </button>
         </div>
+        {recolhido && dica && (
+          <span aria-hidden className="bm-rail-dica" style={{ top: dica.top }}>{dica.texto}</span>
+        )}
       </aside>
 
       {/* ── Menu inferior mobile ─────────────────────────────── */}
@@ -285,10 +315,7 @@ export default function Sidebar({
         style={{
           background:    'var(--color-nav-bg)',
           borderTop:     '1px solid var(--color-border)',
-          // border-box: o min-height inclui o padding da safe area. Com só a altura da nav, no
-          // iPhone ela ficava ~14px menor que o espaço reservado (`--bm-mobile-nav-space`) e
-          // sobrava uma faixa de fundo entre o rodapé da Comanda e o menu.
-          minHeight:     'var(--bm-mobile-nav-space)',
+          minHeight:     'var(--bm-mobile-nav-height)',
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}>
         {mobileNavFiltrado.map(({ href, label, icon: Icon }) => {
@@ -334,8 +361,8 @@ export default function Sidebar({
           <div className={`lg:hidden bm-modal fixed inset-0 z-50 bg-black/40 ${maisSaindo ? 'bm-sai-fundo' : 'bm-entra-fundo'}`}
             onClick={fecharMais} />
           <div role="dialog" aria-label="Mais opções"
-            className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
-            style={{ background: '#2C1750' }}>
+            className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto overscroll-none ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
+            style={{ background: 'linear-gradient(#2C1750 50%, var(--color-bg) 50%)' }}>
             {/* Topo na faixa ameixa (redesign Fichário, 2026-12): estúdio em lilás e "Mais" em branco. */}
             <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4" style={{ background: '#2C1750' }}>
               <div className="min-w-0">
@@ -348,7 +375,8 @@ export default function Sidebar({
                 <X size={16} style={{ color: '#fff' }} strokeWidth={2.2}/>
               </button>
             </div>
-            {/* Fundo da gaveta é ameixa (sem fio claro na borda arredondada); a lista leva o fundo claro. */}
+            {/* Fundo da gaveta: ameixa em cima (sem fio claro na borda arredondada) e claro embaixo, para o
+                elástico do iOS no fim da lista não mostrar uma faixa roxa. */}
             <div className="pt-2" style={{ background: 'var(--color-bg)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
             {vinculos.length >= 2 && (
               <div className="px-4 pt-2"><SeletorEmpresa vinculos={vinculos} empresaId={empresaId} /></div>
