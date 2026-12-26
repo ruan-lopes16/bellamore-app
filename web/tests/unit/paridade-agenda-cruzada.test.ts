@@ -149,6 +149,7 @@ describe('paridade da agenda: textos exatos', () => {
   });
 
   it('filtro "Todas as profissionais" presente na agenda do web', () => {
-    expect(ler(PAGE)).toContain("label: 'Todas as profissionais'");
+    expect(ler(PAGE)).toContain('<SeletorProfissionais');
+    expect(ler('web/app/(app)/agenda/SeletorProfissionais.tsx')).toContain('Todas as profissionais');
   });
 });

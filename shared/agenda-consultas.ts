@@ -180,3 +180,25 @@ export async function carregarContinuacoesDaVespera<T>(
   if (error) throw new Error(mensagemErroBanco(error, 'carregar os atendimentos da véspera'));
   return (data ?? []) as T[];
 }
+
+export type AtendimentoNoPeriodo = { id: string; data_hora_inicio: string; data_hora_fim: string; cliente: { nome: string } | null };
+
+/**
+ * Atendimentos que caem dentro de um bloqueio (para avisar antes de salvar; eles continuam
+ * marcados). Cancelado e faltou não ocupam horário. Sem `profissionalId` = agenda toda.
+ */
+export async function carregarAtendimentosNoPeriodo(
+  db: ClienteDb,
+  o: { empresaId: string; inicioIso: string; fimIso: string; profissionalId?: string | null },
+): Promise<AtendimentoNoPeriodo[]> {
+  let q = db.from('agendamentos')
+    .select('id, data_hora_inicio, data_hora_fim, cliente:clientes!agendamentos_cliente_id_fkey(nome)')
+    .eq('empresa_id', o.empresaId)
+    .lt('data_hora_inicio', o.fimIso)
+    .gt('data_hora_fim', o.inicioIso)
+    .not('status', 'in', '(cancelado,faltou)');
+  if (o.profissionalId) q = q.eq('profissional_id', o.profissionalId);
+  const { data, error } = await q.order('data_hora_inicio', { ascending: true }).limit(50);
+  if (error) throw new Error(mensagemErroBanco(error, 'conferir os atendimentos do horário'));
+  return (data ?? []) as AtendimentoNoPeriodo[];
+}

@@ -9,6 +9,9 @@
  * e mobile usarem a mesma coisa.
  */
 
+import { instanteBRT } from './agenda';
+import { chaveDiaBRT, horaBRT } from './periodos';
+
 export type EscopoBloqueio    = 'profissional' | 'geral';
 export type SituacaoBloqueio  = 'aprovado' | 'pendente';
 export type MotivoBloqueio    =
@@ -96,6 +99,97 @@ export function montarInsertBloqueio(input: MontarInsertBloqueioInput): Bloqueio
     criado_por:      input.meuUserId,
   };
 }
+
+/**
+ * Pode editar? Quem aprova bloqueios edita qualquer um; a profissional, só o próprio pedido
+ * enquanto está pendente (mesma regra das policies 083 e 111, e da remoção).
+ */
+export function podeEditarBloqueio(
+  b: { situacao: SituacaoBloqueio; criado_por: string | null },
+  podeAprovarBloqueios: boolean,
+  meuUserId: string,
+): boolean {
+  return podeAprovarBloqueios || (b.situacao === 'pendente' && !!meuUserId && b.criado_por === meuUserId);
+}
+
+/** Campos do formulário de bloqueio (datas e horas em Brasília). */
+export interface FormBloqueio {
+  escopo: EscopoBloqueio;
+  profissionalId: string;
+  motivo: MotivoBloqueio;
+  titulo: string;
+  /** "AAAA-MM-DD" */
+  dataInicio: string;
+  /** "AAAA-MM-DD"; igual a `dataInicio` no bloqueio de um dia só. */
+  dataFim: string;
+  /** "HH:mm" */
+  horaInicio: string;
+  horaFim: string;
+}
+
+/**
+ * Preenche o formulário a partir de um bloqueio gravado. O título igual ao rótulo do motivo é o
+ * padrão de quem não escreveu detalhe, então volta vazio (senão trocar o motivo deixaria o antigo).
+ */
+export function formDoBloqueio(b: {
+  escopo?: EscopoBloqueio | null; profissional_id: string | null; motivo: string | null; titulo: string | null;
+  data_inicio: string; data_fim: string;
+}): FormBloqueio {
+  const conhecido = MOTIVOS_BLOQUEIO.find((m) => m.key === b.motivo);
+  const titulo = b.titulo ?? '';
+  return {
+    escopo: b.escopo ?? (b.profissional_id === null ? 'geral' : 'profissional'),
+    profissionalId: b.profissional_id ?? '',
+    motivo: conhecido?.key ?? 'outro',
+    titulo: titulo === conhecido?.label || titulo === 'Bloqueio' ? '' : titulo,
+    dataInicio: chaveDiaBRT(b.data_inicio),
+    dataFim: chaveDiaBRT(b.data_fim),
+    horaInicio: horaBRT(b.data_inicio),
+    horaFim: horaBRT(b.data_fim),
+  };
+}
+
+/** Confere o formulário e devolve os instantes (Brasília) ou a mensagem de erro. */
+export function periodoDoFormBloqueio(
+  f: FormBloqueio, podeAprovarBloqueios: boolean,
+): { inicio: string; fim: string } | { erro: string } {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!dia.test(f.dataInicio) || !dia.test(f.dataFim) || !hora.test(f.horaInicio) || !hora.test(f.horaFim)
+    || Number.isNaN(Date.parse(`${f.dataInicio}T00:00:00Z`)) || Number.isNaN(Date.parse(`${f.dataFim}T00:00:00Z`))) {
+    return { erro: 'Informe a data e os horários do bloqueio.' };
+  }
+  const inicio = instanteBRT(f.dataInicio, f.horaInicio);
+  const fim = instanteBRT(f.dataFim, f.horaFim);
+  if (Date.parse(fim) <= Date.parse(inicio)) return { erro: 'O horário de fim deve ser após o início.' };
+  if (podeAprovarBloqueios && f.escopo === 'profissional' && !f.profissionalId) return { erro: 'Escolha o profissional.' };
+  return { inicio, fim };
+}
+
+/** Colunas gravadas ao editar um bloqueio. */
+export type BloqueioUpdate = Pick<BloqueioInsert, 'motivo' | 'titulo' | 'data_inicio' | 'data_fim'>
+  & Partial<Pick<BloqueioInsert, 'escopo' | 'profissional_id'>>;
+
+/**
+ * Monta o `update` de um bloqueio. A situação nunca vai aqui: editar não aprova pedido nem devolve
+ * aprovado para pendente. Só quem aprova troca a quem o bloqueio vale.
+ */
+export function montarUpdateBloqueio(
+  f: FormBloqueio, periodo: { inicio: string; fim: string }, podeAprovarBloqueios: boolean,
+): BloqueioUpdate {
+  const base: BloqueioUpdate = {
+    motivo: f.motivo,
+    titulo: f.titulo.trim() || motivoBloqueioLabel(f.motivo),
+    data_inicio: periodo.inicio,
+    data_fim: periodo.fim,
+  };
+  if (!podeAprovarBloqueios) return base;
+  return { ...base, escopo: f.escopo, profissional_id: f.escopo === 'geral' ? null : f.profissionalId };
+}
+
+/** Zero linhas no UPDATE: a RLS barrou (ou o pedido foi aprovado/removido enquanto a tela estava aberta). */
+export const MSG_BLOQUEIO_NAO_EDITADO =
+  'Não foi possível salvar: este bloqueio já foi aprovado ou removido, ou você não tem permissão para editá-lo.';
 
 /**
  * Forma mínima de um bloqueio para checagem de colisão com agendamento.

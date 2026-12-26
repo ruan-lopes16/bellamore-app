@@ -153,3 +153,69 @@ export async function buscarPaginas<T>(
     if (linhas.length < tamanho) return todas;
   }
 }
+
+/** Intervalo livre a partir do qual a Semana mostra "1h30 livre". */
+export const LIVRE_MIN = 60;
+/** Bloqueio geral com esta duração no dia (ou mais) atravessa todas as faixas da Semana. */
+const GERAL_LONGO_MIN = 8 * 60;
+
+export type ItemDaSemana<A, B> =
+  | { tipo: 'ag'; ini: number; fim: number; ag: A }
+  | { tipo: 'bloqueio'; ini: number; fim: number; bloqueio: B }
+  | { tipo: 'livre'; ini: number; fim: number };
+
+/** "45min", "2h", "1h30". */
+export function rotuloDuracao(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (!h) return `${m}min`;
+  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+}
+
+/**
+ * Um dia de uma faixa da Semana: atendimentos e bloqueios em ordem de início e, com `comLivres`, os
+ * intervalos de 1h ou mais ENTRE eles. Faltou aparece mas não ocupa o horário. Minutos no dia de
+ * Brasília. Atendimento fica no dia em que começa.
+ */
+export function itensDoDiaNaSemana<
+  A extends { data_hora_inicio: string; data_hora_fim: string; status: string },
+  B extends { data_inicio: string; data_fim: string },
+>(ags: A[], bloqueios: B[], chaveDia: string, comLivres: boolean): ItemDaSemana<A, B>[] {
+  const itens: ItemDaSemana<A, B>[] = [
+    ...ags.filter((a) => chaveDiaBRT(a.data_hora_inicio) === chaveDia).map((ag) => ({
+      tipo: 'ag' as const, ag, ini: minutosNoDia(ag.data_hora_inicio, chaveDia), fim: minutosNoDia(ag.data_hora_fim, chaveDia),
+    })),
+    ...bloqueiosDoDia(bloqueios, chaveDia).map((bloqueio) => ({
+      tipo: 'bloqueio' as const, bloqueio, ini: minutosNoDia(bloqueio.data_inicio, chaveDia), fim: minutosNoDia(bloqueio.data_fim, chaveDia),
+    })),
+  ].sort((a, b) => a.ini - b.ini || a.fim - b.fim);
+  if (!comLivres) return itens;
+  const out: ItemDaSemana<A, B>[] = [];
+  let ocupadoAte: number | null = null;
+  for (const i of itens) {
+    const ocupa = !(i.tipo === 'ag' && i.ag.status === 'faltou');
+    if (ocupa && ocupadoAte !== null && i.ini - ocupadoAte >= LIVRE_MIN) out.push({ tipo: 'livre', ini: ocupadoAte, fim: i.ini });
+    out.push(i);
+    if (ocupa) ocupadoAte = Math.max(ocupadoAte ?? 0, i.fim);
+  }
+  return out;
+}
+
+/**
+ * Bloqueio geral que atravessa todas as faixas do dia (feriado, por exemplo): longo e único item do
+ * dia. Com qualquer outro item no dia, volta a ser um cartão em cada faixa, para nada ficar coberto.
+ */
+export function bloqueioQueAtravessa<B extends BloqLike>(
+  ags: { data_hora_inicio: string }[], bloqueios: B[], chaveDia: string,
+): B | null {
+  const doDia = bloqueiosDoDia(bloqueios, chaveDia);
+  if (doDia.length !== 1 || !ehBloqueioGeral(doDia[0])) return null;
+  if (ags.some((a) => chaveDiaBRT(a.data_hora_inicio) === chaveDia)) return null;
+  const [b] = doDia;
+  return minutosNoDia(b.data_fim, chaveDia) - minutosNoDia(b.data_inicio, chaveDia) >= GERAL_LONGO_MIN ? b : null;
+}
+
+/** Minutos do dia → "HH:mm" (para abrir o agendamento no começo do intervalo livre). */
+export function horaDosMinutos(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}

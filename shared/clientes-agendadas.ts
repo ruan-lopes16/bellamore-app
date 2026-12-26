@@ -43,7 +43,7 @@ export function resumoAgendadas(ags: AgendamentoContagem[], dia: string): Resumo
 
 /** Linhas mínimas dos agendamentos não cancelados no intervalo. Lança erro (nunca zera em silêncio). */
 export async function carregarAgendamentosContagem(
-  db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string | null,
+  db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string | string[] | null,
 ): Promise<AgendamentoContagem[]> {
   return buscarTodasOuLancar<AgendamentoContagem>((de, ate) => {
     let q = db.from('agendamentos')
@@ -52,21 +52,22 @@ export async function carregarAgendamentosContagem(
       .neq('status', 'cancelado')
       .gte('data_hora_inicio', l.startIso)
       .lte('data_hora_inicio', l.endIso);
-    if (profissionalId) q = q.eq('profissional_id', profissionalId);
+    if (Array.isArray(profissionalId)) q = q.in('profissional_id', profissionalId);
+    else if (profissionalId) q = q.eq('profissional_id', profissionalId);
     return q.order('data_hora_inicio').order('id').range(de, ate);
   });
 }
 
 /** Contagem de um intervalo qualquer (Relatórios, card do mês no Dashboard). */
 export async function carregarContagemAgendadas(
-  db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string | null,
+  db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string | string[] | null,
 ): Promise<ContagemAgendadas> {
   return contarClientesAgendadas(await carregarAgendamentosContagem(db, empresaId, l, profissionalId));
 }
 
 /** Dia, semana e mês de `dia` numa consulta só (Agenda e Dashboard). */
 export async function carregarResumoAgendadas(
-  db: ClienteDb, empresaId: string, dia: string, profissionalId?: string | null,
+  db: ClienteDb, empresaId: string, dia: string, profissionalId?: string | string[] | null,
 ): Promise<ResumoAgendadas> {
   const janela = uniaoLimites(limitesSemanaDe(dia), limitesMes(dia.slice(0, 7)));
   return resumoAgendadas(await carregarAgendamentosContagem(db, empresaId, janela, profissionalId), dia);
