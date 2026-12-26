@@ -230,14 +230,17 @@ export default function ComissoesGestorView() {
         </div>
       )}
 
-      {/* Os 3 números do período numa faixa */}
-      <div className={`${panel} grid grid-cols-3 mb-4 overflow-hidden`}>
+      {/* Os 3 números do período numa faixa. No celular, o total ocupa a linha de cima: em três colunas
+          o valor em reais passava da borda. */}
+      <div className={`${panel} grid grid-cols-2 sm:grid-cols-3 mb-4 overflow-hidden`}>
         {[
           { label: 'Comissões do período', val: resumo.total, cor: 'var(--color-ink)' },
           { label: 'Já pago',              val: resumo.pago,  cor: 'var(--color-ink)' },
           { label: 'A pagar',              val: resumo.pendente, cor: resumo.pendente > 0 ? 'var(--color-rose)' : 'var(--color-ink)' },
         ].map((s, i) => (
-          <div key={s.label} className={`px-3 sm:px-4 py-3.5 min-w-0 ${i > 0 ? 'border-l border-border' : ''}`}>
+          <div key={s.label} className={`px-3 sm:px-4 py-3.5 min-w-0 border-border ${[
+            'col-span-2 sm:col-span-1 border-b sm:border-b-0', 'sm:border-l', 'border-l',
+          ][i]}`}>
             <p className="text-[12px] text-text-3 break-words">{s.label}</p>
             <p className="mt-1 text-[16px] sm:text-[20px] font-semibold whitespace-nowrap" style={{ color: s.cor, letterSpacing: '-0.01em' }}>
               {semNumero ? '—' : <Secret>{fmtBRL(s.val)}</Secret>}

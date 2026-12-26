@@ -642,16 +642,21 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
           </div>
         )}
 
-        {/* Números do mês */}
-        <div className="mx-5 rounded-[10px] border border-border grid grid-cols-3 divide-x divide-[var(--color-border)]">
+        {/* Números do mês. No celular, atendimentos numa linha própria e os dois valores dividem a de baixo:
+            em três colunas o valor em reais encostava na borda. Sem tabular-nums, que alarga ponto e vírgula. */}
+        <div className="mx-5 rounded-[10px] border border-border grid grid-cols-2 sm:grid-cols-3">
           {[
             { l: 'Atendimentos', v: visiveis.producao ? <Secret>{prof.atendimentos_mes}</Secret> : '—' },
             { l: 'Faturado', v: visiveis.producao ? <Secret>{fmtBRL(prof.total_mes)}</Secret> : '—' },
             { l: 'Comissão', v: visiveis.comissao ? <Secret>{fmtBRL(prof.comissao_mes)}</Secret> : '—' },
-          ].map(x => (
-            <div key={x.l} className="px-3 py-2.5 min-w-0">
+          ].map((x, i) => (
+            <div key={x.l} className={`px-3 py-2.5 min-w-0 border-border ${[
+              'col-span-2 sm:col-span-1 flex items-baseline justify-between sm:block border-b sm:border-b-0',
+              'sm:border-l',
+              'border-l',
+            ][i]}`}>
               <p className="text-[11.5px] text-text-3">{x.l}</p>
-              <p className="text-[14.5px] font-semibold text-text whitespace-nowrap tabular-nums mt-0.5">{x.v}</p>
+              <p className="text-[14.5px] font-semibold text-text whitespace-nowrap sm:mt-0.5">{x.v}</p>
             </div>
           ))}
         </div>

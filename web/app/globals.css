@@ -474,6 +474,18 @@ html:has(.bm-modal) { overflow: hidden; }
   html:has(.bm-modal-mobile) { overflow: hidden; }
 }
 
+/* PWA no iOS (black-translucent + viewport-fit=cover): sem nada para rolar, o WebKit
+   encolhe a área visível na altura da barra de status e a barra de navegação sobe
+   (WebKit 313800). Com um modal aberto o body fica fixo (useScrollLock), então o html
+   segue rolável por essa altura; o fundo não se move, porque o body está fixo.
+   !important: vence as regras html:has(...) acima. */
+@media (max-width: 1023px) {
+  html.bm-travado {
+    min-height: calc(100% + env(safe-area-inset-top, 0px));
+    overflow-y: auto !important;
+  }
+}
+
 /* Menu lateral (capa do fichário): hover discreto nos itens não ativos */
 .bm-rail-item { transition: background-color 120ms ease, color 120ms ease; }
 .bm-rail-item:not(.is-active):hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }

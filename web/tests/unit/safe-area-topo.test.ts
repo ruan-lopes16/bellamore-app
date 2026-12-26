@@ -36,3 +36,14 @@ describe('regressao da comanda com a folga nova', () => {
     expect(css).not.toContain('100dvh - var(--bm-mobile-nav-space) - 1.5rem');
   });
 });
+
+describe('gaveta "Mais" no elástico do iPhone', () => {
+  it('não mostra o fundo ameixa abaixo do fim da lista', () => {
+    const gaveta = read('components/Sidebar.tsx').split('aria-label="Mais opções"')[1].split('Topo na faixa ameixa')[0];
+
+    expect(gaveta).toContain('overscroll-none');
+    // Ameixa só na metade de cima (cantos e topo); embaixo, a cor da lista.
+    expect(gaveta).toContain('linear-gradient(#2C1750 50%, var(--color-bg) 50%)');
+    expect(gaveta).not.toContain("background: '#2C1750'");
+  });
+});

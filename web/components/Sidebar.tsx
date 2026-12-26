@@ -334,8 +334,8 @@ export default function Sidebar({
           <div className={`lg:hidden bm-modal fixed inset-0 z-50 bg-black/40 ${maisSaindo ? 'bm-sai-fundo' : 'bm-entra-fundo'}`}
             onClick={fecharMais} />
           <div role="dialog" aria-label="Mais opções"
-            className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
-            style={{ background: '#2C1750' }}>
+            className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto overscroll-none ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
+            style={{ background: 'linear-gradient(#2C1750 50%, var(--color-bg) 50%)' }}>
             {/* Topo na faixa ameixa (redesign Fichário, 2026-12): estúdio em lilás e "Mais" em branco. */}
             <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-4" style={{ background: '#2C1750' }}>
               <div className="min-w-0">
@@ -348,7 +348,8 @@ export default function Sidebar({
                 <X size={16} style={{ color: '#fff' }} strokeWidth={2.2}/>
               </button>
             </div>
-            {/* Fundo da gaveta é ameixa (sem fio claro na borda arredondada); a lista leva o fundo claro. */}
+            {/* Fundo da gaveta: ameixa em cima (sem fio claro na borda arredondada) e claro embaixo, para o
+                elástico do iOS no fim da lista não mostrar uma faixa roxa. */}
             <div className="pt-2" style={{ background: 'var(--color-bg)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
             {vinculos.length >= 2 && (
               <div className="px-4 pt-2"><SeletorEmpresa vinculos={vinculos} empresaId={empresaId} /></div>
