@@ -116,3 +116,19 @@ describe('app', () => {
     expect(tela).toContain('Mostrar mais');
   });
 });
+
+describe('Hoje, compra, motivo da saída e Dinheiro (112): web e app iguais', () => {
+  const pares = [
+    ['web', ler('web', 'app', '(app)', 'estoque', 'page.tsx'), ler('web', 'app', '(app)', 'estoque', 'CompraModal.tsx'), ler('web', 'app', '(app)', 'estoque', 'HojeEstoque.tsx'), ler('web', 'app', '(app)', 'estoque', 'DinheiroEstoque.tsx')],
+    ['app', ler('mobile', 'app', '(empresa)', 'estoque.tsx'), ler('mobile', 'components', 'estoque', 'CompraEstoqueModal.tsx'), ler('mobile', 'components', 'estoque', 'HojeEstoque.tsx'), ler('mobile', 'components', 'estoque', 'DinheiroEstoque.tsx')],
+  ] as const;
+  it.each(pares)('%s: motivos de shared, venda vai para Vendas e Dinheiro só com financeiro.ver', (_n, tela, compra, hoje, dinheiro) => {
+    for (const f of ['GRUPOS_MOTIVO', 'MOTIVOS_SAIDA', 'erroMotivoSaida', "pode('financeiro.ver')", "pode('despesas.gerenciar')", 'Ir para Vendas']) expect(tela).toContain(f);
+    for (const f of ['montarCompra', 'novoUuid()', 'parcelasCompra', 'custoMedioDepois', 'PAGAMENTOS_COMPRA']) expect(compra).toContain(f);
+    for (const f of ["'Comprei'", "'Usei'", "'Vendi'", "'Perdi ou venceu'", 'sugestaoCompra']) expect(hoje).toContain(f);
+    for (const f of ['Parado em produtos', 'Compras pagas', 'Falta pagar', 'Ganho com revenda', 'Secret']) expect(dinheiro).toContain(f);
+  });
+  it('o app refaz os números do Financeiro depois da compra', () => {
+    expect(ler('mobile', 'hooks', 'useEstoque.ts')).toContain('invalidarFinanceiro(qc)');
+  });
+});
