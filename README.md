@@ -13,6 +13,23 @@ Para executar, configure as variáveis públicas do Supabase no ambiente local. 
 
 As capturas do [painel](prototipo/previas/app-painel.png), da [agenda](prototipo/previas/app-agenda.png), do [atendimento](prototipo/previas/app-atendimento.png), do [recibo](prototipo/previas/app-recibo.png) e das vendas [no celular](prototipo/previas/app-vendas.png) e [no computador](prototipo/previas/app-carrinho.png) mostram o build web com dados fictícios de teste. A galeria abaixo registra a proposta anterior. O seletor de perfis simulados e a comparação visual são exclusivos da demonstração.
 
+### Atendimento por teclado no web e no PWA
+
+Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barra do computador para consultar o [guia de atalhos](prototipo/previas/app-atalhos.png). O primeiro **Tab** oferece **Pular para o conteúdo**. Use **Enter** para pular o menu, **Tab** para avançar e **Shift+Tab** para voltar. Nas abas, use **←** e **→**. Em seletores, digite parte do nome e escolha com **↑**, **↓** e **Enter**. **Esc** fecha primeiro a lista e depois a janela.
+
+| Ação | Teclas |
+|---|---|
+| Buscar uma tela, serviço ou cliente | **Ctrl+K** ou **⌘K**, digite e pressione **Enter** |
+| Criar um agendamento | **Alt+Shift+A** ou **Ctrl+K** seguido de **Enter** com a busca vazia |
+| Abrir a Comanda | **Alt+Shift+C** |
+| Buscar na fila da Comanda | **Alt+Shift+B**, digite o nome, escolha o atendimento com as setas e pressione **Enter** |
+| Escolher a forma de pagamento | **Alt+Shift+P**, depois as setas e **Enter** |
+| Revisar o total | **Alt+Shift+R** |
+
+Na **Agenda**, as setas do calendário mudam o dia ou a semana. Na [grade diária](prototipo/previas/app-grade-teclado.png), **↑** e **↓** percorrem intervalos de 15 minutos e **←** e **→** mudam a profissional. **Page Up** e **Page Down** movem o horário em uma hora. Pressione **Enter** para abrir o horário. Confira os dados e ative **Agendar**. Um horário passado exige uma segunda confirmação.
+
+Na **Comanda**, confira a cliente e o valor antes de fechar. O atalho de revisão leva ao [resumo do pagamento](prototipo/previas/app-revisar-comanda.png). Quando o fechamento está liberado, pressione **Enter** no botão **Fechar comanda** para confirmar. **Esc** sai do recibo. Os atalhos respeitam as permissões da sessão.
+
 ### Protótipo interativo da Bellamore • 21/12/2026
 
 **[Explorar as 23 telas](prototipo/Galeria.html)** · [Abrir o app offline](prototipo/Bellamore.html) · [Ver o atendimento e a venda em vídeo](prototipo/previas/Interacoes.mp4) · [Guia de avaliação e referências](prototipo/DESIGN.md)

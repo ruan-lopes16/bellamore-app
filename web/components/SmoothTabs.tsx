@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export type SmoothTabItem = {
   key: string;
@@ -19,10 +19,12 @@ export type SmoothTabItem = {
  */
 export function SmoothTabs({
   tabs, active, onChange, variant = 'pill', className = '', fundo = 'branco',
+  'aria-label': nome,
 }: {
   tabs: SmoothTabItem[];
   active: string;
   onChange: (key: string) => void;
+  'aria-label'?: string;
   variant?: 'pill' | 'underline';
   /** Pílula: 'branco' (filtros, padrão) ou 'neutro' (seletor de visão como o Semana/Mês da Comanda, visual antigo). */
   fundo?: 'branco' | 'neutro';
@@ -44,12 +46,35 @@ export function SmoothTabs({
 
   const isPill = variant === 'pill';
   const activeItem = tabs.find(t => t.key === active);
+  const foco = activeItem ?? tabs[0];
   const indicatorColor = activeItem?.activeColor ?? (isPill ? 'var(--color-primary)' : 'var(--color-accent)');
+
+  /** Um único ponto de Tab. As setas ativam a aba e acompanham a rolagem horizontal. */
+  function navegar(e: KeyboardEvent<HTMLButtonElement>, indice: number) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const n = tabs.length;
+    let destino: number;
+    switch (e.key) {
+      case 'ArrowLeft': destino = (indice + n - 1) % n; break;
+      case 'ArrowRight': destino = (indice + 1) % n; break;
+      case 'Home': destino = 0; break;
+      case 'End': destino = n - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const chave = tabs[destino].key;
+    const aba = btnRefs.current[chave];
+    aba?.focus({ preventScroll: true });
+    aba?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (chave !== active) onChange(chave);
+  }
 
   return (
     <div className={`overflow-x-auto no-scrollbar w-full ${className}`} style={{ touchAction: 'pan-x', overscrollBehaviorX: 'contain' }}>
       <div ref={containerRef}
         role="tablist"
+        aria-label={nome}
         className={`relative flex gap-1 whitespace-nowrap w-fit ${isPill ? `p-1 rounded-full border border-border ${fundo === 'neutro' ? 'bg-bg' : 'bg-surface'}` : 'border-b border-border'}`}>
         {indicator && (
           <div
@@ -65,12 +90,14 @@ export function SmoothTabs({
             }}
           />
         )}
-        {tabs.map(t => (
+        {tabs.map((t, i) => (
           <button
             key={t.key}
             type="button"
             role="tab"
             aria-selected={active === t.key}
+            tabIndex={foco === t ? 0 : -1}
+            onKeyDown={e => navegar(e, i)}
             ref={el => { btnRefs.current[t.key] = el; }}
             onClick={() => onChange(t.key)}
             style={active === t.key && !isPill ? { color: t.activeColor ?? 'var(--color-accent)' } : undefined}

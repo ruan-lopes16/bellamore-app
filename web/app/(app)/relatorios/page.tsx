@@ -608,9 +608,9 @@ export default function RelatoriosPage() {
       )}
 
       {/* ── Abas ── */}
-      <div role="tablist" className="flex gap-5 border-b border-border mb-4 overflow-x-auto no-scrollbar">
+      <div role="tablist" aria-label="Relatórios" className="flex gap-5 border-b border-border mb-4 overflow-x-auto no-scrollbar">
         {ABA_OPTS.map(a => (
-          <button key={a.key} type="button" role="tab" aria-selected={aba === a.key} onClick={() => setAba(a.key)}
+          <button key={a.key} type="button" role="tab" aria-selected={aba === a.key} tabIndex={aba === a.key ? 0 : -1} onClick={() => setAba(a.key)}
             className={`pb-2.5 -mb-px text-[13.5px] whitespace-nowrap border-b-2 transition ${aba === a.key ? 'border-[var(--color-primary)] text-text font-semibold' : 'border-transparent text-text-3 hover:text-text'}`}>
             {ROTULO_ABA[a.key] ?? a.label}
           </button>

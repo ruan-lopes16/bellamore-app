@@ -409,7 +409,7 @@ export default function VendasPage() {
         acoesTopo={
           <div role="tablist" aria-label="Vendas" className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface">
             {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
-              <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
+              <button key={k} type="button" role="tab" aria-selected={aba === k} tabIndex={aba === k ? 0 : -1} onClick={() => setAba(k)}
                 className={`px-3 rounded-md text-[13px] font-medium transition ${aba === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
                 style={aba === k ? { background: 'var(--color-primary)' } : undefined}>
                 {rot}

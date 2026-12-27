@@ -134,6 +134,44 @@ afterEach(() => {
 });
 
 describe('Barra do estúdio', () => {
+  it.each(['agenda', 'pacotes'])('prioriza a tela %s sobre correspondências parciais', rota => {
+    const campo = abrirBarra();
+    fireEvent.change(campo, { target: { value: rota.toUpperCase() } });
+    fireEvent.keyDown(campo, { key: 'Enter' });
+    expect(push).toHaveBeenCalledWith('/' + rota);
+  });
+
+  it('abre o guia fora de edições e mantém atalhos de rota inativos durante um diálogo', () => {
+    abrirBarra();
+    const atalho = { key: 'A', shiftKey: true, altKey: true };
+    fireEvent.keyDown(window, atalho);
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const { unmount } = render(<textarea aria-label="Notas" />);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: '?' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    unmount();
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.getByRole('dialog', { name: 'Atalhos de teclado' })).toBeVisible();
+    fireEvent.keyDown(window, atalho);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('leva às rotas de atendimento sem disparar repetições ou ignorar modais de edição', () => {
+    abrirBarra();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const atalho = { shiftKey: true, altKey: true };
+    const { unmount } = render(<div role="dialog" aria-modal="true" />);
+    fireEvent.keyDown(window, { key: 'c', ...atalho });
+    unmount();
+    fireEvent.keyDown(window, { key: 'a', repeat: true, ...atalho });
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'a', ...atalho });
+    fireEvent.keyDown(window, { key: 'c', ...atalho });
+    fireEvent.keyDown(window, { key: 'Å', code: 'KeyA', ...atalho });
+    expect(push.mock.calls).toEqual([['/agenda?novo=1'], ['/comanda'], ['/agenda?novo=1']]);
+  });
+
   it('Ctrl+K coloca o foco no campo e permite navegar sem carregar o catálogo', () => {
     const campo = abrirBarra();
     expect(campo).toHaveFocus();

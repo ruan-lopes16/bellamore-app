@@ -311,7 +311,7 @@ export default function ClientesPage() {
         {filtros.map(({ key, label, n }) => {
           const on = filtro === key;
           return (
-            <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltro(key)}
+            <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltro(key)}
               className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                 on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
               }`}

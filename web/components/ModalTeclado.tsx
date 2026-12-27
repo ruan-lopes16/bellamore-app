@@ -47,8 +47,18 @@ export function ModalTeclado({ aoFechar, onKeyDown, ...props }: Props) {
     };
     document.addEventListener('focusin', manterFoco);
     if (atual() === painel && !painel.contains(origem)) iniciar(painel);
+    // Remover ou desativar o botão em foco pode devolver o teclado ao body sem um focusin.
+    function recuperarFoco() {
+      const foco = document.activeElement;
+      if (foco !== document.body && !foco?.matches(':disabled')) return;
+      if (atual() === painel && !document.querySelector('dialog[open]')) iniciar(painel);
+    }
+    // Deixe a janela filha restituir o foco ao acionador antes de escolher outro controle.
+    const observer = new MutationObserver(() => queueMicrotask(recuperarFoco));
+    observer.observe(painel, { childList: true, subtree: true, attributeFilter: ['disabled'] });
 
     return () => {
+      observer.disconnect();
       document.removeEventListener('focusin', manterFoco);
       camadas.splice(camadas.indexOf(painel), 1);
       // Aguarda a troca do DOM e respeita o foco dado a um novo diálogo ou recibo.

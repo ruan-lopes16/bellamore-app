@@ -228,12 +228,13 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
           </div>
           <div className="border-t border-border pt-4">
             <label className="flex items-center gap-3 cursor-pointer">
-              <div onClick={() => setRecorrente(v => !v)}
-                className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+              <input type="checkbox" className="sr-only peer" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
+              <span aria-hidden="true"
+                className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
                 {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
-              </div>
+              </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
                 Despesa recorrente
@@ -938,12 +939,13 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
           </div>
           <div className="border-t border-border pt-4">
             <label className="flex items-center gap-3 cursor-pointer">
-              <div onClick={() => setRecorrente(v => !v)}
-                className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+              <input type="checkbox" className="sr-only peer" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
+              <span aria-hidden="true"
+                className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
                 {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
-              </div>
+              </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
                 Despesa recorrente
@@ -1882,8 +1884,8 @@ export default function FinanceiroPage() {
             {taxasCancelamento.map((t, i) => (
               <div key={t.id}
                 className={`flex items-center gap-2 px-4 py-3 ${i < taxasCancelamento.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                <button type="button" disabled={t.status !== 'pendente' || !podeMarcarTaxas}
+                  className={`flex text-left items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
                   onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaCanc(t)}>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${t.status === 'pago' ? 'bg-green-soft' : 'bg-amber-soft'}`}>
                     {t.status === 'pago'
@@ -1908,7 +1910,7 @@ export default function FinanceiroPage() {
                       {t.status === 'pago' ? 'Paga' : 'Pendente'}
                     </span>
                   </div>
-                </div>
+                </button>
                 {t.status === 'pendente' && podeMarcarTaxas && temColunaCobrar && (
                   <button type="button" onClick={() => dispensarTaxaCancelamento(t)}
                     className="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-border bg-bg text-text-2 hover:border-primary/40 transition">
@@ -1930,8 +1932,8 @@ export default function FinanceiroPage() {
             {taxasReserva.map((t, i) => (
               <div key={t.id}
                 className={`flex items-center gap-2 px-4 py-3 ${i < taxasReserva.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                <button type="button" disabled={t.status !== 'pendente' || !podeMarcarTaxas}
+                  className={`flex text-left items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
                   onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaReserva(t)}>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
                     t.status === 'pago' ? 'bg-green-soft' : t.status === 'retida' ? 'bg-border' : 'bg-amber-soft'
@@ -1960,7 +1962,7 @@ export default function FinanceiroPage() {
                       {t.status === 'pago' ? 'Paga' : t.status === 'retida' ? 'Retida' : 'Pendente'}
                     </span>
                   </div>
-                </div>
+                </button>
               </div>
             ))}
           </div>

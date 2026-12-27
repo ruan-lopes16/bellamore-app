@@ -301,4 +301,23 @@ Escopo de busca, painel por perfil, Agenda, Comanda, Vendas, acesso e controles 
 
 A suíte web completa passou com 3.580 testes em 291 arquivos numa cópia isolada. Duas suítes leem documentos removidos na revisão `e62d3c7`. Apenas na cópia de teste foram usados os arquivos originais `2026-10-14-matriz-permissoes.md` e `2026-10-23-contrato-pacotes.md` de `docs/superpowers/notes/` na revisão anterior. A execução direta dessas duas suítes continua dependendo desses arquivos. As capturas e operações simuladas não verificam permissões no Supabase de produção, publicação nem instalação do app.
 
+### Sessão 2026-12-27 — Atendimento por teclado no web e no PWA
+
+O escopo cobre a navegação pelos 14 módulos, a criação de um agendamento e o fechamento da comanda até o recibo. O teste no Chrome usou a aplicação Next.js com dados fictícios e autenticação local simulada.
+
+| Critério | Nota | Evidência |
+|---|---:|---|
+| TypeScript | 10 | Verificação com `npx.cmd tsc --noEmit` no web e build do Next.js |
+| UX / Padrões | 9 | Atalhos consultáveis na barra, foco visível, seletores com busca, abas e menu de exportação por setas |
+| Segurança | 9 | Atalhos respeitam as permissões da tela e o fechamento exige confirmação explícita. O recurso de teclado não altera schema ou RLS |
+| Documentação | 9 | README, três capturas da aplicação e comentários sobre o foco e a confirmação |
+| Arquitetura | 9 | Componentes compartilhados de teclado e atalhos locais na Agenda e na Comanda |
+| Performance | 9 | A grade usa um único ponto de Tab para os horários. Os atalhos reutilizam as consultas das telas |
+| Visual | 9 | Capturas no Chrome da ajuda, da grade com horário em foco e do botão de fechamento |
+| Completude | 9 | Fluxo no Chrome apenas com teclado, da entrada ao recibo. Uma gravação de agendamento e um fechamento simulado, sem duplicação |
+| Proatividade | 9 | Testes para o retorno de foco em janelas sobrepostas, remoção do controle ativo e nomes de telas com correspondência parcial |
+| Nota humana | — | Aguardando avaliação |
+
+**Nota técnica parcial de 9,2/10 (A+)**, normalizada pelos 80% técnicos. A validação não abrange cada ação secundária, transações reais, aparelhos físicos nem teclado externo no Expo.
+
 ## Imported Claude Cowork project instructions

@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUpRight, Bell, CalendarPlus, ChevronDown, ChevronRight, LogOut, Search,
+  ArrowUpRight, Bell, CalendarPlus, ChevronDown, ChevronRight, Keyboard, LogOut, Search,
   Settings, ShoppingBag, Tag, UserRound, X,
 } from 'lucide-react';
 import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
-import { casaBusca } from '@shared/busca';
+import { casaBusca, normalizarBusca } from '@shared/busca';
 import { pode, type PermissoesUsuario } from '@shared/permissoes';
 import type { PerfilAtual } from '@/lib/auth/perfil';
+import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 import { SETORES_NAV, RODAPE_NAV, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
 import { Janela } from './Janela';
@@ -38,9 +39,16 @@ function destinos(permissoes: PermissoesUsuario, texto: string): Resultado[] {
   ];
   const telas = itens.filter(i => (!i.permissao || pode(permissoes, i.permissao)) && casaBusca(texto, i.label))
     .map(i => ({ ...i, grupo: 'Tela' as const }));
-  if (texto) return telas;
+  const agendar: Resultado = { label: 'Agendar horário', href: '/agenda?novo=1', icon: CalendarPlus, grupo: 'Ação' };
+  if (texto) {
+    // "Pacotes" abre a aba diretamente, mesmo que também apareça em "Serviços e pacotes".
+    const termo = normalizarBusca(texto);
+    const exata = telas.findIndex(tela => normalizarBusca(tela.label) === termo);
+    if (exata > 0) telas.unshift(...telas.splice(exata, 1));
+    return casaBusca(texto, agendar.label) ? [...telas, agendar] : telas;
+  }
   return [
-    { label: 'Agendar horário', href: '/agenda?novo=1', icon: CalendarPlus, grupo: 'Ação' },
+    agendar,
     ...telas.filter(t => ['/agenda', '/comanda', '/clientes', '/vendas', '/servicos', '/financeiro'].includes(t.href)),
   ];
 }
@@ -96,7 +104,11 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
           value={termo} onChange={e => { alterar(e.target.value); selecionar(0); }}
           onKeyDown={e => {
             if (!resultados.length || e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') { e.preventDefault(); ir(resultados[foco].href); }
+            if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) ir(resultados[foco].href); }
+            if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault();
+              selecionar(e.key === 'Home' ? 0 : resultados.length - 1);
+            }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               selecionar((foco + (e.key === 'ArrowDown' ? 1 : -1) + resultados.length) % resultados.length);
@@ -127,22 +139,37 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
 
 /** A barra reflete o vínculo atual e reaproveita o contador e a saída da lateral. */
 export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vinculos, alertas, sair }: Props) {
-  const [menu, mostrar] = useState<'perfil' | 'busca' | 'atalho' | null>(null);
+  const [menu, mostrar] = useState<'perfil' | 'busca' | 'atalho' | 'ajuda' | null>(null);
   const router = useRouter();
+  const caminho = usePathname();
   const papel = permissoes.isOwner ? 'Proprietária' : permissoes.papel === 'gestor' ? 'Gestão' : 'Profissional';
   const nome = perfil.nome || 'Meu perfil';
 
   useEffect(() => {
     function teclado(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.repeat || e.isComposing || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.getModifierState('AltGraph')) return;
+      const letra = letraAtalho(e);
+      const busca = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && letra === 'k';
+      const rapido = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && ['a', 'c'].includes(letra);
+      const ajuda = e.key === '?' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+        !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[role=combobox]'));
+      if (!busca && !rapido && !ajuda) return;
+      if (busca) e.preventDefault();
+      if (menu) {
+        if (busca && (menu === 'busca' || menu === 'atalho')) mostrar(null);
+        return;
+      }
+      if (camadaAberta()) return;
       e.preventDefault();
-      if (document.querySelector('.bm-modal, dialog[open]:not(.buscador)') ||
-        (window.innerWidth < 1024 && document.querySelector('.bm-modal-mobile'))) return;
-      mostrar(m => m ? null : 'atalho');
+      if (busca) mostrar('atalho');
+      else if (ajuda) mostrar('ajuda');
+      else if (letra === 'a') router.push('/agenda?novo=1');
+      else if (caminho === '/comanda') window.dispatchEvent(new Event('bm:buscar-comanda'));
+      else router.push('/comanda');
     }
     window.addEventListener('keydown', teclado);
     return () => window.removeEventListener('keydown', teclado);
-  }, []);
+  }, [caminho, menu, router]);
 
   const fechar = () => mostrar(null);
   const ir = (url: string) => { fechar(); router.push(url); };
@@ -154,6 +181,8 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
           aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
           <Search size={18} /><span>Buscar <span className="estendido">cliente, serviço ou tela</span></span><kbd>Ctrl K</kbd>
         </button>
+        <button type="button" className="icone bm-atalhos" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)"
+          aria-haspopup="dialog" aria-keyshortcuts="?" onClick={() => mostrar('ajuda')}><Keyboard size={20} /></button>
         <button type="button" className="icone avisos" aria-label={alertas ? 'Notificações, há avisos novos' : 'Notificações'}
           title="Notificações" onClick={() => ir('/notificacoes')}>
           <Bell size={20} />{alertas > 0 && <i />}
@@ -164,6 +193,29 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
           <ChevronDown size={15} />
         </button>
       </div>
+      {menu === 'ajuda' && (
+        <Janela titulo="Atalhos de teclado" tipo="bm-guia" sair={fechar}>
+          <div className="janela-topo">
+            <h2>Atalhos de teclado</h2>
+            <button className="icone" aria-label="Fechar atalhos" data-dispensar><X size={18} /></button>
+          </div>
+          <h3>Navegação</h3>
+          <dl>
+            <div><dt>Busca geral</dt><dd><kbd>Ctrl + K</kbd> ou <kbd>⌘ + K</kbd></dd></div>
+            <div><dt>Novo agendamento</dt><dd><kbd>Alt + Shift + A</kbd></dd></div>
+            <div><dt>Abrir Comanda</dt><dd><kbd>Alt + Shift + C</kbd></dd></div>
+            <div><dt>Ver estes atalhos</dt><dd><kbd>?</kbd></dd></div>
+          </dl>
+          <h3>Na Comanda</h3>
+          <dl>
+            <div><dt>Buscar cliente</dt><dd><kbd>Alt + Shift + B</kbd></dd></div>
+            <div><dt>Escolher pagamento</dt><dd><kbd>Alt + Shift + P</kbd></dd></div>
+            <div><dt>Revisar total</dt><dd><kbd>Alt + Shift + R</kbd></dd></div>
+          </dl>
+          <p>Use Tab para avançar e Shift + Tab para voltar. Nas listas, use as setas e confirme com Enter. Esc fecha a lista ou janela atual.</p>
+          <p>Revise o total antes de pressionar Enter no botão de fechamento.</p>
+        </Janela>
+      )}
       {menu === 'perfil' && (
         <Janela titulo="Minha conta" tipo="perfil" sair={fechar}>
           <div className="janela-topo">
@@ -187,9 +239,34 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
   );
 }
 
-/** Mantém o layout do Next montado e limita os ajustes responsivos à tela correspondente. */
+/** Filtros de módulo com botões nativos. SmoothTabs já trata o próprio teclado. */
+function navegarAbas(e: TeclaReact<HTMLDivElement>) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+  if (!(e.target instanceof HTMLElement) || !e.target.matches('button[role=tab]')) return;
+  const grupo = e.target.closest('[role=tablist]');
+  if (!grupo || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const abas = [...grupo.querySelectorAll<HTMLButtonElement>('button[role=tab]:not(:disabled)')];
+  const indice = abas.findIndex(a => a === e.target);
+  if (indice === -1) return;
+  const passo = e.key === 'ArrowRight' ? 1 : -1;
+  const destino = e.key === 'Home' ? 0 : e.key === 'End' ? abas.length - 1 : (indice + passo + abas.length) % abas.length;
+  e.preventDefault();
+  abas[destino].focus();
+  if (destino !== indice) abas[destino].click();
+}
+
+/** Após a troca de tela, saia da lateral sem roubar o foco de um campo ou diálogo. */
 export function AreaEstudio({ children }: { children: React.ReactNode }) {
   const caminho = usePathname();
+  const anterior = useRef(caminho);
+  useEffect(() => {
+    if (anterior.current === caminho) return;
+    anterior.current = caminho;
+    const origem = document.activeElement;
+    if (origem === document.body || origem?.closest('.bm-lateral, header.barra, nav[aria-label="Menu"]')) {
+      document.getElementById('conteudo-principal')?.focus({ preventScroll: true });
+    }
+  }, [caminho]);
   const rota = caminho.startsWith('/clientes/') ? 'ficha' : caminho.split('/')[1];
-  return <div data-rota={rota} className="min-w-0">{children}</div>;
+  return <div data-rota={rota} className="min-w-0" onKeyDown={navegarAbas}>{children}</div>;
 }

@@ -1,14 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 
 const BUSCA = '[data-busca-comanda] input';
 const CLIENTE = 'button[data-cliente-comanda]:not(:disabled)';
 const METODO = 'button[data-metodo-comanda]:not(:disabled)';
+const TITULO = '[data-titulo-comanda]';
 
-/** Os atalhos do caixa cedem ao diálogo ou seletor que estiver aberto. */
-function camadaAberta() {
-  return !!document.querySelector('dialog[open], .bm-modal, .bm-modal-mobile, [aria-modal="true"], [role="combobox"][aria-expanded="true"], [role="listbox"]:not([hidden])');
+function editandoFora(painel: HTMLElement) {
+  const foco = document.activeElement;
+  return !painel.contains(foco) && !!foco?.closest('input, select, textarea, [contenteditable=true], [role=combobox]');
 }
 
 function focarBusca(painel: HTMLElement) {
@@ -60,7 +62,7 @@ export function useTecladoComanda({
     if (recibo) {
       tela.querySelector<HTMLElement>('.fechar-recibo')?.focus();
     } else if (chave && chave !== anterior.current) {
-      tela.querySelector<HTMLElement>('[data-titulo-comanda]')?.focus();
+      tela.querySelector<HTMLElement>(TITULO)?.focus();
     } else if (!chave && (anterior.current || estavaNoRecibo.current)) {
       const cliente = Array.from(tela.querySelectorAll<HTMLButtonElement>(CLIENTE))
         .find(b => b.dataset.clienteComanda === anterior.current);
@@ -76,7 +78,7 @@ export function useTecladoComanda({
 
   useEffect(() => {
     const tela = painel.current;
-    if (!tela || camadaAberta() || !window.matchMedia?.('(pointer: fine)').matches) return;
+    if (!tela || camadaAberta() || editandoFora(tela) || !window.matchMedia?.('(pointer: fine)').matches) return;
     if (document.activeElement === document.body || !tela.contains(document.activeElement)) {
       tela.querySelector<HTMLInputElement>(BUSCA)?.focus({ preventScroll: true });
     }
@@ -94,7 +96,7 @@ export function useTecladoComanda({
 
   const buscar = useCallback(() => {
     const tela = painel.current;
-    if (!tela || ocupada || camadaAberta()) return;
+    if (!tela || ocupada || camadaAberta() || editandoFora(tela)) return;
     if ((chave || recibo) && !window.matchMedia?.('(min-width: 1024px)').matches) return;
     if (semana) focarBusca(tela);
     else {
@@ -106,9 +108,10 @@ export function useTecladoComanda({
   useEffect(() => {
     function atalho(evento: globalThis.KeyboardEvent) {
       const tela = painel.current;
-      if (!tela || ocupada || evento.defaultPrevented || evento.repeat || evento.isComposing ||
-        !evento.altKey || !evento.shiftKey || evento.ctrlKey || evento.metaKey || camadaAberta()) return;
-      const tecla = evento.key.toLowerCase();
+      if (!tela || ocupada || evento.defaultPrevented || evento.repeat || evento.isComposing || evento.keyCode === 229 ||
+        !evento.altKey || !evento.shiftKey || evento.ctrlKey || evento.metaKey || evento.getModifierState('AltGraph') ||
+        camadaAberta() || editandoFora(tela)) return;
+      const tecla = letraAtalho(evento);
       if (tecla === 'b') { evento.preventDefault(); buscar(); return; }
       if (!chave || recibo) return;
       if (tecla === 'p') {
@@ -116,12 +119,15 @@ export function useTecladoComanda({
         tela.querySelector<HTMLElement>(METODO)?.focus();
       } else if (tecla === 'r') {
         evento.preventDefault();
-        // Um campo de quantidade ou preço pode recalcular o total no blur.
-        // O foco no resumo deixa essa revisão separada do ato de cobrar.
-        const botao = tela.querySelector<HTMLButtonElement>('[data-confirmar-comanda]');
+        // Aguarda o recálculo de preço ou quantidade no blur. Se o total deixou
+        // de estar coberto, o foco fica no resumo com o motivo do bloqueio.
         const resumo = tela.querySelector<HTMLElement>('[data-resumo-comanda]');
         resumo?.focus();
-        if (botao && !botao.disabled) botao.focus();
+        queueMicrotask(() => {
+          if (resumo && document.activeElement === resumo && !camadaAberta()) {
+            resumo.querySelector<HTMLButtonElement>('[data-confirmar-comanda]:enabled')?.focus();
+          }
+        });
       }
     }
     window.addEventListener('keydown', atalho);
@@ -134,7 +140,7 @@ export function useTecladoComanda({
 
   function navegar(evento: KeyboardEvent<HTMLDivElement>) {
     const alvo = evento.target;
-    if (!(alvo instanceof HTMLElement) || evento.defaultPrevented || evento.nativeEvent.isComposing ||
+    if (!(alvo instanceof HTMLElement) || evento.defaultPrevented || evento.nativeEvent.isComposing || evento.nativeEvent.keyCode === 229 ||
       evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey || camadaAberta()) return;
     const tela = evento.currentTarget;
     const tecla = evento.key;
@@ -164,5 +170,10 @@ export function useTecladoComanda({
     }
   }
 
-  return { painel, navegar, selecionarValor };
+  /** A remoção de um botão não deve deixar o teclado perdido no início da página. */
+  function focarEditor(secao: 'itens' | 'pagamento') {
+    painel.current?.querySelector<HTMLElement>(secao === 'itens' ? TITULO : METODO)?.focus();
+  }
+
+  return { painel, navegar, selecionarValor, focarEditor };
 }

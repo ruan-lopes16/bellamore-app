@@ -527,7 +527,7 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
           <div className="flex items-center gap-3 min-w-0">
             <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo}/>
             <div className="min-w-0 max-w-[220px]">
-              <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
+              <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Abrir perfil de ${prof.user.nome}`}>{prof.user.nome}</button>
               <p className="xl:hidden text-[12px] text-text-3 break-words">{papel}</p>
             </div>
           </div>

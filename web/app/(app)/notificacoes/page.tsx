@@ -321,9 +321,9 @@ export default function NotificacoesPage() {
               {rotuloNaoLidas(naoLidas)}
             </span>
           </div>
-          <div className="flex gap-1 p-1 rounded-xl" role="tablist" style={{ background: 'var(--color-bg2)', border: '1px solid var(--color-border)' }}>
+          <div className="flex gap-1 p-1 rounded-xl" role="tablist" aria-label="Filtrar notificações" style={{ background: 'var(--color-bg2)', border: '1px solid var(--color-border)' }}>
             {([['todas', T.filtroTodas], ['nao_lidas', T.filtroNaoLidas]] as const).map(([k, rotulo]) => (
-              <button key={k} type="button" role="tab" aria-selected={filtro === k} onClick={() => setFiltro(k)}
+              <button key={k} type="button" role="tab" aria-selected={filtro === k} tabIndex={filtro === k ? 0 : -1} onClick={() => setFiltro(k)}
                 className="press h-8 px-3 rounded-lg text-xs font-bold"
                 style={filtro === k
                   ? { background: 'var(--color-surface)', color: 'var(--color-primary)', boxShadow: '0 1px 3px rgba(44,23,80,0.1)' }

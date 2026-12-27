@@ -556,7 +556,7 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
           {/* max-w no div (não no td): texto truncado não alarga a tabela em telas menores */}
           <div className="max-w-[200px] xl:max-w-[340px]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
+              {onAbrir ? <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar serviço ${servico.nome}`}>{servico.nome}</button> : <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>}
               {inativo && <Inativo/>}
             </div>
             {servico.descricao && <p className="text-[12px] text-text-3 break-words mt-0.5">{servico.descricao}</p>}
@@ -889,7 +889,7 @@ export default function ServicosPage() {
           {[{ chave: 'todos', label: 'Todos', n: total }, ...chips.map(g => ({ chave: g.chave, label: g.label, n: contagem[g.chave] ?? 0 }))].map(({ chave, label, n }) => {
             const on = filtroCat === chave;
             return (
-              <button key={chave} type="button" role="tab" aria-selected={on} onClick={() => setFiltroCat(chave)}
+              <button key={chave} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroCat(chave)}
                 className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                   on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                 }`}

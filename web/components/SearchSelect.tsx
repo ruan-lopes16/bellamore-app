@@ -49,7 +49,8 @@ export function SearchSelect({
   const [indice, setIndice] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listaId = useId();
-  const selecionado = options.find(o => o.value === value);
+  const posicao = options.findIndex(o => o.value === value);
+  const selecionado = options[posicao];
   const filtrados = useMemo(
     () => filtrarPorBusca(options, busca, o => [o.label, o.sub]),
     [options, busca],
@@ -66,8 +67,8 @@ export function SearchSelect({
     inputRef.current?.setCustomValidity(required && !value ? 'Selecione uma opção.' : '');
   }, [required, value]);
 
-  function abrir(inicial = Math.max(0, options.indexOf(selecionado!))) {
-    if (aberto || inputRef.current?.matches(':disabled')) return;
+  function abrir(inicial = Math.max(0, posicao)) {
+    if (aberto || disabled || inputRef.current?.matches(':disabled')) return;
     setIndice(inicial);
     setAberto(true);
     onOpenChange?.(true);
@@ -106,13 +107,13 @@ export function SearchSelect({
       e.preventDefault();
       e.stopPropagation();
       const n = filtrados.length;
-      if (!n) { abrir(); return; }
-      let proximo = 0;
-      if (e.key === 'End') proximo = n - 1;
-      else if (e.key !== 'Home') {
+      let proximo = Math.max(0, posicao);
+      if (e.key === 'Home' || !n) proximo = 0;
+      else if (e.key === 'End') proximo = n - 1;
+      else if (aberto) {
         const passo = e.key === 'ArrowDown' ? 1 : -1;
-        proximo = aberto ? (ativo + passo + n) % n : selecionado ? options.indexOf(selecionado) : passo === 1 ? 0 : n - 1;
-      }
+        proximo = (ativo + passo + n) % n;
+      } else if (!selecionado && e.key === 'ArrowUp') proximo = n - 1;
       if (aberto) setIndice(proximo);
       else abrir(proximo);
       return;
@@ -132,8 +133,8 @@ export function SearchSelect({
   return (
     <div className={`relative ${className}`}>
       <div
+        onMouseDown={e => { if (e.target !== inputRef.current) e.preventDefault(); }}
         onClick={() => {
-          if (inputRef.current?.matches(':disabled')) return;
           inputRef.current?.focus();
           abrir();
         }}
@@ -158,6 +159,7 @@ export function SearchSelect({
           autoComplete="off"
           placeholder={aberto ? 'Buscar...' : placeholder}
           value={aberto ? busca : selecionado?.label ?? ''}
+          onPaste={e => { if (!aberto) e.currentTarget.select(); }}
           onChange={e => {
             abrir(0);
             setBusca(e.target.value);

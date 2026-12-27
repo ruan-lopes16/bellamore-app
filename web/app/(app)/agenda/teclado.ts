@@ -51,6 +51,31 @@ export function useDatasAgenda(dia: Date, selecionar: (d: Date) => void) {
   };
 }
 
+/** Na Semana, percorre as ações reais de cada dia, inclusive quando há horários bloqueados. */
+export function navegarSemana(e: KeyboardEvent<HTMLDivElement>) {
+  if (semAtalhos(e) || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  const alvo = e.target;
+  if (!(alvo instanceof HTMLButtonElement)) return;
+  const origem = alvo.closest<HTMLElement>('[data-dia-semana]')?.dataset.diaSemana;
+  if (origem === undefined) return;
+  const acoes = (dia: number) => Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(
+    `button[data-dia-semana="${dia}"], [data-dia-semana="${dia}"] button:not(:disabled)`,
+  ));
+  const dia = Number(origem);
+  const lista = acoes(dia);
+  const indice = lista.indexOf(alvo);
+  if (indice < 0) return;
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const vizinha = acoes(dia + (e.key === 'ArrowRight' ? 1 : -1));
+    vizinha[Math.min(indice, vizinha.length - 1)]?.focus();
+    return;
+  }
+  const fim = lista.length - 1;
+  const pos = e.key === 'Home' ? 0 : e.key === 'End' ? fim : indice + (e.key === 'ArrowUp' ? -1 : 1);
+  lista[pos]?.focus();
+}
+
 type Posicao = { coluna: number; linha: number };
 
 /** Mover o cursor não abre o formulário. Home e End respeitam as bordas do dia, inclusive 23:45. */

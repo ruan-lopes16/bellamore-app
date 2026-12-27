@@ -2003,7 +2003,12 @@ export default function ComandaPage() {
                     <p className={`px-1 text-[11.5px] font-semibold text-text-3 ${idx > 0 ? 'mt-3' : ''} mb-0.5`}>{rotuloGrupo}</p>
                   )}
                   <button type="button" data-cliente-comanda={cliente.chave} aria-current={ativo ? 'true' : undefined}
-                    onClick={() => jaFeita ? abrirComandaFechada(cliente) : abrirComanda(cliente)}
+                    onClick={evento => {
+                      // Retomar a mesma cliente pela busca conserva os valores já digitados.
+                      if (ativo && evento.detail === 0) return teclado.focarEditor('itens');
+                      if (jaFeita) abrirComandaFechada(cliente);
+                      else abrirComanda(cliente);
+                    }}
                     disabled={!!bloqueio || fechando || conferindoPendente}
                     title={bloqueio}
                     className={`w-full text-left transition-colors ${
@@ -2329,7 +2334,11 @@ export default function ComandaPage() {
                             />
                           </div>
                           {podeRemover ? (
-                            <button type="button" aria-label={`Remover ${item.descricao} da comanda`} onClick={() => removerItem(item.uid)}
+                            <button type="button" aria-label={`Remover ${item.descricao} da comanda`}
+                              onClick={evento => {
+                                if (evento.detail === 0) teclado.focarEditor('itens');
+                                removerItem(item.uid);
+                              }}
                               title={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
                               className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
                               <Trash2 size={13}/>
@@ -2506,7 +2515,10 @@ export default function ComandaPage() {
                         </span>
                       )}
                       {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
-                        <button type="button" onClick={usarSaldo}
+                        <button type="button" onClick={evento => {
+                          if (evento.detail === 0) teclado.focarEditor('pagamento');
+                          usarSaldo();
+                        }}
                           className="text-xs font-semibold text-primary underline">
                           Usar saldo
                         </button>
@@ -2553,7 +2565,10 @@ export default function ComandaPage() {
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs text-text-3 break-words">Até <Secret>{fmtBRL(tetoSaldo)}</Secret> nesta comanda</span>
-                              <button type="button" onClick={naoUsarSaldo}
+                              <button type="button" onClick={evento => {
+                                if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                naoUsarSaldo();
+                              }}
                                 className="text-xs font-semibold text-text-2 underline hover:text-red transition">
                                 Não usar saldo
                               </button>
@@ -2573,7 +2588,11 @@ export default function ComandaPage() {
                                 placeholder="0,00"
                                 className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
                               />
-                              <button type="button" aria-label={`Remover pagamento em ${m.label}`} onClick={() => removerSplit(i)}
+                              <button type="button" aria-label={`Remover pagamento em ${m.label}`}
+                                onClick={evento => {
+                                  if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                  removerSplit(i);
+                                }}
                                 className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
                                 <X size={13}/>
                               </button>

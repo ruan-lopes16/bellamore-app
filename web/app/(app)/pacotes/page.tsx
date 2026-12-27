@@ -340,7 +340,7 @@ export default function PacotesPage() {
   const chip = (key: FiltroVendidos, label: string) => {
     const on = filtroStatus === key;
     return (
-      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroStatus(key)}
+      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroStatus(key)}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
           on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
@@ -353,7 +353,7 @@ export default function PacotesPage() {
   const chipTipo = (key: 'todos' | 'pacote' | 'combo', label: string) => {
     const on = tipoCat === key;
     return (
-      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => { setTipoCat(key); setAbertoId(null); }}
+      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => { setTipoCat(key); setAbertoId(null); }}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
           on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
@@ -565,7 +565,7 @@ export default function PacotesPage() {
                       <td className="px-4 py-3">
                         <div className="max-w-[220px]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                          {podeGerenciarCatalogo ? <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar pacote ${p.nome}`}>{p.nome}</button> : <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>}
                           {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
                         </div>
                         {p.servicos.length > 0 && (

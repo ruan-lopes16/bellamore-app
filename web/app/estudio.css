@@ -159,6 +159,68 @@ aside > div:first-child p:first-child {
   border-radius: 10px;
   flex-shrink: 0;
 }
+.bm-pular {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  z-index: 1001;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--papel);
+  color: var(--letra);
+  font-weight: 650;
+  transform: translateY(calc(-150% - env(safe-area-inset-top, 0px)));
+}
+.bm-pular:focus { transform: none; }
+#conteudo-principal:focus { outline: none; }
+.bm-estudio :where(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-block: 12px;
+}
+.bm-estudio :is(button, a, input, select, textarea, [tabindex="0"]):focus-visible,
+.entrada :is(button, a, input):focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+.bm-estudio :is(.bm-lateral, .bm-faixa, .barra) :focus-visible {
+  box-shadow: 0 0 0 2px var(--papel);
+}
+.bm-estudio :is([role=tab], .bm-ag-bloco, button[data-cliente-comanda]):focus-visible {
+  outline-offset: -3px;
+}
+.bm-estudio div:has(> input[role=combobox]:focus-visible) {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+.bm-estudio div > input[role=combobox]:focus-visible { outline: none; }
+@media (max-width: 1023px) {
+  .barra .bm-atalhos { display: none; }
+  html { scroll-padding-bottom: var(--bm-mobile-content-bottom); }
+}
+.janela.bm-guia { max-width: min(440px, calc(100vw - 24px)); }
+.bm-guia h3 {
+  margin: 16px 0 4px;
+  color: var(--aux);
+  font-size: 13px;
+  font-weight: 650;
+}
+.bm-guia dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--filete);
+}
+.bm-guia kbd {
+  padding: 3px 7px;
+  background: var(--color-surface2);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font: 600 12px var(--font-sans);
+  white-space: nowrap;
+}
+.bm-guia p { margin-top: 12px; color: var(--aux); font-size: 13px; line-height: 1.5; }
 .avisos {
   position: relative;
 }

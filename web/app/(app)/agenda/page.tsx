@@ -288,7 +288,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
                 </span>
               ) : (
                 <div className="relative"
-                  onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuAberto(false); }}
+                  onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMenuAberto(false); }}
                   onKeyDown={e => {
                     if (menuAberto && e.key === 'Escape') {
                       e.preventDefault();
@@ -376,7 +376,7 @@ function NovoAgModal({
   data, empresaId, onClose, onSalvo, agEditar, horaInicial, profIdInicial, meuUserId, onExcluido,
 }: {
   data: Date; empresaId: string;
-  onClose: () => void; onSalvo: () => void;
+  onClose: () => void; onSalvo: (dia: Date) => void;
   agEditar?: Ag;
   horaInicial?: string;
   profIdInicial?: string;
@@ -582,6 +582,7 @@ function NovoAgModal({
   // Recarrega ao trocar a data dentro do modal (o campo de data é editável).
   useEffect(() => {
     const dia = limitesDias(chaveDiaExibido(dataSel), chaveDiaExibido(dataSel));
+    let ativo = true;
     supabase
       .from('agenda_bloqueios')
       .select('id, escopo, profissional_id, situacao, motivo, titulo, data_inicio, data_fim')
@@ -589,8 +590,9 @@ function NovoAgModal({
       .lt('data_inicio', dia.endIso)
       .gt('data_fim', dia.startIso)
       .then(({ data }: { data: any[] | null }) => {
-        setBloqueiosDia((data ?? []) as Bloqueio[]);
+        if (ativo) setBloqueiosDia((data ?? []) as Bloqueio[]);
       });
+    return () => { ativo = false; };
   }, [empresaId, dataSel]);
 
   // Configuração de taxa de reserva da empresa
@@ -786,12 +788,22 @@ function NovoAgModal({
     setTimeout(() => setClienteCriadoFlash(''), 2000);
   }
 
+  const listaServicos = useRef<HTMLDivElement>(null);
+  function focarServico(indice: number) {
+    requestAnimationFrame(() => {
+      listaServicos.current?.querySelectorAll<HTMLInputElement>('[role="combobox"]')[indice]?.focus();
+    });
+  }
+
   function addLinha() {
     setLinhas(prev => [...prev, { uid: crypto.randomUUID(), servico_id: '', duracao: 60, valor: '' }]);
+    focarServico(linhas.length);
   }
 
   function removeLinha(uid: string) {
+    const pos = linhas.findIndex(l => l.uid === uid);
     setLinhas(prev => prev.length > 1 ? prev.filter(l => l.uid !== uid) : prev);
+    focarServico(Math.min(pos, linhas.length - 2));
   }
 
   async function executarSalvar(inicio: Date, fim: Date) {
@@ -923,12 +935,21 @@ function NovoAgModal({
 
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(onSalvo, avisoTaxaReserva ? 2600 : 1300);
+    const t = setTimeout(() => onSalvo(dataDoDia(chaveDiaBRT(sucesso.inicio))), avisoTaxaReserva ? 2600 : 1300);
     return () => clearTimeout(t);
   }, [sucesso]);
 
+  const horarioInput = useRef<HTMLInputElement>(null);
+  const confirmando = conflitos.length > 0 || !!perguntaPassado;
+  function voltarAoHorario() {
+    setConflitos([]);
+    setPerguntaPassado(null);
+    requestAnimationFrame(() => horarioInput.current?.focus());
+  }
+
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    if (salvando || confirmando || criandoCliente || !(e.nativeEvent as SubmitEvent).submitter) return;
     setErro('');
     setConflitos([]);
     setPerguntaPassado(null);
@@ -967,7 +988,10 @@ function NovoAgModal({
       .lt('data_hora_inicio', fim.toISOString())
       .gt('data_hora_fim', inicio.toISOString());
     if (agEditar) confQuery = confQuery.neq('id', agEditar.id);
+    // O botão fica indisponível também durante a consulta, antes da gravação.
+    setSalvando(true);
     const { data: conf, error: errConf } = await confQuery;
+    setSalvando(false);
     if (errConf) { setErro(mensagemErroBanco(errConf, 'conferir a agenda')); return; }
 
     if (conf && conf.length > 0) {
@@ -1049,7 +1073,7 @@ function NovoAgModal({
   }
 
   return createPortal(
-    <ModalTeclado aria-label={agEditar ? 'Editar agendamento' : 'Novo agendamento'} aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label={agEditar ? 'Editar agendamento' : 'Novo agendamento'} aoFechar={confirmando ? voltarAoHorario : onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
@@ -1070,7 +1094,7 @@ function NovoAgModal({
 
         {/* Aviso de horário bloqueado — trava dura, sem opção de forçar */}
         {bloqueioConflitante && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--color-rose)', background: 'var(--color-rose-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--color-rose)', background: 'var(--color-rose-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-1">
               <AlertTriangle size={15} strokeWidth={2.5} style={{ color: 'var(--color-rose)' }}/>
               <p className="text-sm font-bold" style={{ color: 'var(--color-rose)' }}>Horário bloqueado</p>
@@ -1085,7 +1109,7 @@ function NovoAgModal({
 
         {/* Aviso de conflito de horário */}
         {conflitos.length > 0 && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
               <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
               <p className="text-sm font-bold text-amber">Conflito de horário</p>
@@ -1097,7 +1121,7 @@ function NovoAgModal({
               ))}
             </div>
             <div className="flex gap-2 px-4 pb-4">
-              <button type="button" onClick={() => setConflitos([])}
+              <button autoFocus type="button" onClick={voltarAoHorario}
                 className="flex-1 h-9 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition bg-surface">
                 Cancelar
               </button>
@@ -1113,13 +1137,13 @@ function NovoAgModal({
 
         {/* Horário passado: confirma antes de gravar */}
         {perguntaPassado && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
               <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
               <p className="text-sm font-bold text-amber">{MSG_HORARIO_PASSADO}</p>
             </div>
             <div className="flex gap-2 px-4 pb-4">
-              <button type="button" onClick={() => setPerguntaPassado(null)}
+              <button autoFocus type="button" onClick={voltarAoHorario}
                 className="flex-1 h-9 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition bg-surface">
                 Voltar
               </button>
@@ -1146,7 +1170,17 @@ function NovoAgModal({
         )}
 
         {/* Form */}
-        <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-4 min-w-0">
+        <form onSubmit={salvar} inert={confirmando} aria-busy={salvando}
+          onKeyDown={e => {
+            if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA' &&
+              (e.repeat || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              return;
+            }
+            avancarComEnter(e);
+          }}
+          className="p-5 flex flex-col gap-4 min-w-0">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-[13px] font-medium text-text-2">Cliente</label>
@@ -1166,18 +1200,20 @@ function NovoAgModal({
             </div>
 
             {!criandoCliente ? (
-              <SearchSelect options={clienteOpts} value={clienteId} onChange={setClienteId} placeholder="Buscar cliente..." required />
+              <div data-foco-inicial>
+                <SearchSelect aria-label="Cliente" options={clienteOpts} value={clienteId} onChange={setClienteId} placeholder="Buscar cliente..." required />
+              </div>
             ) : (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 flex flex-col gap-2.5">
                 <input
                   autoFocus
-                  value={novoClienteNome}
+                  aria-label="Nome completo" value={novoClienteNome}
                   onChange={e => setNovoClienteNome(e.target.value)}
                   placeholder="Nome completo *"
                   className="w-full h-9 px-3 rounded-lg border border-border bg-surface text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
                 />
                 <input
-                  value={novoClienteTelefone}
+                  aria-label="Telefone ou WhatsApp" value={novoClienteTelefone}
                   onChange={e => setNovoClienteTelefone(maskPhone(e.target.value))}
                   placeholder="Telefone / WhatsApp *"
                   type="tel"
@@ -1210,6 +1246,7 @@ function NovoAgModal({
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                   <SearchSelect
+                    aria-label="Pacote do cliente"
                     options={pacotesOpcoes.map(p => ({ value: p.id, label: p.nome, sub: p.saldoTexto }))}
                     value={pacoteClienteId}
                     onChange={onPacoteClienteChange}
@@ -1267,6 +1304,7 @@ function NovoAgModal({
               <div className="flex items-center gap-2">
                 <div className={`flex-1 min-w-0 ${formTravado ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={formTravado}>
                   <SearchSelect
+                    aria-label="Vender pacote novo" disabled={formTravado}
                     options={pacotesCatalogo.map(p => ({ value: p.id, label: p.nome, sub: fmtBRL(p.preco) }))}
                     value={vendendoPacoteId ?? ''}
                     onChange={onPacoteVenderChange}
@@ -1311,20 +1349,20 @@ function NovoAgModal({
           {/* Lista de serviços (multi) */}
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Serviços</label>
-            <div className="flex flex-col gap-2">
+            <div ref={listaServicos} className="flex flex-col gap-2">
               {linhas.map((l) => (
                 <div key={l.uid} className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'var(--color-bg)' }}>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
                       <SearchSelect
-                        options={servicoOpts}
+                        aria-label="Serviço" options={servicoOpts}
                         value={l.servico_id}
                         onChange={id => onServicoChange(l.uid, id)}
                         placeholder="Buscar serviço..."
                       />
                     </div>
                     {linhas.length > 1 && (
-                      <button type="button" onClick={() => removeLinha(l.uid)}
+                      <button type="button" aria-label="Remover serviço" onClick={() => removeLinha(l.uid)}
                         className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
                         <X size={13} strokeWidth={2.5}/>
                       </button>
@@ -1334,13 +1372,13 @@ function NovoAgModal({
                     <div className="grid grid-cols-2 gap-2 min-w-0">
                       <div className="min-w-0">
                         <p className="text-[12px] font-medium text-text-3 mb-1">Duração (min)</p>
-                        <input type="number" value={l.duracao} min={5} step={5}
+                        <input type="number" aria-label="Duração em minutos" value={l.duracao} min={5} step={5}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, duracao: Number(e.target.value) } : x))}
                           className={inputClass} />
                       </div>
                       <div className="min-w-0">
                         <p className="text-[12px] font-medium text-text-3 mb-1">Valor (R$)</p>
-                        <input type="text" inputMode="decimal" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
+                        <input type="text" inputMode="decimal" aria-label="Valor do serviço" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, valor: e.target.value } : x))}
                           aria-invalid={!valorDigitadoValido(l.valor)}
                           className={`${inputClass} ${valorDigitadoValido(l.valor) ? '' : 'border-red'}`} />
@@ -1366,22 +1404,20 @@ function NovoAgModal({
 
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Profissional</label>
-            <SearchSelect options={profOpts} value={profId} onChange={setProfId} placeholder="Selecionar profissional..." required />
+            <SearchSelect aria-label="Profissional" options={profOpts} value={profId} onChange={setProfId} placeholder="Selecionar profissional..." required />
           </div>
 
-          {agEditar && (
-            <div>
-              <label className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
-              <input type="date" value={format(dataSel, 'yyyy-MM-dd')}
-                onChange={e => { if (e.target.value) setDataSel(new Date(e.target.value + 'T00:00:00')); }}
-                className={inputClass} />
-            </div>
-          )}
+          <div>
+            <label htmlFor="data-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
+            <input id="data-agendamento" type="date" required defaultValue={format(dataSel, 'yyyy-MM-dd')}
+              onChange={e => { if (e.target.value) setDataSel(dataDoDia(e.target.value)); }}
+              className={inputClass} />
+          </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Horário de início</label>
+            <label htmlFor="hora-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Horário de início</label>
             {/* Sugestões de 15 em 15 min (horariosDoDia, igual ao app) e digitação livre de qualquer horário. */}
-            <input type="time" list="horarios-agendamento" value={hora} onChange={e => setHora(e.target.value)} required className={inputClass} />
+            <input ref={horarioInput} id="hora-agendamento" type="time" list="horarios-agendamento" value={hora} onChange={e => setHora(e.target.value)} required className={inputClass} />
             <datalist id="horarios-agendamento">
               {horariosDoDia(janelaDoDia([])).map(h => <option key={h} value={h} />)}
             </datalist>
@@ -1422,7 +1458,7 @@ function NovoAgModal({
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
                     <input
-                      value={taxaReserva}
+                      aria-label="Valor da taxa de reserva" value={taxaReserva}
                       onChange={e => { setTaxaReserva(e.target.value); setTaxaEditadaManual(true); }}
                       inputMode="decimal" placeholder="0,00"
                       className={`${inputClass} pl-9`}
@@ -1442,7 +1478,7 @@ function NovoAgModal({
                       {taxaReservaCobrada && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
                           {METODOS_TAXA.map(m => (
-                            <button key={m.key} type="button"
+                            <button key={m.key} type="button" aria-pressed={taxaReservaMetodo === m.key}
                               onClick={() => setTaxaReservaMetodo(prev => prev === m.key ? null : m.key)}
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
                                 taxaReservaMetodo === m.key
@@ -1463,14 +1499,14 @@ function NovoAgModal({
 
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Observação <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
-            <textarea value={obs} onChange={e => setObs(e.target.value)} rows={2} placeholder="Notas sobre o atendimento..."
+            <textarea aria-label="Observação" value={obs} onChange={e => setObs(e.target.value)} rows={2} placeholder="Notas sobre o atendimento..."
               className="w-full px-3 py-2.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none" />
           </div>
 
           {pacoteFixoParcial && !idCriado && erro !== MOTIVO_SALVAR_PACOTE_PARCIAL && (
             <p className="text-red text-xs text-center">{MOTIVO_SALVAR_PACOTE_PARCIAL}</p>
           )}
-          {erro && <p className="text-red text-sm text-center">{erro}</p>}
+          {erro && <p role="alert" className="text-red text-sm text-center">{erro}</p>}
 
           <div className="flex items-center gap-3 mt-1">
             {agEditar && podeExcluir && (
@@ -1483,7 +1519,7 @@ function NovoAgModal({
               <span className="text-xs text-text-4" title={motivoBloqueioExcluir}>Não pode excluir</span>
             )}
             <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-            <button type="submit" disabled={salvando || (!!bloqueioConflitante && !idCriado) || edicaoTravada || !valoresOk || (pacoteFixoParcial && !idCriado)} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60">
+            <button type="submit" disabled={salvando || criandoCliente || (!!bloqueioConflitante && !idCriado) || edicaoTravada || !valoresOk || (pacoteFixoParcial && !idCriado)} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60">
               {salvando ? 'Salvando...' : idCriado ? 'Salvar serviços' : agEditar ? 'Salvar alterações' : 'Agendar'}
             </button>
           </div>
@@ -1919,6 +1955,25 @@ function TimelineView({
   const { pode } = usePermissoes();
   const podeAprovarBloqueios = pode('agenda.aprovar_bloqueios');
   const [agSel,     setAgSel]     = useState<Ag | null>(null);
+  const voltarAoCartao = useRef<HTMLButtonElement | null>(null);
+  const fecharPainel = useRef<HTMLButtonElement>(null);
+
+  // A versão desktop usa painel lateral. Ao abrir pelo teclado, evita atravessar todos os cartões.
+  function verCartao(e: React.MouseEvent<HTMLButtonElement>, ag: Ag | null) {
+    e.stopPropagation();
+    voltarAoCartao.current = e.detail === 0 ? e.currentTarget : null;
+    setAgSel(ag);
+  }
+  useEffect(() => {
+    if (agSel && voltarAoCartao.current && fecharPainel.current?.getClientRects().length) {
+      fecharPainel.current.focus();
+    }
+  }, [agSel?.id]);
+  function fecharDetalhes() {
+    setAgSel(null);
+    voltarAoCartao.current?.focus();
+    voltarAoCartao.current = null;
+  }
   // Uma busca só para o modal (mobile) e o painel (desktop), que ficam montados juntos.
   const comandaSel = useDetalheComanda(agSel);
   // O painel Detalhes so vira modal no mobile/tablet (lg:hidden). No desktop ele e um
@@ -2202,7 +2257,8 @@ function TimelineView({
                       return (
                         <button
                           key={`vespera-${v.id}`}
-                          onClick={e => { e.stopPropagation(); setAgSel(selV ? null : v); }}
+                          type="button" aria-expanded={selV}
+                          onClick={e => verCartao(e, selV ? null : v)}
                           style={{
                             top: topV + 2, height: hV - 4,
                             ['--lane' as string]: laneV, ['--lanes' as string]: totalV, zIndex: selV ? 15 : laneV + 1,
@@ -2248,7 +2304,8 @@ function TimelineView({
                     return (
                       <button
                         key={ag.id}
-                        onClick={e => { e.stopPropagation(); setAgSel(selecionado ? null : ag); }}
+                        type="button" aria-expanded={selecionado}
+                        onClick={e => verCartao(e, selecionado ? null : ag)}
                         onDoubleClick={e => { e.stopPropagation(); if (podeAlterar(ag)) onEditar?.(ag); }}
                         style={{
                           top:         top + 2,
@@ -2315,11 +2372,17 @@ function TimelineView({
           </ModalDetalhe>
 
           {/* Desktop: painel lateral */}
-          <div className="hidden lg:block w-80 flex-shrink-0">
+          <div className="hidden lg:block w-80 flex-shrink-0" role="region" aria-label="Detalhes do atendimento"
+            onKeyDown={e => {
+              if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                fecharDetalhes();
+              }
+            }}>
             <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[10px] border border-border bg-surface">
               <div className="flex items-center justify-between px-4 h-12 border-b border-border-soft">
                 <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
-                <button onClick={() => setAgSel(null)} aria-label="Fechar detalhes"
+                <button ref={fecharPainel} type="button" onClick={fecharDetalhes} aria-label="Fechar detalhes"
                   className="w-7 h-7 rounded-md hover:bg-bg flex items-center justify-center text-text-3 transition">
                   <X size={14} />
                 </button>
@@ -3170,12 +3233,18 @@ export default function AgendaPage() {
           profIdInicial={modalParams.profId}
           meuUserId={meuUserId}
           onClose={() => { setModal(false); setAgEditar(null); setModalParams({}); }}
-          onSalvo={() => {
+          onSalvo={dia => {
             setModal(false);
             setAgEditar(null);
             setModalParams({});
-            fetchDia(dataSel, empresaId);
-            if (view === 'mes') fetchMes(dataSel, empresaId);
+            if (!isSameDay(dia, dataSel)) {
+              selecionarDia(dia);
+              // A mesma semana não troca a chave da consulta. Nos demais casos o efeito recarrega.
+              if (porSemana && semana.some(d => isSameDay(d, dia))) fetchDia(dia, empresaId);
+            } else {
+              fetchDia(dia, empresaId);
+              if (view === 'mes') fetchMes(dia, empresaId);
+            }
           }}
           onExcluido={() => {
             setModal(false);

@@ -6,6 +6,7 @@ import { bloqueiosDaProfissional, colunasComExtras, TODAS, type FiltroProfission
 import { motivoBloqueioLabel } from '@shared/bloqueios';
 import { chaveDiaBRT, chaveDiaExibido, hojeBRT, horaBRT } from '@shared/periodos';
 import { Sk } from '@/components/Skeleton';
+import { navegarSemana } from './teclado';
 import {
   bloqueioQueAtravessa, faixaDoBloqueioNoDia, horaDosMinutos, itensDoDiaNaSemana, rotuloDuracao,
 } from './visoes';
@@ -123,7 +124,7 @@ export function SemanaView<A extends AgSemana, B extends BloqSemana>({
           : i.tipo === 'bloqueio' ? cartaoBloqueio(i.bloqueio, chave)
           : (
             <button type="button" onClick={() => onAgendar({ dia: chave, hora: horaDosMinutos(i.ini), profId: prof.id })}
-              title={`Agendar às ${horaDosMinutos(i.ini)}`} aria-label={`${rotuloDuracao(i.fim - i.ini)} livre, agendar às ${horaDosMinutos(i.ini)}`}
+              title={`Agendar às ${horaDosMinutos(i.ini)}`} aria-label={`${rotuloDuracao(i.fim - i.ini)} livre, agendar às ${horaDosMinutos(i.ini)} com ${prof.nome}, dia ${chave.slice(8)}`}
               className="w-full text-left rounded-md px-2.5 py-1 text-[12px] text-text-3 hover:bg-bg hover:text-text transition-colors">
               {rotuloDuracao(i.fim - i.ini)} livre
             </button>
@@ -134,14 +135,17 @@ export function SemanaView<A extends AgSemana, B extends BloqSemana>({
   return (
     <>
       {/* ── Computador: 7 dias × faixas ── */}
-      <div className="hidden md:block overflow-x-auto rounded-[10px] border border-border bg-surface">
+      <div role="group" aria-label="Agenda da semana. Use as setas para percorrer dias e horários."
+        onKeyDown={navegarSemana} style={{ scrollPaddingInlineStart: varias ? 118 : 0 }}
+        className="hidden md:block overflow-x-auto rounded-[10px] border border-border bg-surface">
         <div className="grid" style={{ minWidth: varias ? 960 : 840, gridTemplateColumns: `${varias ? '116px ' : ''}repeat(7, minmax(0, 1fr))` }}>
           {varias && <div className="sticky left-0 z-20 bg-surface border-b border-r border-border" style={{ gridColumn: 1, gridRow: 1 }}/>}
           {dias.map((d, i) => {
             const eHoje = chaves[i] === hoje;
             const n = ags.filter(a => chaveDiaBRT(a.data_hora_inicio) === chaves[i]).length;
             return (
-              <button key={chaves[i]} type="button" onClick={() => onAbrirDia(d)} title="Abrir o dia"
+              <button key={chaves[i]} type="button" data-dia-semana={i} aria-current={eHoje ? 'date' : undefined}
+                onClick={() => onAbrirDia(d)} title="Abrir o dia"
                 aria-label={`Abrir ${DIAS[d.getDay()]} ${d.getDate()}, ${contar(n)}`}
                 className={`flex items-baseline gap-1.5 px-3 h-12 border-b border-border hover:bg-bg transition-colors ${i < 6 ? 'border-r border-r-border-soft' : ''}`}
                 style={{ gridColumn: i + desl, gridRow: 1, alignItems: 'center', background: eHoje ? 'var(--color-accent-soft)' : undefined }}>
@@ -162,7 +166,8 @@ export function SemanaView<A extends AgSemana, B extends BloqSemana>({
                 </div>
               )}
               {chaves.map((chave, i) => (
-                <div key={chave} className={`p-1.5 min-w-0 min-h-[112px] flex flex-col gap-1.5 ${i < 6 ? 'border-r border-r-border-soft' : ''} ${f ? 'border-t-2 border-t-border' : ''}`}
+                <div key={chave} data-dia-semana={i} role="group" aria-label={`${p.nome}, ${DIAS[dias[i].getDay()]} ${dias[i].getDate()}`}
+                  className={`p-1.5 min-w-0 min-h-[112px] flex flex-col gap-1.5 ${i < 6 ? 'border-r border-r-border-soft' : ''} ${f ? 'border-t-2 border-t-border' : ''}`}
                   style={{ gridColumn: i + desl, gridRow: f + 2, background: chave === hoje ? mistura('var(--color-accent)', 5) : undefined }}>
                   {!atravessa[i] && cartoes(p, itens, chave)}
                 </div>
@@ -170,7 +175,7 @@ export function SemanaView<A extends AgSemana, B extends BloqSemana>({
             </Fragment>
           ))}
           {atravessa.map((b, i) => b && (
-            <div key={b.id + chaves[i]} className="p-1.5 z-10" style={{ gridColumn: i + desl, gridRow: `2 / span ${faixas.length}` }}>
+            <div key={b.id + chaves[i]} data-dia-semana={i} className="p-1.5 z-10" style={{ gridColumn: i + desl, gridRow: `2 / span ${faixas.length}` }}>
               <div className="h-full rounded-[7px] bg-surface">{cartaoBloqueio(b, chaves[i], true)}</div>
             </div>
           ))}

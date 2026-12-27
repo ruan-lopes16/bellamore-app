@@ -1028,7 +1028,7 @@ export default function EstoquePage() {
               const on = filtro === key;
               const alerta = key === 'alertas';
               return (
-                <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltro(key)}
+                <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltro(key)}
                   className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                     on ? 'text-white border-transparent' : 'bg-surface border-border hover:border-[var(--color-ink4)]'
                   }`}
@@ -1144,7 +1144,7 @@ export default function EstoquePage() {
                     <td className="px-4 py-3">
                       <div className="max-w-[240px] xl:max-w-[320px]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                        <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar produto ${p.nome}`}>{p.nome}</button>
                         {baixo && (
                           <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap"
                             style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
@@ -1221,7 +1221,7 @@ export default function EstoquePage() {
               ] as const).map(({ key, label }) => {
                 const on = filtroTipo === key;
                 return (
-                  <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroTipo(key)}
+                  <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroTipo(key)}
                     className={`h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                       on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                     }`}

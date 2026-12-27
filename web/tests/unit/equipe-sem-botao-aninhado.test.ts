@@ -2,7 +2,7 @@
  * Achado da verificação visual (2026-11-21): o cabeçalho do cartão da profissional na Equipe era um
  * <button> com outro <button> (lápis) e links dentro — HTML inválido e erro de hidratação no React.
  * Redesign (2026-12): a lista virou tabela/lista simples; telefone, WhatsApp, editar e exceções ficam
- * no painel da profissional, então nenhuma linha clicável tem botão ou link dentro.
+ * no painel da profissional. Cada apresentação tem um botão de abertura, sem ações aninhadas.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
@@ -17,11 +17,14 @@ function corpoDe(nome: string) {
 }
 
 describe('Equipe: linha da profissional sem botão aninhado', () => {
-  it('a linha clicável não tem botão nem link dentro', () => {
+  it('tabela e lista têm um botão cada, sem botões ou links aninhados', () => {
     const linha = corpoDe('LinhaProf');
-    expect(linha).toContain('<tr onClick={onAbrir}');
-    expect(linha).toContain('<button type="button" onClick={onAbrir}');
-    expect(linha.match(/<button/g)?.length).toBe(1);
+    const [tabela, lista] = linha.split('</tr>');
+    expect(tabela).toContain('<tr onClick={onAbrir}');
+    expect(tabela).toContain('aria-label={`Abrir perfil de ${prof.user.nome}`}');
+    expect(lista).toContain('<button type="button" onClick={onAbrir}');
+    expect(tabela.match(/<button/g)).toHaveLength(1);
+    expect(lista.match(/<button/g)).toHaveLength(1);
     expect(linha).not.toMatch(/<a |<Link /);
   });
   it('contato, editar e exceções ficam no painel', () => {
