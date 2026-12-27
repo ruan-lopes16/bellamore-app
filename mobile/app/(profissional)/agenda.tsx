@@ -28,15 +28,17 @@ import {
   useAgendaProfissional, useContinuacoesVesperaProfissional, useKpisDiaProfissional, useDiasProfissional,
   useBloqueiosProfissionalDia, useCriarBloqueioProfissional,
 } from '@/hooks/useProfissional';
-import { CATEGORIA_CONFIG, useRemoverBloqueio, type AgendamentoCompleto } from '@/hooks/useAgenda';
+import { CATEGORIA_CONFIG, useRemoverBloqueio, useEditarBloqueio, type AgendamentoCompleto, type BloqueioAgenda } from '@/hooks/useAgenda';
 import { BloqueioModal } from '@/components/BloqueioModal';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
-import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
 import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
 import { BarraBusca } from '@/components/BarraBusca';
+import { HoraAtual, useHoraDaAgenda } from '@/components/agenda/HoraAtual';
+import { BuscaGlobal } from '@/components/BuscaGlobal';
 import { filtrarPorBusca } from '@shared/busca';
 import { VisaoMes } from '@/components/agenda/VisaoMes';
 import { AlternarVisao, type VisaoAgenda } from '@/components/agenda/AlternarVisao';
@@ -181,6 +183,7 @@ function AgendaProfissional() {
   // Dia exibido ("AAAA-MM-DD", Brasília) e visão (Dia / Mês, na mesma tela).
   const hoje = hojeBRT();
   const [dia, setDia] = useState(hoje);
+  const agora = useHoraDaAgenda(dia);
   const [visao, setVisao] = useState<VisaoAgenda>('dia');
   const [mesVisto, setMesVisto] = useState(hoje.slice(0, 7));
   const dataDia = dataDoDia(dia);
@@ -207,6 +210,8 @@ function AgendaProfissional() {
   const erroDia = erroAgendamentos || erroBloqueios;
   const criarBloqueio = useCriarBloqueioProfissional();
   const remover = useRemoverBloqueio();
+  const editarBloqueio = useEditarBloqueio();
+  const [bloqueioEditar, setBloqueioEditar] = useState<BloqueioAgenda | null>(null);
   const [modalBloqueio, setModalBloqueio] = useState(false);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<typeof bloqueios[number] | null>(null);
   // Faixa de clientes agendadas recarrega quando a lista do dia muda; busca igual à do web.
@@ -249,15 +254,17 @@ function AgendaProfissional() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor="#fff" />}
-        stickyHeaderIndices={[0]}
+        ref={agora.rolagem}
+        stickyHeaderIndices={agora.fixo ? [0] : []}
       >
         {/* ── Hero sticky ── */}
-        <View>
+        <View onLayout={agora.cabecalho}>
           <LinearGradient
             colors={['#2C1654', '#3D1F72']}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 20 }}
           >
+            <BuscaGlobal soBusca />
             {/* Perfil */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 }}>
               <LinearGradient
@@ -377,8 +384,11 @@ function AgendaProfissional() {
         <ClientesAgendadasFaixa empresaId={empresaAtiva?.id} dia={dia} profissionalId={user?.id ?? null} versao={versaoAgenda} />
 
         {visao === 'dia' && !erroDia && (
-          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente ou serviço"
-            style={{ marginHorizontal: 24, marginBottom: 14 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 14 }}>
+            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente ou serviço"
+              style={{ flex: 1 }} />
+            {!buscando && horas.includes(agora.hora) && <HoraAtual agora={agora} />}
+          </View>
         )}
 
         {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
@@ -395,7 +405,7 @@ function AgendaProfissional() {
             ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)}
           </View>
         ) : (
-        <View style={{ paddingHorizontal: 24 }}>
+        <View onLayout={agora.grade} style={{ paddingHorizontal: 24 }}>
           <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text, marginBottom: 12 }}>
             Minha Agenda · {format(dataDia, "EEEE',' d", { locale: ptBR }).replace(/^\w/, c => c.toUpperCase())}
           </Text>
@@ -404,14 +414,14 @@ function AgendaProfissional() {
             const ags = agPorHora[hora] ?? [];
             const conts = contPorHora[hora] ?? [];
             return (
-              <View key={hora} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
+              <View key={hora} onLayout={e => agora.linha(hora, e)} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
                 <View style={{ minWidth: 44, alignItems: 'flex-end' }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text2, letterSpacing: -0.3, marginTop: -6 }}>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: agora.hora === hora ? C.primaryTexto : C.text2, letterSpacing: -0.3, marginTop: -6 }}>
                     {String(hora).padStart(2, '0')}:00
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <View style={{ height: 1, backgroundColor: C.linha, marginBottom: 6 }} />
+                  <View style={{ height: agora.hora === hora ? 2 : 1, backgroundColor: agora.hora === hora ? C.accent : C.linha, marginBottom: 6 }} />
                   {ags.length > 0
                     ? ags.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)
                     : (bloqPorHora[hora]?.length || conts.length > 0 ? null : (
@@ -441,7 +451,9 @@ function AgendaProfissional() {
                           flexDirection: 'row', alignItems: 'flex-start', gap: 8,
                         }}
                       >
-                        <View style={{ flex: 1 }}>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => setBloqueioEditar(b)}
+                          disabled={!podeEditarBloqueio(b, false, user?.id ?? '')}
+                          accessibilityRole="button" accessibilityLabel={`Editar bloqueio ${b.titulo || motivoBloqueioLabel(b.motivo)}`}>
                           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>
                             {b.titulo || motivoBloqueioLabel(b.motivo)}
                           </Text>
@@ -449,7 +461,10 @@ function AgendaProfissional() {
                             {horaBRT(b.data_inicio)}–{horaBRT(b.data_fim)}
                             {b.situacao === 'pendente' ? '  · aguardando aprovação' : ''}
                           </Text>
-                        </View>
+                          {podeEditarBloqueio(b, false, user?.id ?? '') && (
+                            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text2, marginTop: 2 }}>Toque para editar</Text>
+                          )}
+                        </TouchableOpacity>
                         {podeRemover && (
                           <TouchableOpacity
                             onPress={() => setBloqueioParaRemover(b)}
@@ -485,6 +500,20 @@ function AgendaProfissional() {
         }}
       />
 
+      {bloqueioEditar && (
+        <BloqueioModal
+          key={bloqueioEditar.id}
+          visible
+          podeAprovarBloqueios={false}
+          meuUserId={user?.id ?? ''}
+          meuNome={user?.nome ?? 'Você'}
+          membros={[]}
+          dataInicial={dataDoDia(dia)}
+          bloqueio={bloqueioEditar}
+          onClose={() => setBloqueioEditar(null)}
+          onEditar={(id, dados) => editarBloqueio.mutateAsync({ id, dados })}
+        />
+      )}
       <ConfirmarRemoverBloqueio
         visible={!!bloqueioParaRemover}
         bloqueio={bloqueioParaRemover}

@@ -5,20 +5,19 @@
  *
  * `primary`, `green`, `amber` e `red` são cores de FUNDO (texto branco por cima).
  * `primaryTexto`, `greenTexto`, `amberTexto` e `redTexto` são para TEXTO e ÍCONE sobre `surface`/`bg`.
- * No claro, as chaves `*Texto` repetem os valores de sempre, então nada muda no tema claro.
  */
 
-/** Paleta clara: a mesma que as telas do app usavam, uma por arquivo. */
+/** Tons da interface web e do PWA, mantendo funções distintas para texto e fundo. */
 export const PALETA_CLARA = {
-  bg: '#F4F1EE', surface: '#FFFFFF', border: '#E8E2DC',
-  primary: '#2C1654', primaryTexto: '#2C1654', primarySoft: '#EEE8F8',
-  accent: '#9B6FE8', accentSoft: 'rgba(155,111,232,0.06)',
-  green: '#0D7E5F', greenTexto: '#0D7E5F', greenSoft: '#EAFAF5',
-  amber: '#B45309', amberTexto: '#B45309', amberSoft: '#FEF3E2',
-  rose: '#D4608A', roseSoft: '#FDF0F5',
+  bg: '#F5F3F8', surface: '#FFFEFC', border: '#E2DEEA',
+  primary: '#2C1750', primaryTexto: '#2C1750', primarySoft: '#EEE8FA',
+  accent: '#7141B0', accentSoft: '#F1EBFE',
+  green: '#157A5B', greenTexto: '#157A5B', greenSoft: '#E6F6EF',
+  amber: '#A65A1B', amberTexto: '#A65A1B', amberSoft: '#FAEFE0',
+  rose: '#B13867', roseSoft: '#FBECF2',
   red: '#C0392B', redTexto: '#C0392B', redSoft: '#FEF2F2',
-  text: '#1A1228', text2: '#4A3F5C', text3: '#8878A6', text4: '#B8AECC',
-  linha: '#D8D0C8',
+  text: '#251C38', text2: '#4C4260', text3: '#685E79', text4: '#80758E',
+  linha: '#D9D2E3',
 };
 
 export type Paleta = { [K in keyof typeof PALETA_CLARA]: string };

@@ -5,7 +5,7 @@ import { calcularKpisFinanceiros } from '@shared/kpis-financeiros';
 import {
   clientesParaReconquistar, datasDasUltimasVisitas, aniversariantesProximos, janelaDespesasVencendo,
   progressoMetaEmpresa, rotuloProgressoMeta, resumoComandasNaoFechadas, navegacaoMesDashboard,
-  geometriaSparkline, cartoesKpiDashboard, type UltimaVisita,
+  cartoesKpiDashboard, type UltimaVisita,
 } from '@shared/dashboard';
 import { fixtureSetembro } from './fixtures/kpis-setembro-2026';
 
@@ -97,19 +97,6 @@ describe('despesas vencendo, meta, comandas e navegação', () => {
     expect(navegacaoMesDashboard('2027-09', HOJE).seguinte).toBeNull();
     for (const x of ['2027-10', '2026-13', 'abc']) expect(navegacaoMesDashboard(x, HOJE).chave).toBe('2026-09');
     expect(navegacaoMesDashboard('2025-12', HOJE).seguinte).toBe('2026-01');
-  });
-});
-
-describe('sparkline (mesma geometria no web e no app)', () => {
-  it('linha, área e último ponto', () => {
-    const g = geometriaSparkline([10, 20]);
-    expect(g.linha).toBe('M8.0,74.0 L99.0,43.0 L190.0,12.0');
-    expect(g.area).toBe('M8.0,74.0 L99.0,43.0 L190.0,12.0 L190.0,74 L8,74 Z');
-    expect(g.ultimo).toEqual({ x: 190, y: 12 });
-    expect(g.vazio).toBe(false);
-    expect(geometriaSparkline([10, 20], 200, 80, 0).linha).toBe('M8.0,74.0 L99.0,74.0 L190.0,74.0');
-    expect(geometriaSparkline([]).linha).toBe('M8.0,74.0 L190.0,74.0');
-    expect(geometriaSparkline([0, 0]).vazio).toBe(true);
   });
 });
 

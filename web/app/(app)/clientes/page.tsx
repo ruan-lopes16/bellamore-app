@@ -1,5 +1,8 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
+import { Retrato } from '@/components/Retrato';
+
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -87,7 +90,7 @@ function NovoClienteModal({ empresaId, onClose }: {
 
   if (sucesso) {
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Cliente cadastrada" className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
@@ -95,17 +98,17 @@ function NovoClienteModal({ empresaId, onClose }: {
           <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">Indo para a ficha de anamnese...</p>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Nova cliente" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="text-[17px] font-semibold text-text">Nova cliente</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-3">
           <div>
@@ -183,7 +186,7 @@ function NovoClienteModal({ empresaId, onClose }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -214,7 +217,7 @@ function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
   return (
     <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
       style={{ width: tam, height: tam, fontSize: tam > 32 ? 13 : 11.5, background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-      {iniciais(nome)}
+      <Retrato nome={nome}>{iniciais(nome)}</Retrato>
     </span>
   );
 }

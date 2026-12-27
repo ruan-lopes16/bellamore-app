@@ -1,0 +1,195 @@
+'use client';
+
+import { useEffect, useId, useMemo, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowUpRight, Bell, CalendarPlus, ChevronDown, ChevronRight, LogOut, Search,
+  Settings, ShoppingBag, Tag, UserRound, X,
+} from 'lucide-react';
+import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
+import { casaBusca } from '@shared/busca';
+import { pode, type PermissoesUsuario } from '@shared/permissoes';
+import type { PerfilAtual } from '@/lib/auth/perfil';
+import { SETORES_NAV, RODAPE_NAV, type ItemNav } from '@/lib/navegacao';
+import { createClient } from '@/lib/supabase/client';
+import { Janela } from './Janela';
+import { Retrato } from './Retrato';
+import SeletorEmpresa, { type OpcaoEmpresa } from './SeletorEmpresa';
+
+type Props = {
+  perfil: PerfilAtual & { id: string };
+  permissoes: PermissoesUsuario;
+  empresaId: string;
+  empresaNome: string;
+  vinculos: OpcaoEmpresa[];
+  alertas: number;
+  sair: () => Promise<void>;
+};
+
+type Resultado = ItemNav & { grupo: 'Tela' | 'Cliente' | 'Serviço' | 'Ação'; apoio?: string };
+
+/** As telas da busca usam o mesmo catálogo e as mesmas permissões do menu. */
+function destinos(permissoes: PermissoesUsuario, texto: string): Resultado[] {
+  const itens: ItemNav[] = [
+    ...SETORES_NAV.flatMap(s => s.itens),
+    { href: '/pacotes', label: 'Pacotes', icon: ShoppingBag },
+    ...RODAPE_NAV,
+  ];
+  const telas = itens.filter(i => (!i.permissao || pode(permissoes, i.permissao)) && casaBusca(texto, i.label))
+    .map(i => ({ ...i, grupo: 'Tela' as const }));
+  if (texto) return telas;
+  return [
+    { label: 'Agendar horário', href: '/agenda?novo=1', icon: CalendarPlus, grupo: 'Ação' },
+    ...telas.filter(t => ['/agenda', '/comanda', '/clientes', '/vendas', '/servicos', '/financeiro'].includes(t.href)),
+  ];
+}
+
+/** O catálogo só é lido ao pesquisar e sai do cache quando a janela fecha. */
+function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<Props, 'empresaId' | 'perfil' | 'permissoes'> & {
+  fechar: () => void;
+  ir: (url: string) => void;
+  instantanea: boolean;
+}) {
+  const [termo, alterar] = useState('');
+  const [selecao, selecionar] = useState(0);
+  const texto = termo.trim();
+  const id = useId();
+  const consulta = useQuery({
+    queryKey: ['busca-geral', empresaId, perfil.id, permissoes.chaves],
+    queryFn: () => carregarBuscaGlobal(createClient(), empresaId),
+    enabled: !!texto,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const resultados = useMemo(() => {
+    const itens = destinos(permissoes, texto);
+    if (!texto || !consulta.data) return itens;
+    const { clientes, servicos } = buscarNoCatalogo(consulta.data, texto);
+    for (const c of clientes) {
+      const repetido = clientes.some(outra => outra.id !== c.id && outra.nome === c.nome);
+      itens.push({ grupo: 'Cliente', icon: UserRound, label: c.nome, href: '/clientes/' + encodeURIComponent(c.id),
+        apoio: repetido ? c.telefone || c.email || undefined : undefined });
+    }
+    // Serviços homônimos abrem o mesmo filtro. Ofereça o destino uma única vez.
+    for (const nome of new Set(servicos.map(s => s.nome))) {
+      itens.push({ grupo: 'Serviço', icon: Tag, label: nome, href: '/servicos?busca=' + encodeURIComponent(nome) });
+    }
+    return itens;
+  }, [consulta.data, permissoes, texto]);
+
+  const foco = Math.max(0, Math.min(selecao, resultados.length - 1));
+  const opcao = id + '-item-' + foco;
+  useEffect(() => {
+    document.getElementById(opcao)?.scrollIntoView?.({ block: 'nearest' });
+  }, [opcao, texto]);
+
+  return (
+    <Janela titulo="Busca geral" tipo="buscador" sair={fechar} instantanea={instantanea}>
+      <div className="campo-global">
+        <Search size={21} aria-hidden />
+        <input autoComplete="off" placeholder="Buscar cliente, serviço ou tela" aria-label="Buscar cliente, serviço ou tela"
+          aria-expanded="true" aria-autocomplete="list" role="combobox" aria-controls="achados"
+          aria-activedescendant={resultados.length ? opcao : undefined}
+          value={termo} onChange={e => { alterar(e.target.value); selecionar(0); }}
+          onKeyDown={e => {
+            if (!resultados.length || e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter') { e.preventDefault(); ir(resultados[foco].href); }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              selecionar((foco + (e.key === 'ArrowDown' ? 1 : -1) + resultados.length) % resultados.length);
+            }
+          }} />
+        <button type="button" className="icone" aria-label="Fechar busca" data-dispensar><X size={18} /></button>
+      </div>
+      <div id="achados" role="listbox" aria-label="Resultados" aria-busy={consulta.isFetching}>
+        {resultados.map(({ href, label, grupo, icon: Icon, apoio }, i) => (
+          <button type="button" key={href} id={id + '-item-' + i} role="option" aria-selected={foco === i} tabIndex={-1}
+            onPointerMove={e => { if (e.pointerType === 'mouse') selecionar(i); }} onClick={() => ir(href)}>
+            {grupo === 'Cliente' ? <Retrato nome={label} tam={28} /> : <Icon size={17} />}
+            <span>{label}{apoio && <small className="block">{apoio}</small>}</span>
+            <small>{grupo}</small><ArrowUpRight size={15} />
+          </button>
+        ))}
+      </div>
+      {texto && (
+        <div role="status" className="sem-resultados">
+          {consulta.isLoading ? 'Buscando clientes e serviços…' : consulta.isError ? (
+            <>Não foi possível consultar os cadastros. <button type="button" className="font-semibold underline" onClick={() => consulta.refetch()}>Tentar de novo</button></>
+          ) : !resultados.length ? 'Nenhum resultado. Tente parte do nome ou o telefone da cliente.' : null}
+        </div>
+      )}
+    </Janela>
+  );
+}
+
+/** A barra reflete o vínculo atual e reaproveita o contador e a saída da lateral. */
+export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vinculos, alertas, sair }: Props) {
+  const [menu, mostrar] = useState<'perfil' | 'busca' | 'atalho' | null>(null);
+  const router = useRouter();
+  const papel = permissoes.isOwner ? 'Proprietária' : permissoes.papel === 'gestor' ? 'Gestão' : 'Profissional';
+  const nome = perfil.nome || 'Meu perfil';
+
+  useEffect(() => {
+    function teclado(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || e.isComposing || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      e.preventDefault();
+      if (document.querySelector('.bm-modal, dialog[open]:not(.buscador)') ||
+        (window.innerWidth < 1024 && document.querySelector('.bm-modal-mobile'))) return;
+      mostrar(m => m ? null : 'atalho');
+    }
+    window.addEventListener('keydown', teclado);
+    return () => window.removeEventListener('keydown', teclado);
+  }, []);
+
+  const fechar = () => mostrar(null);
+  const ir = (url: string) => { fechar(); router.push(url); };
+
+  return (
+    <header className="barra bm-conteudo lg:ml-[var(--bm-rail)]">
+      <div className="barra-dentro">
+        <button type="button" className="pesquisar" onClick={() => mostrar('busca')} aria-label="Busca geral"
+          aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+          <Search size={18} /><span>Buscar <span className="estendido">cliente, serviço ou tela</span></span><kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" className="icone avisos" aria-label={alertas ? 'Notificações, há avisos novos' : 'Notificações'}
+          title="Notificações" onClick={() => ir('/notificacoes')}>
+          <Bell size={20} />{alertas > 0 && <i />}
+        </button>
+        <button type="button" className="identidade" aria-label={'Perfil de ' + nome} aria-haspopup="dialog" onClick={() => mostrar('perfil')}>
+          <Retrato nome={nome} src={perfil.foto_url} tam={34} />
+          <span>{nome}<small>{papel}</small></span>
+          <ChevronDown size={15} />
+        </button>
+      </div>
+      {menu === 'perfil' && (
+        <Janela titulo="Minha conta" tipo="perfil" sair={fechar}>
+          <div className="janela-topo">
+            <h2>Minha conta</h2>
+            <button className="icone" aria-label="Fechar" data-dispensar><X size={17} /></button>
+          </div>
+          <button type="button" onClick={() => ir('/configuracoes?conta=perfil')}>
+            <Retrato nome={nome} src={perfil.foto_url} tam={36} />
+            <span>{nome}<small>{papel} · {empresaNome}</small></span><ChevronRight size={16} />
+          </button>
+          <SeletorEmpresa vinculos={vinculos} empresaId={empresaId} />
+          <hr />
+          <button type="button" onClick={() => ir('/configuracoes')}><Settings size={17} />Configurações</button>
+          <button type="button" onClick={() => { fechar(); void sair(); }}><LogOut size={17} />Sair</button>
+        </Janela>
+      )}
+      {(menu === 'busca' || menu === 'atalho') && (
+        <Busca empresaId={empresaId} perfil={perfil} permissoes={permissoes} fechar={fechar} ir={ir} instantanea={menu === 'atalho'} />
+      )}
+    </header>
+  );
+}
+
+/** Mantém o layout do Next montado e limita os ajustes responsivos à tela correspondente. */
+export function AreaEstudio({ children }: { children: React.ReactNode }) {
+  const caminho = usePathname();
+  const rota = caminho.startsWith('/clientes/') ? 'ficha' : caminho.split('/')[1];
+  return <div data-rota={rota} className="min-w-0">{children}</div>;
+}

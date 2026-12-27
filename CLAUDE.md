@@ -57,6 +57,12 @@
 - Pasta do projeto mantém o nome com acento ("App de estética").
 - Pagamento adiantado vira saldo da cliente (crédito livre, usado na comanda como forma de pagamento "Saldo da cliente", expiração opcional na empresa e em cada lançamento). Conta no faturamento no mês do pagamento; o uso é abatido na data do uso (2026-12-11).
 - Comanda fechada pode ser reaberta e editada com a permissão `comanda.editar_fechada`: trocar o dia leva agenda, comanda e comissão pendente para a nova data; mudança de valor fica no mês atual como ajuste (receita e comissão da profissional, positivo ou negativo) e o mês original não muda; antes de salvar a tela mostra o resumo, e cada alteração fica no histórico da comanda (2026-12-17).
+- Semana do web é um kanban: um dia por coluna e uma faixa por profissional. Quem ver é escolhido numa lista suspensa com checkboxes (não botões soltos), que vale no Dia, na Semana e no Mês. Bloqueio: quem aprova edita qualquer um; a profissional edita só o próprio pedido pendente, que continua pendente; atendimento no horário só gera aviso (2026-12-22).
+- Estoque: toda saída manual tem motivo escolhido numa lista (atendimento, limpeza, teste, uso pessoal, brinde, venceu, quebrou, sumiu, devolução, outro). Venda não é saída manual: leva para Vendas, para entrar no faturamento. "Comprei" grava entrada, custo médio e despesa de uma vez. Falta fazer: "Contei" (contagem) e material usado na comanda (2026-12-26).
+- Tudo que for visual é feito e conferido no tema claro e no escuro (2026-12-26).
+- Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido (2026-12-26).
+- Comissões (gestão): entra nos 3 números e na lista fechada; tocar na profissional mostra bruto, comissão e serviços feitos (cada serviço conta, inclusive o extra da comanda); as comissões uma a uma ficam em "Ver histórico" (2026-12-26).
+- Trava de acesso: sem login, vínculo ativo ou permissão, nada abre nem grava (web, app e banco). Últimos 5 logins ficam na Equipe: a dona sempre vê; a gestora só com a permissão extra "Ver últimos acessos", desligada por padrão (2026-12-26).
 
 ---
 
@@ -174,3 +180,41 @@
 - No web, comanda só com extras continua sem abrir (e sem reabrir).
 - Sem verificação visual das telas novas (web e app). Testes do banco em PGlite; telas por varredura de código.
 - Testes do web que já falhavam antes: api-equipe (3), pacotes-valor-permissao, permissoes-matriz. O `tsc` do app acusa erro já existente em `hooks/useAgenda.ts`.
+
+### 2026-12-22 — Editar bloqueio, Semana em faixas e escolha de profissionais (111)
+- A 111 precisa ser aplicada no SQL Editor. Sem ela a gestão já edita; a profissional recebe o aviso de que não foi possível salvar.
+- Editar um pedido pendente não gera novo aviso para a gestão (a notificação antiga mantém a data original).
+- A escolha dos checkboxes não é gravada: ao reabrir vale "Minha agenda abre em".
+- O app não tem a Semana em faixas nem a escolha de profissionais, só a edição de bloqueio, e ela não teve verificação visual.
+- No app, se a conferência de atendimentos no horário falhar, o bloqueio é salvo sem aviso.
+- Atendimento que cruza a meia-noite aparece na Semana só no dia em que começa.
+- O web foi verificado no navegador com dados fictícios (dona e profissional; Dia, Semana, Mês e celular).
+
+### 2026-12-26 — Estoque: Hoje, Comprei, motivos de saída e Dinheiro (112)
+- A 112 foi aplicada em produção em 2026-12-26 (informado pelo dono). Em banco sem ela, "Comprei" vira a entrada simples, e a saída grava só o texto do motivo.
+- Compra errada não tem "desfazer": registrar a saída, excluir a despesa no Financeiro e conferir o custo do produto.
+- Custo unitário tem 2 casas: produto controlado em ml ou g com custo de centavos perde precisão.
+- Movimento anterior à 112 usa o custo atual do produto na aba Dinheiro; saída antiga de texto livre aparece em "Sem motivo escolhido".
+- "Compras pagas" e "Falta pagar" somam toda a categoria "Produtos / Insumos" do Financeiro, inclusive o que foi lançado à mão.
+- "Ganho com revenda" não desconta taxa de cartão nem comissão.
+- Insumos do serviço (`servico_produtos`) não são baixados ao concluir o atendimento; editar o saldo no cadastro não gera movimentação (os dois já eram assim).
+- Web conferido no navegador com dados fictícios (computador, celular e tema escuro). O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-26 — Menu lateral recolhível (web)
+- A escolha fica no navegador, não na conta: em outro computador o menu começa aberto.
+- Em telas baixas o menu recolhido rola sem barra visível; o fim esmaecido é a única indicação de que há mais itens.
+
+### 2026-12-26 — Comissões por profissional e marcação do menu
+- "Serviços feitos" conta linhas de comissão: extra com quantidade maior que 1 conta como um serviço.
+- Ajuste de comanda reaberta muda o bruto e a comissão do mês atual, mas não conta como serviço.
+- No app, sair do histórico volta para o topo da lista (a profissional continua aberta).
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-26 — Trava de acesso e últimos acessos (113)
+- A 113 precisa ser aplicada depois da 112. Sem ela a trava das telas funciona, mas o cartão de acessos não aparece, a permissão nova não salva e as correções do banco não valem.
+- O histórico conta logins (entrar na conta); reabrir o app já logada não conta. Começa vazio e guarda 90 dias por pessoa.
+- Quem trabalha em duas empresas aparece nos últimos acessos das duas: o login é da conta, não da empresa.
+- Tela já aberta percebe a mudança em até 1 minuto; nesse intervalo o banco já recusa gravações.
+- O que estava digitado e não salvo se perde quando a trava fecha a tela.
+- Adicionar saldo à cliente (108) e editar `pacote_clientes` (F7) continuam liberados a qualquer pessoa ativa da equipe: não há permissão para isso no catálogo.
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.

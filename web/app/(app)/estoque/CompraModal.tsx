@@ -4,6 +4,7 @@
  * Janela "Comprei": vários produtos numa compra só. Grava pela `registrar_compra_estoque` (migration
  * 112), tudo ou nada: entrada no estoque, custo médio e a despesa em "Produtos / Insumos".
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -84,7 +85,7 @@ export function CompraModal({ empresaId, produtos, visiveis, iniciais = [], pode
   return (
     <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={fechar}/>
-      <div role="dialog" aria-modal="true" aria-label="Registrar compra"
+      <ModalTeclado aoFechar={fechar} role="dialog" aria-modal="true" aria-label="Registrar compra"
         className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-xl max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
@@ -215,7 +216,7 @@ export function CompraModal({ empresaId, produtos, visiveis, iniciais = [], pode
             </button>
           </div>
         </div>
-      </div>
+      </ModalTeclado>
     </div>
   );
 }

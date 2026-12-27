@@ -1,4 +1,5 @@
 import { View, ActivityIndicator } from 'react-native';
+import { Home, CalendarDays, Users, Wallet, MoreHorizontal } from 'lucide-react-native';
 import { Tabs, useSegments } from 'expo-router';
 import { BannerConvites } from '@/components/BannerConvites';
 import { usePreferenciaTema, PALETA_ESCURA } from '@/lib/tema';
@@ -23,20 +24,20 @@ export default function EmpresaLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: escuro ? PALETA_ESCURA.accent : '#6b21a8',
-        tabBarInactiveTintColor: escuro ? PALETA_ESCURA.text3 : '#9ca3af',
+        tabBarActiveTintColor: escuro ? PALETA_ESCURA.accent : '#2C1750',
+        tabBarInactiveTintColor: escuro ? PALETA_ESCURA.text3 : '#685E79',
         tabBarStyle: escuro
           ? { borderTopColor: PALETA_ESCURA.border, backgroundColor: PALETA_ESCURA.surface }
           : { borderTopColor: '#f3e8ff' },
       }}
     >
-      <Tabs.Screen name="dashboard"   options={{ title: 'Início',       tabBarIcon: () => null }} />
-      <Tabs.Screen name="agenda"      options={{ title: 'Agenda',       tabBarIcon: () => null }} />
-      <Tabs.Screen name="clientes"    options={{ title: 'Clientes',     tabBarIcon: () => null }} />
-      <Tabs.Screen name="financeiro"  options={{ title: 'Financeiro',   tabBarIcon: () => null,
+      <Tabs.Screen name="dashboard"   options={{ title: 'Início',       tabBarIcon: ({ color }) => <Home color={color} size={20} /> }} />
+      <Tabs.Screen name="agenda"      options={{ title: 'Agenda',       tabBarIcon: ({ color }) => <CalendarDays color={color} size={20} /> }} />
+      <Tabs.Screen name="clientes"    options={{ title: 'Clientes',     tabBarIcon: ({ color }) => <Users color={color} size={20} /> }} />
+      <Tabs.Screen name="financeiro"  options={{ title: 'Financeiro',   tabBarIcon: ({ color }) => <Wallet color={color} size={20} />,
         href: pode('financeiro.ver') ? undefined : null,
       }} />
-      <Tabs.Screen name="mais"        options={{ title: 'Mais',         tabBarIcon: () => null }} />
+      <Tabs.Screen name="mais"        options={{ title: 'Mais',         tabBarIcon: ({ color }) => <MoreHorizontal color={color} size={20} /> }} />
       {/* Rotas que não são aba: sem isto o expo-router as exibe como abas */}
       {[
         'agendamento/[id]', 'cliente/[id]', 'cliente/[id]/anamnese', 'cliente/[id]/editar',

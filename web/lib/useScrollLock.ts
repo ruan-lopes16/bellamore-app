@@ -28,6 +28,10 @@ function aplicarTrava() {
   style.left = '0';
   style.right = '0';
   style.width = '100%';
+  // Com o body fixo a pagina deixa de ter altura para rolar e o PWA do iOS encolhe a
+  // area visivel na altura da barra de status: a barra de navegacao sobe. A classe
+  // (globals.css) mantem o documento mais alto que a tela enquanto a trava durar.
+  document.documentElement.classList.add('bm-travado');
 }
 
 function removerTrava() {
@@ -37,6 +41,7 @@ function removerTrava() {
   style.left = '';
   style.right = '';
   style.width = '';
+  document.documentElement.classList.remove('bm-travado');
   window.scrollTo(0, scrollSalvo);
 }
 
@@ -48,7 +53,8 @@ function removerTrava() {
  * `overflow: hidden` no html: essa e a unica tecnica que *garante* a
  * restauracao da posicao no iOS, em vez de depender do comportamento do
  * browser. A regra CSS `html:has(.bm-modal){overflow:hidden}` continua no
- * globals.css como rede de seguranca e nao conflita com esta trava.
+ * globals.css como rede de seguranca no desktop; no celular `html.bm-travado` a
+ * anula (ver globals.css), porque o body fixo ja segura o fundo.
  *
  * @param ativo Quando false, o hook nao faz nada. Necessario para componentes
  *   que fazem `if (!open) return null`: o hook precisa rodar em toda

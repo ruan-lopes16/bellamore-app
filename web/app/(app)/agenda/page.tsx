@@ -13,7 +13,9 @@
  * ## Arquivos ao lado
  * - `visoes.ts`          — regras puras: janela do dia, posições, filtro "todas", semana/mês
  * - `MesView.tsx`        — calendário mensal (atendimentos e bloqueios por dia)
- * - `BloqueiosDoDia.tsx` — bloqueios do dia como itens nas visões Semana e Mês
+ * - `SemanaView.tsx`     — semana em colunas por dia, uma faixa por profissional
+ * - `SeletorProfissionais.tsx` — lista com checkboxes de quais profissionais ver
+ * - `BloqueiosDoDia.tsx` — bloqueios do dia como itens na visão Mês
  *
  * ## Otimistic UI
  * Mudanças de status são aplicadas na UI antes da confirmação do banco.
@@ -26,7 +28,9 @@
 
 import AgendaLoading from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
+import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
 import {
   format, addDays, addMonths, subMonths,
@@ -46,6 +50,10 @@ import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { Sk } from '@/components/Skeleton';
 import { SearchSelect } from '@/components/SearchSelect';
+import { SemanaView } from './SemanaView';
+import { useDatasAgenda, useHorariosAgenda } from './teclado';
+import { ModalTeclado } from '@/components/ModalTeclado';
+import { SeletorProfissionais } from './SeletorProfissionais';
 import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
 import {
@@ -62,10 +70,10 @@ import {
 } from '@shared/agenda';
 import {
   TODAS, dataDoDia, filtroInicialAgenda, type FiltroProfissional, bloqueiosDaProfissional, colunasComExtras, horasDaJanela, itensDaJanela,
-  intervalosDaVespera,
+  intervalosDaVespera, daSelecao, filtroDaSelecao, type SelecaoProfissionais,
 } from '@shared/agenda-grade';
 import { parseValorBR } from '@shared/comanda-fechamento';
-import { avisoTaxaPagaAoExcluir, carregarContinuacoesDaVespera, carregarPreferenciaAgenda, salvarAvaliacao } from '@shared/agenda-consultas';
+import { avisoTaxaPagaAoExcluir, carregarAtendimentosNoPeriodo, type AtendimentoNoPeriodo, carregarContinuacoesDaVespera, carregarPreferenciaAgenda, salvarAvaliacao } from '@shared/agenda-consultas';
 import { carregarConfigTaxas, colunaCobrarTaxaExiste, perguntaTaxaCancelamento, valorTaxaReservaSugerida } from '@shared/taxas-atendimento';
 import { PerguntaTaxaCancelamentoModal } from '@/components/PerguntaTaxaCancelamentoModal';
 import { podeExcluirAgendamento, motivoExclusaoBloqueada, podeMexerNoAgendamento } from '@shared/agendamentos';
@@ -75,7 +83,8 @@ import { novoUuid } from '@shared/uuid';
 import {
   MOTIVOS_BLOQUEIO, motivoBloqueioLabel, podeSelecionarEscopoGeral,
   montarInsertBloqueio, bloqueioEmConflito, bloqueioNoInstante,
-  type EscopoBloqueio,
+  formDoBloqueio, montarUpdateBloqueio, periodoDoFormBloqueio, podeEditarBloqueio, MSG_BLOQUEIO_NAO_EDITADO,
+  type EscopoBloqueio, type FormBloqueio,
 } from '@shared/bloqueios';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { usePermissoes } from '@/components/PermissoesProvider';
@@ -238,6 +247,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
 }) {
   const onEditar = somenteLeitura ? undefined : onEditarProp;
   const [menuAberto, setMenuAberto] = useState(false);
+  const botaoStatus = useRef<HTMLButtonElement>(null);
   const inicio = horaBRT(ag.data_hora_inicio);
   const fim    = horaBRT(ag.data_hora_fim);
   const st     = STATUS[ag.status] ?? { label: ag.status, bg: 'bg-bg', text: 'text-text-3' };
@@ -247,6 +257,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
 
   function selecionarStatus(s: string) {
     setMenuAberto(false);
+    botaoStatus.current?.focus();
     if (s === ag.status) return;
     onStatus(ag.id, s);
   }
@@ -264,7 +275,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
             <p className="font-semibold text-text text-[14px] truncate">{ag.cliente?.nome ?? '—'}</p>
             <div className="flex items-center gap-1 flex-shrink-0">
               {onEditar && (
-                <button onClick={() => onEditar(ag)}
+                <button type="button" aria-label={'Editar agendamento de ' + (ag.cliente?.nome ?? 'cliente')} onClick={() => onEditar(ag)}
                   className="w-6 h-6 rounded-lg flex items-center justify-center text-text-4 hover:text-accent hover:bg-accent/10 transition">
                   <Pencil size={11} strokeWidth={2.5}/>
                 </button>
@@ -276,8 +287,17 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
                   {st.label}
                 </span>
               ) : (
-                <div className="relative">
-                  <button
+                <div className="relative"
+                  onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuAberto(false); }}
+                  onKeyDown={e => {
+                    if (menuAberto && e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setMenuAberto(false);
+                      botaoStatus.current?.focus();
+                    }
+                  }}>
+                  <button ref={botaoStatus} type="button" aria-expanded={menuAberto} aria-label={'Alterar status, ' + st.label}
                     onClick={() => setMenuAberto(v => !v)}
                     className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-[5px] transition hover:opacity-80 ${st.bg} ${st.text}`}>
                     {st.label} ▾
@@ -1009,7 +1029,7 @@ function NovoAgModal({
 
   if (sucesso) {
     return createPortal(
-      <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+      <ModalTeclado aria-label={agEditar ? 'Agendamento atualizado' : 'Agendamento criado'} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
@@ -1023,13 +1043,13 @@ function NovoAgModal({
             <p className="text-xs text-amber mt-1">{avisoTaxaReserva}</p>
           )}
         </div>
-      </div>,
+      </ModalTeclado>,
       document.body,
     );
   }
 
   return createPortal(
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label={agEditar ? 'Editar agendamento' : 'Novo agendamento'} aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
@@ -1040,7 +1060,7 @@ function NovoAgModal({
               {format(dataSel, "EEEE, dd 'de' MMMM", { locale: ptBR })}
             </p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button type="button" aria-label="Fechar agendamento" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16} />
           </button>
         </div>
@@ -1483,7 +1503,7 @@ function NovoAgModal({
           onCancel={() => setConfirmarExcluir(false)}
         />
       )}
-    </div>,
+    </ModalTeclado>,
     document.body,
   );
 }
@@ -1532,44 +1552,82 @@ function computeLanes(colAgs: Ag[]): Map<string, { lane: number; totalLanes: num
 
 // ── Modal de bloqueio ─────────────────────────────────────────
 
-function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSalvo }: {
+function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onClose, onSalvo, onRemover }: {
   data: Date;
   empresaId: string;
   meuUserId: string;
   meuNome: string;
   membros: { id: string; nome: string }[];
+  /** Preenchido = editar este bloqueio (sem ele, cria um novo). */
+  bloqueio?: Bloqueio;
   onClose: () => void;
   onSalvo: (b: Bloqueio) => void;
+  onRemover?: () => void;
 }) {
   useScrollLock();
   const { pode } = usePermissoes();
   const ehGestao = podeSelecionarEscopoGeral(pode('agenda.aprovar_bloqueios'));
 
-  const [escopo,   setEscopo]   = useState<EscopoBloqueio>('profissional');
-  const [profId,   setProfId]   = useState('');
-  const [motivo,   setMotivo]   = useState<string>('folga');
-  const [titulo,   setTitulo]   = useState('');
-  const [horaIni,  setHoraIni]  = useState('08:00');
-  const [horaFim,  setHoraFim]  = useState('09:00');
-  const [dataBl,   setDataBl]   = useState(format(data, 'yyyy-MM-dd'));
+  const editando = !!bloqueio;
+  const inicial = bloqueio ? formDoBloqueio(bloqueio) : null;
+  const [escopo,   setEscopo]   = useState<EscopoBloqueio>(inicial?.escopo ?? 'profissional');
+  const [profId,   setProfId]   = useState(inicial?.profissionalId ?? '');
+  const [motivo,   setMotivo]   = useState<string>(inicial?.motivo ?? 'folga');
+  const [titulo,   setTitulo]   = useState(inicial?.titulo ?? '');
+  const [horaIni,  setHoraIni]  = useState(inicial?.horaInicio ?? '08:00');
+  const [horaFim,  setHoraFim]  = useState(inicial?.horaFim ?? '09:00');
+  const [dataBl,   setDataBl]   = useState(inicial?.dataInicio ?? format(data, 'yyyy-MM-dd'));
+  // Só o bloqueio que já dura vários dias mostra o último dia; os demais começam e terminam na mesma data.
+  const variosDias = !!inicial && inicial.dataFim !== inicial.dataInicio;
+  const [dataFimBl, setDataFimBl] = useState(inicial?.dataFim ?? '');
   const [salvando, setSalvando] = useState(false);
   const [erro,     setErro]     = useState('');
+
+  const form: FormBloqueio = {
+    escopo, profissionalId: profId, motivo: motivo as FormBloqueio['motivo'], titulo,
+    dataInicio: dataBl, dataFim: variosDias ? dataFimBl : dataBl, horaInicio: horaIni, horaFim,
+  };
+
+  // Atendimentos já marcados no horário: só avisa (o bloqueio impede novos, não desmarca ninguém).
+  const [noHorario, setNoHorario] = useState<AtendimentoNoPeriodo[]>([]);
+  const [erroConferencia, setErroConferencia] = useState(false);
+  const periodoAtual = periodoDoFormBloqueio(form, ehGestao);
+  const [iniConf, fimConf] = 'erro' in periodoAtual ? ['', ''] : [periodoAtual.inicio, periodoAtual.fim];
+  const profConf = !ehGestao ? meuUserId : escopo === 'geral' ? null : profId;
+  useEffect(() => {
+    setNoHorario([]); setErroConferencia(false);
+    if (!iniConf) return;
+    let vale = true;
+    const t = setTimeout(() => {
+      carregarAtendimentosNoPeriodo(supabase, { empresaId, inicioIso: iniConf, fimIso: fimConf, profissionalId: profConf })
+        .then(r => { if (vale) setNoHorario(r); })
+        .catch(() => { if (vale) setErroConferencia(true); });
+    }, 300);
+    return () => { vale = false; clearTimeout(t); };
+  }, [empresaId, iniConf, fimConf, profConf]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setErro(''); setSalvando(true);
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataBl) || !/^\d{2}:\d{2}$/.test(horaIni) || !/^\d{2}:\d{2}$/.test(horaFim)) {
-      setErro('Informe a data e os horários do bloqueio.'); setSalvando(false); return;
-    }
-    // Em Brasília (instanteBRT), nunca no fuso do navegador.
-    const dataInicio = new Date(instanteBRT(dataBl, horaIni));
-    const dataFim    = new Date(instanteBRT(dataBl, horaFim));
-    if (dataFim <= dataInicio) {
-      setErro('O horário de fim deve ser após o início.'); setSalvando(false); return;
-    }
     if (ehGestao && escopo === 'profissional' && !profId) {
       setErro('Escolha o profissional.'); setSalvando(false); return;
+    }
+
+    const periodo = periodoDoFormBloqueio(form, ehGestao);
+    if ('erro' in periodo) { setErro(periodo.erro); setSalvando(false); return; }
+
+    if (bloqueio) {
+      const { data: rows, error } = await supabase
+        .from('agenda_bloqueios')
+        .update(montarUpdateBloqueio(form, periodo, ehGestao))
+        .eq('id', bloqueio.id)
+        .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por');
+      setSalvando(false);
+      if (error) { setErro(mensagemErroBanco(error, 'salvar o bloqueio')); return; }
+      if (!rows || rows.length === 0) { setErro(MSG_BLOQUEIO_NAO_EDITADO); return; }
+      onSalvo(rows[0] as Bloqueio);
+      return;
     }
 
     const insert = montarInsertBloqueio({
@@ -1580,8 +1638,8 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
       profissionalId: profId || null,
       motivo: motivo as any,
       titulo,
-      dataInicio: dataInicio.toISOString(),
-      dataFim: dataFim.toISOString(),
+      dataInicio: periodo.inicio,
+      dataFim: periodo.fim,
     });
 
     const { data: row, error } = await supabase
@@ -1599,21 +1657,22 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
   const labelCls = "block text-[13px] font-medium text-text-2 mb-1";
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label={editando ? 'Editar bloqueio' : 'Bloquear horário'} aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Ban size={16} style={{ color: 'var(--color-rose)' }} strokeWidth={2}/>
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--color-ink)' }}>
-                Bloquear horário
+                {!editando ? 'Bloquear horário' : ehGestao ? 'Editar bloqueio' : 'Editar pedido de bloqueio'}
               </h2>
             </div>
             {/* Profissional (padrão 2026-12): o bloqueio é sempre dela; o aviso fica sob o título. */}
-            {!ehGestao && <p className="text-xs text-text-4 mt-1">Vai para aprovação da dona ou gestora.</p>}
+            {!ehGestao && !editando && <p className="text-xs text-text-4 mt-1">Vai para aprovação da dona ou gestora.</p>}
+            {editando && bloqueio.situacao === 'pendente' && <p className="text-xs text-text-3 mt-1">Continua aguardando aprovação.</p>}
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button type="button" aria-label="Fechar bloqueio" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -1624,11 +1683,11 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
               <div>
                 <label className={labelCls}>Tipo de bloqueio</label>
                 <div className="flex rounded-xl border border-border overflow-hidden">
-                  <button type="button" onClick={() => setEscopo('profissional')}
+                  <button type="button" aria-pressed={escopo === 'profissional'} onClick={() => setEscopo('profissional')}
                     className={`flex-1 h-10 text-sm font-semibold transition ${escopo === 'profissional' ? 'bg-primary text-white' : 'text-text-2 hover:bg-bg'}`}>
                     Um profissional
                   </button>
-                  <button type="button" onClick={() => setEscopo('geral')}
+                  <button type="button" aria-pressed={escopo === 'geral'} onClick={() => setEscopo('geral')}
                     className={`flex-1 h-10 text-sm font-semibold transition ${escopo === 'geral' ? 'bg-primary text-white' : 'text-text-2 hover:bg-bg'}`}>
                     Toda a agenda
                   </button>
@@ -1637,7 +1696,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
               {escopo === 'profissional' && (
                 <div>
                   <label className={labelCls}>Profissional</label>
-                  <select value={profId} onChange={e => setProfId(e.target.value)} className={inputCls}>
+                  <select aria-label="Profissional do bloqueio" value={profId} onChange={e => setProfId(e.target.value)} className={inputCls}>
                     <option value="">Selecione...</option>
                     {membros.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                   </select>
@@ -1648,32 +1707,50 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
 
           <div>
             <label className={labelCls}>Motivo</label>
-            <select value={motivo} onChange={e => setMotivo(e.target.value)} className={inputCls} required>
+            <select aria-label="Motivo" value={motivo} onChange={e => setMotivo(e.target.value)} className={inputCls} required>
               {MOTIVOS_BLOQUEIO.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </div>
 
           <div>
             <label className={labelCls}>Detalhe <span className="normal-case font-normal text-text-4">(opcional)</span></label>
-            <input value={titulo} onChange={e => setTitulo(e.target.value)}
+            <input aria-label="Detalhe do bloqueio" value={titulo} onChange={e => setTitulo(e.target.value)}
               placeholder="Ex: Dentista, Viagem..." className={inputCls}/>
           </div>
 
           <div>
-            <label className={labelCls}>Data</label>
-            <input type="date" value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
+            <label className={labelCls}>{variosDias ? 'Primeiro dia' : 'Data'}</label>
+            <input type="date" aria-label={variosDias ? 'Primeiro dia' : 'Data do bloqueio'} value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
           </div>
+          {variosDias && (
+            <div>
+              <label className={labelCls}>Último dia</label>
+              <input type="date" aria-label="Último dia" value={dataFimBl} onChange={e => setDataFimBl(e.target.value)} className={inputCls}/>
+            </div>
+          )}
 
           <div className="flex gap-3 min-w-0">
             <div className="w-28 min-w-0">
               <label className={labelCls}>Início</label>
-              <input type="time" value={horaIni} onChange={e => setHoraIni(e.target.value)} className={inputCls}/>
+              <input type="time" aria-label="Início do bloqueio" value={horaIni} onChange={e => setHoraIni(e.target.value)} className={inputCls}/>
             </div>
             <div className="w-28 min-w-0">
               <label className={labelCls}>Fim</label>
-              <input type="time" value={horaFim} onChange={e => setHoraFim(e.target.value)} className={inputCls}/>
+              <input type="time" aria-label="Fim do bloqueio" value={horaFim} onChange={e => setHoraFim(e.target.value)} className={inputCls}/>
             </div>
           </div>
+
+          {noHorario.length > 0 && (
+            <div role="status" className="rounded-xl px-3 py-2.5 text-[13px] leading-snug text-text" style={{ background: 'var(--color-amber-soft)' }}>
+              <p className="font-semibold">Já há {noHorario.length === 1 ? 'atendimento' : 'atendimentos'} nesse horário</p>
+              {noHorario.slice(0, 4).map(a => (
+                <p key={a.id} className="tabular-nums">{rotuloDataHoraBRT(a.data_hora_inicio)}–{horaBRT(a.data_hora_fim)} · {a.cliente?.nome ?? 'Sem cliente'}</p>
+              ))}
+              {noHorario.length > 4 && <p>e mais {noHorario.length - 4}</p>}
+              <p className="mt-1 text-text-2">{noHorario.length === 1 ? 'Ele continua marcado.' : 'Eles continuam marcados.'} O bloqueio só impede novos.</p>
+            </div>
+          )}
+          {erroConferencia && <p className="text-[13px] text-text-3">Não foi possível conferir se há atendimentos nesse horário.</p>}
 
           {erro && <p className="text-sm" style={{ color: 'var(--color-rose)' }}>{erro}</p>}
 
@@ -1684,13 +1761,19 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, onClose, onSal
             </button>
             <button type="submit" disabled={salvando}
               className="flex-1 h-10 rounded-xl text-white text-sm font-bold transition disabled:opacity-60"
-              style={{ background: 'var(--color-rose)' }}>
-              {salvando ? 'Salvando...' : ehGestao ? 'Bloquear' : 'Pedir bloqueio'}
+              style={{ background: editando ? 'var(--color-primary)' : 'var(--color-rose)' }}>
+              {salvando ? 'Salvando...' : editando ? 'Salvar' : ehGestao ? 'Bloquear' : 'Pedir bloqueio'}
             </button>
           </div>
+          {editando && onRemover && (
+            <button type="button" onClick={onRemover} disabled={salvando}
+              className="h-10 rounded-xl text-sm font-semibold hover:bg-bg transition" style={{ color: 'var(--color-rose)' }}>
+              {ehGestao ? 'Remover bloqueio' : 'Cancelar pedido'}
+            </button>
+          )}
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -1720,14 +1803,14 @@ function PendentesBloqueioBtn({ pendentes, onAprovar, onRecusar }: {
       </button>
 
       {aberto && (
-        <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+        <ModalTeclado aria-label="Bloqueios pendentes" aoFechar={() => setAberto(false)} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setAberto(false)}/>
           <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[85dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--color-ink)' }}>
                 Bloqueios pendentes
               </h2>
-              <button onClick={() => setAberto(false)} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Fechar bloqueios pendentes" onClick={() => setAberto(false)} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <X size={16}/>
               </button>
             </div>
@@ -1769,7 +1852,7 @@ function PendentesBloqueioBtn({ pendentes, onAprovar, onRecusar }: {
               ))}
             </div>
           </div>
-        </div>
+        </ModalTeclado>
       )}
     </>
   );
@@ -1784,12 +1867,12 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
   apenasMobile?: boolean; onClose: () => void; children: React.ReactNode;
 }) {
   return (
-    <div className={`${apenasMobile ? 'lg:hidden bm-modal-mobile' : 'bm-modal'} fixed inset-0 z-50 flex items-center justify-center p-4`}>
+    <ModalTeclado aria-label="Detalhes do atendimento" aoFechar={onClose} className={`${apenasMobile ? 'lg:hidden bm-modal-mobile' : 'bm-modal'} fixed inset-0 z-50 flex items-center justify-center p-4`}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-xl shadow-xl w-full max-w-sm max-h-[88dvh] flex flex-col">
         <div className="flex items-center justify-between px-4 h-12 border-b border-border flex-shrink-0">
           <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
-          <button onClick={onClose}
+          <button type="button" aria-label="Fechar detalhes" onClick={onClose}
             className="w-7 h-7 rounded-lg hover:bg-bg flex items-center justify-center text-text-4 transition">
             <X size={14} />
           </button>
@@ -1798,7 +1881,7 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
           {children}
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -1812,9 +1895,9 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
  * Clicar num bloco abre o AgCard no painel lateral.
  */
 function TimelineView({
-  ags, vespera = [], bloqueios, profissionaisEmpresa, filtro, loading, empresaId, categoriasCustom, onStatus, dataSel, onEditar, onNovo, onPedirRemoverBloqueio, onAvisoBloqueio, meuUserId, podeAlterar,
+  ags, vespera = [], bloqueios, profissionaisEmpresa, filtro, loading, empresaId, categoriasCustom, onStatus, dataSel, onEditar, onNovo, onEditarBloqueio, onPedirRemoverBloqueio, onAvisoBloqueio, meuUserId, podeAlterar,
 }: {
-  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string }[];
+  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string; foto_url?: string | null }[];
   /** Atendimentos da véspera que passam da meia-noite: bloco recortado a partir de 00:00, fora do resumo. */
   vespera?: Ag[];
   /** Profissional escolhida ou "todas" (já validado contra `agenda.ver_equipe`). */
@@ -1826,6 +1909,7 @@ function TimelineView({
   dataSel: Date;
   onEditar?: (ag: Ag) => void;
   onNovo: (params: { hora: string; profId: string }) => void;
+  onEditarBloqueio: (b: Bloqueio) => void;
   onPedirRemoverBloqueio: (b: Bloqueio) => void;
   onAvisoBloqueio: (msg: string) => void;
   meuUserId: string;
@@ -1855,10 +1939,10 @@ function TimelineView({
   useEffect(() => {
     if (loading || !scrollRef.current) return;
     const agoraIso = new Date().toISOString();
-    const top = topoAgora(agoraIso, chaveDiaBRT(agoraIso), janela) ?? 0;
-    scrollRef.current.scrollTop = Math.max(0, top - 100);
+    const top = topoAgora(agoraIso, chaveDia, janela) ?? 0;
+    scrollRef.current.scrollTop = Math.max(0, top - 143);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
+  }, [loading, chaveDia]);
 
   // Sincroniza agSel quando o ag sofre atualização de status (optimistic)
   useEffect(() => {
@@ -1883,8 +1967,31 @@ function TimelineView({
     return Array.from(set);
   }, [ags, categoriasCustom]);
 
-  // Linha de "agora"
-  const agoraTop = topoAgora(new Date().toISOString(), chaveDia, janela);
+  // Atualiza linha e atalho sem refazer a consulta nem mover a grade durante a leitura.
+  const [agora, setAgora] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const atualizar = () => { if (!document.hidden) setAgora(new Date().toISOString()); };
+    const timer = window.setInterval(atualizar, 30_000);
+    document.addEventListener('visibilitychange', atualizar);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', atualizar);
+    };
+  }, []);
+  const agoraTop = topoAgora(agora, chaveDia, janela);
+  const cursor = useHorariosAgenda(chaveDia, janela, colunas.length, agoraTop);
+
+  /** Clique e teclado passam pelo mesmo bloqueio e pela mesma verificação de permissões. */
+  function abrirHorario(horaStr: string, profissionalId: string) {
+    const instante = new Date(instanteBRT(chaveDia, horaStr));
+    const bl = bloqueioNoInstante(bloqueios, profissionalId, instante.toISOString());
+    if (bl) {
+      onAvisoBloqueio(msgBloqueio(bl.motivo));
+      return;
+    }
+    onNovo({ hora: horaStr, profId: profissionalId });
+  }
+  const fotos = useMemo(() => new Map(profissionaisEmpresa.map(p => [p.id, p.foto_url])), [profissionaisEmpresa]);
 
   if (loading) {
     // Mesmo skeleton da navegação (cabeçalho real + semana + grade do dia).
@@ -1902,8 +2009,17 @@ function TimelineView({
   return (
     <div className="flex flex-col gap-2 min-w-0">
       {/* Legenda: cor de cada categoria de serviço presente no dia */}
-      {categoriasPresentes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      {(categoriasPresentes.length > 0 || agoraTop !== null) && (
+        <div className="legenda-dia flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          {agoraTop !== null && (
+            <button type="button" className="ir-agora" title="Voltar ao horário atual"
+              onClick={() => scrollRef.current?.scrollTo({
+                top: Math.max(0, agoraTop - 143),
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+              })}>
+              Agora · {horaBRT(agora)}
+            </button>
+          )}
           {categoriasPresentes.map(c => {
             const info = infoCategoria(c, categoriasCustom);
             return (
@@ -1921,7 +2037,11 @@ function TimelineView({
 
         {/* Área scrollável (nos dois sentidos). Cabeçalho e colunas ficam no mesmo container: em
             "Todas", a rolagem horizontal move os nomes junto com as colunas. */}
-        <div ref={scrollRef} className="overflow-auto" style={{ maxHeight: '62dvh' }}>
+        <p id="agenda-atalhos-grade" className="sr-only">
+          Setas para cima e para baixo mudam 15 minutos. Esquerda e direita trocam profissional.
+          Page Up e Page Down mudam uma hora. Enter abre o formulário sem confirmar.
+        </p>
+        <div ref={scrollRef} role="group" aria-label="Horários do dia" className="overflow-auto" style={{ maxHeight: '62dvh' }}>
           <div style={{ minWidth: 'max-content' }}>
 
         {/* Cabeçalho com nomes dos profissionais — sticky top-0 na rolagem vertical */}
@@ -1931,8 +2051,9 @@ function TimelineView({
             const qtd = itens.filter(a => a.status !== 'cancelado').length;
             return (
               <div key={prof.id}
-                className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
+                className="bm-cabecalho-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
                 title={prof.nome}>
+                <Retrato nome={prof.nome} src={fotos.get(prof.id)} tam={26} equipe />
                 <p className="text-[13.5px] font-semibold text-text whitespace-nowrap leading-none truncate">{prof.nome}</p>
                 <span className="ml-auto text-[12px] text-text-3 whitespace-nowrap tabular-nums">{qtd} atend.</span>
               </div>
@@ -1958,7 +2079,7 @@ function TimelineView({
             </div>
 
             {/* Colunas por profissional */}
-            {colunas.map(({ profissional: prof, itens: colAgs }) => {
+            {colunas.map(({ profissional: prof, itens: colAgs }, coluna) => {
               // Continuações da véspera entram nas faixas: um atendimento que começa logo depois da
               // meia-noite divide a coluna com elas em vez de ficar por cima.
               const vesperaCol = vespera.filter(v => v.status !== 'faltou' && v.status !== 'cancelado' && (v.profissional?.id ?? v.profissional_id) === prof.id);
@@ -1966,19 +2087,12 @@ function TimelineView({
 
               return (
                 <div key={prof.id}
-                  className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
+                  className="bm-coluna-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
                   style={{ height: alturaTotal }}
                   onClick={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const horaStr = horaDoClique(e.clientY - rect.top, janela);
-                    // Instante do clique em Brasília (mesmo fuso da grade).
-                    const instante = new Date(`${chaveDia}T${horaStr}:00-03:00`);
-                    const bl = bloqueioNoInstante(bloqueios, prof.id, instante.toISOString());
-                    if (bl) {
-                      onAvisoBloqueio(msgBloqueio(bl.motivo));
-                      return;
-                    }
-                    onNovo({ hora: horaStr, profId: prof.id });
+                    abrirHorario(horaStr, prof.id);
                   }}
                   onMouseMove={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -1986,6 +2100,14 @@ function TimelineView({
                     setHoverInfo({ profId: prof.id, y, horaStr: horaDoClique(y, janela) });
                   }}
                   onMouseLeave={() => setHoverInfo(null)}>
+
+                  <button type="button" {...cursor.botao(coluna)}
+                    aria-label={`Agendar às ${cursor.hora} com ${prof.nome}`} aria-describedby="agenda-atalhos-grade"
+                    onClick={e => { e.stopPropagation(); abrirHorario(cursor.hora, prof.id); }}
+                    className="pointer-events-none absolute inset-x-1 z-30 flex items-center justify-center gap-2 rounded bg-primary text-white text-[12px] font-semibold tabular-nums opacity-0 focus:opacity-100">
+                    <span>{cursor.hora}</span>
+                    <span aria-hidden>↕ 15 min · Enter</span>
+                  </button>
 
                   {/* Linhas de hora */}
                   {horas.map(h => (
@@ -2040,14 +2162,23 @@ function TimelineView({
                             border: pendente ? '1px solid var(--color-amber)' : '1px solid var(--color-border)',
                           }}>
                           <div className="flex items-center justify-between px-2 py-1 gap-1">
-                            <span className="text-[11.5px] font-semibold truncate text-text-2">
-                              {bl.titulo || 'Bloqueio'}
-                            </span>
+                            {podeEditarBloqueio(bl, podeAprovarBloqueios, meuUserId) ? (
+                              <button type="button" onClick={() => onEditarBloqueio(bl)} title="Editar bloqueio"
+                                aria-label={`Editar bloqueio de ${prof.nome} às ${horaBRT(bl.data_inicio)}`}
+                                className="flex-1 min-w-0 flex items-center gap-1 text-left text-[11.5px] font-semibold text-text-2 hover:underline before:absolute before:inset-0">
+                                <span className="truncate">{bl.titulo || 'Bloqueio'}</span>
+                                <Pencil size={10} strokeWidth={2.25} className="flex-shrink-0" aria-hidden/>
+                              </button>
+                            ) : (
+                              <span className="text-[11.5px] font-semibold truncate text-text-2">
+                                {bl.titulo || 'Bloqueio'}
+                              </span>
+                            )}
                             {podeRemover && (
                               <button
                                 onClick={e => { e.stopPropagation(); onPedirRemoverBloqueio(bl); }}
-                                className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-surface transition"
-                                title="Remover bloqueio">
+                                className="relative flex-shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-surface transition"
+                                title="Remover bloqueio" aria-label={`Remover bloqueio de ${prof.nome} às ${horaBRT(bl.data_inicio)}`}>
                                 <X size={11} strokeWidth={2.5} style={{ color: 'var(--color-ink3)' }}/>
                               </button>
                             )}
@@ -2211,7 +2342,7 @@ function TimelineView({
 
 // ── Lista do dia ─────────────────────────────────────────────
 
-function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatus, onEditar, podeAlterar, nomeProfissional, meuUserId, podeAprovar, onPedirRemoverBloqueio, categoriasCustom }: {
+function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatus, onEditar, podeAlterar, nomeProfissional, meuUserId, podeAprovar, onEditarBloqueio, onPedirRemoverBloqueio, categoriasCustom }: {
   ags: Ag[];
   /** Categorias personalizadas: a barra de cada cartão tem a cor da categoria do serviço. */
   categoriasCustom: CategoriaCustom[];
@@ -2225,6 +2356,7 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
   nomeProfissional: (id: string) => string | undefined;
   meuUserId: string;
   podeAprovar: boolean;
+  onEditarBloqueio: (b: Bloqueio) => void;
   onPedirRemoverBloqueio: (b: Bloqueio) => void;
 }) {
   // Detalhe (contatos, comanda e pagamentos): guarda só o id, para refletir a troca de status otimista.
@@ -2274,6 +2406,7 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
           nomeProfissional={nomeProfissional}
           meuUserId={meuUserId}
           podeAprovar={podeAprovar}
+          onEditar={b => { const orig = bloqueios.find(x => x.id === b.id); if (orig) onEditarBloqueio(orig); }}
           onPedirRemover={b => { const orig = bloqueios.find(x => x.id === b.id); if (orig) onPedirRemoverBloqueio(orig); }}
         />
         {ags.length > 0 ? (
@@ -2302,6 +2435,23 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
   );
 }
 
+/** Detalhes do atendimento aberto na Semana (mesmo conteúdo do detalhe da lista e da Timeline). */
+function DetalheDaSemana({ ag, empresaId, cor, podeAlterar, onStatus, onEditar, onClose }: {
+  ag: Ag; empresaId: string; cor: string; podeAlterar: boolean;
+  onStatus: (id: string, s: string) => void; onEditar: (ag: Ag) => void; onClose: () => void;
+}) {
+  const comanda = useDetalheComanda(ag);
+  useScrollLock();
+  return (
+    <ModalDetalhe onClose={onClose}>
+      <AgCard ag={ag} empresaId={empresaId} statusInline cor={cor} somenteLeitura={!podeAlterar}
+        onStatus={(id, st) => { onClose(); onStatus(id, st); }}
+        onEditar={a => { onClose(); onEditar(a); }}/>
+      <DetalheAtendimento ag={ag} comanda={comanda} empresaId={empresaId} podeAlterar={podeAlterar}/>
+    </ModalDetalhe>
+  );
+}
+
 // ── Tela principal ────────────────────────────────────────────
 
 export default function AgendaPage() {
@@ -2326,6 +2476,8 @@ export default function AgendaPage() {
   // `agenda.ver_equipe` — sem ela, `filtroEfetivo` volta para a própria pessoa. O valor inicial
   // vem da preferência "Minha agenda abre em" (`filtroInicialAgenda`).
   const [filtroProfissional, setFiltroProfissional] = useState<FiltroProfissional>('');
+  /** Duas ou mais profissionais marcadas, mas não todas (com uma só ou todas, quem manda é `filtroProfissional`). */
+  const [variasProfs, setVariasProfs] = useState<string[] | null>(null);
   const [modal,       setModal]      = useState(false);
   const [modalBloq,   setModalBloq]  = useState(false);
   const [modalParams, setModalParams] = useState<{ hora?: string; profId?: string }>({});
@@ -2339,10 +2491,13 @@ export default function AgendaPage() {
   // Profissionais da empresa — base das colunas da timeline (independe de haver
   // agendamento no dia; sem isso a timeline e os bloqueios só apareciam em dias
   // com atendimento). Mesma fonte de dados que membrosAtivos, só que ordenada.
-  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string }[]>([]);
+  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string; foto_url?: string | null }[]>([]);
   const [membrosAtivos,      setMembrosAtivos]      = useState<{ id: string; nome: string }[]>([]);
   const [bloqueiosPendentes, setBloqueiosPendentes] = useState<BloqueioPendente[]>([]);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<Bloqueio | null>(null);
+  const [bloqueioEditar, setBloqueioEditar] = useState<Bloqueio | null>(null);
+  /** Atendimento aberto na Semana (só o id, para refletir a troca de status otimista). */
+  const [agSemanaId, setAgSemanaId] = useState<string | null>(null);
 
   const { pode } = usePermissoes();
   // Ver a agenda da equipe e aprovar bloqueios são permissões independentes.
@@ -2353,6 +2508,21 @@ export default function AgendaPage() {
   const podeAlterarAg = (ag: Ag) => podeMexerNoAgendamento(ag.profissional?.id, meuUserId, podeOutras);
   /** Filtro válido para a carga e as visões ("todas" sem `ver_equipe` vira a própria pessoa). */
   const filtro = filtroEfetivo(filtroProfissional, ehGestao, meuUserId);
+  /** Recorte de "algumas": só existe junto com `TODAS`, então some sem `ver_equipe`. */
+  const algumas = filtro === TODAS ? variasProfs : null;
+  const selecao: SelecaoProfissionais = filtro === TODAS ? algumas : [filtro];
+  function mudarSelecao(s: SelecaoProfissionais) {
+    setFiltroProfissional(filtroDaSelecao(s));
+    setVariasProfs(s && s.length > 1 ? s : null);
+  }
+  const profissionaisNaTela = useMemo(
+    () => daSelecao(profissionaisEmpresa, algumas, p => p.id),
+    [profissionaisEmpresa, algumas],
+  );
+  const chaveDiaSel = chaveDiaExibido(dataSel);
+  /** A Semana carrega os 7 dias; as outras visões, só o dia. */
+  const porSemana = view === 'semana';
+  const chaveCarga = porSemana ? chaveDiaExibido(semanaDoDia(dataSel)[0]) : chaveDiaSel;
 
   // Cancelado não aparece na agenda — vive só no histórico da cliente.
   // `ags` cru continua sendo a fonte de verdade do revert otimista em
@@ -2360,6 +2530,11 @@ export default function AgendaPage() {
   const agsVisiveis = useMemo(
     () => ags.filter(a => a.status !== 'cancelado'),
     [ags],
+  );
+  // Ao trocar de visão, `ags` ainda tem o período anterior até a carga chegar: Dia e Mês mostram só o dia escolhido.
+  const agsDaTela = useMemo(
+    () => porSemana ? agsVisiveis : agsVisiveis.filter(a => chaveDiaBRT(a.data_hora_inicio) === chaveDiaSel),
+    [agsVisiveis, porSemana, chaveDiaSel],
   );
 
   // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
@@ -2372,17 +2547,17 @@ export default function AgendaPage() {
     if (!empresaId) return;
     const id = ++reqAgendadas.current;
     setAgendadas(s => ({ ...s, carregando: s.resumo === null }));
-    carregarResumoAgendadas(supabase, empresaId, chaveDiaExibido(dataSel), filtro === TODAS ? null : filtro)
+    carregarResumoAgendadas(supabase, empresaId, chaveDiaExibido(dataSel), algumas ?? (filtro === TODAS ? null : filtro))
       .then(resumo => { if (id === reqAgendadas.current) setAgendadas({ resumo, carregando: false, erro: false }); })
       .catch(() => { if (id === reqAgendadas.current) setAgendadas({ resumo: null, carregando: false, erro: true }); });
-  }, [empresaId, dataSel, filtro, ags]);
+  }, [empresaId, dataSel, filtro, algumas, ags]);
   const semanaAgendadas = limitesSemanaDe(chaveDiaExibido(dataSel));
 
   // Busca na lista do dia/mês: cliente, serviço ou profissional (ignora acentos e maiúsculas).
   const [busca, setBusca] = useState('');
   const agsDaLista = useMemo(
-    () => filtrarPorBusca(agsVisiveis, busca, a => [a.cliente?.nome, a.servico?.nome, a.profissional?.nome]),
-    [agsVisiveis, busca],
+    () => filtrarPorBusca(agsDaTela, busca, a => [a.cliente?.nome, a.servico?.nome, a.profissional?.nome]),
+    [agsDaTela, busca],
   );
 
   function showErro(msg: string) {
@@ -2413,15 +2588,15 @@ export default function AgendaPage() {
           supabase.from('categorias_servico').select('*')
             .eq('empresa_id', membro.empresa_id).order('nome'),
           souGestao
-            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id)
                 .in('role', ['owner', 'gestor', 'profissional']).eq('ativo', true)
-            : supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            : supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id).eq('user_id', user.id),
         ]);
         setCategoriasCustom((cats ?? []) as CategoriaCustom[]);
         const membrosMapeados = ((profs ?? []) as any[])
-          .map((m) => ({ id: m.user?.id, nome: m.user?.nome }))
+          .map((m) => ({ id: m.user?.id, nome: m.user?.nome, foto_url: m.user?.foto_url }))
           .filter((m: { id?: string; nome?: string }) => m.id && m.nome);
         setMembrosAtivos(membrosMapeados);
         setProfissionaisEmpresa(
@@ -2435,13 +2610,15 @@ export default function AgendaPage() {
   const reqDia = useRef(0);
   const reqMes = useRef(0);
 
-  // Busca agendamentos + bloqueios do dia selecionado (Brasília). Em "Todas", de todas as
+  // Busca agendamentos + bloqueios do dia (ou da semana, na visão Semana) selecionado (Brasília). Em "Todas", de todas as
   // profissionais — paginado, porque o PostgREST corta em 1000 linhas sem avisar.
   const fetchDia = useCallback(async (data: Date, empId: string) => {
     if (!filtro) return;
     const req = ++reqDia.current;
     setLoading(true);
-    const { startIso: iniDia, endIso: fimDia } = limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
+    const { startIso: iniDia, endIso: fimDia } = porSemana
+      ? limitesSemanaDe(chaveDiaExibido(data))
+      : limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
 
     try {
       const [rows, blRows, vesperaRows] = await Promise.all([
@@ -2460,6 +2637,7 @@ export default function AgendaPage() {
             .lte('data_hora_inicio', fimDia)
             .neq('status', 'cancelado');
           if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+          else if (algumas) q = q.in('profissional_id', algumas);
           return q.order('data_hora_inicio').order('id').range(de, ate);
         }),
         buscarPaginas((de, ate) => supabase
@@ -2471,7 +2649,7 @@ export default function AgendaPage() {
           .order('data_inicio').order('id')
           .range(de, ate)),
         // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
-        carregarContinuacoesDaVespera<Ag>(supabase, {
+        porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
           empresaId: empId,
           dia: chaveDiaExibido(data),
           profissionalId: filtro === TODAS ? null : filtro,
@@ -2485,15 +2663,15 @@ export default function AgendaPage() {
       if (req !== reqDia.current) return;
       setErroDia('');
       setAgs(rows as unknown as Ag[]);
-      setVespera(vesperaRows);
+      setVespera(daSelecao(vesperaRows, algumas, v => v.profissional?.id));
       setBloqueios(blRows as Bloqueio[]);
     } catch (e) {
       if (req !== reqDia.current) return;
       // Mantém o que já estava na tela: lista vazia aqui pareceria "dia sem atendimentos".
-      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, 'carregar a agenda do dia'));
+      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
     }
     setLoading(false);
-  }, [filtro]);
+  }, [filtro, algumas, porSemana]);
 
   // Contagem por dia e bloqueios da grade da visão Mês (42 dias, domingo primeiro).
   const fetchMes = useCallback(async (mes: Date, empId: string) => {
@@ -2512,6 +2690,7 @@ export default function AgendaPage() {
             .gte('data_hora_inicio', startIso)
             .lte('data_hora_inicio', endIso);
           if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+          else if (algumas) q = q.in('profissional_id', algumas);
           return q.order('data_hora_inicio').order('id').range(de, ate);
         }),
         buscarPaginas((de, ate) => supabase
@@ -2536,20 +2715,20 @@ export default function AgendaPage() {
       if (req !== reqMes.current) return;
       setErroMes(mensagemErroBanco(e as { message?: string; code?: string }, 'carregar o calendário do mês'));
     }
-  }, [filtro]);
+  }, [filtro, algumas]);
 
   // Bloqueios visíveis (mesmo filtro em Timeline, Semana e Mês).
-  const chaveDiaSel = chaveDiaExibido(dataSel);
-  const bloqueiosDaLista = useMemo(
-    () => bloqueiosDoDia(bloqueiosVisiveis(bloqueios, filtro, meuUserId, podeAprovarBloqueios), chaveDiaSel),
-    [bloqueios, filtro, meuUserId, podeAprovarBloqueios, chaveDiaSel],
+  const bloqueiosDaTela = useMemo(
+    () => daSelecao(bloqueiosVisiveis(bloqueios, filtro, meuUserId, podeAprovarBloqueios), algumas, b => b.profissional_id),
+    [bloqueios, filtro, algumas, meuUserId, podeAprovarBloqueios],
   );
+  const bloqueiosDaLista = useMemo(() => bloqueiosDoDia(bloqueiosDaTela, chaveDiaSel), [bloqueiosDaTela, chaveDiaSel]);
   const diasBloqueadosMes = useMemo(
     () => diasComBloqueio(
-      bloqueiosVisiveis(bloqueiosMes, filtro, meuUserId, podeAprovarBloqueios),
+      daSelecao(bloqueiosVisiveis(bloqueiosMes, filtro, meuUserId, podeAprovarBloqueios), algumas, b => b.profissional_id),
       gradeDoMes(dataSel).map(chaveDiaExibido),
     ),
-    [bloqueiosMes, filtro, meuUserId, podeAprovarBloqueios, dataSel],
+    [bloqueiosMes, filtro, algumas, meuUserId, podeAprovarBloqueios, dataSel],
   );
   const nomeProfissional = useCallback(
     (id: string) => profissionaisEmpresa.find(p => p.id === id)?.nome
@@ -2596,9 +2775,14 @@ export default function AgendaPage() {
 
   useEffect(() => {
     if (!empresaId) return;
-    fetchDia(dataSel, empresaId);
-    if (view === 'mes') fetchMes(dataSel, empresaId);
-  }, [dataSel, empresaId, view, fetchDia, fetchMes]);
+    fetchDia(dataDoDia(chaveCarga), empresaId);
+  }, [chaveCarga, empresaId, fetchDia]);
+
+  useEffect(() => {
+    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
+  }, [dataSel, empresaId, view, fetchMes]);
+
+  const botaoData = useDatasAgenda(dataSel, selecionarDia);
 
   /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
   function navDia(dir: number) {
@@ -2608,8 +2792,11 @@ export default function AgendaPage() {
       setSemana(semanaDoDia(novaData));
   }
 
+  /** Semana inteira para trás ou para a frente, mantendo o dia da semana. */
+  function navSemana(dir: number) { selecionarDia(addDays(dataSel, 7 * dir)); }
+
   function navMes(dir: number) {
-    setDataSel(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
+    selecionarDia(dir > 0 ? addMonths(dataSel, 1) : subMonths(dataSel, 1));
   }
 
   function selecionarDia(d: Date) {
@@ -2755,9 +2942,17 @@ export default function AgendaPage() {
 
   return (
     <div className="bm-page">
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="novo" pronto={!!empresaId && !!meuUserId && !!filtroProfissional}
+          abrir={valor => {
+            if (valor !== '1' || modal || agEditar) return;
+            setModalParams({});
+            setModal(true);
+          }} />
+      </Suspense>
       {/* Toast de erro */}
       {toastErro && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div role="alert" className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -2776,14 +2971,14 @@ export default function AgendaPage() {
           <ExportButton
             disabled={loading || !!erroDia}
             variant="icone"
-            definicao={definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
-            getLinhas={() => agsVisiveis.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
+            definicao={porSemana ? definicaoAgenda(semanaAgendadas.startDate, semanaAgendadas.endDate) : definicaoAgenda(format(dataSel, 'yyyy-MM-dd'))}
+            getLinhas={() => agsDaTela.map(a => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: STATUS[a.status]?.label ?? a.status }))}
           />
         }
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
           {/* Toggle view */}
-          {/* Dia = grade com uma coluna por profissional; Semana = lista do dia escolhido na semana; Mês = calendário. */}
+          {/* Dia = grade com uma coluna por profissional; Semana = um dia por coluna, uma faixa por profissional; Mês = calendário. */}
           <div className="w-full sm:w-auto flex p-[3px] rounded-lg" style={{ background: 'var(--color-bg2)' }} role="group" aria-label="Visão da agenda">
             {([
               { key: 'timeline', label: 'Dia'    },
@@ -2798,14 +2993,8 @@ export default function AgendaPage() {
             ))}
           </div>
           {ehGestao && profissionaisEmpresa.length > 1 && (
-            <div className="w-full sm:w-auto" style={{ minWidth: 200 }}>
-              <SearchSelect
-                options={[...(ehGestao ? [{ value: TODAS, label: 'Todas as profissionais' }] : []), ...profissionaisEmpresa.map(p => ({ value: p.id, label: p.nome }))]}
-                value={filtro}
-                onChange={v => setFiltroProfissional(v as FiltroProfissional)}
-                placeholder="Ver agenda de..."
-                variante="filtro"
-              />
+            <div className="w-full sm:w-60">
+              <SeletorProfissionais profissionais={profissionaisEmpresa} selecao={selecao} padraoId={meuUserId} onMudar={mudarSelecao}/>
             </div>
           )}
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
@@ -2829,19 +3018,42 @@ export default function AgendaPage() {
         </div>
       </CabecalhoTela>
 
-      {/* Navegador de semana — visível em Semana e Timeline */}
+      {/* Semana no computador: anda de 7 em 7 dias (os dias são o cabeçalho da grade) */}
+      {porSemana && (
+        <div className="hidden md:flex items-center gap-2 mb-4">
+          <button type="button" onClick={() => navSemana(-1)} aria-label="Semana anterior"
+            className="w-10 h-10 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg transition">
+            <ChevronLeft size={17}/>
+          </button>
+          <button type="button" onClick={() => navSemana(1)} aria-label="Próxima semana"
+            className="w-10 h-10 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg transition">
+            <ChevronRight size={17}/>
+          </button>
+          <p className="ml-1 text-[16px] font-semibold text-text">
+            {format(semana[0], semana[0].getMonth() === semana[6].getMonth() ? 'd' : "d 'de' MMMM", { locale: ptBR })} a {format(semana[6], "d 'de' MMMM", { locale: ptBR })}
+          </p>
+          {!semana.some(d => chaveDiaExibido(d) === hojeBRT()) && (
+            <button type="button" onClick={() => selecionarDia(dataDoDia(hojeBRT()))}
+              className="h-10 px-3 rounded-lg border border-border bg-surface text-[13px] font-semibold text-primary hover:bg-bg transition">
+              Voltar para hoje
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Navegador de dias — Timeline sempre; na Semana só no celular, que mostra um dia por vez */}
       {(view === 'semana' || view === 'timeline') && (
-        <div className="mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full">
+        <div className={`mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full ${porSemana ? 'md:hidden' : ''}`}>
           <button onClick={() => navDia(-1)} aria-label="Dia anterior"
             className="w-7 sm:w-9 h-14 rounded-md flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
             <ChevronLeft size={17}/>
           </button>
-          <div className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">
+          <div role="group" aria-label="Dias da semana. Use as setas para mudar de data." className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">
             {semana.map(d => {
               const sel = isSameDay(d, dataSel);
               const hj  = chaveDiaExibido(d) === hojeBRT();
               return (
-                <button key={d.toISOString()} onClick={() => selecionarDia(d)} aria-pressed={sel}
+                <button type="button" key={d.toISOString()} {...botaoData(d)} onClick={() => selecionarDia(d)} aria-pressed={sel} aria-current={hj ? 'date' : undefined}
                   aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
                   className="press flex-1 min-w-0 h-14 rounded-md flex flex-col items-center justify-center transition-colors"
                   style={{ background: sel ? 'var(--color-primary)' : undefined }}>
@@ -2871,13 +3083,35 @@ export default function AgendaPage() {
       )}
 
       {view === 'semana' ? (
-        <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
+        <SemanaView
+          ags={agsDaLista}
+          bloqueios={bloqueiosDaTela}
+          dias={semana}
+          diaSel={chaveDiaSel}
+          profissionais={profissionaisNaTela}
+          filtro={filtro}
+          loading={loading}
+          buscando={busca.trim() !== ''}
+          corDe={ag => corDoAg(ag, categoriasCustom)}
+          servicosDe={nomesServicosDoAg}
+          podeEditar={b => podeEditarBloqueio(b, podeAprovarBloqueios, meuUserId)}
+          onAbrir={ag => setAgSemanaId(ag.id)}
+          onEditarBloqueio={setBloqueioEditar}
+          onAbrirDia={d => { selecionarDia(d); setView('timeline'); }}
+          onAgendar={({ dia, hora, profId }) => {
+            if (profId !== meuUserId && !podeOutras) {
+              showErro('Você só pode agendar na sua própria agenda. Fale com a dona ou a gestora.');
+              return;
+            }
+            selecionarDia(dataDoDia(dia)); setModalParams({ hora, profId }); setModal(true);
+          }}
+        />
       ) : view === 'timeline' ? (
         <TimelineView
-          ags={agsVisiveis}
+          ags={agsDaTela}
           vespera={vespera}
           bloqueios={bloqueiosDaLista}
-          profissionaisEmpresa={profissionaisEmpresa}
+          profissionaisEmpresa={profissionaisNaTela}
           filtro={filtro}
           loading={loading}
           empresaId={empresaId ?? ''}
@@ -2893,6 +3127,7 @@ export default function AgendaPage() {
             }
             setModalParams({ hora, profId }); setModal(true);
           }}
+          onEditarBloqueio={setBloqueioEditar}
           onPedirRemoverBloqueio={setBloqueioParaRemover}
           onAvisoBloqueio={showErro}
           meuUserId={meuUserId}
@@ -2904,13 +3139,13 @@ export default function AgendaPage() {
           <div className="flex justify-center mb-6">
           <div className="bg-surface border border-border rounded-[10px] p-4 sm:p-5 w-full max-w-md">
             <div className="flex items-center justify-center gap-3 mb-4">
-              <button onClick={() => navMes(-1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Mês anterior" onClick={() => navMes(-1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <ChevronLeft size={16}/>
               </button>
               <span className="text-sm font-semibold text-text-2 capitalize w-36 text-center">
                 {format(dataSel, 'MMMM yyyy', { locale: ptBR })}
               </span>
-              <button onClick={() => navMes(1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Próximo mês" onClick={() => navMes(1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <ChevronRight size={16}/>
               </button>
             </div>
@@ -2922,7 +3157,7 @@ export default function AgendaPage() {
             <MesView mes={dataSel} agsPorDia={agsMes} diasBloqueados={diasBloqueadosMes} diaSel={dataSel} onDiaClick={selecionarDia}/>
           </div>
           </div>
-          <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
+          <ListaDia ags={agsDaLista} bloqueios={bloqueiosDaLista} loading={loading} dataSel={dataSel} empresaId={empresaId ?? ''} onNovo={() => setModal(true)} onStatus={mudarStatus} onEditar={ag => setAgEditar(ag)} podeAlterar={podeAlterarAg} nomeProfissional={nomeProfissional} meuUserId={meuUserId} podeAprovar={podeAprovarBloqueios} onEditarBloqueio={setBloqueioEditar} onPedirRemoverBloqueio={setBloqueioParaRemover} categoriasCustom={categoriasCustom}/>
         </>
       )}
 
@@ -3024,6 +3259,43 @@ export default function AgendaPage() {
         />
       )}
 
+      {/* Editar bloqueio (Dia, Semana e Mês) */}
+      {bloqueioEditar && empresaId && (
+        <NovoBloqueioModal
+          key={bloqueioEditar.id}
+          data={dataSel}
+          empresaId={empresaId}
+          meuUserId={meuUserId}
+          meuNome={membrosAtivos.find(m => m.id === meuUserId)?.nome ?? 'Você'}
+          membros={membrosAtivos.some(m => m.id === bloqueioEditar.profissional_id) || !bloqueioEditar.profissional_id
+            ? membrosAtivos
+            : [...membrosAtivos, { id: bloqueioEditar.profissional_id, nome: nomeProfissional(bloqueioEditar.profissional_id) ?? 'Profissional desativada' }]}
+          bloqueio={bloqueioEditar}
+          onClose={() => setBloqueioEditar(null)}
+          onRemover={() => { setBloqueioParaRemover(bloqueioEditar); setBloqueioEditar(null); }}
+          onSalvo={b => {
+            setBloqueioEditar(null);
+            setBloqueios(prev => prev.map(x => x.id === b.id ? b : x));
+            // Mudou de dia: a tela acompanha o bloqueio (senão ele sumiria sem explicação).
+            const antes = chaveDiaBRT(bloqueioEditar.data_inicio);
+            const depois = chaveDiaBRT(b.data_inicio);
+            if (depois !== antes) selecionarDia(dataDoDia(depois));
+            else fetchDia(dataSel, empresaId);
+            recarregarMes();
+            if (podeAprovarBloqueios) void recarregarPendentes();
+          }}
+        />
+      )}
+
+      {/* Detalhes do atendimento aberto na Semana */}
+      {(() => {
+        const ag = view === 'semana' && agSemanaId ? agsVisiveis.find(a => a.id === agSemanaId) : undefined;
+        return ag && (
+          <DetalheDaSemana ag={ag} empresaId={empresaId ?? ''} cor={corDoAg(ag, categoriasCustom)} podeAlterar={podeAlterarAg(ag)}
+            onStatus={mudarStatus} onEditar={setAgEditar} onClose={() => setAgSemanaId(null)}/>
+        );
+      })()}
+
       {/* Modal de avaliação pós-atendimento */}
       {avaliacaoAg && empresaId && (
         <AvaliacaoModal
@@ -3071,12 +3343,12 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
   const estrelaAtiva = hover || nota;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label="Avaliar atendimento" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm p-6 flex flex-col gap-5"
         style={{ animation: 'bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards' }}>
 
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3">
+        <button type="button" aria-label="Fechar avaliação" onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3">
           <X size={15}/>
         </button>
 
@@ -3091,7 +3363,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
 
         <div className="flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map(i => (
-            <button key={i} type="button"
+            <button key={i} type="button" aria-label={i + (i === 1 ? ' estrela' : ' estrelas')} aria-pressed={nota === i}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(0)}
               onClick={() => setNota(i)}
@@ -3109,6 +3381,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
         {nota > 0 && (
           <div>
             <textarea
+              aria-label="Comentário opcional"
               value={comentario}
               onChange={e => setComentario(e.target.value)}
               placeholder="Comentário opcional..."
@@ -3132,6 +3405,6 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

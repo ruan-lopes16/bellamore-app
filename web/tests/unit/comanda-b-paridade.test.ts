@@ -41,7 +41,12 @@ describe('Comanda B — app: dias', () => {
   it('navega por dia/semana/mês e mostra backlog de shared', () => {
     expect(app).toContain('carregarBacklogComandas(');
     expect(app).toMatch(/startOfWeek\([^)]*weekStartsOn: 0/);
-    expect(app).toContain('startOfDay(dataComanda)');
+    // O calendário seleciona uma data civil, a consulta usa o dia de Brasília em qualquer aparelho.
+    expect(app).toContain('const diaBrt = chaveDiaExibido(dataComanda)');
+    expect(app).toContain('const limites = limitesDias(diaBrt, diaBrt)');
+    expect(app).toContain(".gte('data_hora_inicio', limites.startIso)");
+    expect(app).toContain(".lte('data_hora_inicio', limites.endIso)");
+    expect(app).not.toMatch(/(?:start|end)OfDay\(dataComanda\)/);
     expect(app).not.toMatch(/const hoje = new Date\(\);\s*await Promise\.all/);
   });
 });

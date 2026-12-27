@@ -146,30 +146,6 @@ export function estadoTrocaMesDashboard(p: {
   };
 }
 
-export type GeometriaSparkline = { linha: string; area: string; ultimo: { x: number; y: number }; vazio: boolean };
-
-/** Geometria da sparkline de receita acumulada (SparkBars web e SparkLinha app). */
-export function geometriaSparkline(dados: number[], largura = 200, altura = 80, progresso = 1): GeometriaSparkline {
-  const padL = 8, padR = 10, padT = 12, padB = 6;
-  const plotW = largura - padL - padR;
-  const plotH = altura - padT - padB;
-  const base = padT + plotH;
-  const max = Math.max(...dados, 1);
-  const vazio = dados.length === 0 || dados.every(v => v === 0);
-  const pts: { x: number; y: number }[] = [{ x: padL, y: base }];
-  if (!vazio) {
-    dados.forEach((v, i) => {
-      const alvo = base - (v / max) * plotH;
-      pts.push({ x: padL + ((i + 1) / dados.length) * plotW, y: base + (alvo - base) * progresso });
-    });
-  } else {
-    pts.push({ x: padL + plotW, y: base });
-  }
-  const linha = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const ultimo = pts[pts.length - 1];
-  return { linha, area: `${linha} L${ultimo.x.toFixed(1)},${base} L${padL},${base} Z`, ultimo, vazio };
-}
-
 export type CartaoKpiDashboard = {
   id: 'liquido' | 'lucro' | 'comissoes' | 'cancelamento' | 'donaDeve';
   rotulo: string;

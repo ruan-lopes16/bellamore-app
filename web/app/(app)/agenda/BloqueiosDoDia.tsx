@@ -1,7 +1,7 @@
 'use client';
 
-import { Ban, X } from 'lucide-react';
-import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { Ban, Pencil, X } from 'lucide-react';
+import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
 import { faixaDoBloqueioNoDia } from './visoes';
 
 /** Bloqueio como a lista do dia precisa (mesmo formato carregado pela página). */
@@ -17,16 +17,17 @@ export type BloqueioItem = {
 };
 
 /**
- * Bloqueios do dia como itens da lista (visões Semana e Mês). Quem chama já passa só os
+ * Bloqueios do dia como itens da lista (visão Mês). Quem chama já passa só os
  * bloqueios visíveis do dia (`bloqueiosVisiveis` + `bloqueiosDoDia`), com o mesmo filtro da Timeline.
  * Remover segue a regra da Timeline: quem aprova, ou quem criou um pendente.
  */
-export function BloqueiosDoDia({ bloqueios, chaveDia, nomeProfissional, meuUserId, podeAprovar, onPedirRemover }: {
+export function BloqueiosDoDia({ bloqueios, chaveDia, nomeProfissional, meuUserId, podeAprovar, onEditar, onPedirRemover }: {
   bloqueios: BloqueioItem[];
   chaveDia: string;
   nomeProfissional: (id: string) => string | undefined;
   meuUserId: string;
   podeAprovar: boolean;
+  onEditar: (b: BloqueioItem) => void;
   onPedirRemover: (b: BloqueioItem) => void;
 }) {
   if (bloqueios.length === 0) return null;
@@ -58,6 +59,14 @@ export function BloqueiosDoDia({ bloqueios, chaveDia, nomeProfissional, meuUserI
                 <p className="text-[11px] font-semibold" style={{ color: 'var(--color-amber)' }}>aguardando aprovação</p>
               )}
             </div>
+            {podeEditarBloqueio(b, podeAprovar, meuUserId) && (
+              <button
+                onClick={() => onEditar(b)}
+                className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface transition"
+                title="Editar bloqueio" aria-label="Editar bloqueio">
+                <Pencil size={13} strokeWidth={2.25} style={{ color: 'var(--color-rose)' }}/>
+              </button>
+            )}
             {podeRemover && (
               <button
                 onClick={() => onPedirRemover(b)}

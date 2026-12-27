@@ -6,6 +6,7 @@
  * Grava em `estoque_unidades_empresa` (migration 088); produtos já cadastrados nunca mudam.
  */
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -50,7 +51,7 @@ export function UnidadesModal({ empresaId, visiveis, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Unidades de medida" aoFechar={fechar} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={fechar}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
@@ -108,6 +109,6 @@ export function UnidadesModal({ empresaId, visiveis, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

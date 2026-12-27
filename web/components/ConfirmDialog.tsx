@@ -1,5 +1,6 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { useScrollLock } from '@/lib/useScrollLock';
 
@@ -34,7 +35,7 @@ export function ConfirmDialog({
   const btnBg     = isDanger ? 'var(--color-rose)'       : 'var(--color-amber)';
 
   return (
-    <div className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <ModalTeclado aria-label={title} aoFechar={loading ? undefined : onCancel} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
       <div
         className="relative rounded-2xl shadow-xl w-full max-w-sm"
@@ -58,7 +59,7 @@ export function ConfirmDialog({
               {message}
             </p>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onCancel}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition flex-shrink-0"
             style={{ color: 'var(--color-ink4)' }}
@@ -69,7 +70,7 @@ export function ConfirmDialog({
 
         {/* Ações */}
         <div className="flex gap-3 px-6 pb-6">
-          <button
+          <button data-foco-inicial
             type="button"
             onClick={onCancel}
             disabled={loading}
@@ -93,6 +94,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

@@ -24,20 +24,21 @@ import {
   useAgendamentoDia, useContinuacoesVespera, useProfissionais, useDiasComAgendamento,
   CATEGORIA_CONFIG,
   useBloqueiosDia, useBloqueiosPendentes, useCriarBloqueio,
-  useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio,
+  useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio, useEditarBloqueio,
   type AgendamentoCompleto, type ProfissionalAgenda, type BloqueioAgenda,
 } from '@/hooks/useAgenda';
 import { useAuthStore } from '@/stores/authStore';
 import { usePreferenciaAgenda } from '@/hooks/usePreferenciaAgenda';
 import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
-import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { rotuloMesAno } from '@shared/periodos';
 import { hojeBRT, horaBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
 import { BarraBusca } from '@/components/BarraBusca';
+import { HoraAtual, useHoraDaAgenda } from '@/components/agenda/HoraAtual';
 import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
 import { VisaoMes } from '@/components/agenda/VisaoMes';
@@ -233,6 +234,7 @@ function Agenda() {
   // Dia exibido ("AAAA-MM-DD", Brasília) e visão (Dia / Mês, na mesma tela).
   const hoje = hojeBRT();
   const [dia, setDia] = useState(hoje);
+  const agora = useHoraDaAgenda(dia);
   const [visao, setVisao] = useState<VisaoAgenda>('dia');
   const [mesVisto, setMesVisto] = useState(hoje.slice(0, 7));
   // Escolha manual na tela (null = ainda não mexeu). Não altera a preferência salva.
@@ -250,6 +252,8 @@ function Agenda() {
   const [modalBloqueio, setModalBloqueio] = useState(false);
   const [sheetPendentes, setSheetPendentes] = useState(false);
   const remover = useRemoverBloqueio();
+  const editarBloqueio = useEditarBloqueio();
+  const [bloqueioEditar, setBloqueioEditar] = useState<BloqueioAgenda | null>(null);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<BloqueioAgenda | null>(null);
 
   const {
@@ -373,7 +377,9 @@ function Agenda() {
         backgroundColor: b.situacao === 'pendente' ? 'rgba(201,82,127,0.06)' : C.roseSoft,
         padding: 10, marginBottom: 6, flexDirection: 'row', alignItems: 'flex-start', gap: 8,
       }}>
-        <View style={{ flex: 1 }}>
+        <TouchableOpacity style={{ flex: 1 }} onPress={() => setBloqueioEditar(b)}
+          disabled={!podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '')}
+          accessibilityRole="button" accessibilityLabel={`Editar bloqueio ${b.titulo || motivoBloqueioLabel(b.motivo)}`}>
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>
             {b.titulo || motivoBloqueioLabel(b.motivo)}
           </Text>
@@ -381,7 +387,10 @@ function Agenda() {
             {horaBRT(b.data_inicio)}–{horaBRT(b.data_fim)}
             {b.situacao === 'pendente' ? '  · aguardando aprovação' : ''}
           </Text>
-        </View>
+          {podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '') && (
+            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text2, marginTop: 2 }}>Toque para editar</Text>
+          )}
+        </TouchableOpacity>
         {podeRemover && (
           <TouchableOpacity
             onPress={() => setBloqueioParaRemover(b)}
@@ -427,10 +436,11 @@ function Agenda() {
         refreshControl={
           <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />
         }
-        stickyHeaderIndices={[0]}
+        ref={agora.rolagem}
+        stickyHeaderIndices={agora.fixo ? [0] : []}
       >
         {/* ── Header sticky ── */}
-        <View style={{ backgroundColor: C.bg }}>
+        <View onLayout={agora.cabecalho} style={{ backgroundColor: C.bg }}>
           {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
           <FaixaTopo>
             <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
@@ -581,8 +591,11 @@ function Agenda() {
         </View>
 
         {visao === 'dia' && !erroDia && (
-          <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
-            style={{ marginHorizontal: 24, marginBottom: 14 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 14 }}>
+            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
+              style={{ flex: 1 }} />
+            {!buscando && horas.includes(agora.hora) && (filtro !== TODAS || colunas.length > 0) && <HoraAtual agora={agora} />}
+          </View>
         )}
 
         {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
@@ -600,6 +613,7 @@ function Agenda() {
           </View>
         ) : filtro === TODAS ? (
           <TimelineColunas
+            agora={agora}
             colunas={colunas}
             horas={horas}
             dia={dia}
@@ -608,15 +622,14 @@ function Agenda() {
               renderCelula(profissionalId, ags, bloqPorColuna.get(profissionalId)?.[hora] ?? [], hora, conts)}
           />
         ) : (
-          <View style={{ paddingHorizontal: 24 }}>
+          <View onLayout={agora.grade} style={{ paddingHorizontal: 24 }}>
             {horas.map((hora) => (
-              <View key={hora} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
+              <View key={hora} onLayout={e => agora.linha(hora, e)} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
                 {/* Hora */}
                 <View style={{ minWidth: 44, alignItems: 'flex-end', paddingTop: 0 }}>
                   <Text style={{
                     fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 12, color: C.text2,
-                    letterSpacing: -0.3, marginTop: -6,
+                    fontSize: 12, color: agora.hora === hora ? C.primaryTexto : C.text2, letterSpacing: -0.3, marginTop: -6,
                   }}>
                     {String(hora).padStart(2, '0')}:00
                   </Text>
@@ -624,7 +637,7 @@ function Agenda() {
 
                 {/* Conteúdo */}
                 <View style={{ flex: 1 }}>
-                  <View style={{ height: 1, backgroundColor: C.linha, marginBottom: 6 }} />
+                  <View style={{ height: agora.hora === hora ? 2 : 1, backgroundColor: agora.hora === hora ? C.accent : C.linha, marginBottom: 6 }} />
                   {renderCelula(filtro, agPorHora[hora] ?? [], bloqPorHora[hora] ?? [], hora, contPorHora[hora] ?? [])}
                 </View>
               </View>
@@ -658,6 +671,20 @@ function Agenda() {
           recusar.mutate(id, { onError: (e: any) => Alert.alert('Erro', e?.message ?? 'Não foi possível recusar.') })
         }
       />
+      {bloqueioEditar && (
+        <BloqueioModal
+          key={bloqueioEditar.id}
+          visible
+          podeAprovarBloqueios={podeAprovarBloqueios}
+          meuUserId={user?.id ?? ''}
+          meuNome={user?.nome ?? 'Você'}
+          membros={profissionais.map((p) => ({ id: p.id, nome: p.nome }))}
+          dataInicial={dataDoDia(dia)}
+          bloqueio={bloqueioEditar}
+          onClose={() => setBloqueioEditar(null)}
+          onEditar={(id, dados) => editarBloqueio.mutateAsync({ id, dados })}
+        />
+      )}
       <ConfirmarRemoverBloqueio
         visible={!!bloqueioParaRemover}
         bloqueio={bloqueioParaRemover}

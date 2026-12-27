@@ -6,6 +6,7 @@
  * Mesmas regras de antes: nome único na empresa (inclusive contra as 8 fixas), cor e ícone das
  * paletas curadas; escrita só para gestora/dona (RLS); excluir solta os serviços (on delete set null).
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useState } from 'react';
 import { X, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -69,7 +70,7 @@ export function CategoriaEditorModal({
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Categoria" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
@@ -78,7 +79,7 @@ export function CategoriaEditorModal({
         </div>
         <div>
           <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1" htmlFor="cat-nome">Nome</label>
-          <input id="cat-nome" value={nome} onChange={e => setNome(e.target.value)} autoFocus
+          <input id="cat-nome" value={nome} onChange={e => setNome(e.target.value)} data-foco-inicial
             className="w-full h-10 px-3 rounded-xl border border-border bg-bg text-sm focus:outline-none focus:border-accent" />
         </div>
         <div>
@@ -127,6 +128,6 @@ export function CategoriaEditorModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

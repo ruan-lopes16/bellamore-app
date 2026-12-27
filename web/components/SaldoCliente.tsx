@@ -5,6 +5,7 @@
  * "Adicionar saldo" (qualquer membro) e "Devolver ou corrigir" (só gestora/dona; a RLS confere).
  * As regras ficam em `@shared/saldo-cliente`; as leituras e gravações em `@shared/saldo-cliente-consultas`.
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { Wallet, Plus, X } from 'lucide-react';
@@ -138,14 +139,14 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
 function Moldura({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={onFechar}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} onClick={e => e.stopPropagation()}
+      <ModalTeclado aoFechar={onFechar} role="dialog" aria-modal="true" aria-label={titulo} onClick={e => e.stopPropagation()}
         className="w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[16px] font-semibold text-text">{titulo}</h3>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="text-text-3 hover:text-text"><X size={18}/></button>
         </div>
         {children}
-      </div>
+      </ModalTeclado>
     </div>
   );
 }

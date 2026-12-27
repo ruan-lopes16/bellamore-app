@@ -1,4 +1,7 @@
 import { getAppContext } from '@/lib/auth/server-context';
+import { obterPerfil } from '@/lib/auth/perfil';
+import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, type LinhaAtendimento } from './atendimentos';
+import { FilaHoje, ResumoHoje } from './AgendaHoje';
 import { pode } from '@/lib/permissions';
 import DashboardProfissionalView from './DashboardProfissionalView';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
@@ -33,24 +36,6 @@ import { saudacao, primeiroNome } from '@shared/saudacao';
 import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { resumoDoDia } from '@shared/agenda';
-
-const STATUS_MAP: Record<string, { label: string; color: string; bg: string }> = {
-  agendado:   { label: 'Agendado',   color: 'var(--color-ink2)',    bg: 'var(--color-bg2)'          },
-  confirmado: { label: 'Confirmado', color: 'var(--color-green)',   bg: 'var(--color-green-soft)'   },
-  concluido:  { label: 'Concluído',  color: 'var(--color-primary)', bg: 'var(--color-primary-soft)' },
-  cancelado:  { label: 'Cancelado',  color: 'var(--color-rose)',    bg: 'var(--color-rose-soft)'    },
-  faltou:     { label: 'Faltou',     color: 'var(--color-amber)',   bg: 'var(--color-amber-soft)'   },
-};
-
-function StatusChip({ status }: { status: string }) {
-  const s = STATUS_MAP[status] ?? { label: status, color: 'var(--color-ink3)', bg: 'var(--color-bg2)' };
-  return (
-    <span className="inline-flex items-center whitespace-nowrap"
-      style={{ fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 5, color: s.color, background: s.bg, lineHeight: 1.2 }}>
-      {s.label}
-    </span>
-  );
-}
 
 /** Colunas da faixa de números do mês (classes literais para o Tailwind gerar). */
 const COLUNAS_FAIXA: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
@@ -89,13 +74,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   if (!pode(permissoes, 'financeiro.ver')) {
     const { mes } = await searchParams;
-    return <DashboardProfissionalView supabase={supabase} empresaId={empresaId} userId={user.id} empresa={empresa} mes={mes} />;
+    return <DashboardProfissionalView supabase={supabase} empresaId={empresaId} userId={user.id} empresa={empresa} mes={mes} permissoes={permissoes} />;
   }
 
-  // Saudação do cabeçalho (hora de Brasília); sem nome, só "Bom dia". A consulta do nome corre em
-  // paralelo com o resto (não atrasa a troca de mês); se falhar, a saudação sai sem o nome.
-  const nomeP = Promise.resolve(supabase.from('users').select('nome').eq('id', user.id).maybeSingle())
-    .then(r => (r.data?.nome as string | null | undefined) ?? null, () => null);
+  // Mesma leitura do cabeçalho. Inicia junto das consultas do painel.
+  const perfil = obterPerfil(supabase, user.id);
 
   // Datas sempre em Brasília — o servidor roda em UTC (ver @shared/periodos).
   const hojeStr  = hojeBRT();
@@ -124,13 +107,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
     const resultado = await Promise.all([
       supabase.from('agendamentos')
-        .select('id,status,valor,data_hora_inicio,pacote_cliente_id,cliente:clientes!agendamentos_cliente_id_fkey(nome),servico:servicos(nome)')
+        .select(CAMPOS_ATENDIMENTO)
         .eq('empresa_id', empresaId).gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
         // "Agenda hoje" não conta cancelados (decisão do dono, 2026-10-01) — igual ao app.
         .neq('status', 'cancelado')
         .order('data_hora_inicio'),
-      supabase.from('v_produtos_estoque_baixo').select('id,nome,estoque_atual,estoque_minimo')
-        .eq('empresa_id', empresaId).eq('ativo', true),
+      pode(permissoes, 'estoque.acessar')
+        ? supabase.from('v_produtos_estoque_baixo').select('id,nome,estoque_atual,estoque_minimo')
+            .eq('empresa_id', empresaId).eq('ativo', true)
+        : { data: [], error: null },
       carregarDespesasVencendo(supabase, empresaId, hojeStr),
       carregarUltimasVisitas(supabase, empresaId),
       carregarAniversariantes(supabase, empresaId),
@@ -162,7 +147,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     for (const r of [resultado[0], resultado[1]]) {
       if (r.error) throw r.error;
     }
-    carga = { resultado, isOwnerCarga, nome: await nomeP };
+    carga = { resultado, isOwnerCarga, nome: (await perfil).nome };
   } catch (e) {
     return (
       <div className="bm-page max-w-5xl mx-auto w-full">
@@ -203,7 +188,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const retiradasMes       = retiradasDoPeriodo(retiradasDados.rows, retiradasDados.devs, limMes);
   const emprestimosAbertos = saldoDevedorTotal(retiradasDados.rows, somaDevolucoesPorRetirada(retiradasDados.devs));
 
-  const agsHoje       = agendamentosHoje.data ?? [];
+  const agsHoje       = atendimentosDoPainel((agendamentosHoje.data ?? []) as unknown as LinhaAtendimento[], user.id, permissoes);
   const agsConcluidos = agsHoje.filter(a => a.status === 'concluido');
   const fatHoje       = kpisHoje.bruto;
   // Clientes distintas com atendimento concluído no mês exibido (com ou sem pacote).
@@ -223,7 +208,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const clientesInativos = clientesParaReconquistar(ultimasVisitas, hojeStr);
   const aniversariantes  = aniversariantesProximos(clientesComAniversario, hojeStr);
   const meta             = progressoMetaEmpresa(bruto, empresa.meta_mensal);
-  const cartoesMes       = cartoesKpiDashboard(kpis, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt });
+  const cartoesMes = cartoesKpiDashboard(kpis, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt }).map(cartao => {
+    if (cartao.id === 'cancelamento') return {
+      ...cartao, rotulo: 'Faltas e cancelamentos', valor: cartao.valor.replace('.', ','),
+      sub: kpis.perdidos ? `${kpis.perdidos} ${kpis.perdidos === 1 ? 'horário perdido' : 'horários perdidos'}` : null,
+    };
+    if (cartao.id === 'comissoes' && cartao.subDestaque) return {
+      ...cartao, sub: `A pagar ${fmt(kpis.comissoesPendentes)}`,
+    };
+    return cartao;
+  });
 
   // Linha de desempenho: receita acumulada dia a dia do mês exibido (mês atual: até hoje) contra o
   // mês anterior completo, em Brasília. Mês futuro não tem linha (nada faturado ainda).
@@ -250,7 +244,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {/* No celular "Agendar" fica nesta linha: ao trocar de mês o "Hoje" aparece e, na linha do
               mês, o botão descia para baixo em telas estreitas. */}
           <div className="flex items-center gap-2">
-            <Link href="/agenda"
+            <Link href="/agenda?novo=1"
               className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-sm font-semibold">
               <CalendarPlus size={16} strokeWidth={2} />
               Agendar
@@ -269,7 +263,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {/* Navegação de mês no cliente: rótulo troca no clique e mostra "Atualizando…". */}
             <NavegacaoMes />
             <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
-            <Link href="/agenda"
+            <Link href="/agenda?novo=1"
               className="hidden lg:inline-flex bm-criar press items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
               style={{ background: 'var(--color-primary)' }}>
               <CalendarPlus size={16} strokeWidth={2} />
@@ -295,7 +289,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <p className="text-[12.5px] mt-1.5" style={{ color: 'var(--color-ink3)' }}>Soma do que já está agendado até agora.</p>
               ) : (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[13px]">
-                  {pctBruto !== null && (
+                  {pctBruto !== null && Math.abs(pctBruto) >= 0.5 && (
                     <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums"
                       style={{ color: pctBruto >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
                       {pctBruto >= 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
@@ -331,7 +325,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
 
           {receitaPrevista === null && (
-            <LinhaDesempenho tema="claro" altura={150} atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
+            <LinhaDesempenho key={mesRefKey} tema="claro" atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
               rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)} />
           )}
           {kpis.mesesComFechamento.length > 0 && (
@@ -342,28 +336,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </section>
 
         <section className={PAINEL} aria-label="Hoje">
-          <TituloPainel>Hoje</TituloPainel>
-          <dl className="px-4 lg:px-5">
-            {[
-              { rotulo: 'Na agenda',          valor: String(agsHoje.length),  sub: `${agsConcluidos.length} concluído(s)` },
-              { rotulo: 'Faturado hoje',      valor: fmt(fatHoje),            sub: 'Serviços, vendas e taxas' },
-              { rotulo: 'Clientes atendidas', valor: String(clientesAtendidosMes), sub: 'No mês' },
-              // Pessoas diferentes com horário no mês exibido (sem cancelados) — regra de @shared/clientes-agendadas.
-              { rotulo: 'Clientes agendadas', valor: String(resumoAgendadas.mes.clientes),
-                sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês' },
-            ].map(({ rotulo, valor, sub }, i) => (
-              <div key={rotulo} className="flex items-center justify-between gap-3 py-3"
-                style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
-                <div className="min-w-0">
-                  <dt className="text-[13.5px] font-medium" style={{ color: 'var(--color-ink)' }}>{rotulo}</dt>
-                  <p className="text-[12px]" style={{ color: 'var(--color-ink3)' }}><Secret>{sub}</Secret></p>
+          <ResumoHoje key={hojeStr} hoje={hojeStr} itens={agsHoje} horaInicial={horaBRT(new Date().toISOString())}>
+            <dl>
+              {[
+                { rotulo: 'Na agenda', valor: String(agsHoje.length),
+                  sub: `${agsConcluidos.length} ${agsConcluidos.length === 1 ? 'concluído' : 'concluídos'}` },
+                { rotulo: 'Faturado hoje', valor: fmt(fatHoje) },
+                { rotulo: 'Clientes atendidas no mês', valor: String(clientesAtendidosMes) },
+                { rotulo: 'Clientes agendadas', valor: String(resumoAgendadas.mes.clientes),
+                  sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês' },
+              ].map(({ rotulo, valor, sub }, i) => (
+                <div key={rotulo} className="flex items-center justify-between gap-3"
+                  style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
+                  <dt className="min-w-0 text-[13.5px] font-medium max-sm:contents">
+                    <span>{rotulo}</span>
+                    {sub && <span className="block text-[12px] font-normal text-text-3 max-sm:order-2"><Secret>{sub}</Secret></span>}
+                  </dt>
+                  <dd className="font-semibold tabular-nums"><Secret>{valor}</Secret></dd>
                 </div>
-                <dd className="text-[17px] font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink)' }}>
-                  <Secret>{valor}</Secret>
-                </dd>
-              </div>
-            ))}
-          </dl>
+              ))}
+            </dl>
+          </ResumoHoje>
         </section>
       </div>
 
@@ -380,7 +373,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="text-[12.5px] font-medium leading-tight" style={{ color: 'var(--color-ink3)' }}>{rotulo}</p>
             <div className="flex items-baseline gap-2 mt-1.5">
               <p className="text-[18px] font-semibold whitespace-nowrap tabular-nums" style={{ color, letterSpacing: '-0.01em', lineHeight: 1.15 }}><Secret>{valor}</Secret></p>
-              {delta !== null && (
+              {delta !== null && Math.abs(delta) >= 0.5 && (
                 <span className="inline-flex items-center text-[12px] font-semibold tabular-nums" style={{ color: delta >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
                   {delta >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
                   <Secret>{Math.abs(delta).toFixed(0)}%</Secret>
@@ -400,28 +393,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <section className={`${PAINEL} lg:col-span-2 overflow-hidden`} aria-label="Agenda de hoje">
           <TituloPainel acao={<LinkVer href="/agenda">Abrir agenda</LinkVer>}>Agenda de hoje</TituloPainel>
           {agsHoje.length > 0 ? (
-            <ul>
-              {agsHoje.map((a: any, i: number) => (
-                <li key={a.id} className="flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3"
-                  style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
-                  <span className="text-[14px] font-semibold tabular-nums w-11 flex-shrink-0" style={{ color: 'var(--color-ink)' }}>
-                    {horaBRT(a.data_hora_inicio)}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[14px] font-medium truncate" style={{ color: 'var(--color-ink)' }}>{(a.cliente as any)?.nome ?? '—'}</p>
-                    <p className="text-[12.5px] truncate" style={{ color: 'var(--color-ink3)' }}>{(a.servico as any)?.nome ?? '—'}</p>
-                  </div>
-                  <span className="hidden sm:inline text-[13.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink2)' }}>
-                    <Secret>{fmt(Number(a.valor))}</Secret>
-                  </span>
-                  <StatusChip status={a.status} />
-                </li>
-              ))}
-            </ul>
+            <FilaHoje itens={agsHoje} />
           ) : (
             <div className="px-5 py-10 text-center">
               <p className="text-[14px]" style={{ color: 'var(--color-ink3)' }}>Nenhum atendimento marcado para hoje.</p>
-              <Link href="/agenda" className="inline-block mt-2 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
+              <Link href="/agenda?novo=1" className="inline-block mt-2 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
                 Agendar um horário
               </Link>
             </div>

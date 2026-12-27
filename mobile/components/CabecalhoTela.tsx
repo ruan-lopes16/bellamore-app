@@ -8,6 +8,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { View, Text, TouchableOpacity, StatusBar, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BuscaGlobal } from '@/components/BuscaGlobal';
 import { Plus } from 'lucide-react-native';
 import { PrivacyToggle } from '@/components/Secret';
 import { useTema } from '@/lib/tema';
@@ -28,6 +29,7 @@ export function FaixaTopo({ children, marginBottom = 12 }: { children: ReactNode
     <NaFaixa.Provider value>
       <StatusBar barStyle="light-content" backgroundColor={COR_FAIXA} />
       <View style={{ backgroundColor: COR_FAIXA, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 14, marginBottom }}>
+        <BuscaGlobal />
         {children}
       </View>
     </NaFaixa.Provider>
@@ -119,7 +121,7 @@ export function BotaoCriar({ rotulo, onPress, disabled = false }: { rotulo: stri
   const frente = faixa ? COR_FAIXA : '#fff';
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={rotulo}
-      style={{ height: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: fundo, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: disabled ? 0.5 : 1 }}>
+      style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: fundo, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: disabled ? 0.5 : 1 }}>
       <Plus size={15} color={frente} strokeWidth={2.5} />
       <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: frente }}>{rotulo}</Text>
     </TouchableOpacity>

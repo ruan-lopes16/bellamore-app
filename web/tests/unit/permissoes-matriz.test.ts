@@ -7,8 +7,8 @@ import {
 } from '@shared/permissoes';
 
 /**
- * Matriz de permissões (docs/superpowers/notes/2026-10-14-matriz-permissoes.md): tela e banco
- * de acordo nas 27 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
+ * Matriz de permissões (web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md): tela e banco
+ * de acordo nas 28 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
  */
 const raiz = join(process.cwd(), '..');
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8');
@@ -34,7 +34,7 @@ const sqlPermissoes = migrations
   .join('\n');
 const sql089 = ler('supabase/migrations/089_permissoes_alinhamento.sql');
 const sql093 = ler('supabase/migrations/093_alinhamentos_finais.sql');
-const matriz = ler('docs/superpowers/notes/2026-10-14-matriz-permissoes.md');
+const matriz = ler('web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md');
 
 /**
  * Chaves que nenhuma policy/função confere, com o motivo. Vazio desde a 090: comanda.editar_fechada

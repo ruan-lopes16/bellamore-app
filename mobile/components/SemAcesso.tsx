@@ -2,14 +2,16 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
 import { useTemaGlobal } from '@/lib/tema';
+import { TEXTO_ACESSO_ENCERRADO } from '@shared/trava-sessao';
 
 /**
  * Tela "Sem acesso", por cima da rota: a pessoa abriu (por menu antigo ou deep link) uma tela que a
  * permissão dela não libera — mesmo mapa do `exigirAcesso` do web (`permissaoDaRota`).
  * - `podeVoltar` (padrão): botão Voltar (tela anterior, ou o Início da empresa).
  * - `podeVoltar={false}`: papel que o app não conhece — só "Sair".
+ * - `encerrado`: a trava viu que o vínculo com a empresa acabou.
  */
-export function SemAcesso({ podeVoltar = true }: { podeVoltar?: boolean }) {
+export function SemAcesso({ podeVoltar = true, encerrado = false }: { podeVoltar?: boolean; encerrado?: boolean }) {
   const sair = useAuthStore(s => s.sair);
   const { C } = useTemaGlobal();
 
@@ -34,7 +36,7 @@ export function SemAcesso({ podeVoltar = true }: { podeVoltar?: boolean }) {
           Sem acesso
         </Text>
         <Text style={{ fontSize: 13, color: C.text3, marginBottom: 16, textAlign: 'center' }}>
-          {podeVoltar
+          {encerrado ? TEXTO_ACESSO_ENCERRADO : podeVoltar
             ? 'Você não tem permissão para abrir esta tela. Fale com a dona do salão se precisar.'
             : 'Seu perfil nesta empresa não tem acesso ao app. Fale com a dona do salão.'}
         </Text>

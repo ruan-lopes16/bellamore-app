@@ -11,6 +11,7 @@
  * shared/kpis-financeiros.ts. Datas do mês em Brasília (@shared/periodos).
  */
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
@@ -183,12 +184,12 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
     : null;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Nova despesa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">Nova despesa</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -316,7 +317,7 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -382,12 +383,12 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
 
   const chipBase = 'flex-1 px-3 py-2 rounded-xl text-xs font-bold border transition';
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Lançamento de retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">{editando ? 'Editar lançamento' : 'Registrar retirada'}</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -489,7 +490,7 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -524,7 +525,7 @@ function DevolucaoModal({ retirada, saldo, empresaId, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Registrar devolução" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Registrar devolução</p>
@@ -563,7 +564,7 @@ function DevolucaoModal({ retirada, saldo, empresaId, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -587,7 +588,7 @@ function ConverterModal({ retirada, saldo, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Converter em retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Converter em retirada</p>
@@ -604,7 +605,7 @@ function ConverterModal({ retirada, saldo, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -626,7 +627,7 @@ function ExcluirRetiradaModal({ retirada, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Excluir retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Excluir lançamento</p>
@@ -642,7 +643,7 @@ function ExcluirRetiradaModal({ retirada, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -674,7 +675,7 @@ function MarcarPagoModal({ despesa, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Marcar despesa como paga" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Confirmar pagamento</p>
@@ -704,7 +705,7 @@ function MarcarPagoModal({ despesa, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -727,7 +728,7 @@ function ConfirmarPagamentoTaxaModal({ titulo, clienteNome, valor, onClose, onCo
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Confirmar pagamento de taxa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">{titulo}</p>
@@ -759,7 +760,7 @@ function ConfirmarPagamentoTaxaModal({ titulo, clienteNome, valor, onClose, onCo
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -893,12 +894,12 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
     : null;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Editar despesa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">Editar despesa</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -1058,7 +1059,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 

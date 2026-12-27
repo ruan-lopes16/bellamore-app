@@ -13,6 +13,8 @@ import { deveRenovarDispositivo } from '@shared/push-dispositivos';
 import { sincronizarPushDispositivo, cancelarLembretesLocais, rotaParaNotificacao } from '@/lib/notifications';
 import { ErroPermissoes } from '@/components/ErroPermissoes';
 import { SemAcesso } from '@/components/SemAcesso';
+import { AvisoTrava } from '@/components/AvisoTrava';
+import { INTERVALO_TRAVA_MS } from '@shared/trava-sessao';
 import { TemaProvider } from '@/lib/tema';
 
 SplashScreen.preventAutoHideAsync();
@@ -28,7 +30,7 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
-  const { carregarSessao, roleAtivo, isOwner, user, semEmpresa, erroEmpresas, permissoesErro, empresaAtiva } = useAuthStore();
+  const { carregarSessao, roleAtivo, isOwner, user, semEmpresa, erroEmpresas, permissoesErro, empresaAtiva, acessoEncerrado, travaIndisponivel } = useAuthStore();
   /** Quando o aparelho foi registrado pela última vez (renovação ao voltar ao primeiro plano). */
   const ultimoRegistroPushRef = useRef<number | null>(null);
   const notifListener = useRef<Notifications.Subscription>();
@@ -42,6 +44,8 @@ export default function RootLayout() {
           // Sessão expirada/encerrada: zera o estado local, senão o efeito de
           // redirecionamento (user/roleAtivo antigos) joga de volta para a home.
           useAuthStore.getState().limparSessao();
+          // Dados já carregados não podem aparecer para a próxima pessoa que entrar neste aparelho.
+          queryClient.clear();
           // Sem sessão não dá para tirar o aparelho do servidor; os lembretes locais saem já.
           void cancelarLembretesLocais();
           router.replace('/(auth)/login');
@@ -64,6 +68,16 @@ export default function RootLayout() {
     });
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    // Trava de sessão: ao abrir, ao voltar ao app e a cada minuto com ele na tela.
+    if (!user?.id || !empresaAtiva?.id) return;
+    const conferir = () => { if (AppState.currentState === 'active') void useAuthStore.getState().conferirAcesso(); };
+    conferir();
+    const timer = setInterval(conferir, INTERVALO_TRAVA_MS);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') conferir(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [user?.id, empresaAtiva?.id]);
 
   useEffect(() => {
     // Redireciona quando identidade/papel mudam (depende de user?.id, não do objeto
@@ -137,6 +151,9 @@ export default function RootLayout() {
       {user && permissoesErro && <ErroPermissoes />}
       {/* Logado com papel que o app não conhece: "Sem acesso", não o login. */}
       {user && roleAtivo && !isOwner && rotaInicial(roleAtivo) === '/(auth)/login' && <SemAcesso podeVoltar={false} />}
+      {/* Vínculo encerrado com o app aberto: cobre tudo, só dá para sair. */}
+      {user && acessoEncerrado && <SemAcesso podeVoltar={false} encerrado />}
+      {user && travaIndisponivel && !acessoEncerrado && <AvisoTrava />}
       </TemaProvider>
     </QueryClientProvider>
   );

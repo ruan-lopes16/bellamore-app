@@ -1,5 +1,6 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { AlertTriangle, X } from 'lucide-react';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { formatarMoeda } from '@shared/moeda';
@@ -24,7 +25,7 @@ interface Props {
 export function PerguntaTaxaCancelamentoModal({ valor, clienteNome, loading = false, onCobrar, onNaoCobrar, onFechar }: Props) {
   useScrollLock(true);
   return (
-    <div className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Taxa de cancelamento" aoFechar={loading ? undefined : onFechar} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={loading ? undefined : onFechar} />
       <div
         className="relative rounded-2xl shadow-xl w-full max-w-sm"
@@ -64,6 +65,6 @@ export function PerguntaTaxaCancelamentoModal({ valor, clienteNome, loading = fa
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

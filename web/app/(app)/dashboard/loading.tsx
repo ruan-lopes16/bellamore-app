@@ -13,27 +13,21 @@ const PAINEL = 'rounded-[10px] border border-[var(--color-border)] bg-[var(--col
 export default function DashboardLoading() {
   return (
     <div className="max-w-6xl mx-auto w-full">
-      {/* Cabeçalho — mesma faixa da tela (roxa no celular): logo, "Agendar" e olho em cima; dia,
-          saudação e o mês abaixo. No computador o "Agendar" fica ao lado do mês. */}
-      <div className="bm-faixa mb-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3 lg:hidden">
-          <Sk className="w-9 h-9 rounded-lg" />
-          <div className="flex items-center gap-2"><Sk className="h-10 w-28 rounded-lg" /><Sk className="h-9 w-9 rounded-lg" /></div>
+      {/* Mesmo agrupamento de saudação, seletor de mês e ações do cabeçalho real. */}
+      <div className="bm-faixa mb-5 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_auto] items-center gap-3">
+        <div>
+          <Sk className="h-3 w-full max-w-36 mb-2" />
+          <Sk className="h-7 w-full max-w-52" />
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <Sk className="h-3 w-36 mb-2" />
-            <Sk className="h-7 w-52" />
-          </div>
-          <div className="flex items-center gap-2">
-            <Sk className="h-10 w-[200px] rounded-full" />
-            <Sk className="hidden lg:block h-10 w-28 rounded-lg" />
-          </div>
+        <Sk className="h-10 w-[200px] rounded-full max-lg:order-last max-lg:col-span-2" />
+        <div className="flex items-center gap-2 lg:flex-row-reverse">
+          <Sk className="h-11 w-24 rounded-lg" />
+          <Sk className="h-10 w-10 rounded-lg" />
         </div>
       </div>
 
       {/* Receita (com Meta do mês e gráfico) + Hoje */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-[1.7fr_minmax(240px,1fr)] lg:grid-cols-3 gap-4 mb-4">
         <div className={`${PAINEL} lg:col-span-2 p-4 lg:p-5`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -47,18 +41,23 @@ export default function DashboardLoading() {
               <Sk className="h-3 w-32" />
             </div>
           </div>
-          <Sk className="h-[150px] w-full mt-4 rounded-md" />
+          <Sk className="h-[108px] sm:h-36 w-full mt-4 rounded-md" />
+          <Sk className="h-3 w-full mt-2" />
+          <Sk className="h-3 w-36 mt-3" />
         </div>
-        <div className={PAINEL}>
-          <div className="h-12 px-5 flex items-center" style={{ borderBottom: '1px solid var(--color-border-soft)' }}>
-            <Sk className="h-3.5 w-14" />
+        <div className={`${PAINEL} flex flex-col px-4`}>
+          <div className="h-[53px] flex items-center justify-between">
+            <Sk className="h-4 w-28" />
+            <Sk className="h-3 w-12" />
           </div>
-          {[1, 2, 3, 4].map(i => (
-            <div key={i} className="flex items-center justify-between px-5 py-3.5">
-              <div><Sk className="h-3.5 w-28 mb-1.5" /><Sk className="h-3 w-20" /></div>
-              <Sk className="h-5 w-12" />
-            </div>
-          ))}
+          <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-3 flex-1 max-sm:order-last">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="flex max-sm:flex-col sm:items-center sm:justify-between gap-2 py-3">
+                <Sk className="h-3.5 w-full max-w-28" /><Sk className="h-5 w-14" />
+              </div>
+            ))}
+          </div>
+          <Sk className="h-20 w-full rounded-lg mb-3" />
         </div>
       </div>
 
@@ -82,8 +81,9 @@ export default function DashboardLoading() {
             </div>
             {[1, 2, 3].map(i => (
               <div key={i} className="flex items-center gap-4 px-5 py-3.5">
-                <Sk className="h-4 w-10" />
-                <div className="flex-1"><Sk className="h-3.5 w-36 mb-1.5" /><Sk className="h-3 w-24" /></div>
+                {span === 2 && <><Sk className="h-4 w-10" /><Sk className="max-sm:hidden size-9 rounded-full" /></>}
+                <div className="flex-1"><Sk className="h-3.5 w-full max-w-36 mb-1.5" /><Sk className="h-3 w-full max-w-24" /></div>
+                {span === 2 && <Sk className="h-6 w-16 rounded-md" />}
               </div>
             ))}
           </div>

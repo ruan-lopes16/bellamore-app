@@ -31,7 +31,7 @@ export default function SeletorEmpresa({ vinculos, empresaId }: { vinculos: Opca
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-2 rounded-xl px-2.5 py-1.5"
+      <label className="bm-seletor-empresa flex items-center gap-2 rounded-xl px-2.5 py-1.5"
         style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
         <Building2 size={14} strokeWidth={2} style={{ color: 'var(--color-ink3)' }} className="shrink-0" />
         <span className="sr-only">Empresa</span>
@@ -42,8 +42,8 @@ export default function SeletorEmpresa({ vinculos, empresaId }: { vinculos: Opca
           {vinculos.map(v => <option key={v.empresa_id} value={v.empresa_id}>{v.nome}</option>)}
         </select>
       </label>
-      {trocando && <p className="text-[11px]" style={{ color: 'var(--color-ink3)' }}>Trocando de empresa...</p>}
-      {erro && <p className="text-[11px]" style={{ color: 'var(--color-rose)' }}>{erro}</p>}
+      {trocando && <p className="bm-seletor-aviso text-[11px]" style={{ color: 'var(--color-ink3)' }}>Trocando de empresa...</p>}
+      {erro && <p role="alert" className="bm-seletor-aviso text-[11px]" style={{ color: 'var(--color-rose)' }}>{erro}</p>}
     </div>
   );
 }

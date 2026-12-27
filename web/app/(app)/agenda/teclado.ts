@@ -1,0 +1,113 @@
+'use client';
+
+import { useRef, useState, useLayoutEffect, type KeyboardEvent } from 'react';
+import { addDays, addMonths, isSameDay } from 'date-fns';
+import { horariosDoDia, type Janela } from '@shared/agenda';
+import { TL_HOUR_H, horaDoClique } from './visoes';
+
+const semAtalhos = (e: KeyboardEvent) =>
+  e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing;
+
+/** Domingo inicia a semana. Mudar de mês preserva o dia ou limita ao último válido. */
+export function dataPelaTecla(dia: Date, tecla: string): Date | null {
+  switch (tecla) {
+    case 'ArrowLeft': return addDays(dia, -1);
+    case 'ArrowRight': return addDays(dia, 1);
+    case 'ArrowUp': return addDays(dia, -7);
+    case 'ArrowDown': return addDays(dia, 7);
+    case 'Home': return addDays(dia, -dia.getDay());
+    case 'End': return addDays(dia, 6 - dia.getDay());
+    case 'PageUp': return addMonths(dia, -1);
+    case 'PageDown': return addMonths(dia, 1);
+    default: return null;
+  }
+}
+
+/** Um ponto de Tab por calendário. Ao mudar de semana, o botão anterior sai do DOM. */
+export function useDatasAgenda(dia: Date, selecionar: (d: Date) => void) {
+  const ativo = useRef<HTMLButtonElement>(null);
+  const mover = useRef(false);
+  useLayoutEffect(() => {
+    if (!mover.current) return;
+    mover.current = false;
+    ativo.current?.focus();
+  }, [dia]);
+  return (d: Date) => {
+    const atual = isSameDay(d, dia);
+    return {
+      ref: atual ? ativo : undefined,
+      tabIndex: atual ? 0 : -1,
+      'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown',
+      onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
+        if (semAtalhos(e)) return;
+        const destino = dataPelaTecla(d, e.key);
+        if (!destino) return;
+        e.preventDefault();
+        if (isSameDay(destino, dia)) return ativo.current?.focus();
+        mover.current = true;
+        selecionar(destino);
+      },
+    };
+  };
+}
+
+type Posicao = { coluna: number; linha: number };
+
+/** Mover o cursor não abre o formulário. Home e End respeitam as bordas do dia, inclusive 23:45. */
+export function posicaoPelaTecla(atual: Posicao, tecla: string, colunas: number, linhas: number): Posicao | null {
+  let { linha, coluna } = atual;
+  switch (tecla) {
+    case 'ArrowUp': linha--; break;
+    case 'ArrowDown': linha++; break;
+    case 'ArrowLeft': coluna--; break;
+    case 'ArrowRight': coluna++; break;
+    case 'PageUp': linha -= 4; break;
+    case 'PageDown': linha += 4; break;
+    case 'Home': linha = 0; break;
+    case 'End': linha = linhas - 1; break;
+    default: return null;
+  }
+  return {
+    linha: Math.max(0, Math.min(linhas - 1, linha)),
+    coluna: Math.max(0, Math.min(colunas - 1, coluna)),
+  };
+}
+
+/** Uma tecla Tab entra na grade, sem criar dezenas de botões para cada intervalo de 15 minutos. */
+export function useHorariosAgenda(dia: string, janela: Janela, colunas: number, agoraTop: number | null) {
+  const [cursor, definir] = useState<{ dia: string; hora: string; coluna: number }>();
+  const botoes = useRef<(HTMLButtonElement | null)[]>([]);
+  const horarios = horariosDoDia(janela);
+  const inicial = horaDoClique(agoraTop ?? 0, janela);
+  const hora = cursor?.dia === dia && horarios.includes(cursor.hora) ? cursor.hora : inicial;
+  const coluna = Math.max(0, Math.min(cursor?.coluna ?? 0, colunas - 1));
+  const linha = horarios.indexOf(hora);
+  const mover = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!mover.current) return;
+    mover.current = false;
+    const alvo = botoes.current[coluna];
+    alvo?.focus({ preventScroll: true });
+    alvo?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [cursor, coluna]);
+
+  return {
+    hora,
+    botao: (i: number) => ({
+      ref: (el: HTMLButtonElement | null) => { botoes.current[i] = el; },
+      tabIndex: i === coluna ? 0 : -1,
+      style: { top: linha * TL_HOUR_H / 4, height: TL_HOUR_H / 4, scrollMarginTop: 54 },
+      'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight Home End PageUp PageDown',
+      onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
+        if (semAtalhos(e)) return;
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+        const destino = posicaoPelaTecla({ coluna: i, linha }, e.key, colunas, horarios.length);
+        if (!destino) return;
+        e.preventDefault();
+        mover.current = true;
+        definir({ dia, hora: horarios[destino.linha], coluna: destino.coluna });
+      },
+    }),
+  };
+}

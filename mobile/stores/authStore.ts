@@ -6,6 +6,7 @@ import type { User, Empresa, EmpresaMembro, AuthState } from '@/types';
 import type { PerfilRole } from '@/types';
 import { carregarMinhasPermissoes, papelDeRole } from '@shared/permissoes-consultas';
 import type { PermissoesUsuario } from '@shared/permissoes';
+import { conferirSessao, mesmoAcesso } from '@shared/trava-sessao';
 import { escolherEmpresaAtiva, STORAGE_EMPRESA_ATIVA } from '@shared/empresa-ativa';
 
 /** Lê a empresa salva no aparelho (falha de leitura = sem preferência). */
@@ -40,6 +41,12 @@ interface AuthStore extends AuthState {
    * incompleta, `semEmpresa` nunca é ligado por isso e "Tentar de novo" recarrega a sessão inteira.
    */
   erroEmpresas: boolean;
+  /** `true` quando a trava viu que o vínculo com a empresa ativa acabou: o _layout cobre tudo. */
+  acessoEncerrado: boolean;
+  /** `true` quando a última conferência da trava falhou por rede/servidor (só aviso, nada é fechado). */
+  travaIndisponivel: boolean;
+  /** Trava de sessão: confere login, vínculo e permissões agora (ver `shared/trava-sessao`). */
+  conferirAcesso: () => Promise<void>;
   /** Recarrega as permissões efetivas (ao entrar, trocar de empresa e voltar ao app). */
   recarregarPermissoes: () => Promise<void>;
   selecionarEmpresa: (empresa: Empresa, role: PerfilRole, isOwner: boolean) => void;
@@ -66,6 +73,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   permissoesCarregadas: false,
   permissoesErro: false,
   erroEmpresas: false,
+  acessoEncerrado: false,
+  travaIndisponivel: false,
 
   carregarSessao: async (opts) => {
     const { data: { user: authUser } } = await supabase.auth.getUser();
@@ -141,6 +150,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       permissoesCarregadas: !erroEmpresas && carregadas !== null,
       permissoesErro: erroEmpresas || carregadas === null,
       erroEmpresas,
+      acessoEncerrado: false,
+      travaIndisponivel: false,
     });
   },
 
@@ -175,6 +186,32 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({ permissoes: PERMISSOES_VAZIAS, permissoesCarregadas: false, permissoesErro: true });
   },
 
+  conferirAcesso: async () => {
+    const { user, empresaAtiva, permissoesCarregadas } = get();
+    // Sessão ainda chegando ou com erro de carga: quem cuida é o carregamento normal.
+    if (!user || !empresaAtiva || !permissoesCarregadas) return;
+    const r = await conferirSessao(supabase, { userId: user.id, empresaId: empresaAtiva.id });
+    const s = get();
+    // Saiu ou trocou de empresa enquanto conferia: a resposta é de outro contexto.
+    if (s.user?.id !== user.id || s.empresaAtiva?.id !== empresaAtiva.id) return;
+    if (r.estado === 'sem-login') {
+      // `local`: a sessão já não vale no servidor. O onAuthStateChange do _layout leva ao login.
+      await supabase.auth.signOut({ scope: 'local' });
+      get().limparSessao();
+      return;
+    }
+    if (r.estado === 'sem-vinculo') { set({ acessoEncerrado: true, travaIndisponivel: false }); return; }
+    if (r.estado === 'indisponivel') { set({ travaIndisponivel: true }); return; }
+    set({ acessoEncerrado: false, travaIndisponivel: false });
+    if (mesmoAcesso(s.permissoes, r.permissoes)) return;
+    // Papel novo muda a área do app (empresa ou profissional): relê a sessão inteira.
+    if (s.permissoes.isOwner !== r.permissoes.isOwner || s.permissoes.papel !== r.permissoes.papel) {
+      await get().carregarSessao({ manterEmpresaId: empresaAtiva.id });
+      return;
+    }
+    set({ permissoes: r.permissoes });
+  },
+
   limparSessao: () => {
     set({
       user: null,
@@ -187,6 +224,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       permissoesCarregadas: false,
       permissoesErro: false,
       erroEmpresas: false,
+      acessoEncerrado: false,
+      travaIndisponivel: false,
     });
   },
 

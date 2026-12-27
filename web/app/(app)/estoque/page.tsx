@@ -31,6 +31,7 @@
  * A tabela exibe "3 pct (36 un)" quando qtd_por_unidade > 1.
  */
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
@@ -205,7 +206,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Produto" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
@@ -402,7 +403,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
         onConfirm={excluir}
         onCancel={() => setConfirmExcluir(false)}
       />
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -512,7 +513,7 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
     const cor = sucesso.tipo === 'entrada' ? 'var(--color-green)' : 'var(--color-red)';
     const bg  = sucesso.tipo === 'entrada' ? 'var(--color-green-soft)' : 'var(--color-red-soft)';
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Movimentação registrada" className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-3 py-10 px-6">
           <SucessoCheck icone={28} cor={cor} fundo={bg} />
@@ -524,12 +525,12 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
             {sucesso.tipo === 'entrada' ? '+' : '−'}{formatarQuantidadeBR(sucesso.qtd)} {produto.unidade} · Novo estoque: {formatarQuantidadeBR(sucesso.novoEstoque)} {produto.unidade}
           </p>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Movimentação de estoque" aoFechar={fechar} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={fechar}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
 
@@ -629,7 +630,7 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
             <label className={labelClass}>Quantidade *</label>
             <div className="relative">
               <input value={qtd} onChange={e => setQtd(e.target.value)}
-                inputMode="decimal" placeholder="0" autoFocus className={inputClass}/>
+                inputMode="decimal" placeholder="0" data-foco-inicial className={inputClass}/>
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm">
                 {produto?.unidade}
               </span>
@@ -687,7 +688,7 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
           </div>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 

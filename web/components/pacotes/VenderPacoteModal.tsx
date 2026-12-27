@@ -9,6 +9,7 @@
  * (a função não duplica). Sem a 096: "Cobrar na comanda" fica escondido e "Cobrar agora" usa o caminho
  * antigo, gravando também a venda (`venderPacoteSem096`). Contrato: docs/superpowers/notes/2026-10-23-contrato-pacotes.md.
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, AlertCircle, Clock, Tag } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -253,7 +254,7 @@ export function VenderPacoteModal({
   // ── Sucesso
   if (sucesso) {
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Pacote vendido" aoFechar={() => onVendido(sucesso)} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} />
@@ -278,14 +279,14 @@ export function VenderPacoteModal({
             </>
           )}
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   const travado = !!tentativa?.semResposta;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Vender pacote" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
@@ -293,7 +294,7 @@ export function VenderPacoteModal({
             <h2 className="text-[17px] font-semibold text-text">Vender pacote</h2>
             {pacote && <p className="text-xs text-text-3 mt-0.5 truncate">{pacote.nome} · {fmtBRL(pacote.preco)}</p>}
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
 
         <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
@@ -446,6 +447,6 @@ export function VenderPacoteModal({
           {motivoBloqueio && !erro && <p className="text-xs text-center font-semibold text-amber">{motivoBloqueio}</p>}
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

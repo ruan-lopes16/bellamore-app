@@ -1,0 +1,124 @@
+/* Menu lateral do computador: largura, estado recolhido e animação. */
+:root {
+  /* Largura do menu lateral; recolhido, sobra a coluna dos ícones. */
+  --bm-rail: 15rem;
+}
+/* ── Menu lateral recolhido (html[data-menu='icones']) ──────────
+   Os ícones não saem do lugar: só a largura muda, os rótulos somem e os títulos de setor viram
+   um fio da mesma altura. */
+html[data-menu='icones'] {
+  --bm-rail: 4rem;
+}
+@media (min-width: 1024px) {
+  .bm-lateral {
+    transition: width var(--bm-dur-tela) var(--bm-curva-chegada);
+  }
+  .bm-conteudo {
+    transition: margin-left var(--bm-dur-tela) var(--bm-curva-chegada);
+  }
+}
+.bm-rail-topo {
+  transition: padding var(--bm-dur-tela) var(--bm-curva-chegada);
+}
+.bm-lateral .bm-rail-rotulo {
+  transition: opacity var(--bm-dur-estado) ease;
+  white-space: nowrap;
+}
+.bm-rail-titulo {
+  position: relative;
+}
+.bm-rail-titulo::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  width: 17px;
+  height: 1px;
+  background: var(--color-rail-muted);
+  opacity: 0;
+  transition: opacity var(--bm-dur-estado) ease;
+}
+.bm-rail-dica {
+  position: fixed;
+  left: calc(var(--bm-rail) + 8px);
+  translate: 0 -50%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: bm-dica 120ms ease;
+}
+@keyframes bm-dica {
+  from { opacity: 0; }
+}
+html[data-menu='icones'] .bm-rail-topo {
+  padding-inline: 12px;
+}
+html[data-menu='icones'] .bm-lateral .bm-rail-rotulo {
+  opacity: 0;
+}
+html[data-menu='icones'] .bm-lateral .truncate {
+  text-overflow: clip;
+}
+/* Sem barra de rolagem na coluna estreita: o fim esmaecido mostra que há mais itens. */
+html[data-menu='icones'] .bm-rail-nav {
+  overflow-x: hidden;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+html[data-menu='icones'] .bm-rail-titulo::after {
+  opacity: 0.6;
+}
+/* O contador vira um selo no canto do ícone. */
+html[data-menu='icones'] .bm-lateral .bm-rail-contador {
+  position: absolute;
+  top: 2px;
+  left: 23px;
+  min-width: 16px;
+  padding: 3px 4px;
+  font-size: 10px;
+  animation: bm-dica var(--bm-dur-estado) ease;
+}
+/* Trocar de empresa: o ícone fica e a lista abre ao clicar nele. */
+html[data-menu='icones'] .bm-lateral .bm-seletor-empresa {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+  min-height: 38px;
+}
+html[data-menu='icones'] .bm-lateral .bm-seletor-empresa select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+html[data-menu='icones'] .bm-lateral .bm-seletor-empresa:focus-within {
+  outline: 2px solid #c9b3ff;
+}
+html[data-menu='icones'] .bm-lateral .bm-seletor-aviso {
+  position: fixed;
+  left: calc(var(--bm-rail) + 8px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-lateral,
+  .bm-conteudo,
+  .bm-rail-topo {
+    transition: none;
+  }
+}
+/* Tela atual: texto mais forte sobre a cor cheia. */
+.bm-rail-item.is-active {
+  font-weight: 700;
+}
+/* O ícone não encolhe quando a coluna estreita. */
+.bm-rail-item > svg {
+  flex-shrink: 0;
+}

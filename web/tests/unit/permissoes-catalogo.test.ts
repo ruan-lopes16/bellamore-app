@@ -12,17 +12,17 @@ const PADRAO_PROFISSIONAL = [
 ].sort();
 
 describe('catálogo', () => {
-  it('tem 27 chaves únicas, todas com rótulo e grupo', () => {
-    expect(CHAVES_PERMISSAO).toHaveLength(27);
-    expect(new Set(CHAVES_PERMISSAO).size).toBe(27);
+  it('tem 28 chaves únicas, todas com rótulo e grupo', () => {
+    expect(CHAVES_PERMISSAO).toHaveLength(28);
+    expect(new Set(CHAVES_PERMISSAO).size).toBe(28);
     for (const p of CATALOGO_PERMISSOES) {
       expect(p.rotulo.length).toBeGreaterThan(3);
       expect(p.grupo.length).toBeGreaterThan(2);
     }
   });
 
-  it('padrão da gestora = tudo menos excluir cliente (comportamento de hoje)', () => {
-    expect(permissoesPadrao('gestor').sort()).toEqual(CHAVES_PERMISSAO.filter(c => c !== 'clientes.excluir').sort());
+  it('padrão da gestora = tudo menos excluir cliente e ver últimos acessos (113)', () => {
+    expect(permissoesPadrao('gestor').sort()).toEqual(CHAVES_PERMISSAO.filter(c => c !== 'clientes.excluir' && c !== 'equipe.ver_acessos').sort());
   });
 
   it('padrão da profissional = comportamento de hoje', () => {

@@ -1,5 +1,8 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
+import { Retrato } from '@/components/Retrato';
+
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -337,7 +340,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Novo agendamento" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -345,7 +348,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
             <h2 className="font-serif text-xl text-text">Novo agendamento</h2>
             <p className="text-xs text-text-3 mt-0.5">Cliente: <span className="font-semibold text-text-2">{clienteNome}</span></p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-4">
           <div>
@@ -479,7 +482,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
         onConfirm={() => { const p = pergunta; setPergunta(null); p?.seguir(); }}
         onCancel={() => setPergunta(null)}
       />
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -517,7 +520,7 @@ function DetalheAtendimentoModal({ agendamentoId, comandaId, tituloLinha, onClos
 
 
   return (
-    <div className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Detalhe do atendimento" aoFechar={onClose} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
@@ -525,7 +528,7 @@ function DetalheAtendimentoModal({ agendamentoId, comandaId, tituloLinha, onClos
             <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Detalhe</p>
             <h2 className="font-serif text-lg text-text truncate">{tituloLinha}</h2>
           </div>
-          <button onClick={onClose}
+          <button aria-label="Fechar" onClick={onClose}
             className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
@@ -535,7 +538,7 @@ function DetalheAtendimentoModal({ agendamentoId, comandaId, tituloLinha, onClos
           <ConteudoComanda detalhe={detalhe} carregando={carregando} erro={erro}/>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -813,7 +816,7 @@ export default function ClientePerfilPage() {
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-11 h-11 rounded-full flex items-center justify-center text-[14px] font-semibold flex-shrink-0"
               style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-              {iniciais(cliente.nome)}
+              <Retrato nome={cliente.nome}>{iniciais(cliente.nome)}</Retrato>
             </span>
             <div className="min-w-0">
               <h1 className="text-[22px] lg:text-[26px] truncate" style={{ fontWeight: 700, color: 'var(--color-ink)', letterSpacing: '-0.015em', lineHeight: 1.15 }}>
@@ -1397,12 +1400,12 @@ export default function ClientePerfilPage() {
 
       {/* Modal de escolha: arquivar ou excluir */}
       {modalRemover && (
-        <div className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <ModalTeclado aria-label="Remover cliente" aoFechar={() => setModalRemover(false)} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalRemover(false)} />
           <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm border border-border">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <h3 className="text-[16px] font-semibold text-text">Remover cliente</h3>
-              <button onClick={() => setModalRemover(false)}
+              <button aria-label="Fechar" onClick={() => setModalRemover(false)}
                 className="w-7 h-7 rounded-lg hover:bg-bg flex items-center justify-center text-text-4 transition">
                 <X size={15}/>
               </button>
@@ -1435,7 +1438,7 @@ export default function ClientePerfilPage() {
               )}
             </div>
           </div>
-        </div>
+        </ModalTeclado>
       )}
 
       {/* Toast de erro ao tentar excluir */}
@@ -1443,7 +1446,7 @@ export default function ClientePerfilPage() {
         <div className="bm-entra-aviso fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] max-w-sm bg-rose text-white text-sm px-5 py-3 rounded-2xl shadow-lg flex items-start gap-2">
           <AlertCircle size={16} className="flex-shrink-0 mt-0.5"/>
           <p className="flex-1">{erroExcluir}</p>
-          <button onClick={() => setErroExcluir('')} className="flex-shrink-0"><X size={14}/></button>
+          <button aria-label="Fechar" onClick={() => setErroExcluir('')} className="flex-shrink-0"><X size={14}/></button>
         </div>
       )}
     </div>

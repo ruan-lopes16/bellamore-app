@@ -1,7 +1,9 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
@@ -238,7 +240,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   if (sucesso) {
     const catSucesso = resolverCategoriaServico(sucesso.categoria, sucesso.categoria_id, customs);
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Serviço salvo" className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
@@ -246,12 +248,12 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">{catSucesso.label} · {fmtBRL(sucesso.preco)}</p>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Serviço" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
@@ -512,7 +514,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           </div>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -608,7 +610,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
 }) {
   useScrollLock();
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Categorias" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
@@ -645,7 +647,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -785,7 +787,7 @@ export default function ServicosPage() {
       )}
 
       {usadoServico && (
-        <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <ModalTeclado aria-label="Não foi possível excluir" aoFechar={() => setUsadoServico(null)} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={() => setUsadoServico(null)}/>
           <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
             <p className="text-[17px] font-semibold text-text">Não foi possível excluir</p>
@@ -802,9 +804,15 @@ export default function ServicosPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalTeclado>
       )}
 
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="busca" abrir={valor => {
+          setFiltroCat('todos');
+          setBusca(valor);
+        }} />
+      </Suspense>
       {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
       <CabecalhoTela titulo="Serviços e pacotes"
         apoio={loading || erroCarga ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}

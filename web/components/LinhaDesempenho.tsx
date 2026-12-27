@@ -1,74 +1,116 @@
-/**
- * Evolução da receita (Dashboard e Início da profissional): receita acumulada dia a dia do mês
- * exibido (linha cheia + área) contra o mês anterior (tracejada), no mesmo eixo de dias.
- * Escala pelo maior valor das duas séries; ocupa toda a largura do painel.
- *
- * `tema="claro"` é o do painel off-white do Dashboard; `"escuro"` é o do card roxo.
- */
-const CORES = {
-  escuro: {
-    anterior: 'rgba(255,255,255,0.35)', area: 'rgba(139,92,240,0.35)', linha: '#C9B3FF',
-    legenda: 'rgba(255,255,255,0.65)', legendaAnterior: 'rgba(255,255,255,0.5)', grade: 'transparent',
-  },
-  claro: {
-    anterior: 'var(--color-ink4)', area: 'rgba(44,23,80,0.07)', linha: 'var(--color-primary)',
-    legenda: 'var(--color-ink3)', legendaAnterior: 'var(--color-ink4)', grade: 'var(--color-border-soft)',
-  },
-} as const;
+'use client';
 
-export function LinhaDesempenho({
-  atual, anterior, totalDias, rotuloAtual, rotuloAnterior, altura = 70, tema = 'escuro',
-}: {
-  /** Acumulado por dia do mês exibido (até hoje no mês atual). */
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { formatarMoeda } from '@shared/moeda';
+import { usePrivacy } from './privacy';
+
+type Props = {
   atual: number[];
-  /** Acumulado por dia do mês anterior (completo). */
   anterior: number[];
-  /** Dias do mês exibido (eixo X). */
   totalDias: number;
   rotuloAtual: string;
   rotuloAnterior: string;
-  altura?: number;
   tema?: 'escuro' | 'claro';
-}) {
-  const c = CORES[tema];
-  const W = 346, H = altura, PAD = 4;
-  const dias = Math.max(totalDias, anterior.length, atual.length, 2);
-  const max = Math.max(1, ...atual, ...anterior);
-  const x = (i: number) => (i / (dias - 1)) * W;
-  const y = (v: number) => H - PAD - (v / max) * (H - PAD * 2);
-  const caminho = (serie: number[]) => serie.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  const ultimo = atual.length - 1;
-  const temAtual = atual.length > 1;
+};
+
+const LARGURA = 600;
+const ALTURA = 144;
+
+/** Tangentes monotônicas mantêm os pontos diários e evitam picos artificiais entre dois dias iguais. */
+function caminho(serie: number[], x: (i: number) => number, y: (v: number) => number) {
+  const inclinacao = (i: number) => {
+    if (i === 0 || i === serie.length - 1) return 0;
+    const esquerda = serie[i] - serie[i - 1];
+    const direita = serie[i + 1] - serie[i];
+    return esquerda * direita <= 0 ? 0 : 2 * esquerda * direita / (esquerda + direita);
+  };
+  return serie.map((v, i) => {
+    if (!i) return `M0 ${y(v)}`;
+    const a = y(serie[i - 1] + inclinacao(i - 1) / 3);
+    const b = y(v - inclinacao(i) / 3);
+    return `C${x(i - 2/3)} ${a} ${x(i - 1/3)} ${b} ${x(i)} ${y(v)}`;
+  }).join(' ');
+}
+
+function valor(v: number | undefined) {
+  return v == null ? '—' : formatarMoeda(v);
+}
+
+/** Compara o acumulado do mesmo dia em dois meses, sem projetar receita nos dias futuros. */
+export function LinhaDesempenho({ atual, anterior, totalDias, rotuloAtual, rotuloAnterior, tema = 'escuro' }: Props) {
+  const { hidden } = usePrivacy();
+  const [dia, selecionar] = useState<number | null>(null);
+  const fim = Math.max(totalDias, anterior.length, atual.length, 2) - 1;
+  const max = Math.max(1, ...atual, ...anterior) * 1.08;
+  const min = Math.min(0, ...atual, ...anterior);
+  const limitar = (i: number) => Math.max(0, Math.min(i, fim));
+  const x = (i: number) => i / fim * LARGURA;
+  const y = (v: number) => ALTURA - 1 - (v - min) / (max - min) * (ALTURA - 3);
+  const linha = caminho(atual, x, y);
+  const indice = limitar(dia ?? atual.length - 1);
+  const ponto = atual[indice] ?? anterior[indice];
+  const posicao = `${indice / fim * 100}%`;
+  const marcas = [1, 5, 10, 15, 20, 25].filter(d => d <= fim).concat(fim + 1);
+
+  function peloTeclado(evento: KeyboardEvent<HTMLDivElement>) {
+    if (hidden) return;
+    const atalhos: Record<string, number | null> = {
+      Home: 0, End: fim, Escape: null, ArrowLeft: indice - 1, ArrowDown: indice - 1,
+      ArrowRight: indice + 1, ArrowUp: indice + 1,
+    };
+    if (!Object.hasOwn(atalhos, evento.key)) return;
+    evento.preventDefault();
+    const proximo = atalhos[evento.key];
+    selecionar(proximo === null ? null : limitar(proximo));
+  }
+
+  function peloPonteiro(evento: PointerEvent<HTMLDivElement>) {
+    if (hidden) return;
+    const { left, width } = evento.currentTarget.getBoundingClientRect();
+    if (width > 0) selecionar(limitar(Math.round((evento.clientX - left) / width * fim)));
+  }
 
   return (
-    <div style={{ marginTop: 14 }}>
-      <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
-        aria-label={`Evolução da receita: acumulado de ${rotuloAtual} comparado a ${rotuloAnterior}`}
-        style={{ display: 'block', overflow: 'visible' }}>
-        {tema === 'claro' && [0.25, 0.5, 0.75].map(f => (
-          <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke={c.grade} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        ))}
-        {tema === 'claro' && (
-          <line x1={0} x2={W} y1={H - 0.5} y2={H - 0.5} stroke="var(--color-border)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        )}
-        {anterior.length > 1 && (
-          <path d={caminho(anterior)} fill="none" stroke={c.anterior} strokeWidth={1.5} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        )}
-        {temAtual && (
+    <div className={`curva ${tema}`} data-privado={hidden}>
+      <div className="grafico touch-pan-y" role="slider" tabIndex={hidden ? -1 : 0}
+        aria-label="Receita acumulada por dia" aria-hidden={hidden} aria-valuemin={1}
+        aria-valuemax={fim + 1} aria-valuenow={indice + 1}
+        aria-valuetext={hidden ? 'Oculto' : `Dia ${indice + 1}, ${rotuloAtual} ${valor(atual[indice])}, ${rotuloAnterior} ${valor(anterior[indice])}`}
+        onKeyDown={peloTeclado}
+        onPointerMove={e => { if (e.pointerType === 'mouse' || e.buttons) peloPonteiro(e); }}
+        onPointerLeave={e => { if (e.pointerType === 'mouse') selecionar(null); }}
+        onPointerDown={e => { e.currentTarget.focus({ preventScroll: true }); peloPonteiro(e); }}
+        onPointerCancel={() => selecionar(null)} onBlur={() => selecionar(null)}>
+        <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} preserveAspectRatio="none" aria-hidden>
+          {[8, 53, 98, 143].map(n => (
+            <path key={n} d={`M0 ${n}H${LARGURA}`} stroke="var(--grade)" strokeDasharray="3 4" />
+          ))}
+          {anterior.length > 0 && (
+            <path d={caminho(anterior, x, y)} fill="none" stroke="var(--passada)" strokeWidth="1.8" strokeDasharray="5 5" />
+          )}
+          {atual.length > 0 && (
+            <g className="serie">
+              <path d={`${linha} V${y(0)}H0Z`} fill="var(--tinta)" opacity=".085" />
+              <path d={linha} fill="none" stroke="var(--tinta)" strokeWidth="2.7" strokeLinecap="round" />
+            </g>
+          )}
+        </svg>
+        {ponto != null && <i className="ponto" style={{ left: posicao, top: `${y(ponto) / ALTURA * 100}%` }} />}
+        {dia !== null && !hidden && (
           <>
-            <path d={`${caminho(atual)} L${x(ultimo).toFixed(1)} ${H} L0 ${H} Z`} fill={c.area} />
-            <path d={caminho(atual)} fill="none" stroke={c.linha} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <div className="cursor-dia" style={{ left: posicao }} />
+            <div className="valor-dia" style={{ left: `clamp(0px, calc(${posicao} - 77px), 100% - 154px)` }} aria-hidden>
+              <strong>Dia {indice + 1}</strong>
+              <div>{rotuloAtual.slice(0, 3)}<span>{valor(atual[indice])}</span></div>
+              <div>{rotuloAnterior.slice(0, 3)}<span>{valor(anterior[indice])}</span></div>
+            </div>
           </>
         )}
-      </svg>
-      <div className="flex items-center gap-4" style={{ marginTop: 8, fontSize: 12, color: c.legenda }}>
-        <span className="inline-flex items-center gap-1.5 capitalize">
-          <span style={{ width: 14, height: 3, borderRadius: 2, background: c.linha }} />{rotuloAtual}
-        </span>
-        <span className="inline-flex items-center gap-1.5 capitalize">
-          <span style={{ width: 14, height: 0, borderTop: `2px dashed ${c.legendaAnterior}` }} />{rotuloAnterior}
-        </span>
       </div>
+      <div className="datas" aria-hidden>
+        {marcas.map(n => <span key={n} style={{ left: `${(n - 1) / fim * 100}%` }}>{String(n).padStart(2, '0')}</span>)}
+      </div>
+      <div className="legendas"><span>{rotuloAtual}</span><span>{rotuloAnterior}</span></div>
     </div>
   );
 }
