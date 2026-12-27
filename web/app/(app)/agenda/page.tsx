@@ -26,7 +26,7 @@
  * - `fetchMes()`: busca contagem por dia para o calendário mensal (só quando view = 'mes')
  */
 
-import AgendaLoading from './loading';
+import { SkGradeAgenda } from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
@@ -1995,7 +1995,7 @@ function TimelineView({
 
   if (loading) {
     // Mesmo skeleton da navegação (cabeçalho real + semana + grade do dia).
-    return <AgendaLoading />;
+    return <SkGradeAgenda />;
   }
 
   if (profissionais.length === 0) {

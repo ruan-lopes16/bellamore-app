@@ -21,25 +21,6 @@ Abra a galeria no navegador e alterne entre **Janela** e **Celular**. Em **Iníc
 
 Os dados são fictícios e voltam ao estado inicial ao recarregar. A simulação usa os componentes do app web e funciona sem servidor. Para levar a galeria a outro computador, mantenha os dois arquivos HTML na mesma pasta. O arquivo `Bellamore.html` também funciona sozinho.
 
-<details>
-<summary>Histórico de 17/12/2026</summary>
-
-O registro anterior menciona uma pasta `prototipo/refino/` ausente nesta cópia. Os arquivos na raiz de `prototipo/` correspondem à demonstração atual.
-
-### Protótipo navegável • 17/12/2026
-
-**[Abrir a galeria com Equilíbrio](prototipo/refino/Galeria.html)**. Nas 23 telas do app web, alterne entre Original, Refinado e Equilíbrio sem perder a seleção atual. A simulação usa dados fictícios. Veja as prévias do [painel](prototipo/refino/previas/equilibrio.png) e da [agenda no celular](prototipo/refino/previas/agenda-celular-equilibrio.png) ou siga o [roteiro de comparação](prototipo/refino/DESIGN.md).
-
-Em **Equilíbrio**, use **Ctrl+K** para buscar uma cliente, serviço ou tela. Clique na foto na [barra superior](prototipo/refino/previas/barra.png) para alternar entre proprietária e profissional.
-
-#### Primeira proposta arquivada
-
-Abra a [galeria de 23 telas](prototipo/Galeria.html) no navegador para comparar celular e computador.
-O [protótipo independente](prototipo/Bellamore.html) funciona offline com dados fictícios, restaurados a cada recarga.
-O [guia de avaliação](prototipo/DESIGN.md) descreve os fluxos, referências e limites da demonstração.
-
-</details>
-
 > Sistema de gestão para salões e estúdios de estética.  
 > Stack: **Next.js 14 (App Router)** + **Supabase** + **Tailwind CSS**
 

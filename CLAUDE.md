@@ -182,7 +182,7 @@
 - Testes do web que já falhavam antes: api-equipe (3), pacotes-valor-permissao, permissoes-matriz. O `tsc` do app acusa erro já existente em `hooks/useAgenda.ts`.
 
 ### 2026-12-22 — Editar bloqueio, Semana em faixas e escolha de profissionais (111)
-- A 111 precisa ser aplicada no SQL Editor. Sem ela a gestão já edita; a profissional recebe o aviso de que não foi possível salvar.
+- A 111 está aplicada em produção (informado pelo dono em 2026-12-26). Em banco sem ela, a gestão já edita; a profissional recebe o aviso de que não foi possível salvar.
 - Editar um pedido pendente não gera novo aviso para a gestão (a notificação antiga mantém a data original).
 - A escolha dos checkboxes não é gravada: ao reabrir vale "Minha agenda abre em".
 - O app não tem a Semana em faixas nem a escolha de profissionais, só a edição de bloqueio, e ela não teve verificação visual.
@@ -211,7 +211,7 @@
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.
 
 ### 2026-12-26 — Trava de acesso e últimos acessos (113)
-- A 113 precisa ser aplicada depois da 112. Sem ela a trava das telas funciona, mas o cartão de acessos não aparece, a permissão nova não salva e as correções do banco não valem.
+- A 113 está aplicada em produção (informado pelo dono em 2026-12-26). Em banco sem ela, a trava das telas funciona, mas o cartão de acessos não aparece, a permissão nova não salva e as correções do banco não valem.
 - O histórico conta logins (entrar na conta); reabrir o app já logada não conta. Começa vazio e guarda 90 dias por pessoa.
 - Quem trabalha em duas empresas aparece nos últimos acessos das duas: o login é da conta, não da empresa.
 - Tela já aberta percebe a mudança em até 1 minuto; nesse intervalo o banco já recusa gravações.
