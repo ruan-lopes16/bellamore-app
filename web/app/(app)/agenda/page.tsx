@@ -28,7 +28,7 @@
 
 import { SkGradeAgenda } from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Suspense, useState, useEffect, useEffectEvent, useCallback, useMemo, useRef } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
@@ -933,11 +933,13 @@ function NovoAgModal({
     });
   }
 
+  // Uma atualização da agenda durante o aviso não deve reiniciar a contagem nem usar o dia antigo.
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(() => onSalvo(dataDoDia(chaveDiaBRT(sucesso.inicio))), avisoTaxaReserva ? 2600 : 1300);
+    const t = setTimeout(() => concluir(dataDoDia(chaveDiaBRT(sucesso.inicio))), avisoTaxaReserva ? 2600 : 1300);
     return () => clearTimeout(t);
-  }, [sucesso]);
+  }, [sucesso, avisoTaxaReserva]);
 
   const horarioInput = useRef<HTMLInputElement>(null);
   const confirmando = conflitos.length > 0 || !!perguntaPassado;
@@ -1965,7 +1967,7 @@ function TimelineView({
     setAgSel(ag);
   }
   useEffect(() => {
-    if (agSel && voltarAoCartao.current && fecharPainel.current?.getClientRects().length) {
+    if (agSel?.id && voltarAoCartao.current && fecharPainel.current?.getClientRects().length) {
       fecharPainel.current.focus();
     }
   }, [agSel?.id]);
