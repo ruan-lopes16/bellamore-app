@@ -70,6 +70,8 @@ type Produto = {
   estoque_atual: number;
   estoque_minimo: number | null;
   unidade: string;
+  icone?: string | null;
+  icone_cor?: string | null;
 };
 
 /** Pagamento na tela (valor como texto). Métodos podem se repetir (ex.: dois cartões). */
@@ -206,7 +208,8 @@ export default function VendasPage() {
     setLoading(true);
     const [rProdutos, rClientes] = await Promise.all([
       supabase.from('produtos')
-        .select('id, nome, categoria, preco_venda, estoque_atual, estoque_minimo, unidade')
+        // `*`: icone e icone_cor só existem com a 114, e pedir coluna que não existe derruba a consulta.
+        .select('*')
         .eq('empresa_id', empId).eq('ativo', true).eq('tipo', 'venda').order('nome'),
       // Paginada: acima de 1000 clientes o PostgREST cortaria a lista em silêncio.
       buscarTodasOuLancar<Cliente>((de, ate) => supabase.from('clientes')
@@ -544,7 +547,7 @@ export default function VendasPage() {
                       className={`w-full text-left transition flex items-center gap-3 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5 sm:min-h-[104px] sm:rounded-[10px] sm:border sm:bg-surface ${
                         semEstoque ? 'opacity-50 cursor-not-allowed' : limite || carrinhoTravado ? 'cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
                       } ${noCart ? 'sm:border-[var(--color-primary)] sm:shadow-[inset_0_0_0_1px_var(--color-primary)]' : 'sm:border-border'}`}>
-                      <Embalagem nome={p.nome}/>
+                      <Embalagem produto={p}/>
                       <div className="flex-1 min-w-0 sm:flex-none sm:w-full">
                         <p className="text-[13.5px] font-semibold text-text [overflow-wrap:anywhere] sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
                         <p className={`text-[12px] ${acabando ? 'font-medium' : 'text-text-3'}`} style={acabando ? { color: 'var(--color-rose)' } : undefined}>

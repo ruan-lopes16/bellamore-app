@@ -60,9 +60,10 @@
 - Semana do web é um kanban: um dia por coluna e uma faixa por profissional. Quem ver é escolhido numa lista suspensa com checkboxes (não botões soltos), que vale no Dia, na Semana e no Mês. Bloqueio: quem aprova edita qualquer um; a profissional edita só o próprio pedido pendente, que continua pendente; atendimento no horário só gera aviso (2026-12-22).
 - Estoque: toda saída manual tem motivo escolhido numa lista (atendimento, limpeza, teste, uso pessoal, brinde, venceu, quebrou, sumiu, devolução, outro). Venda não é saída manual: leva para Vendas, para entrar no faturamento. "Comprei" grava entrada, custo médio e despesa de uma vez. Falta fazer: "Contei" (contagem) e material usado na comanda (2026-12-26).
 - Tudo que for visual é feito e conferido no tema claro e no escuro (2026-12-26).
-- Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido (2026-12-26).
+- Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido. O nome do estúdio nunca é cortado (quebra em linhas), o botão de recolher fica no topo, e a barra de cima vai de ponta a ponta, com o perfil na borda direita (2026-12-26).
 - Comissões (gestão): entra nos 3 números e na lista fechada; tocar na profissional mostra bruto, comissão e serviços feitos (cada serviço conta, inclusive o extra da comanda); as comissões uma a uma ficam em "Ver histórico" (2026-12-26).
 - Trava de acesso: sem login, vínculo ativo ou permissão, nada abre nem grava (web, app e banco). Últimos 5 logins ficam na Equipe: a dona sempre vê; a gestora só com a permissão extra "Ver últimos acessos", desligada por padrão (2026-12-26).
+- Ícone do produto no PDV: escolhido por produto (desenho e cor), no web e no app; sem escolha, sai do nome (2026-12-26).
 
 ---
 
@@ -218,3 +219,9 @@
 - O que estava digitado e não salvo se perde quando a trava fecha a tela.
 - Adicionar saldo à cliente (108) e editar `pacote_clientes` (F7) continuam liberados a qualquer pessoa ativa da equipe: não há permissão para isso no catálogo.
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-26 — Ícones do PDV por produto (114)
+- A 114 precisa ser aplicada depois da 113. Sem ela tudo segue no automático, e salvar com um ícone escolhido mostra aviso.
+- O ícone aparece em Vendas e no cadastro do produto. Produto criado pelo "Comprei" nasce no automático; a escolha é feita ao editar.
+- Na Comanda os produtos continuam numa lista só de nomes.
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos.

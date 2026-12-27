@@ -4,7 +4,7 @@
   --bm-rail: 15rem;
 }
 /* ── Menu lateral recolhido (html[data-menu='icones']) ──────────
-   Os ícones não saem do lugar: só a largura muda, os rótulos somem e os títulos de setor viram
+   Os ícones não mudam de coluna: só a largura muda, os rótulos somem e os títulos de setor viram
    um fio da mesma altura. */
 html[data-menu='icones'] {
   --bm-rail: 4rem;
@@ -18,6 +18,7 @@ html[data-menu='icones'] {
   }
 }
 .bm-rail-topo {
+  overflow-x: clip;
   transition: padding var(--bm-dur-tela) var(--bm-curva-chegada);
 }
 .bm-lateral .bm-rail-rotulo {
@@ -57,6 +58,24 @@ html[data-menu='icones'] {
 }
 html[data-menu='icones'] .bm-rail-topo {
   padding-inline: 12px;
+}
+/* Largura fixa: o nome não muda de linha enquanto o menu abre. */
+.bm-rail-estudio {
+  width: calc(15rem - 32px);
+}
+/* Recolhido: o botão de expandir fica no topo e a logo embaixo dele. */
+html[data-menu='icones'] .bm-rail-estudio {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+html[data-menu='icones'] .bm-rail-recolher {
+  order: -1;
+  width: 100%;
+}
+html[data-menu='icones'] .bm-rail-nome {
+  display: none;
 }
 html[data-menu='icones'] .bm-lateral .bm-rail-rotulo {
   opacity: 0;

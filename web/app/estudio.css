@@ -132,6 +132,7 @@ aside > div:first-child p:first-child {
     margin-bottom: 0;
   }
 }
+/* De ponta a ponta: a busca e o perfil ficam nas bordas, também em telas largas. */
 .barra {
   height: var(--topo);
   padding: 0 32px;
@@ -139,9 +140,7 @@ aside > div:first-child p:first-child {
   border-bottom: 1px solid var(--color-border);
 }
 .barra-dentro {
-  max-width: 72rem;
   height: 100%;
-  margin: auto;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -291,7 +290,7 @@ html:has(dialog.janela[open]) {
 .perfil {
   width: min(326px, calc(100vw - 24px));
   padding: 10px;
-  margin: 62px max(20px, calc((100vw - var(--bm-rail) - 72rem) / 2)) auto auto;
+  margin: 62px 32px auto auto;
   max-height: calc(100dvh - 78px);
 }
 .perfil::backdrop {

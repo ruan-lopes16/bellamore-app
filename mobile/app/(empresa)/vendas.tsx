@@ -42,7 +42,8 @@ import { supabase } from '@/lib/supabase';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import SuccessCheck from '@/components/SuccessCheck';
 import { SecretText, PrivacyToggle } from '@/components/Secret';
-import { ArcoCarrinho, Embalagem, useVitrine } from '@/components/Vitrine';
+import { ArcoCarrinho, useVitrine } from '@/components/Vitrine';
+import { IconeProduto } from '@/components/IconeProduto';
 import { casaBusca } from '@shared/busca';
 import { dataDoDia } from '@shared/agenda-grade';
 import { statusEstoque, formatarQuantidadeBR } from '@shared/estoque';
@@ -71,7 +72,7 @@ import { Sk, SkTela, SkLista } from '@/components/Esqueleto';
 
 // ── Tipos ─────────────────────────────────────────────────────
 
-type Produto = ProdutoVenda & { categoria: string | null; estoque_minimo: number | null };
+type Produto = ProdutoVenda & { categoria: string | null; estoque_minimo: number | null; icone?: string | null; icone_cor?: string | null };
 type Cliente = { id: string; nome: string; telefone: string | null };
 
 type VendaHistorico = {
@@ -187,7 +188,8 @@ function VendasScreen() {
     const req = ++reqCarregarRef.current;
     const [rProdutos, rClientes, rCartoes] = await Promise.all([
       supabase.from('produtos')
-        .select('id, nome, categoria, preco_venda, estoque_atual, estoque_minimo, unidade')
+        // `*`: icone e icone_cor só existem com a 114, e pedir coluna que não existe derruba a consulta.
+        .select('*')
         .eq('empresa_id', empresaId).eq('ativo', true).eq('tipo', 'venda').order('nome'),
       // Paginada: acima de 1000 clientes o PostgREST cortaria a lista em silêncio.
       buscarTodasOuLancar<Cliente>((de, ate) => supabase.from('clientes')
@@ -549,7 +551,7 @@ function VendasScreen() {
                       return (
                         <TouchableOpacity key={p.id} onPress={e => {
                           setCart(prev => adicionarAoCarrinho(prev, p));
-                          vitrine.enviar(e, p.nome);
+                          vitrine.enviar(e, p);
                         }}
                           accessibilityRole="button"
                           accessibilityLabel={p.nome + (semEstoque ? ', sem estoque' : (noCart ? ', ' + noCart.quantidade + ' no carrinho' : ', adicionar ao carrinho'))}
@@ -558,7 +560,7 @@ function VendasScreen() {
                             flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11,
                             borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg, opacity: semEstoque ? 0.5 : 1,
                           }}>
-                          <Embalagem nome={p.nome} />
+                          <IconeProduto produto={p} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{p.nome}</Text>
                             <Text style={{ fontFamily: fonte(acabando ? '500' : '400'), fontSize: 12, color: acabando ? C.rose : C.text3 }}>

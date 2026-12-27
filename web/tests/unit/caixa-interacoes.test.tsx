@@ -69,11 +69,11 @@ describe('Comanda da agenda', () => {
 
 describe('Catálogo do caixa', () => {
   it('reconhece o produto pelo nome sem acentos e oferece caixa neutra para os demais', () => {
-    const tela = render(<Embalagem nome="Sérum facial orgânico"/>);
+    const tela = render(<Embalagem produto={{ nome: 'Sérum facial orgânico' }}/>);
     const original = tela.container.innerHTML;
-    tela.rerender(<Embalagem nome="SERUM Rose 30ml"/>);
+    tela.rerender(<Embalagem produto={{ nome: 'SERUM Rose 30ml' }}/>);
     expect(tela.container.innerHTML).toBe(original);
-    tela.rerender(<Embalagem nome="Kit de presente 2026"/>);
+    tela.rerender(<Embalagem produto={{ nome: 'Kit de presente 2026' }}/>);
     expect(tela.container.innerHTML).not.toBe(original);
     expect(tela.container.querySelector('.embalagem[aria-hidden=true] svg')).not.toBeNull();
   });
@@ -87,7 +87,7 @@ describe('Catálogo do caixa', () => {
     const antigo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
     Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animar });
     try {
-      render(<><button><Embalagem nome="Balm"/>Balm</button><h2 data-carrinho>Carrinho</h2></>);
+      render(<><button><Embalagem produto={{ nome: 'Balm' }}/>Balm</button><h2 data-carrinho>Carrinho</h2></>);
       vi.spyOn(screen.getByRole('heading'), 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 40, 90, 24));
       const botao = screen.getByRole('button');
       indicarCarrinho(botao);

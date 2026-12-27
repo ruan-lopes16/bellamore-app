@@ -72,6 +72,8 @@ import { CompraModal } from './CompraModal';
 import { HojeEstoque } from './HojeEstoque';
 import { DinheiroEstoque } from './DinheiroEstoque';
 import { SucessoCheck } from '@/components/SucessoCheck';
+import { SeletorIconeProduto } from '@/components/IconeProduto';
+import { camposIcone, erroIconeSemColuna, type EscolhaIcone } from '@shared/icone-produto';
 
 const supabase = createClient();
 
@@ -142,6 +144,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
   const [estMin,     setEstMin]     = useState(ed ? formatarQuantidadeBR(ed.estoque_minimo) : '0');
   const [custo,      setCusto]      = useState(ed && ed.preco_custo > 0 ? String(ed.preco_custo) : '');
   const [precoVenda, setPrecoVenda] = useState(ed && ed.preco_venda > 0 ? String(ed.preco_venda) : '');
+  const [icone,      setIcone]      = useState<EscolhaIcone>({ icone: ed?.icone ?? null, icone_cor: ed?.icone_cor ?? null });
   const [salvando,   setSalvando]   = useState(false);
   const [erro,       setErro]       = useState('');
   const [confirmExcluir, setConfirmExcluir] = useState(false);
@@ -163,20 +166,20 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
       },
     );
     if ('erro' in r) { setErro(r.erro); setSalvando(false); return; }
-    const payload = r.payload;
+    const payload = { ...r.payload, ...(tipo === 'venda' ? camposIcone(icone, ed) : {}) };
 
     if (ed) {
       const { data, error } = await supabase.from('produtos')
         .update(payload).eq('id', ed.id).eq('empresa_id', empresaId).select().single();
       setSalvando(false);
       // PGRST116 = nenhuma linha voltou do UPDATE (RLS sem estoque.acessar).
-      if (error) { setErro(mensagemErroBanco(error.code === 'PGRST116' ? { code: '42501' } : error, 'salvar este produto')); return; }
+      if (error) { setErro(erroIconeSemColuna(error) ?? mensagemErroBanco(error.code === 'PGRST116' ? { code: '42501' } : error, 'salvar este produto')); return; }
       onSalvo(data as Produto);
     } else {
       const { data, error } = await supabase.from('produtos')
         .insert(payload).select().single();
       setSalvando(false);
-      if (error) { setErro(mensagemErroBanco(error, 'cadastrar produto')); return; }
+      if (error) { setErro(erroIconeSemColuna(error) ?? mensagemErroBanco(error, 'cadastrar produto')); return; }
       onSalvo(data as Produto);
     }
   }
@@ -371,7 +374,14 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
             </div>
           )}
 
-          {erro && <p className="text-red text-sm">{erro}</p>}
+          {tipo === 'venda' && (
+            <div>
+              <p className={labelClass}>Ícone no PDV</p>
+              <SeletorIconeProduto nome={nome} valor={icone} onChange={setIcone}/>
+            </div>
+          )}
+
+          {erro && <p role="alert" className="text-red text-sm">{erro}</p>}
         </div>
 
         {/* Footer */}

@@ -324,7 +324,7 @@ Navegação lateral fixa. Define os links de navegação em um array `NAV` — p
 
 **Tela atual:** cor cheia (`--color-rail-on`, definida nos dois temas) com o menu aberto; recolhido, a mesma peça vira um quadrado aceso atrás do ícone.
 
-**Recolher:** no computador, "Recolher menu" deixa só os ícones (64 px), com o nome ao passar o mouse. O estado fica em `<html data-menu="icones">` e no navegador (`lib/menu-lateral.ts`). Menu, topo e conteúdo leem a mesma largura, `--bm-rail`: tela nova que dependa do menu deve usar essa variável, nunca `15rem` fixo.
+**Recolher:** no computador, o botão no topo do menu, ao lado do nome do estúdio, deixa só os ícones (64 px), com o nome ao passar o mouse. O estado fica em `<html data-menu="icones">` e no navegador (`lib/menu-lateral.ts`). Menu, topo e conteúdo leem a mesma largura, `--bm-rail`: tela nova que dependa do menu deve usar essa variável, nunca `15rem` fixo.
 
 ---
 
@@ -444,6 +444,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `109_saldo_troco_repasse_taxa.sql` | Repasse da taxa da maquininha, troco guardado como saldo e tipos de item que o saldo paga (aplicar depois da 108) |
 | `112_estoque_compras_e_motivos.sql` | Compras de estoque com despesa e custo médio, motivo e custo de cada saída (aplicar depois da 111) |
 | `113_trava_acesso_e_ultimos_logins.sql` | Registro de logins, permissão "Ver últimos acessos" e travas de vínculo e permissão no banco (aplicar depois da 112) |
+| `114_icone_produto.sql` | Ícone e cor do produto no PDV: `produtos.icone` e `icone_cor` (aplicar depois da 113) |
 
 ---
 
@@ -490,6 +491,10 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Troco da comanda pode virar saldo da cliente (crédito com `comanda_origem_id`, refeito ao editar a comanda, nunca abaixo do que já foi usado)
 - ✅ Configurações → Saldo de cliente: tipos de item que o saldo paga (serviços, extras, produtos, pacotes), troco como saldo, repasse permitido e marcado por padrão
 - ✅ Web e app com as mesmas regras (`shared/saldo-cliente.ts`); sem a 109 as telas escondem as opções e seguem a regra da 108
+
+### Ícones do PDV (114)
+
+- ✅ Estoque → produto "Para venda (PDV)": escolha de desenho e cor, no web e no app. "Automático" volta para o desenho pelo nome. Desenhos e cores ficam em `shared/icone-produto.ts`, e as telas usam `IconeProduto`.
 
 ### Acesso e segurança (113)
 - ✅ Trava de sessão no web e no app (`shared/trava-sessao.ts`): confere login, vínculo e permissões ao abrir, ao voltar para a tela e a cada minuto. Sem login ou desativada, os dados saem da tela; sem internet, só avisa
