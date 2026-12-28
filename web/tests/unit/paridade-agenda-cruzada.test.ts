@@ -53,9 +53,9 @@ describe('paridade da agenda: mesma função de shared nas duas plataformas', ()
     { regra: 'horários de 15 em 15', nome: 'horariosDoDia', arquivos: [PAGE, NOVO_EMP] },
     { regra: 'mensagem de conflito', nome: 'msgConflito', arquivos: [PAGE, NOVO_EMP] },
     { regra: 'mensagem de bloqueio', nome: 'msgBloqueio', arquivos: [PAGE, NOVO_EMP] },
-    { regra: 'dias da semana', nome: 'diasDaSemana', arquivos: [VISOES, NOVO_EMP, FAIXA] },
+    { regra: 'dias da semana', nome: 'diasDaSemana', arquivos: [VISOES, FAIXA] },
     // A agenda da profissional é de uma pessoa só: sem colunas, sem filtro de profissional (por isso fora das regras abaixo).
-    { regra: 'semana vizinha', nome: 'semanaVizinha', arquivos: [NOVO_EMP, FAIXA] },
+    { regra: 'semana vizinha', nome: 'semanaVizinha', arquivos: [FAIXA] },
     { regra: 'status permitidos', nome: 'statusPermitidos', arquivos: [PAGE, BOTOES] },
     { regra: 'confirmar mudança de status', nome: 'precisaConfirmarStatus', arquivos: [PAGE, DET_EMP, DET_PROF] },
     { regra: 'contatos da cliente', nome: 'contatosCliente', arquivos: [DETALHE_WEB, DET_EMP, DET_PROF] },

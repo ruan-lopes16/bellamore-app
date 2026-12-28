@@ -34,8 +34,7 @@ describe('app', () => {
   });
 
   it('novo agendamento: switch de taxa de reserva por atendimento', () => {
-    expect(novo).toContain('Cobrar taxa de reserva neste atendimento');
-    expect(novo).toContain('<Switch');
+    expect(novo).toContain('<Alternar titulo="Cobrar taxa de reserva neste atendimento"');
     expect(novo).toContain('valorTaxaReservaSugerida(');
     expect(novo).toContain('cobrar: cobrarTaxaReserva');
     expect(novo).toMatch(/useState\(true\)/);

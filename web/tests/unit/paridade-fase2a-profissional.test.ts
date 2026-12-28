@@ -47,7 +47,9 @@ describe('dinheiro da profissional igual nas duas plataformas', () => {
   it('telas da profissional mostram erro visível e protegem valores com SecretText', () => {
     expect(inicio).toContain('isError');
     expect(inicio).toContain('SecretText');
-    expect(agenda).toContain('SecretText');
+    // Agenda: valores nas peças comuns (cartão e quadro de números).
+    expect(agenda).toContain('<CartaoAgendamento');
+    for (const p of ['agenda/CartoesDaGrade.tsx', 'Pecas.tsx']) expect(readFileSync(join(raiz, 'mobile/components', p), 'utf8')).toContain('SecretText');
   });
   it('agenda da profissional filtra pela empresa ativa e usa limites de Brasília', () => {
     const trecho = hook.slice(hook.indexOf('export function useAgendaProfissional'), hook.indexOf('// ── KPIs do dia'));
@@ -59,7 +61,7 @@ describe('dinheiro da profissional igual nas duas plataformas', () => {
   it('tela de comissões da profissional mostra erro e protege valores', () => {
     expect(comissoes).toContain('isError: erroResumo');
     expect(comissoes).toContain('SecretText');
-    expect(comissoes).toContain('Tentar de novo');
+    expect(comissoes).toContain('aoTentar='); // botão "Tentar de novo" do aviso de erro
   });
   it('consultas web de meta e histórico checam o erro', () => {
     expect(web).toContain('if (erroMembro) throw erroMembro');

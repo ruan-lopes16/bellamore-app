@@ -30,6 +30,8 @@ const WEB_PACOTES = [
 ];
 const APP_PACOTES = [
   'mobile/app/(empresa)/pacotes.tsx', 'mobile/components/pacotes/PacoteForm.tsx', 'mobile/hooks/usePacotes.ts',
+  'mobile/components/pacotes/CartaoPacote.tsx', 'mobile/components/pacotes/VendidoGaveta.tsx',
+  'mobile/components/pacotes/GerenciarSessoes.tsx', 'mobile/components/pacotes/RelatorioPacotes.tsx',
 ];
 const WEB_VENDA = 'web/components/pacotes/VenderPacoteModal.tsx';
 const APP_VENDA = 'mobile/components/pacotes/VenderPacoteSheet.tsx';
@@ -40,6 +42,7 @@ const APP_SERVICOS = [
 ];
 const WEB_AGENDA = 'web/app/(app)/agenda/page.tsx';
 const APP_AGENDA = 'mobile/app/(empresa)/novo-agendamento.tsx';
+const APP_AGENDA_PACOTE = 'mobile/components/agenda/PacoteDoHorario.tsx';
 const WEB_COMANDA = 'web/app/(app)/comanda/page.tsx';
 const APP_COMANDA = 'mobile/app/(empresa)/nova-comanda.tsx';
 
@@ -47,7 +50,7 @@ const junta = (fs: string[]) => fs.map(codigo).join('\n');
 const LADOS = {
   pacotes: { web: junta([...WEB_PACOTES, WEB_VENDA]), app: junta([...APP_PACOTES, APP_VENDA]) },
   servicos: { web: junta(WEB_SERVICOS), app: junta(APP_SERVICOS) },
-  agenda: { web: codigo(WEB_AGENDA), app: codigo(APP_AGENDA) },
+  agenda: { web: codigo(WEB_AGENDA), app: junta([APP_AGENDA, APP_AGENDA_PACOTE]) },
   comanda: { web: codigo(WEB_COMANDA), app: codigo(APP_COMANDA) },
 };
 const nasDuas = (lado: keyof typeof LADOS, trechos: string[]) => {
@@ -239,8 +242,8 @@ describe('textos: os mesmos nas duas plataformas', () => {
     const web = texto(LADOS.pacotes.web);
     const app = texto(LADOS.pacotes.app);
     for (const t of [
-      'Vender pacote', 'Cobrar agora', 'Cobrar na comanda', 'Sem validade — vale enquanto houver sessões',
-      'Gerenciar sessões', 'Nova sessão avulsa', 'Vincular atendimento concluído', 'Vincular atendimento já realizado',
+      'Vender pacote', 'Cobrar agora', 'Cobrar na comanda', 'Sem validade',
+      'Nova sessão avulsa', 'Vincular atendimento concluído', 'Vincular atendimento já realizado',
       'Marcar como utilizado', 'Nenhuma sessão registrada.', 'Tipo de pacote', 'Com sessões', 'Combo',
       'Sessões ilimitadas', 'Editar pacote', 'Criar pacote',
       'Pacote já vendido — o tipo, os serviços e as quantidades não podem ser alterados.',
@@ -248,6 +251,8 @@ describe('textos: os mesmos nas duas plataformas', () => {
       expect(web, `web: ${t}`).toContain(t);
       expect(app, `app: ${t}`).toContain(t);
     }
+    // No app a frase é o apoio do interruptor "Sem validade".
+    for (const src of [web, app]) expect(src).toMatch(/vale enquanto houver sessões/i);
   });
   it('Agenda: os mesmos textos da venda de pacote', () => {
     for (const src of Object.values(LADOS.agenda).map(texto)) {

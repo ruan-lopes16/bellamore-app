@@ -16,6 +16,7 @@ import { SemAcesso } from '@/components/SemAcesso';
 import { AvisoTrava } from '@/components/AvisoTrava';
 import { INTERVALO_TRAVA_MS } from '@shared/trava-sessao';
 import { TemaProvider } from '@/lib/tema';
+import { useFonteDoApp } from '@/lib/fontes';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -29,7 +30,12 @@ const queryClient = new QueryClient({
   },
 });
 
+/** A fonte é lida uma vez, aqui. A tela de abertura do sistema cobre a espera (SplashScreen). */
 export default function RootLayout() {
+  return useFonteDoApp() ? <AppComSessao /> : null;
+}
+
+function AppComSessao() {
   const { carregarSessao, roleAtivo, isOwner, user, semEmpresa, erroEmpresas, permissoesErro, empresaAtiva, acessoEncerrado, travaIndisponivel } = useAuthStore();
   /** Quando o aparelho foi registrado pela última vez (renovação ao voltar ao primeiro plano). */
   const ultimoRegistroPushRef = useRef<number | null>(null);

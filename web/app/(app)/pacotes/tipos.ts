@@ -1,6 +1,7 @@
 /** Tipos e textos comuns às abas de Pacotes. */
 import { format, parseISO } from 'date-fns';
-import type { PacoteCatalogo, PacoteVendido, ServicoDoPacote } from '@shared/pacotes-consultas';
+import type { PacoteVendido } from '@shared/pacotes-consultas';
+import { textoSessoes as textoUso } from '@shared/pacotes-cartao';
 import { saldoSessoes, statusPacoteCliente, totalSessoes, type StatusPacoteCliente } from '@shared/pacotes';
 
 export type Servico = { id: string; nome: string; preco: number };
@@ -28,27 +29,7 @@ export function enriquecer(v: PacoteVendido, hoje: string): Vendido {
   };
 }
 
-/** "4× Drenagem linfática", "1× Design e 1× Buço", "Uso livre de Esmaltação". */
-export function textoItens(servicos: ServicoDoPacote[]): string {
-  const partes = servicos.map(s => (s.quantidade == null ? `Uso livre de ${s.nome}` : `${s.quantidade}× ${s.nome}`));
-  if (partes.length === 0) return 'Nenhum serviço vinculado';
-  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
-}
+export { precoAvulso, textoItens } from '@shared/pacotes-cartao';
 
 /** Sessões do pacote vendido: "2 de 4 usadas", "3 usadas, sem limite" ou "Combo". */
-export function textoSessoes(v: Vendido): string {
-  if (!v.pacote.controla_sessoes) return 'Combo';
-  return v.total === null ? `${v.usadas} ${v.usadas === 1 ? 'usada' : 'usadas'}, sem limite` : `${v.usadas} de ${v.total} usadas`;
-}
-
-/** Quanto os mesmos serviços custam avulsos; null quando não dá para saber (uso livre ou serviço fora da lista). */
-export function precoAvulso(p: Pick<PacoteCatalogo, 'servicos'>, servicos: Servico[]): number | null {
-  if (p.servicos.length === 0) return null;
-  let centavos = 0;
-  for (const item of p.servicos) {
-    const s = servicos.find(x => x.id === item.servico_id);
-    if (!s || item.quantidade == null) return null;
-    centavos += Math.round(s.preco * 100) * item.quantidade;
-  }
-  return centavos / 100;
-}
+export const textoSessoes = (v: Vendido): string => textoUso({ controlaSessoes: v.pacote.controla_sessoes, total: v.total, usadas: v.usadas });

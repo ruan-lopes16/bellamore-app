@@ -40,7 +40,8 @@ const app = readFileSync(join(raiz, 'mobile/app/(empresa)/nova-comanda.tsx'), 'u
 describe('Comanda B — app: dias', () => {
   it('navega por dia/semana/mês e mostra backlog de shared', () => {
     expect(app).toContain('carregarBacklogComandas(');
-    expect(app).toMatch(/startOfWeek\([^)]*weekStartsOn: 0/);
+    expect(app).toContain('<FaixaSemana'); // a semana (domingo a sábado) sai de diasDaSemana, em shared
+    expect(readFileSync(join(raiz, 'mobile/components/agenda/FaixaSemana.tsx'), 'utf8')).toContain('diasDaSemana(dia)');
     // O calendário seleciona uma data civil, a consulta usa o dia de Brasília em qualquer aparelho.
     expect(app).toContain('const diaBrt = chaveDiaExibido(dataComanda)');
     expect(app).toContain('const limites = limitesDias(diaBrt, diaBrt)');

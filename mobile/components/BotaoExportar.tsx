@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, TouchableOpacity } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform } from 'react-native';
 import { Download } from 'lucide-react-native';
 import type { DefinicaoExportacao } from '@shared/exportacao/tipos';
+import { Toque } from '@/components/Toque';
 import { useTema } from '@/lib/tema';
 import { exportarExcel, exportarPdf } from '@/lib/exportar';
 import { useNaFaixa } from '@/components/CabecalhoTela';
@@ -17,13 +18,13 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, 
   cor?: string;
   /** Desliga o botão enquanto a carga dos dados exportados está com erro ou carregando. */
   disabled?: boolean;
-  /** Padrão 2026-12: botão redondo de 40px com borda, igual ao web (`variant="icone"`). */
+  /** Botão do topo, no mesmo formato do olho. */
   redondo?: boolean;
 }) {
   const { C } = useTema();
-  // Na faixa roxa do topo: círculo translúcido e ícone branco, como o olho.
+  // Na faixa roxa do topo: fundo translúcido e ícone branco, como o olho.
   const faixa = useNaFaixa();
-  const corIcone = faixa ? '#fff' : (cor ?? C.text3);
+  const corIcone = faixa ? '#FFFFFF' : (cor ?? C.text3);
   const [gerando, setGerando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   if (!definicao) return null;
@@ -58,11 +59,11 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, 
   }
 
   return (
-    <TouchableOpacity onPress={escolher} disabled={gerando || disabled} accessibilityLabel="Exportar"
+    <Toque onPress={escolher} disabled={gerando || disabled} accessibilityLabel="Exportar"
       style={redondo
-        ? { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: faixa ? 'transparent' : C.border, backgroundColor: faixa ? 'rgba(255,255,255,0.1)' : C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
+        ? { width: 42, height: 42, borderRadius: 12, borderWidth: faixa ? 0 : 1, borderColor: faixa ? 'transparent' : C.border, backgroundColor: faixa ? 'rgba(255,255,255,0.13)' : C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
         : { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={redondo ? 17 : 16} color={corIcone} strokeWidth={1.8} />}
-    </TouchableOpacity>
+      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={19} color={corIcone} strokeWidth={1.8} />}
+    </Toque>
   );
 }

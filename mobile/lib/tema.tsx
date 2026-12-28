@@ -2,12 +2,9 @@
  * Tema do app (modo escuro). A escolha (Claro / Escuro / Sistema) fica no AsyncStorage
  * (`CHAVE_TEMA_APP`) e é lida pelo `TemaProvider` da raiz.
  *
- * Migração gradual, sem tela ilegível:
- * - o tema APLICADO vem de um contexto cujo padrão é **claro**. Uma tela só fica escura se ela
- *   mesma pedir, exportando `comTemaDoUsuario(Tela)` e lendo as cores de `useTema().C`;
- * - telas ainda não migradas têm a própria paleta clara fixa e, se usarem um componente que já
- *   segue o tema (ex.: `SeletorEmpresa`), ele também sai claro (padrão do contexto);
- * - `TemaClaroFixo` força o claro num trecho de uma tela migrada (ex.: um painel ainda não migrado).
+ * O tema APLICADO vem de um contexto cujo padrão é **claro**: a tela segue a pessoa exportando
+ * `comTemaDoUsuario(Tela)` e lendo as cores de `useTema().C` (todas as telas fazem isso; o que
+ * fica fora de uma tela, como abas e avisos, usa `TemaDoUsuario`).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { StatusBar, useColorScheme } from 'react-native';
@@ -66,11 +63,6 @@ export function usePreferenciaTema(): Preferencia {
 export function TemaDoUsuario({ children }: { children: ReactNode }) {
   const { esquema } = usePreferenciaTema();
   return <TemaAplicadoContext.Provider value={esquema}>{children}</TemaAplicadoContext.Provider>;
-}
-
-/** Força o tema claro num trecho (componente ainda não migrado dentro de uma tela migrada). */
-export function TemaClaroFixo({ children }: { children: ReactNode }) {
-  return <TemaAplicadoContext.Provider value="claro">{children}</TemaAplicadoContext.Provider>;
 }
 
 /** Envolve uma tela migrada no tema da pessoa: `export default comTemaDoUsuario(function Tela() {...})`. */

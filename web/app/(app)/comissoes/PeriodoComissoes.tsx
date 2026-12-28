@@ -4,14 +4,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SeletorMes } from '@/components/SeletorMes';
 import {
-  DIAS_SEMANA_ABREV, PERIODOS_COMISSAO, diaDaSemana, diasEntre, rotuloDataBR, rotuloDiaExtenso, rotuloPeriodoComissao, somarDias,
+  DIAS_SEMANA_ABREV, PERIODOS_COMISSAO, diaDaSemana, diasEntre, rotuloDataBR, rotuloPeriodoComissao, somarDias,
   type Limites, type PeriodoComissao,
 } from '@shared/periodos';
 
-/** Linha de apoio do cabeçalho: as datas que o período cobre. */
-export function datasDoPeriodo(l: Limites): string {
-  return l.startDate === l.endDate ? rotuloDiaExtenso(l.startDate) : `De ${rotuloDataBR(l.startDate)} a ${rotuloDataBR(l.endDate)}`;
-}
+export { datasDoPeriodo } from '@shared/periodos';
 
 /** A linha de períodos rola no celular: a opção escolhida fica inteira à vista. */
 export const mostrarOpcao = (botao: HTMLElement) => botao.scrollIntoView?.({ block: 'nearest', inline: 'center' });

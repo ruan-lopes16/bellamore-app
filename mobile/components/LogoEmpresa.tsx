@@ -6,7 +6,7 @@
 import { View, Text, Image } from 'react-native';
 import { useTema } from '@/lib/tema';
 
-export function LogoEmpresa({ nome, logoUrl, tamanho = 40, claro = false }: { nome: string; logoUrl: string | null | undefined; tamanho?: number; /** Sobre a faixa roxa: nome em branco. */ claro?: boolean }) {
+export function LogoEmpresa({ nome, logoUrl, tamanho = 40, claro = false, soLogo = false }: { nome: string; logoUrl: string | null | undefined; tamanho?: number; /** Sobre a faixa roxa: nome em branco. */ claro?: boolean; /** Só a imagem, sem o nome ao lado. */ soLogo?: boolean }) {
   const { C } = useTema();
   const iniciais = nome.trim().split(/\s+/).slice(0, 2).map(p => p[0] ?? '').join('').toUpperCase() || 'B';
   return (
@@ -16,10 +16,10 @@ export function LogoEmpresa({ nome, logoUrl, tamanho = 40, claro = false }: { no
           style={{ width: tamanho, height: tamanho, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border }} />
       ) : (
         <View style={{ width: tamanho, height: tamanho, borderRadius: 12, backgroundColor: claro ? 'rgba(255,255,255,0.14)' : C.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: Math.round(tamanho * 0.4), color: '#fff' }}>{iniciais}</Text>
+          <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: Math.round(tamanho * 0.4), color: claro ? '#FFFFFF' : C.sobre }}>{iniciais}</Text>
         </View>
       )}
-      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: claro ? '#fff' : C.text }}>{nome}</Text>
+      {!soLogo && <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'Schibsted_700Bold', fontSize: 14, color: claro ? '#FFFFFF' : C.text }}>{nome}</Text>}
     </View>
   );
 }

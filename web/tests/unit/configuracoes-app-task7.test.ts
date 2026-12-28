@@ -152,7 +152,8 @@ describe('app: perfil, e-mail, senha e notificações (empresa e profissional)',
   for (const p of ['mobile/app/(empresa)/configuracoes.tsx', 'mobile/app/(profissional)/configuracoes.tsx']) {
     const s = ler(p);
     it(`${p}: trocar e-mail (componente único)`, () => {
-      expect(s).toContain('<TrocarEmail');
+      expect(s).toContain('<MinhaConta');
+      expect(ler('mobile/components/configuracoes/MinhaConta.tsx')).toContain('<TrocarEmail');
     });
     it(`${p}: card "Notificações no celular" com Ativar e status`, () => {
       expect(s).toContain('<CardNotificacoesCelular');
@@ -194,7 +195,7 @@ describe('app: criar empresa grava o endereço pelo formato de shared', () => {
 describe('app: modo escuro', () => {
   const tema = ler('mobile/lib/tema.tsx');
   it('provider com preferência em AsyncStorage e paletas clara e escura com as mesmas chaves', () => {
-    for (const f of ['CHAVE_TEMA_APP', 'AsyncStorage.getItem(', 'AsyncStorage.setItem(', 'useColorScheme(', 'resolverEsquemaTema(', 'PALETA_CLARA', 'PALETA_ESCURA', 'export function useTema(', 'export function TemaProvider(', 'export function comTemaDoUsuario<', 'export function TemaClaroFixo(']) {
+    for (const f of ['CHAVE_TEMA_APP', 'AsyncStorage.getItem(', 'AsyncStorage.setItem(', 'useColorScheme(', 'resolverEsquemaTema(', 'PALETA_CLARA', 'PALETA_ESCURA', 'export function useTema(', 'export function TemaProvider(', 'export function comTemaDoUsuario<']) {
       expect(tema, f).toContain(f);
     }
   });
@@ -216,11 +217,11 @@ describe('app: modo escuro', () => {
   });
   it('abas das duas áreas seguem o tema', () => {
     for (const p of ['mobile/app/(empresa)/_layout.tsx', 'mobile/app/(profissional)/_layout.tsx']) {
-      expect(ler(p), p).toContain('usePreferenciaTema()');
+      expect(ler(p), p).toContain('useTemaGlobal()');
     }
   });
   it('componentes das telas migradas (agenda, seletor de empresa) também seguem o tema', () => {
-    for (const p of ['mobile/components/agenda/FaixaSemana.tsx', 'mobile/components/agenda/VisaoMes.tsx', 'mobile/components/agenda/AlternarVisao.tsx', 'mobile/components/agenda/TimelineColunas.tsx', 'mobile/components/SeletorEmpresa.tsx']) {
+    for (const p of ['mobile/components/agenda/FaixaSemana.tsx', 'mobile/components/agenda/VisaoMes.tsx', 'mobile/components/SmoothTabs.tsx', 'mobile/components/agenda/TimelineColunas.tsx', 'mobile/components/SeletorEmpresa.tsx']) {
       const s = ler(p);
       expect(s, p).toContain('useTema()');
       expect(s, p).not.toMatch(/^const C = \{/m);

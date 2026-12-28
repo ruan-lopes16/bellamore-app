@@ -1,29 +1,21 @@
-import { useState, useCallback, useEffect } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity,
-  Alert, RefreshControl, Modal, Pressable,
-} from 'react-native';
+/**
+ * @file (empresa)/servicos.tsx
+ * Catálogo de serviços do app, por categoria (a mesma tela do web, `web/app/(app)/servicos`). Tocar no
+ * serviço edita; a chave ao lado tira ou devolve o serviço às escolhas da agenda, com desfazer.
+ */
+import { Fragment, useState, useCallback, useEffect, useRef } from 'react';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, Pencil, ChevronRight, X } from 'lucide-react-native';
+import { Palette, Pencil, Plus, SearchX, Sparkles } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
+import { Toque } from '@/components/Toque';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { useAtualizarObs, useModelosObs } from '@/components/observacoes/useObservacoes';
 import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
-import {
-  resolverCategoriaServico, bgDaCor, ALL_CATEGORIAS,
-  type CategoriaCustom, type CategoriaServico,
-} from '@shared/categorias';
+import { resolverCategoriaServico, ALL_CATEGORIAS, type CategoriaCustom } from '@shared/categorias';
 import type { Servico } from '@/types';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
@@ -32,20 +24,14 @@ import { formatarDuracao } from '@shared/dominio';
 import { formatarMoeda } from '@shared/moeda';
 import { mensagemErroBanco } from '@shared/erros';
 import { definirAtivoServico } from '@/components/servicos/servicos-gravacao';
-import { useTema, comTemaDoUsuario, BarraDeStatus } from '@/lib/tema';
+import { pontoNoTema } from '@/lib/cores';
+import { useTema, comTemaDoUsuario } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
+import { Interruptor } from '@/components/Formulario';
+import { Gaveta } from '@/components/Gaveta';
+import { AvisoCurto, Botao, BotaoIcone, Erro, F, Filtros, Painel, Vazio, type AvisoDaTela } from '@/components/Pecas';
 import { casaBusca, compararNome } from '@shared/busca';
 import { SkLista, SkChips } from '@/components/Esqueleto';
-
-/** Cor/fundo/label/ícone de uma chave de categoria resolvida (built-in ou id de personalizada). */
-function infoChave(chave: string, customs: CategoriaCustom[]): {
-  cor: string; bg: string; label: string; iconeBuiltin?: CategoriaServico; iconeCustom?: string;
-} {
-  const c = customs.find((x) => x.id === chave);
-  if (c) return { cor: c.cor, bg: bgDaCor(c.cor), label: c.nome, iconeCustom: c.icone };
-  const r = resolverCategoriaServico(chave, null, []);
-  return { cor: r.cor, bg: r.bg, label: r.label, iconeBuiltin: r.iconeBuiltin };
-}
 
 // ── Constantes ───────────────────────────────────────────────
 
@@ -81,60 +67,37 @@ function useServicos() {
 
 // ── Linha de serviço ──────────────────────────────────────────
 
-/** Linha da lista: categoria, nome, duração e preço; tocar edita, segurar ativa/desativa. */
-function LinhaServico({ servico, cor, categoria, primeira, podeGerenciar, onToggle, onEdit }: {
+/** Nome, descrição e duração; preço e a chave de disponível à direita. Tocar edita. */
+function LinhaServico({ servico, podeGerenciar, onToggle, onEdit }: {
   servico: Servico;
-  cor: string;
-  categoria: string;
-  primeira: boolean;
   podeGerenciar: boolean;
   onToggle: () => void;
   onEdit: () => void;
 }) {
   const { C } = useTema();
   const inativo = !servico.ativo;
-
-  function opcoes() {
-    Alert.alert(servico.nome, undefined, [
-      { text: 'Editar', onPress: onEdit },
-      { text: inativo ? 'Ativar' : 'Desativar', style: inativo ? 'default' : 'destructive', onPress: onToggle },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  }
-
+  const apoio = { fontFamily: F.normal, fontSize: 13.5, lineHeight: 18, color: C.text3 } as const;
   return (
-    <TouchableOpacity
-      onPress={podeGerenciar ? onEdit : undefined}
-      onLongPress={podeGerenciar ? opcoes : undefined}
-      disabled={!podeGerenciar}
-      activeOpacity={0.7}
-      style={{
-        flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12,
-        borderTopWidth: primeira ? 0 : 1, borderTopColor: C.bg, opacity: inativo ? 0.6 : 1,
-      }}
-    >
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cor }} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
-          {servico.nome}
-        </Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
-          {categoria} · {formatarDuracao(servico.duracao_minutos)}{inativo ? ' · Inativo' : ''}
-        </Text>
-      </View>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
-        {formatarMoeda(servico.preco)}
-      </Text>
-      {podeGerenciar && <ChevronRight size={15} color={C.text4} />}
-    </TouchableOpacity>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, borderTopWidth: 1, borderTopColor: C.linha }}>
+      <Toque onPress={podeGerenciar ? onEdit : undefined} disabled={!podeGerenciar} accessibilityRole={podeGerenciar ? 'button' : undefined}
+        accessibilityHint={podeGerenciar ? 'Editar serviço' : undefined}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingLeft: 16, paddingVertical: 11, opacity: inativo ? 0.62 : 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{servico.nome}</Text>
+          {!!servico.descricao && <Text numberOfLines={1} style={apoio}>{servico.descricao}</Text>}
+          <Text style={apoio}>{formatarDuracao(servico.duracao_minutos)}{inativo ? ', inativo' : ''}</Text>
+        </View>
+        <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(servico.preco)}</Text>
+      </Toque>
+      {podeGerenciar && <Interruptor rotulo={`${servico.nome} disponível para agendar`} valor={servico.ativo} aoMudar={onToggle} />}
+    </View>
   );
 }
 
 // ── Tela principal ───────────────────────────────────────────
 
 function Servicos() {
-  const { C } = useTema();
-  const insets = useSafeAreaInsets();
+  const { C, escuro } = useTema();
   const { empresaAtiva } = useAuthStore();
   const empresaId = empresaAtiva?.id;
   const { pode } = usePermissoes();
@@ -147,6 +110,9 @@ function Servicos() {
   const [verCategorias, setVerCategorias] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtroCat, setFiltroCat] = useState('todos');
+  const [aviso, setAviso] = useState<AvisoDaTela | null>(null);
+  const contaAvisos = useRef(0);
+  const avisar = (texto: string, extra?: Partial<AvisoDaTela>) => setAviso({ chave: ++contaAvisos.current, texto, ...extra });
   const podeGerenciar = pode('servicos.gerenciar');
   const { disponivel: temObs } = useModelosObs();
   const atualizarObs = useAtualizarObs();
@@ -164,22 +130,18 @@ function Servicos() {
     router.setParams({ servico: '' });
   }, [servico, data]);
 
-  const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
   const onRefresh = useCallback(() => refetch(), [refetch]);
 
-  if (!fontsLoaded) return null;
 
   // Categorias na ordem do web: 8 fixas e depois as da empresa por nome.
   const grupos = [
     ...CATEGORIAS_FIXAS.map((k) => ({ chave: k as string, categoriaId: undefined as string | undefined })),
     ...categorias.map((c) => ({ chave: c.id, categoriaId: c.id as string | undefined })),
-  ].map((g) => ({ ...g, ...infoChave(g.chave, categorias) }));
+  ].map((g) => {
+    const { cor, label } = resolverCategoriaServico(g.categoriaId ? null : g.chave, g.categoriaId ?? null, categorias);
+    return { ...g, cor, label };
+  });
   const ordem = new Map(grupos.map((g, i) => [g.chave, i]));
   const comCategoria = servicos.map((s) => ({ s, cat: resolverCategoriaServico(s.categoria, s.categoria_id, categorias) }));
   const contagem: Record<string, number> = {};
@@ -197,10 +159,20 @@ function Servicos() {
   // Carregando ou com erro: "—", nunca zeros.
   const totalTexto = isError || isLoading ? '—' : total;
 
-  async function toggleServico(s: Servico) {
+  /** Lista em faixas, uma por categoria. */
+  const faixas: { cat: (typeof visiveis)[number]['cat']; itens: Servico[] }[] = [];
+  for (const { s, cat } of visiveis) {
+    const ultima = faixas[faixas.length - 1];
+    if (ultima?.cat.chave === cat.chave) ultima.itens.push(s);
+    else faixas.push({ cat, itens: [s] });
+  }
+
+  async function toggleServico(s: Servico, desfazendo = false) {
     // Mesma gravação do cadastro: linhas conferidas e erro traduzido (mensagemErroBanco).
     const err = await definirAtivoServico(s.id, !s.ativo);
-    if (err) { Alert.alert('Não foi possível alterar o serviço', err); return; }
+    if (err) { avisar(err, { erro: true }); return; }
+    if (desfazendo) setAviso(null);
+    else avisar(`Serviço "${s.nome}" ${s.ativo ? 'desativado' : 'ativado'}.`, { desfazer: () => void toggleServico({ ...s, ativo: !s.ativo }, true) });
     void atualizarObs.modelos();
     qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
     qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
@@ -216,52 +188,29 @@ function Servicos() {
     } as any);
   }
 
-  const chip = (chave: string, label: string, n: number | string) => {
-    const on = filtroCat === chave;
-    return (
-      <TouchableOpacity key={chave} onPress={() => setFiltroCat(chave)} accessibilityState={{ selected: on }}
-        style={{
-          flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16,
-          backgroundColor: on ? C.primary : C.surface, borderWidth: 1, borderColor: on ? C.primary : C.border,
-        }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : C.text2 }}>{label}</Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{n}</Text>
-      </TouchableOpacity>
-    );
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BarraDeStatus comFundo />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── Header padrão ── */}
         <FaixaTopo>
           <CabecalhoTela rotulo="Gestão" titulo="Serviços e pacotes"
-            apoio={isError || isLoading ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
-            marginBottom={12}>
+            apoio={isError || isLoading ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? `, ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
+            acoesTopo={
+              <BotaoExportar
+                redondo
+                disabled={isLoading || isError}
+                definicao={definicaoServicos()}
+                getLinhas={() => servicos.map((s) => ({ nome: s.nome, categoria: resolverCategoriaServico(s.categoria, s.categoria_id, categorias).label, duracao: formatarDuracao(s.duracao_minutos), preco: s.preco, custo: s.custo, ativo: s.ativo }))}
+              />
+            }>
+            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" style={{ width: '100%' }} />
+            {podeGerenciar && !isLoading && !isError && <Botao icone={Palette} texto="Categorias" onPress={() => setVerCategorias(true)} />}
             <Espacador />
-            <BotaoExportar
-              redondo
-              disabled={isLoading || isError}
-              definicao={definicaoServicos()}
-              getLinhas={() => servicos.map((s) => ({ nome: s.nome, categoria: resolverCategoriaServico(s.categoria, s.categoria_id, categorias).label, duracao: formatarDuracao(s.duracao_minutos), preco: s.preco, custo: s.custo, ativo: s.ativo }))}
-              cor={C.text2}
-            />
-            {podeGerenciar && !isLoading && !isError && (
-              <TouchableOpacity onPress={() => setVerCategorias(true)}
-                style={{ height: 36, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>Categorias</Text>
-              </TouchableOpacity>
-            )}
-            {podeGerenciar && (
-              <BotaoCriar rotulo="Serviço" onPress={novoServico} />
-            )}
+            {podeGerenciar && <BotaoCriar rotulo="Serviço" onPress={novoServico} />}
           </CabecalhoTela>
           {/* Serviços e pacotes numa tela só (redesign Fichário, 2026-12): as abas de pacotes ficam na tela de pacotes. */}
           <AbasFaixa
@@ -280,120 +229,77 @@ function Servicos() {
           />
         </FaixaTopo>
 
-        {isError && (
-          <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: C.redSoft, borderRadius: 10, padding: 14, alignItems: 'center', gap: 10 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto, textAlign: 'center' }}>
-              {mensagemErroBanco(error as { code?: string; message?: string }, 'carregar os serviços')}
-            </Text>
-            <TouchableOpacity onPress={() => refetch()} style={{ backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#fff' }}>Tentar de novo</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <View style={{ gap: 14, paddingHorizontal: 16 }}>
+          {isError && (
+            <Painel style={{ padding: 16, backgroundColor: C.redSoft, borderColor: C.redSoft }}>
+              <Erro texto={mensagemErroBanco(error as { code?: string; message?: string }, 'carregar os serviços')} aoTentar={() => refetch()} />
+            </Painel>
+          )}
 
-        {isLoading && (
-          <View style={{ gap: 10 }}><SkChips /><SkLista linhas={6} /></View>
-        )}
+          {isLoading && (
+            <View style={{ gap: 14, marginHorizontal: -16 }}><SkChips /><SkLista linhas={6} avatar={false} /></View>
+          )}
 
-        {servicos.length > 0 && (
-          <>
-            <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria"
-              style={{ marginHorizontal: 16, marginBottom: 10 }} />
+          {servicos.length > 0 && (
+            <>
+              {/* Categorias viram filtros; a edição fica no botão "Categorias" */}
+              <Filtros style={{ marginHorizontal: -16 }} ativo={filtroCat} onChange={setFiltroCat}
+                itens={[{ key: 'todos', label: 'Todos', n: totalTexto }, ...chips.map((g) => ({ key: g.chave, label: g.label, n: contagem[g.chave] ?? 0 }))]} />
 
-            {/* Categorias viram filtros; a edição fica no botão "Categorias" */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
-              {chip('todos', 'Todos', totalTexto)}
-              {chips.map((g) => chip(g.chave, g.label, contagem[g.chave] ?? 0))}
-            </ScrollView>
+              {visiveis.length === 0 ? (
+                <Painel>
+                  <Vazio icone={busca.trim() ? SearchX : Sparkles} titulo={busca.trim() ? `Nenhum serviço encontrado para “${busca.trim()}”.` : 'Nenhum serviço nesta categoria.'}
+                    acao={filtroCat !== 'todos' ? <Botao texto={busca.trim() ? 'Buscar em todos' : 'Ver todos'} onPress={() => setFiltroCat('todos')} /> : undefined} />
+                </Painel>
+              ) : (
+                <Painel>
+                  {faixas.map(({ cat, itens }, i) => (
+                    <Fragment key={cat.chave}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingTop: 13, paddingBottom: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.linha, backgroundColor: C.surface2 }}>
+                        <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: pontoNoTema(cat.cor, escuro) }} />
+                        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: F.semi, fontSize: 14, color: C.text2 }}>{cat.label}</Text>
+                      </View>
+                      {itens.map((s) => (
+                        <LinhaServico key={s.id} servico={s} podeGerenciar={podeGerenciar} onToggle={() => toggleServico(s)}
+                          onEdit={() => router.push(`/(empresa)/editar-servico/${s.id}` as any)} />
+                      ))}
+                    </Fragment>
+                  ))}
+                </Painel>
+              )}
+            </>
+          )}
 
-            {visiveis.length === 0 ? (
-              <Text style={{ textAlign: 'center', marginTop: 24, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
-                {busca.trim() ? `Nenhum serviço encontrado para “${busca.trim()}”.` : 'Nenhum serviço nesta categoria.'}
-              </Text>
-            ) : (
-              <View style={{ marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
-                {visiveis.map(({ s, cat }, i) => (
-                  <LinhaServico
-                    key={s.id}
-                    servico={s}
-                    cor={cat.cor}
-                    categoria={cat.label}
-                    primeira={i === 0}
-                    podeGerenciar={podeGerenciar}
-                    onToggle={() => toggleServico(s)}
-                    onEdit={() => router.push(`/(empresa)/editar-servico/${s.id}` as any)}
-                  />
-                ))}
-              </View>
-            )}
-            {podeGerenciar && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, textAlign: 'center', marginTop: 10 }}>
-                Toque para editar · segure para ativar ou desativar
-              </Text>
-            )}
-          </>
-        )}
-
-        {servicos.length === 0 && !isLoading && !isError && (
-          <View style={{ marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 28, alignItems: 'center', gap: 12 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
-              Nenhum serviço cadastrado ainda.
-            </Text>
-            {podeGerenciar && (
-              <TouchableOpacity
-                onPress={() => router.push('/(empresa)/novo-servico' as any)}
-                style={{ backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
-              >
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: '#fff' }}>
-                  Cadastrar primeiro serviço
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
+          {servicos.length === 0 && !isLoading && !isError && (
+            <Painel>
+              <Vazio icone={Sparkles} titulo="Nenhum serviço cadastrado ainda." texto="Cadastre o que o estúdio faz, com preço e duração, para poder agendar."
+                acao={podeGerenciar ? <Botao cheio texto="Cadastrar primeiro serviço" onPress={() => router.push('/(empresa)/novo-servico' as any)} /> : undefined} />
+            </Painel>
+          )}
+        </View>
       </ScrollView>
 
       {/* Lista de categorias: as fixas só informam; as da empresa abrem o editor. */}
-      <Modal visible={verCategorias} transparent animationType="fade" onRequestClose={() => setVerCategorias(false)}>
-        <Pressable onPress={() => setVerCategorias(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => {}} style={{ backgroundColor: C.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: insets.bottom + 16, maxHeight: '80%' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
-              <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text }}>Categorias</Text>
-              <TouchableOpacity onPress={() => setVerCategorias(false)} accessibilityLabel="Fechar" hitSlop={10}>
-                <X size={18} color={C.text3} />
-              </TouchableOpacity>
+      {verCategorias && (
+        <Gaveta titulo="Categorias" apoio="As oito fixas não mudam. As do estúdio você edita." aoFechar={() => setVerCategorias(false)} corpo={{ gap: 0 }}
+          pe={<Botao cheio icone={Plus} texto="Nova categoria" onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: null }); }} />}>
+          {grupos.map((g, i) => (
+            <View key={g.chave} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.linha }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pontoNoTema(g.cor, escuro) }} />
+              <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{g.label}</Text>
+              <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
+                {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
+              </Text>
+              {g.categoriaId ? (
+                <BotaoIcone icone={Pencil} rotulo={`Editar categoria ${g.label}`}
+                  onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: categorias.find((c) => c.id === g.categoriaId) ?? null }); }} />
+              ) : (
+                <Text style={{ width: 44, textAlign: 'center', fontFamily: F.normal, fontSize: 13, color: C.text3 }}>Fixa</Text>
+              )}
             </View>
-            <ScrollView>
-              {grupos.map((g, i) => (
-                <View key={g.chave} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: g.cor }} />
-                  <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{g.label}</Text>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
-                    {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
-                  </Text>
-                  {g.categoriaId ? (
-                    <TouchableOpacity
-                      onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: categorias.find((c) => c.id === g.categoriaId) ?? null }); }}
-                      accessibilityLabel={`Editar categoria ${g.label}`}
-                      style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                      <Pencil size={14} color={C.text3} strokeWidth={2} />
-                    </TouchableOpacity>
-                  ) : (
-                    <Text style={{ width: 30, textAlign: 'center', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>Fixa</Text>
-                  )}
-                </View>
-              ))}
-            </ScrollView>
-            <TouchableOpacity
-              onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: null }); }}
-              style={{ marginHorizontal: 16, marginTop: 12, height: 44, borderRadius: 10, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <Plus size={15} color="#fff" strokeWidth={2.4} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#fff' }}>Nova categoria</Text>
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
-      </Modal>
+          ))}
+        </Gaveta>
+      )}
 
       {categoriaEditor && empresaId && (
         <CategoriaEditorModal
@@ -415,6 +321,8 @@ function Servicos() {
           }}
         />
       )}
+
+      <AvisoCurto aviso={aviso} sair={() => setAviso(null)} />
     </View>
   );
 }

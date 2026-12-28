@@ -1,20 +1,10 @@
-import { useState, useCallback, useMemo } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, Pressable, ScrollView,
-  RefreshControl,
-} from 'react-native';
-import { router } from 'expo-router';
+import { useState, useCallback, useMemo, useEffect } from 'react';
+import { RefreshControl, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, ChevronRight } from 'lucide-react-native';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { ArrowUpDown, Cake, Plus, Search, Users } from 'lucide-react-native';
 
+import { Toque } from '@/components/Toque';
 import { usePermissoes } from '@/lib/permissions';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
@@ -27,63 +17,47 @@ import {
   type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
-import { corTagCliente, corTagClientePadrao } from '@/lib/corTagCliente';
+import { tomTagCliente } from '@/lib/corTagCliente';
+import { BarraBusca } from '@/components/BarraBusca';
+import { Botao, F, Filtros, Linha, Painel, Retrato, Selo, Vazio } from '@/components/Pecas';
+import { ordenarClientes, type OrdemClientes } from '@shared/clientes-ficha';
+import { aniversariantesProximos } from '@shared/dashboard';
 import { SkLista } from '@/components/Esqueleto';
-
-// ── Constantes ───────────────────────────────────────────────
-
-function iniciaisNome(nome: string) {
-  return nome.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
-}
 
 // ── Linha da lista ───────────────────────────────────────────
 
-function ClienteItem({ item, agregado, hoje, primeira, ultima }: {
+function ClienteItem({ item, agregado, hoje, primeira, ultima, aniversario }: {
   item: ClienteBase; agregado: Agregado | undefined; hoje: string; primeira: boolean; ultima: boolean;
+  /** Dias até o aniversário, quando cai nos próximos dias. */
+  aniversario?: number;
 }) {
   const { C } = useTema();
   // No celular só cabe a situação principal (igual ao web).
   const tag = tagsDaLinha(item, agregado, hoje)[0];
-  const cfg = tag ? (corTagCliente(C)[tag] ?? corTagClientePadrao(C)) : null;
-
+  const raio = (dentro: boolean) => (dentro ? 16 : 0);
   return (
-    <TouchableOpacity
-      onPress={() => router.push(`/(empresa)/cliente/${item.id}` as any)}
-      activeOpacity={0.7}
-      style={{
-        backgroundColor: C.surface,
-        borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.border,
-        borderTopWidth: primeira ? 1 : 0,
-        borderBottomWidth: 1, borderBottomColor: ultima ? C.border : C.bg,
-        borderTopLeftRadius: primeira ? 12 : 0, borderTopRightRadius: primeira ? 12 : 0,
-        borderBottomLeftRadius: ultima ? 12 : 0, borderBottomRightRadius: ultima ? 12 : 0,
-        paddingHorizontal: 14, paddingVertical: 11,
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-      }}
-    >
-      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.primaryTexto }}>
-          {iniciaisNome(item.nome)}
-        </Text>
-      </View>
+    <View style={{
+      marginHorizontal: 16, backgroundColor: C.surface, overflow: 'hidden', borderColor: C.border,
+      borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: primeira ? 1 : 0, borderBottomWidth: ultima ? 1 : 0,
+      borderTopLeftRadius: raio(primeira), borderTopRightRadius: raio(primeira), borderBottomLeftRadius: raio(ultima), borderBottomRightRadius: raio(ultima),
+    }}>
+      <Linha primeira={primeira} onPress={() => router.push(`/(empresa)/cliente/${item.id}` as any)}
+        antes={<Retrato nome={item.nome} />} titulo={item.nome} apoio={textoUltimaVisita(agregado?.ultimaVisita)}
+        depois={aniversario !== undefined
+          ? <Selo tom="rosa" icone={Cake} texto={aniversario === 0 ? 'hoje' : aniversario === 1 ? 'amanhã' : `em ${aniversario} dias`} />
+          : tag ? <Selo tom={tomTagCliente(tag)} texto={tag} /> : undefined} />
+    </View>
+  );
+}
 
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
-          {item.nome}
-        </Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
-          {textoUltimaVisita(agregado?.ultimaVisita)}
-        </Text>
-      </View>
-
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        {tag && cfg && (
-          <View style={{ backgroundColor: cfg.bg, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: cfg.color }}>{tag}</Text>
-          </View>
-        )}
-      </View>
-    </TouchableOpacity>
+/** Ordem da lista: um toque alterna entre a última visita e o nome. */
+function BotaoOrdem({ ordem, onPress }: { ordem: OrdemClientes; onPress: () => void }) {
+  return (
+    <Toque onPress={onPress} accessibilityRole="button" accessibilityLabel={`Ordenar a lista. Agora por ${ordem === 'recente' ? 'última visita' : 'nome'}`}
+      style={{ minHeight: 42, paddingHorizontal: 13, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.13)' }}>
+      <ArrowUpDown size={16} color="#FFFFFF" strokeWidth={2} />
+      <Text style={{ fontFamily: F.semi, fontSize: 14, color: '#FFFFFF' }}>{ordem === 'recente' ? 'Última visita' : 'Nome'}</Text>
+    </Toque>
   );
 }
 
@@ -91,11 +65,18 @@ function ClienteItem({ item, agregado, hoje, primeira, ultima }: {
 
 function Clientes() {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
   const { pode } = usePermissoes();
 
   const [filtro, setFiltro] = useState<FiltroClientes>('todas');
+  // Vindo de Relatórios, abre já no grupo tocado.
+  const { filtro: filtroPedido } = useLocalSearchParams<{ filtro?: string }>();
+  useEffect(() => {
+    if (!filtroPedido) return;
+    if (filtroPedido in ROTULO_FILTRO) setFiltro(filtroPedido as FiltroClientes);
+    router.setParams({ filtro: '' });
+  }, [filtroPedido]);
   const [busca, setBusca] = useState('');
+  const [ordem, setOrdem] = useState<OrdemClientes>('recente');
 
   const { data: base, isLoading, isError, refetch } = useClientes();
   const hoje = hojeBRT();
@@ -105,23 +86,22 @@ function Clientes() {
     () => (todas && agregados ? contarFiltros(todas, agregados, hoje) : null),
     [todas, agregados, hoje],
   );
-  const clientes = useMemo(
-    () => (todas && agregados ? filtrarClientes(todas, agregados, filtro, busca, hoje) : []),
-    [todas, agregados, filtro, busca, hoje],
+  const clientes = useMemo(() => {
+    if (!todas || !agregados) return [];
+    const lista = filtrarClientes(todas, agregados, filtro, busca, hoje);
+    // Aniversariantes seguem a ordem do dia (igual ao web).
+    return filtro === 'aniversariantes' ? lista : ordenarClientes(lista, agregados, ordem);
+  }, [todas, agregados, filtro, busca, ordem, hoje]);
+  const aniversarios = useMemo(
+    () => new Map(aniversariantesProximos((todas ?? []).filter((c) => c.ativo !== false), hoje, { limite: Infinity }).map((a) => [a.id, a.diasAte])),
+    [todas, hoje],
   );
   // Linha de filtros com contagem (os 6 cartões de segmento viraram estes filtros no redesign).
-  const filtros = FILTROS_CLIENTES.map((f) => ({ key: f, label: ROTULO_FILTRO[f], n: contagem && !isError ? contagem[f] : null }));
+  const filtros = FILTROS_CLIENTES.map((f) => ({ key: f, label: ROTULO_FILTRO[f], n: contagem && !isError ? contagem[f] : '—' }));
 
-  const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
   const onRefresh = useCallback(() => { refetch(); }, [refetch]);
 
-  if (!fontsLoaded) return null;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -139,73 +119,36 @@ function Clientes() {
         // tecla da busca, fechando o teclado.
         ListHeaderComponent={(
           <>
-            <FaixaTopo>
-              <CabecalhoTela rotulo="Atendimento" titulo="Clientes" marginBottom={12}>
+            <FaixaTopo marginBottom={14}>
+              <CabecalhoTela rotulo="Atendimento" titulo="Clientes"
+                apoio={contagem && !isError ? `${contagem.todas} ${contagem.todas === 1 ? 'cliente ativa' : 'clientes ativas'}` : undefined}
+                acoesTopo={
+                  <BotaoExportar
+                    redondo
+                    disabled={isLoading || isError || !base}
+                    definicao={definicaoClientes()}
+                    getLinhas={() => clientes.map((c) => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
+                    cor={C.text2}
+                  />
+                }>
+                <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar por nome, telefone ou e-mail" style={{ width: '100%' }} />
+                {filtro !== 'aniversariantes' && (
+                  <BotaoOrdem ordem={ordem} onPress={() => setOrdem(ordem === 'recente' ? 'nome' : 'recente')} />
+                )}
                 <Espacador />
-                <BotaoExportar
-                  redondo
-                  disabled={isLoading || isError || !base}
-                  definicao={definicaoClientes()}
-                  getLinhas={() => clientes.map((c) => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
-                  cor={C.text2}
-                />
                 {pode('clientes.cadastrar') && (
                   <BotaoCriar rotulo="Nova cliente" onPress={() => router.push('/(empresa)/novo-cliente' as any)} />
                 )}
               </CabecalhoTela>
-
-              {/* Busca */}
-              <View style={{ position: 'relative', marginBottom: 12 }}>
-                <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
-                  <Search size={15} color={C.text4} strokeWidth={2} />
-                </View>
-                <TextInput
-                  value={busca}
-                  onChangeText={setBusca}
-                  placeholder="Buscar por nome, telefone ou e-mail"
-                  placeholderTextColor={C.text4}
-                  style={{
-                    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-                    borderRadius: 10, height: 42, paddingLeft: 36, paddingRight: 12,
-                    fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text,
-                  }}
-                />
-              </View>
             </FaixaTopo>
 
             {/* Filtros com contagem */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: 20, gap: 6, paddingBottom: 14 }}>
-              {filtros.map(({ key, label, n }) => {
-                const on = filtro === key;
-                return (
-                  <Pressable
-                    key={key}
-                    onPress={() => setFiltro(key)}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row', alignItems: 'center', gap: 6,
-                      height: 32, paddingHorizontal: 12, borderRadius: 16,
-                      backgroundColor: on ? C.primary : C.surface,
-                      borderWidth: 1, borderColor: on ? C.primary : C.border,
-                      opacity: pressed ? 0.75 : 1,
-                    })}
-                  >
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: on ? '#fff' : C.text2 }}>{label}</Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: on ? 'rgba(255,255,255,0.75)' : C.text4 }}>{n ?? '—'}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <Filtros style={{ marginBottom: 14 }} itens={filtros} ativo={filtro} onChange={(f) => setFiltro(f as FiltroClientes)} />
 
             {/* Aviso de erro de carga */}
             {isError && (
-              <View
-                accessibilityRole="alert"
-                style={{ marginHorizontal: 20, marginBottom: 14, padding: 12, borderRadius: 10, backgroundColor: C.roseSoft, borderWidth: 1, borderColor: C.border }}
-              >
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.rose }}>
+              <View accessibilityRole="alert" style={{ marginHorizontal: 16, marginBottom: 14, padding: 14, borderRadius: 13, backgroundColor: C.roseSoft }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.rose }}>
                   Não foi possível carregar os clientes. Puxe para atualizar.
                 </Text>
               </View>
@@ -213,27 +156,21 @@ function Clientes() {
           </>
         )}
         renderItem={({ item, index }) => (
-          <View style={{ paddingHorizontal: 20 }}>
-            <ClienteItem item={item} agregado={agregados?.get(item.id)} hoje={hoje}
-              primeira={index === 0} ultima={index === clientes.length - 1} />
-          </View>
+          <ClienteItem item={item} agregado={agregados?.get(item.id)} hoje={hoje} aniversario={aniversarios.get(item.id)}
+            primeira={index === 0} ultima={index === clientes.length - 1} />
         )}
         ListFooterComponent={clientes.length > 0 ? (
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 12 }}>
+          <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, textAlign: 'center', marginTop: 14 }}>
             {clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'}
           </Text>
         ) : null}
-        ListEmptyComponent={() => isError ? null : isLoading ? <SkLista linhas={8} style={{ marginHorizontal: 20 }} /> : (
-          <View style={{
-            marginHorizontal: 20, backgroundColor: C.surface,
-            borderWidth: 1, borderColor: C.border,
-            borderRadius: 12, padding: 32, alignItems: 'center',
-          }}>
-            <Search size={26} color={C.text4} strokeWidth={1.5} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text3, marginTop: 10, textAlign: 'center' }}>
-              {textoListaVazia(filtro, busca)}
-            </Text>
-          </View>
+        ListEmptyComponent={() => isError ? null : isLoading ? <SkLista linhas={8} style={{ marginHorizontal: 16 }} /> : (
+          <Painel style={{ marginHorizontal: 16 }}>
+            <Vazio icone={busca.trim() || filtro !== 'todas' ? Search : Users} titulo={textoListaVazia(filtro, busca)}
+              acao={busca.trim() || filtro !== 'todas'
+                ? <Botao texto="Ver todas" onPress={() => { setBusca(''); setFiltro('todas'); }} />
+                : pode('clientes.cadastrar') ? <Botao cheio icone={Plus} texto="Nova cliente" onPress={() => router.push('/(empresa)/novo-cliente' as any)} /> : undefined} />
+          </Painel>
         )}
       />
     </View>

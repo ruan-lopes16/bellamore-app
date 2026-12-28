@@ -1,8 +1,6 @@
-import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Alert, KeyboardAvoidingView,
-  Platform, Linking, Switch,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,28 +8,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
 import { MotiView } from 'moti';
 import Animated from 'react-native-reanimated';
+import { Toque } from '@/components/Toque';
 import { entrada, ENTRADA_LINHA, SAIDA_LINHA, LAYOUT_LINHA } from '@/lib/movimento';
-import { LinearGradient } from 'expo-linear-gradient';
-import {
-  ChevronLeft, ChevronRight, Check, Trash2, User,
-  Banknote, Zap, CreditCard, Gift, Tag, Receipt, AlertCircle, Send,
-} from 'lucide-react-native';
-import {
-  format, parseISO, addDays, startOfWeek, startOfMonth,
-  addMonths, subMonths, isSameDay, isSameMonth, eachDayOfInterval,
-} from 'date-fns';
+import { AlertCircle, CalendarCheck, Check, ChevronRight, Gift, Plus, Receipt, Send, Trash2, Wallet } from 'lucide-react-native';
+import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-
-import {
-  useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
@@ -70,7 +51,7 @@ import { valorCobradoAtendimento } from '@shared/kpis-financeiros';
 import {
   carregarBacklogComandas, carregarComandasSoExtrasDoDia, carregarComissoesPagasDosItens,
 } from '@shared/comanda-consultas';
-import { limitesDias, limitesMes, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataBR, rotuloDataHoraBRT } from '@shared/periodos';
+import { limitesDias, gradeCalendarioMes, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataBR, rotuloDataHoraBRT } from '@shared/periodos';
 import {
   simularEdicaoComanda, carregarAlteracoesComanda, instanteBRT, mascararDataBR, mascararHora, diaDeDataBR, horaValida,
   ROTULO_DIA_HORA, type ResumoAlteracao, type AlteracaoComanda,
@@ -95,20 +76,21 @@ import {
   itensTelaACobrar, mesclarItensACobrar, exigeVenderPacote,
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
-import { FaixaTopo } from '@/components/CabecalhoTela';
-import { BarraDeStatus, comTemaDoUsuario, useTema, PALETA_CLARA, type Paleta } from '@/lib/tema';
+import { AbasFaixa, BotaoCriar, CabecalhoTela, FaixaTopo, OlhoPadrao, TopoFormulario } from '@/components/CabecalhoTela';
+import { Gaveta } from '@/components/Gaveta';
+import { SmoothTabs } from '@/components/SmoothTabs';
+import { FaixaSemana } from '@/components/agenda/FaixaSemana';
+import { VisaoMes } from '@/components/agenda/VisaoMes';
+import {
+  Atalho, Botao, BotaoIcone, CampoTexto, Contador, F, Filtros, Linha, Painel, QuadroIcone, Retrato, Selo, TituloPainel, Vazio,
+} from '@/components/Pecas';
+import { Interruptor } from '@/components/Formulario';
+import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { SecretText } from '@/components/Secret';
 import { filtrarPorBusca } from '@shared/busca';
 import { Sk, SkCartoes } from '@/components/Esqueleto';
 
-
-const statusCor = (C: Paleta): Record<string, { bg: string; text: string }> => ({
-  agendado:   { bg: C.amberSoft, text: C.amberTexto },
-  confirmado: { bg: C.primarySoft, text: C.primaryTexto },
-  concluido:  { bg: C.greenSoft, text: C.greenTexto },
-  faltou:     { bg: C.redSoft, text: C.redTexto },
-});
 
 /** Métodos de pagamento (mesmos chips do bloco de pagamento compartilhado). */
 const METODOS = METODOS_PAGAMENTO;
@@ -117,12 +99,12 @@ const METODOS = METODOS_PAGAMENTO;
  * Saldo da cliente como forma de pagamento (igual ao web): nunca entra nos chips de método. O split
  * de saldo é criado sozinho (o primeiro da lista), sem maquininha, parcelas, taxa ou cortesia.
  */
-const METODO_SALDO = { key: 'saldo', label: ROTULO_SALDO, bg: '#F0FDFA', cor: '#0F766E' } as const;
+const METODO_SALDO = { key: 'saldo', label: ROTULO_SALDO, icone: Wallet } as const;
 
-/** Rótulo e cores de um método gravado (saldo incluído). */
+/** Rótulo e ícone de um método gravado (saldo incluído). */
 function infoMetodo(metodo: string) {
   if (metodo === 'saldo') return METODO_SALDO;
-  return METODOS.find(x => x.key === metodo) ?? METODOS[0];
+  return METODOS.find(x => x.key === metodo) ?? METODOS[1];
 }
 
 /** Valor em reais escrito no campo (vírgula decimal). */
@@ -134,6 +116,7 @@ const MSG_SALDO_SEM_FUNCAO = 'O saldo da cliente não pode ser usado: o banco pr
 type AgDia = {
   id: string;
   data_hora_inicio: string;
+  data_hora_fim?: string | null;
   status: string;
   valor: number;
   /** Parte do desconto da comanda (090); ausente antes da 090 = 0. */
@@ -214,26 +197,48 @@ type ClienteComanda = {
 };
 
 function fmtHora(iso: string) { return horaBRT(iso); }
-function iniciais(nome: string) {
-  return nome.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
-}
-function avatarHue(nome: string) {
-  let h = 0;
-  for (let i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) % 360;
-  return h;
-}
 let uidCount = 0;
 function uid() { return `tmp_${++uidCount}`; }
 /** Itens que a pessoa acabou de adicionar: só eles entram com animação (a carga da comanda não). */
 const UIDS_NOVOS = new Set<string>();
 function uidNovo() { const u = uid(); UIDS_NOVOS.add(u); return u; }
 
-const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
 type Etapa = 'lista' | 'comanda' | 'sucesso';
 
 /** Comanda só com extras que falhou depois de criada (mesmo texto no web). */
 const AVISO_COMANDA_PARCIAL = 'A comanda foi criada mas não terminou de gravar — confira em Comanda/Financeiro antes de lançar de novo';
+
+/** Rótulo e valor na conta da comanda. `total` é a linha que fecha a soma. */
+function LinhaConta({ rotulo, valor, total = false }: { rotulo: string; valor: string; total?: boolean }) {
+  const { C } = useTema();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ flexShrink: 1, fontFamily: total ? F.forte : F.normal, fontSize: total ? 16 : 14.5, color: total ? C.text : C.text2 }}>{rotulo}</Text>
+      <Text style={{ fontFamily: total ? F.forte : F.semi, fontSize: total ? 21 : 14.5, letterSpacing: total ? -0.5 : 0, color: C.text }}>{valor}</Text>
+    </View>
+  );
+}
+
+/** Um grupo da gaveta de extras. Tocar soma o item; a gaveta continua aberta para somar outro. */
+function GrupoExtras({ titulo, busca, itens: todos }: { titulo: string; busca: string; itens: { id: string; nome: string; valor: number; somar: () => void }[] }) {
+  const { C } = useTema();
+  const [somados, setSomados] = useState<Record<string, number>>({});
+  const itens = filtrarPorBusca(todos, busca, i => [i.nome]);
+  if (itens.length === 0) return null;
+  return (
+    <View style={{ paddingBottom: 8 }}>
+      <TituloPainel titulo={titulo} />
+      {itens.map((i, idx) => (
+        <Linha key={i.id} primeira={idx === 0} titulo={i.nome} rotulo={`Adicionar ${i.nome}, ${formatarMoeda(i.valor)}`}
+          onPress={() => { i.somar(); setSomados(s => ({ ...s, [i.id]: (s[i.id] ?? 0) + 1 })); }}
+          depois={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ fontFamily: F.medio, fontSize: 14, color: C.text2 }}>{formatarMoeda(i.valor)}</Text>
+            {somados[i.id] ? <Selo tom="verde" icone={Check} texto={String(somados[i.id])} /> : <Plus size={18} color={C.accent} strokeWidth={2.2} />}
+          </View>} />
+      ))}
+    </View>
+  );
+}
 
 function NovaComandaScreen() {
   const { C } = useTema();
@@ -267,8 +272,8 @@ function NovaComandaScreen() {
   // Dia da comanda (como no web): semana de 7 dias a partir do domingo, ou visão do mês.
   const [dataComanda, setDataComanda] = useState<Date>(() => dataDoDia(hojeBRT()));
   const [view, setView] = useState<'semana' | 'mes'>('semana');
-  const [semana, setSemana] = useState<Date[]>(() =>
-    Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(dataDoDia(hojeBRT()), { weekStartsOn: 0 }), i)));
+  /** Aba da lista: o que falta fechar ou o que já foi fechado no dia. */
+  const [aba, setAba] = useState<'abertas' | 'fechadas'>('abertas');
   const [agsMes, setAgsMes] = useState<Map<string, number>>(new Map());
   const [backlog, setBacklog] = useState<{ id: string; data: Date; profissional_id?: string | null }[]>([]);
   // Filtro "Profissional" (só para quem vê todas): só filtra o que aparece, nada de cálculo/gravação
@@ -382,13 +387,6 @@ function NovaComandaScreen() {
   const [saldoEditado, setSaldoEditado] = useState(false);
   const [semFuncaoSaldo, setSemFuncaoSaldo] = useState(false);
 
-  const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
   /** Carrega (ou recarrega, após uma falha no fechamento) os atendimentos do dia e os catálogos. */
   const carregarDia = useCallback(async () => {
@@ -549,10 +547,12 @@ function NovaComandaScreen() {
 
   useEffect(() => { carregarBacklog(); }, [carregarBacklog]);
 
-  // Contagem de atendimentos por dia para a visão mensal
+  // Atendimentos por dia: enchem as barrinhas da semana e a grade do mês (as 6 semanas exibidas).
+  const mesExibido = chaveDiaExibido(dataComanda).slice(0, 7);
   useEffect(() => {
-    if (!empresaId || view !== 'mes') return;
-    const mes = limitesMes(chaveDiaExibido(dataComanda).slice(0, 7));
+    if (!empresaId) return;
+    const grade = gradeCalendarioMes(mesExibido, `${mesExibido}-01`);
+    const mes = limitesDias(grade[0].dia, grade[grade.length - 1].dia);
     let ativo = true;
     supabase.from('agendamentos')
       .select('data_hora_inicio')
@@ -570,23 +570,11 @@ function NovaComandaScreen() {
         setAgsMes(map);
       });
     return () => { ativo = false; };
-  }, [view, dataComanda, empresaId]);
+  }, [mesExibido, empresaId]);
 
-  /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
-  function navDia(dir: number) {
-    const novaData = addDays(dataComanda, dir);
-    setDataComanda(novaData);
-    if (!semana.some(s => isSameDay(s, novaData)))
-      setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(novaData, { weekStartsOn: 0 }), i)));
-  }
-  function navMes(dir: number) {
-    setDataComanda(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
-  }
   function selecionarDia(d: Date) {
     setDataComanda(d);
     setView('semana');
-    if (!semana.some(s => isSameDay(s, d)))
-      setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(d, { weekStartsOn: 0 }), i)));
   }
 
   // Um cartão por comanda fechada (a mesma cliente pode ter duas no dia) + os atendimentos
@@ -598,6 +586,7 @@ function NovaComandaScreen() {
     })), [agDia, soExtrasDia]);
   // Busca por cliente ou serviço (mesma regra do web).
   const [buscaCliente, setBuscaCliente] = useState('');
+  const [buscaExtra, setBuscaExtra] = useState('');
   const clientesVisiveis = useMemo(
     () => filtrarPorBusca(filtrarCartoesPorProfissional(clientesDia, filtroAtivo), buscaCliente, c => [
       c.nome,
@@ -1765,99 +1754,52 @@ function NovaComandaScreen() {
     concluirFechamento(comandaId, gruposValor, agIds);
   }
 
-  if (!fontsLoaded) return null;
 
   // ── Tela de sucesso ──
   if (etapa === 'sucesso' && sucessoData) {
     return (
       <View style={{ flex: 1, backgroundColor: C.surface, paddingTop: insets.top }}>
         <BarraDeStatus />
-        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 24 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 24 }}>
           <View style={{ marginBottom: 16 }}>
             <SuccessCheck size={84} />
           </View>
           <MotiView from={{ translateY: 8, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
             transition={entrada(200)}
             style={{ alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textAlign: 'center' }}>
+            <Text accessibilityRole="header" style={{ fontFamily: F.forte, fontSize: 22, letterSpacing: -0.4, color: C.text, textAlign: 'center' }}>
               Comanda fechada
             </Text>
-            <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>
+            <SecretText style={{ fontFamily: F.forte, fontSize: 34, letterSpacing: -1, color: C.text, textAlign: 'center', marginTop: 4 }}>
               {formatarMoeda(sucessoData.valor)}
             </SecretText>
           </MotiView>
 
-          {/* Cards conectados: Cliente → Pagamento */}
-          <MotiView
-            from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }}
-            transition={entrada(320)}
-            style={{ width: '100%', maxWidth: 320, marginTop: 20 }}>
-            <View style={{
-              backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderBottomWidth: 0,
-              borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 12,
-            }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
-                <User size={11} color={C.text3} strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>
-                  Cliente
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <LinearGradient
-                  colors={[`hsl(${avatarHue(sucessoData.nome)},60%,50%)`, `hsl(${avatarHue(sucessoData.nome)},50%,35%)`]}
-                  style={{ width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#fff', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11 }}>{iniciais(sucessoData.nome)}</Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
-                    {sucessoData.nome}
-                  </Text>
-                  {sucessoData.telefone && (
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>{sucessoData.telefone}</Text>
-                  )}
-                </View>
-              </View>
-            </View>
-            <View style={{
-              backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderTopWidth: 0,
-              borderBottomLeftRadius: 16, borderBottomRightRadius: 16, padding: 12,
-            }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
-                <ChevronRight size={11} color={C.text3} strokeWidth={2.5} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>
-                  Pagamento
-                </Text>
-              </View>
-              <View style={{ gap: 6 }}>
-                {sucessoData.splits.map((s, i) => {
-                  const m = infoMetodo(s.metodo);
-                  return (
-                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: m.bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, gap: 8 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: m.cor, flex: 1 }}>
-                        {m.label}
-                        {s.bandeira ? ` ${nomeBandeira(config, s.bandeira)}` : ''}
-                        {s.metodo === 'credito' && (s.parcelas ?? 1) > 1 ? ` ${s.parcelas}x` : ''}
-                      </Text>
-                      <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: m.cor }}>
-                        {formatarMoeda(parseValorBR(s.valor))}
-                      </SecretText>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
+          {/* Quem pagou e como pagou */}
+          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(260)} style={{ width: '100%', marginTop: 22 }}>
+            <Painel>
+              <Linha primeira antes={<Retrato nome={sucessoData.nome} />} titulo={sucessoData.nome} apoio={sucessoData.telefone} />
+              {sucessoData.splits.map((s, i) => {
+                const m = infoMetodo(s.metodo);
+                return (
+                  <Linha key={i} antes={<QuadroIcone icone={m.icone} />}
+                    titulo={`${m.label}${s.bandeira ? ` ${nomeBandeira(config, s.bandeira)}` : ''}${s.metodo === 'credito' && (s.parcelas ?? 1) > 1 ? ` ${s.parcelas}x` : ''}`}
+                    depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(parseValorBR(s.valor))}</SecretText>} />
+                );
+              })}
+            </Painel>
           </MotiView>
 
-          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(450)}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, textAlign: 'center', marginTop: 10 }}>
+          <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(320)}>
+            <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3, textAlign: 'center', marginTop: 12 }}>
               {sucessoData.itensCount} {sucessoData.itensCount === 1 ? 'item' : 'itens'}
-              {sucessoData.descontoReserva > 0 && ` · Taxa de reserva paga ${formatarMoeda(sucessoData.descontoReserva)}`}
-              {sucessoData.desconto > 0 && ` · Desconto ${formatarMoeda(sucessoData.desconto)}`}
+              {sucessoData.descontoReserva > 0 && `, taxa de reserva paga ${formatarMoeda(sucessoData.descontoReserva)}`}
+              {sucessoData.desconto > 0 && `, desconto ${formatarMoeda(sucessoData.desconto)}`}
             </Text>
             {proximoCliente && (
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44, marginTop: 10 }}>
-                <Switch accessibilityLabel="Avançar automaticamente em cinco segundos" value={avancar} onValueChange={definirAvanco} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, flexShrink: 1 }}>Avançar automaticamente em 5 s</Text>
+                <Interruptor rotulo="Avançar automaticamente em cinco segundos" valor={avancar} aoMudar={definirAvanco} />
+                <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 14, color: C.text2, flexShrink: 1 }}>Avançar automaticamente em 5 s</Text>
               </View>
             )}
           </MotiView>
@@ -1869,45 +1811,31 @@ function NovaComandaScreen() {
             </View>
           )}
 
-          {sucessoData.telefone && (
-            <TouchableOpacity
-              onPress={() => {
-                const texto = gerarTextoRecibo({
-                  nome: sucessoData.nome, valor: sucessoData.valor, dataIso: sucessoData.dataIso,
-                  itens: sucessoData.itens,
-                  splits: sucessoData.splits.map(sp => {
-                    const v = parseValorBR(sp.valor);
-                    const cartao = sp.metodo === 'credito' || sp.metodo === 'debito';
-                    const acrescimo = cartao && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
-                    return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
-                  }),
-                  desconto: sucessoData.desconto, descontoReserva: sucessoData.descontoReserva,
-                  nomeBandeira: chave => nomeBandeira(config, chave),
-                });
-                Linking.openURL(linkWhatsAppRecibo(sucessoData.telefone!, texto))
-                  .catch(() => Alert.alert('WhatsApp', 'Não foi possível abrir o WhatsApp.'));
-              }}
-              activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.green, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Send size={16} color="#fff" />
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>Enviar recibo por WhatsApp</Text>
-            </TouchableOpacity>
-          )}
-
-          {proximoCliente && podeFechar && !temAtendimentoDeOutra(proximoCliente) && (
-            <TouchableOpacity
-              onPress={() => { abrirComanda(proximoCliente); setSucessoData(null); setProximoCliente(null); }}
-              activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>
-                Ir agora para {proximoCliente.nome}
-              </Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={() => { setEtapa('lista'); setClienteSel(null); setSucessoData(null); setProximoCliente(null); }}
-            accessibilityRole="button" style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>Voltar à lista</Text>
-          </TouchableOpacity>
+          <View style={{ width: '100%', gap: 10, marginTop: 22 }}>
+            {proximoCliente && podeFechar && !temAtendimentoDeOutra(proximoCliente) && (
+              <Botao cheio icone={ChevronRight} texto={`Ir agora para ${proximoCliente.nome}`}
+                onPress={() => { abrirComanda(proximoCliente); setSucessoData(null); setProximoCliente(null); }} />
+            )}
+            {sucessoData.telefone && (
+              <Botao icone={Send} texto="Enviar recibo por WhatsApp" onPress={() => {
+            const texto = gerarTextoRecibo({
+              nome: sucessoData.nome, valor: sucessoData.valor, dataIso: sucessoData.dataIso,
+              itens: sucessoData.itens,
+              splits: sucessoData.splits.map(sp => {
+                const v = parseValorBR(sp.valor);
+                const cartao = sp.metodo === 'credito' || sp.metodo === 'debito';
+                const acrescimo = cartao && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
+                return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
+              }),
+              desconto: sucessoData.desconto, descontoReserva: sucessoData.descontoReserva,
+              nomeBandeira: chave => nomeBandeira(config, chave),
+            });
+            Linking.openURL(linkWhatsAppRecibo(sucessoData.telefone!, texto))
+              .catch(() => Alert.alert('WhatsApp', 'Não foi possível abrir o WhatsApp.'));
+              }} />
+            )}
+            <Botao texto="Voltar à lista" onPress={() => { setEtapa('lista'); setClienteSel(null); setSucessoData(null); setProximoCliente(null); }} />
+          </View>
         </ScrollView>
       </View>
     );
@@ -1915,294 +1843,135 @@ function NovaComandaScreen() {
 
   // ── Lista de clientes ──
   if (etapa === 'lista') {
+    const ehHoje = diaComanda === hojeBRT();
+    const abertas = clientesVisiveis.filter(c => c.comandaId === null);
+    const fechadas = clientesVisiveis.filter(c => c.comandaId !== null);
+    const lista = aba === 'abertas' ? abertas : fechadas;
+    const outra = aba === 'abertas' ? fechadas : abertas;
+    const pronto = !loading && !erroDia;
+    /** Valor que aparece à direita: o cobrado, ou "Pacote" quando a sessão já foi paga. */
+    const valorDoCartao = (c: ClienteComanda) => c.agendamentos.reduce((t, a) => t + valorCobradoAtendimento(a), 0);
+    const soPacote = (c: ClienteComanda) => c.agendamentos.length > 0 && c.agendamentos.every(a => !!a.pacote_cliente_id);
     return (
       <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <BarraDeStatus />
-        {/* Header na faixa roxa (redesign Fichário, 2026-12) */}
         <FaixaTopo marginBottom={0}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-            <ChevronLeft size={20} color="#fff" />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: '#B9A9D6' }}>Atendimento · Comandas</Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: '#fff', textTransform: 'capitalize' }}>
-              {chaveDiaExibido(dataComanda) === hojeBRT() ? 'Hoje' : format(dataComanda, "EEEE, d 'de' MMM", { locale: ptBR })}
-            </Text>
-          </View>
-        </View>
+          <CabecalhoTela titulo="Comandas" rotulo="Atendimento"
+            apoio={ehHoje ? 'Hoje' : format(dataComanda, "EEEE',' d 'de' MMMM", { locale: ptBR }).replace(/^\w/, c => c.toUpperCase())}
+            acoesTopo={ehHoje ? undefined : <BotaoCriar icone={CalendarCheck} rotulo="Hoje" onPress={() => selecionarDia(dataDoDia(hojeBRT()))} />} />
+          {view !== 'mes' && (
+            <AbasFaixa active={aba} onChange={k => setAba(k as 'abertas' | 'fechadas')}
+              tabs={[{ key: 'abertas', label: 'A fechar', n: pronto ? abertas.length : 0 }, { key: 'fechadas', label: 'Fechadas', n: pronto ? fechadas.length : 0 }]} />
+          )}
         </FaixaTopo>
 
-        {/* Escolha do dia: semana / mês, "Hoje" e aviso de comandas abertas */}
-        <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, borderBottomWidth: 1, borderColor: C.border, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <TouchableOpacity onPress={() => (view === 'mes' ? navMes(-1) : navDia(-1))}
-              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-              <ChevronLeft size={16} color={C.text3} />
-            </TouchableOpacity>
-            <Text style={{ flex: 1, textAlign: 'center', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text2, textTransform: 'capitalize' }}>
-              {view === 'mes'
-                ? format(dataComanda, 'MMMM yyyy', { locale: ptBR })
-                : format(dataComanda, "EEE, d 'de' MMM", { locale: ptBR })}
-            </Text>
-            <TouchableOpacity onPress={() => (view === 'mes' ? navMes(1) : navDia(1))}
-              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-              <ChevronRight size={16} color={C.text3} />
-            </TouchableOpacity>
-            {chaveDiaExibido(dataComanda) !== hojeBRT() && (
-              <TouchableOpacity onPress={() => selecionarDia(dataDoDia(hojeBRT()))}
-                style={{ borderRadius: 10, backgroundColor: C.primarySoft, paddingHorizontal: 10, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Hoje</Text>
-              </TouchableOpacity>
-            )}
-            <View style={{ flexDirection: 'row', backgroundColor: C.surface, borderRadius: 10, padding: 2 }}>
-              {(['semana', 'mes'] as const).map(v => (
-                <TouchableOpacity key={v} onPress={() => setView(v)}
-                  style={{ borderRadius: 8, paddingHorizontal: 9, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: view === v ? C.primary : 'transparent' }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: view === v ? '#fff' : C.text3 }}>
-                    {v === 'semana' ? 'Semana' : 'Mês'}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 14, paddingBottom: 32 }}>
+          <SmoothTabs variant="segmented" active={view} onChange={v => setView(v as 'semana' | 'mes')} style={{ marginHorizontal: 16, marginBottom: 12 }}
+            tabs={[{ key: 'semana', label: 'Semana' }, { key: 'mes', label: 'Mês' }]} />
+
+          {view === 'mes' ? (
+            <VisaoMes mes={mesExibido} diaSelecionado={diaComanda} hoje={hojeBRT()} contagem={agsMes}
+              onMudarMes={m => setDataComanda(dataDoDia(`${m}-01`))} onAbrirDia={d => selecionarDia(dataDoDia(d))} />
+          ) : (
+            <>
+              <FaixaSemana dia={diaComanda} hoje={hojeBRT()} contagem={agsMes} onSelecionar={d => selecionarDia(dataDoDia(d))} />
+
+              {verTodas && membros.length > 0 && (
+                <Filtros style={{ marginBottom: 12 }} ativo={profFiltro} onChange={escolherProfFiltro}
+                  itens={[{ key: '', label: 'Todas' }, ...membros.map(m => ({ key: m.id, label: m.nome.split(' ')[0] }))]} />
+              )}
+              <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço" style={{ marginHorizontal: 16, marginBottom: 12 }} />
+
+              {backlogVisivel.length > 0 && (
+                <Toque onPress={() => { setAba('abertas'); selecionarDia(backlogVisivel[0].data); }} accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 13, backgroundColor: C.roseSoft }}>
+                  <AlertCircle size={18} color={C.rose} strokeWidth={2.2} />
+                  <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 14, color: C.rose }}>
+                    {backlogVisivel.length === 1 ? '1 comanda não fechada' : `${backlogVisivel.length} comandas não fechadas`}
+                    {', a mais antiga de '}{format(backlogVisivel[0].data, 'dd/MM')}
                   </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+                  <ChevronRight size={17} color={C.rose} />
+                </Toque>
+              )}
 
-          {view === 'semana' && (
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              {semana.map(d => {
-                const sel = isSameDay(d, dataComanda);
-                return (
-                  <TouchableOpacity key={d.toISOString()} onPress={() => selecionarDia(d)}
-                    style={{ flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 12, backgroundColor: sel ? C.primary : 'transparent' }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, marginBottom: 2, color: sel ? 'rgba(255,255,255,0.75)' : C.text3 }}>
-                      {DIAS[d.getDay()]}
-                    </Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: sel ? '#fff' : chaveDiaExibido(d) === hojeBRT() ? C.rose : C.text2 }}>
-                      {format(d, 'd')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
-
-          {verTodas && membros.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {[{ id: '', nome: 'Todas' }, ...membros].map(m => {
-                const ativo = profFiltro === m.id;
-                return (
-                  <TouchableOpacity key={m.id || 'todas'} onPress={() => escolherProfFiltro(m.id)}
-                    accessibilityState={{ selected: ativo }}
-                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: ativo ? C.primary : C.border, backgroundColor: ativo ? C.primarySoft : C.surface }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? C.primaryTexto : C.text3 }}>
-                      {m.id ? m.nome : 'Profissional: Todas'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-
-          {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
-          {!loading && (
-            <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ flexShrink: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3 }}>
-                  Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
-                </Text>
-                <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, letterSpacing: -0.3, color: (totalDiaProf ?? totalDia) > 0 ? C.greenTexto : C.text4 }}>
-                  {formatarMoeda(totalDiaProf ?? totalDia)}
-                </SecretText>
-              </View>
-              {totalDiaProf !== null && (
+              {loading ? <SkCartoes n={6} altura={64} /> : erroDia ? (
+                <Painel style={{ marginHorizontal: 16 }}>
+                  <Vazio icone={AlertCircle} titulo="Não deu para carregar o dia" texto={erroDia}
+                    acao={<Botao texto="Tentar de novo" onPress={() => { setLoading(true); carregarDia(); }} />} />
+                </Painel>
+              ) : (
                 <>
-                  <View style={{ height: 6, borderRadius: 3, marginTop: 8, overflow: 'hidden', backgroundColor: C.bg }}>
-                    <View style={{ height: '100%', width: `${pctDiaProf}%`, borderRadius: 3, backgroundColor: C.green }} />
-                  </View>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.text3, marginTop: 6 }}>
-                    <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.text3 }}>{`${pctDiaProf}% do dia`}</SecretText>
-                    {' · Total do salão '}
-                    <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11.5, color: C.text }}>{formatarMoeda(totalDia)}</SecretText>
-                  </Text>
+                  {erroSoExtras && (
+                    <Text accessibilityRole="alert" style={{ marginHorizontal: 16, marginBottom: 12, padding: 12, borderRadius: 12, overflow: 'hidden', backgroundColor: C.redSoft, fontFamily: F.medio, fontSize: 13.5, color: C.redTexto }}>{erroSoExtras}</Text>
+                  )}
+                  <Painel style={{ marginHorizontal: 16 }}>
+                    {lista.length === 0 ? (
+                      <Vazio icone={aba === 'abertas' && outra.length > 0 && !buscaCliente.trim() ? Check : Receipt}
+                        titulo={buscaCliente.trim() ? `Nada ${aba === 'abertas' ? 'a fechar' : 'fechado'} com “${buscaCliente.trim()}”`
+                          : aba === 'abertas' ? (outra.length > 0 ? 'Tudo fechado neste dia' : ehHoje ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia')
+                          : 'Nenhuma comanda fechada'}
+                        texto={aba === 'fechadas' && !buscaCliente.trim() ? 'As comandas fechadas do dia aparecem aqui.' : undefined}
+                        acao={outra.length > 0 ? <Botao texto={aba === 'abertas' ? `Ver fechadas (${outra.length})` : `Ver a fechar (${outra.length})`} onPress={() => setAba(aba === 'abertas' ? 'fechadas' : 'abertas')} /> : undefined} />
+                    ) : lista.map((cliente, idx) => {
+                      // Um cartão por comanda fechada (cartoesComandaDoDia). Concluído sem
+                      // comanda_id (status mudado direto, sem nunca fechar) continua no
+                      // cartão aberto — senão não existiria outro jeito de cobrá-lo.
+                      const jaFeita = cliente.comandaId !== null;
+                      const deOutra = temAtendimentoDeOutra(cliente);
+                      // Comanda fechada só reabre para quem pode editá-la (igual ao web).
+                      const travado = deOutra || (jaFeita && !podeEditarFechada);
+                      // Comanda só com extras não tem atendimento nenhum.
+                      const ag1 = cliente.agendamentos[0];
+                      const servicosDoCartao = !ag1 ? 'Só produtos e serviços extras' : (ag1.agendamento_servicos ?? []).length > 0
+                        ? [...(ag1.agendamento_servicos ?? [])].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ')
+                        : ag1.servico?.nome ?? 'Serviço';
+                      const horas = cliente.agendamentos.map(a => fmtHora(a.data_hora_inicio)).join(', ');
+                      const passou = !jaFeita && cliente.agendamentos.some(a => parseISO(a.data_hora_fim ?? a.data_hora_inicio) <= new Date());
+                      return (
+                        <Linha key={cliente.chave} primeira={idx === 0}
+                          onPress={travado ? undefined : () => { if (jaFeita) abrirComandaFechada(cliente); else abrirComanda(cliente); }}
+                          rotulo={`${jaFeita ? 'Abrir comanda fechada de' : 'Fechar comanda de'} ${cliente.nome}, ${horas}`}
+                          antes={<Retrato nome={cliente.nome} />} titulo={cliente.nome}
+                          apoio={horas ? `${horas}, ${servicosDoCartao}` : servicosDoCartao}
+                          depois={<View style={{ alignItems: 'flex-end', gap: 4 }}>
+                            {ag1 && (soPacote(cliente)
+                              ? <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.text2 }}>Pacote</Text>
+                              : <SecretText style={{ fontFamily: F.semi, fontSize: 14.5, color: C.text }}>{formatarMoeda(valorDoCartao(cliente))}</SecretText>)}
+                            {jaFeita ? <Selo tom="verde" icone={Check} texto="Fechada" /> : passou ? <Selo tom="ambar" texto="Falta fechar" /> : null}
+                          </View>}>
+                          {deOutra && <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>Atendimento de outra profissional</Text>}
+                        </Linha>
+                      );
+                    })}
+                  </Painel>
+
+                  {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
+                  <Painel style={{ marginHorizontal: 16, marginTop: 14, padding: 16 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ flexShrink: 1, fontFamily: F.medio, fontSize: 14.5, color: C.text2 }}>
+                        Total do dia{totalDiaProf !== null && nomeProfFiltro ? `, ${nomeProfFiltro}` : ''}
+                      </Text>
+                      <SecretText style={{ fontFamily: F.forte, fontSize: 21, letterSpacing: -0.4, color: C.text }}>
+                        {formatarMoeda(totalDiaProf ?? totalDia)}
+                      </SecretText>
+                    </View>
+                    {totalDiaProf !== null && (
+                      <>
+                        <View style={{ height: 6, borderRadius: 3, marginTop: 10, overflow: 'hidden', backgroundColor: C.trilho }}>
+                          <View style={{ height: '100%', width: `${pctDiaProf}%`, borderRadius: 3, backgroundColor: C.greenTexto }} />
+                        </View>
+                        <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, marginTop: 7 }}>
+                          <SecretText style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{`${pctDiaProf}%`}</SecretText>
+                          {' do total do salão, '}
+                          <SecretText style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text }}>{formatarMoeda(totalDia)}</SecretText>
+                        </Text>
+                      </>
+                    )}
+                  </Painel>
                 </>
               )}
-            </View>
+            </>
           )}
-
-          {view !== 'mes' && (
-            <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço" />
-          )}
-
-          {backlogVisivel.length > 0 && (
-            <TouchableOpacity onPress={() => selecionarDia(backlogVisivel[0].data)} activeOpacity={0.7}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.roseSoft, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(212,96,138,0.25)', paddingHorizontal: 12, paddingVertical: 8 }}>
-              <AlertCircle size={14} color={C.rose} strokeWidth={2.5} />
-              <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11.5, color: C.rose }}>
-                {backlogVisivel.length === 1 ? '1 comanda não fechada' : `${backlogVisivel.length} comandas não fechadas`}
-                {' · mais antiga '}{format(backlogVisivel[0].data, 'dd/MM')}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {view === 'mes' ? (
-          <ScrollView contentContainerStyle={{ padding: 12 }}>
-            <View style={{ flexDirection: 'row', marginBottom: 4 }}>
-              {DIAS.map(d => (
-                <Text key={d} style={{ flex: 1, textAlign: 'center', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text4, paddingVertical: 4 }}>{d}</Text>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {eachDayOfInterval({
-                start: startOfWeek(startOfMonth(dataComanda), { weekStartsOn: 0 }),
-                end: addDays(startOfWeek(startOfMonth(dataComanda), { weekStartsOn: 0 }), 41),
-              }).map(d => {
-                const key = format(d, 'yyyy-MM-dd');
-                const count = agsMes.get(key) ?? 0;
-                const sel = isSameDay(d, dataComanda);
-                const dMes = isSameMonth(d, dataComanda);
-                return (
-                  <View key={key} style={{ width: `${100 / 7}%`, padding: 1 }}>
-                    <TouchableOpacity onPress={() => selecionarDia(d)}
-                      style={{ aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                        backgroundColor: sel ? C.primary : chaveDiaExibido(d) === hojeBRT() ? C.primarySoft : 'transparent' }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13,
-                        color: sel ? '#fff' : chaveDiaExibido(d) === hojeBRT() ? C.primaryTexto : dMes ? C.text2 : C.text4 }}>
-                        {format(d, 'd')}
-                      </Text>
-                      {count > 0 && (
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: sel ? 'rgba(255,255,255,0.8)' : C.rose }}>
-                          {count}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-          </ScrollView>
-        ) : loading ? (
-          <View style={{ flex: 1, paddingTop: 12 }}>
-            <SkCartoes n={6} altura={64} />
-          </View>
-        ) : erroDia ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10 }}>
-            <AlertCircle size={28} color={C.rose} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, textAlign: 'center' }}>{erroDia}</Text>
-            <TouchableOpacity onPress={() => { setLoading(true); carregarDia(); }}
-              style={{ borderRadius: 10, backgroundColor: C.primarySoft, paddingHorizontal: 14, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Tentar de novo</Text>
-            </TouchableOpacity>
-          </View>
-        ) : clientesVisiveis.length === 0 ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
-            <Receipt size={28} color={C.text4} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text3, marginTop: 8 }}>
-              {buscaCliente.trim() ? `Nenhuma cliente encontrada para “${buscaCliente.trim()}”`
-                : chaveDiaExibido(dataComanda) === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
-            </Text>
-          </View>
-        ) : (
-          <ScrollView contentContainerStyle={{ padding: 12, gap: 8 }}>
-            {erroSoExtras && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.redSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-                <AlertCircle size={14} color={C.redTexto} />
-                <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erroSoExtras}</Text>
-              </View>
-            )}
-            {[...clientesVisiveis.filter(c => c.comandaId === null), ...clientesVisiveis.filter(c => c.comandaId !== null)].map((cliente, idx, lista) => {
-              // Um cartão por comanda fechada (cartoesComandaDoDia). Concluído sem
-              // comanda_id (status mudado direto, sem nunca fechar) continua no
-              // cartão aberto — senão não existiria outro jeito de cobrá-lo.
-              const jaFeita = cliente.comandaId !== null;
-              const deOutra = temAtendimentoDeOutra(cliente);
-              // Comanda fechada só reabre para quem pode editá-la (igual ao web).
-              const travado = deOutra || (jaFeita && !podeEditarFechada);
-              // Comanda só com extras não tem atendimento nenhum.
-              const ag1 = cliente.agendamentos[0];
-              // Abertas primeiro, como cartões em destaque; fechadas depois, em cinza (igual ao web).
-              const nAbertas = lista.filter(c => c.comandaId === null).length;
-              const rotuloGrupo = idx === 0 && !jaFeita
-                ? `A fechar · ${nAbertas}`
-                : jaFeita && (idx === 0 || lista[idx - 1].comandaId === null)
-                ? `Fechadas · ${lista.length - nAbertas}`
-                : null;
-              return (
-                <Fragment key={cliente.chave}>
-                {rotuloGrupo && (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3, marginTop: idx > 0 ? 10 : 0, marginLeft: 2 }}>
-                    {rotuloGrupo}
-                  </Text>
-                )}
-                <MotiView
-                  from={{ opacity: 0, translateY: 8 }}
-                  animate={{ opacity: 1, translateY: 0 }}
-                  transition={entrada(idx * 60)}>
-                  <TouchableOpacity
-                    onPress={() => { if (travado) return; if (jaFeita) abrirComandaFechada(cliente); else abrirComanda(cliente); }}
-                    disabled={travado}
-                    activeOpacity={0.7}
-                    style={jaFeita ? {
-                      backgroundColor: 'transparent', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8,
-                      opacity: travado ? 0.6 : 1,
-                    } : {
-                      backgroundColor: C.surface, borderRadius: 12, padding: 12,
-                      borderWidth: 1, borderColor: C.border,
-                      shadowColor: '#14101A', shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1,
-                      opacity: travado ? 0.5 : 1,
-                    }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View
-                        style={{ width: jaFeita ? 28 : 36, height: jaFeita ? 28 : 36, borderRadius: 18, backgroundColor: jaFeita ? C.bg : C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: jaFeita ? C.text4 : C.primaryTexto, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 11 : 12 }}>{iniciais(cliente.nome)}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: jaFeita ? 'PlusJakartaSans_500Medium' : 'PlusJakartaSans_600SemiBold', fontSize: jaFeita ? 13 : 14.5, color: jaFeita ? C.text3 : C.text }}>
-                          {cliente.nome}
-                        </Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: jaFeita ? C.text4 : C.text2 }}>
-                          {!ag1 ? 'Só produtos/serviços extras' : `${fmtHora(ag1.data_hora_inicio)} · ${
-                            (ag1.agendamento_servicos ?? []).length > 0
-                              ? [...(ag1.agendamento_servicos ?? [])].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ')
-                              : ag1.servico?.nome ?? '—'
-                          }`}
-                        </Text>
-                        {deOutra && (
-                          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>
-                            Atendimento de outra profissional
-                          </Text>
-                        )}
-                      </View>
-                      {jaFeita ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <Check size={13} color={C.text4} strokeWidth={2.5} />
-                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text4 }}>
-                            Fechada
-                          </Text>
-                        </View>
-                      ) : (
-                        <ChevronRight size={17} color={C.primaryTexto} />
-                      )}
-                    </View>
-                    {cliente.agendamentos.length > 1 && (
-                      <View style={{ flexDirection: 'row', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
-                        {cliente.agendamentos.map(ag => {
-                          const sc = statusCor(C)[ag.status] ?? { bg: C.bg, text: C.text3 };
-                          return (
-                            <View key={ag.id} style={{ backgroundColor: sc.bg, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
-                              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: sc.text }}>{fmtHora(ag.data_hora_inicio)}</Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                </MotiView>
-                </Fragment>
-              );
-            })}
-          </ScrollView>
-        )}
+        </ScrollView>
       </View>
     );
   }
@@ -2210,32 +1979,20 @@ function NovaComandaScreen() {
   // ── Comanda aberta ──
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flex: 1, backgroundColor: C.surface, paddingTop: insets.top }}>
-        <BarraDeStatus />
-
-        {/* Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: C.border }}>
-          <TouchableOpacity onPress={voltarParaLista}
-            style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-            <ChevronLeft size={20} color={C.text3} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: C.text }}>
-              {clienteSel?.nome}
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
-              {clienteSel ? resumoCabecalhoComanda(clienteSel.agendamentos) : ''}{emEdicao ? ' · editando' : ''}
-            </Text>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <TopoFormulario titulo={clienteSel?.nome ?? 'Comanda'} rotulo={emEdicao ? 'Editando comanda fechada' : 'Comanda'} voltar={voltarParaLista}
+          acoes={<OlhoPadrao />}
+          apoio={<>
+            {!!clienteSel && <Text style={{ fontFamily: F.normal, fontSize: 14, color: '#CFC1E6', marginTop: 2 }}>{resumoCabecalhoComanda(clienteSel.agendamentos)}</Text>}
             {emEdicao && fechadaEm.at && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+              <Text style={{ fontFamily: F.normal, fontSize: 14, color: '#CFC1E6', marginTop: 2 }}>
                 Fechada em {rotuloDataHoraBRT(fechadaEm.at)}
-                {fechadaEm.original && fechadaEm.original !== fechadaEm.at ? ` · originalmente ${rotuloDataHoraBRT(fechadaEm.original)}` : ''}
+                {fechadaEm.original && fechadaEm.original !== fechadaEm.at ? `, originalmente ${rotuloDataHoraBRT(fechadaEm.original)}` : ''}
               </Text>
             )}
-          </View>
-        </View>
+          </>} />
 
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 20 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 170, gap: 14 }}>
           {clienteSel && clienteSel.id !== '__sem__' && !comandaExistenteId && clienteSel.agendamentos.length > 0 && (
             <LembreteDaComanda cliente={clienteSel} servicoIds={clienteSel.agendamentos.flatMap(servicosDoHorario)}
               recado={clienteSel.agendamentos.map(a => a.observacao?.trim()).filter(Boolean).join('. ')} />
@@ -2243,50 +2000,40 @@ function NovaComandaScreen() {
 
           {/* ── 110: dia e hora dos atendimentos e histórico (comanda fechada) ── */}
           {emEdicao && Object.keys(datasTexto).length > 0 && (
-            <View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
-                {ROTULO_DIA_HORA}
-              </Text>
-              <View style={{ borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
-                {Object.entries(datasTexto).map(([agId, t], idx) => {
-                  const ag = clienteSel?.agendamentos.find(a => a.id === agId);
-                  const mudou = !!datasAlteradas[agId];
-                  const campo = { borderWidth: 1, borderColor: C.border, borderRadius: 8, backgroundColor: C.bg,
-                    paddingHorizontal: 8, paddingVertical: 6, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text,
-                    opacity: podeEditarFechada && !fechando ? 1 : 0.6 } as const;
-                  return (
-                    <View key={agId} style={{ padding: 12, gap: 8, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
-                        {ag?.servico?.nome ?? 'Atendimento'}
-                        {mudou ? <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, color: C.amberTexto }}>  alterado</Text> : null}
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TextInput value={t.data} placeholder="DD/MM/AAAA" placeholderTextColor={C.text4}
-                          keyboardType="number-pad" maxLength={10} editable={podeEditarFechada && !fechando}
-                          accessibilityLabel="Dia do atendimento"
-                          onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], data: mascararDataBR(v) } }))}
-                          style={[campo, { flex: 1 }]} />
-                        <TextInput value={t.hora} placeholder="HH:MM" placeholderTextColor={C.text4}
-                          keyboardType="number-pad" maxLength={5} editable={podeEditarFechada && !fechando}
-                          accessibilityLabel="Hora do atendimento"
-                          onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], hora: mascararHora(v) } }))}
-                          style={[campo, { width: 84 }]} />
+            <Painel>
+              <TituloPainel titulo={ROTULO_DIA_HORA} />
+              {Object.entries(datasTexto).map(([agId, t], idx) => {
+                const ag = clienteSel?.agendamentos.find(a => a.id === agId);
+                const mudou = !!datasAlteradas[agId];
+                const livre = podeEditarFechada && !fechando;
+                return (
+                  <View key={agId} style={{ paddingHorizontal: 16, paddingTop: idx === 0 ? 4 : 14, paddingBottom: 14, gap: 8, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.linha }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ flexShrink: 1, fontFamily: F.semi, fontSize: 14.5, color: C.text }}>{ag?.servico?.nome ?? 'Atendimento'}</Text>
+                      {mudou && <Selo tom="ambar" texto="Alterado" />}
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 8, opacity: livre ? 1 : 0.6 }}>
+                      <CampoTexto flex={1} value={t.data} placeholder="DD/MM/AAAA"
+                        keyboardType="number-pad" maxLength={10} editable={livre} accessibilityLabel="Dia do atendimento"
+                        onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], data: mascararDataBR(v) } }))} />
+                      <View style={{ width: 96 }}>
+                        <CampoTexto value={t.hora} placeholder="HH:MM"
+                          keyboardType="number-pad" maxLength={5} editable={livre} accessibilityLabel="Hora do atendimento"
+                          onChangeText={v => setDatasTexto(p => ({ ...p, [agId]: { ...p[agId], hora: mascararHora(v) } }))} />
                       </View>
                     </View>
-                  );
-                })}
-              </View>
+                  </View>
+                );
+              })}
               <HistoricoAlteracoes alteracoes={alteracoes} />
-            </View>
+            </Painel>
           )}
 
           {/* ── Itens ── */}
-          <View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>
-              Itens
-            </Text>
+          <Painel>
+            <TituloPainel titulo="O que foi feito" />
             {carregandoComanda && (
-              <View style={{ gap: 8, marginBottom: 8 }}>
+              <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}>
                 {[1, 2, 3].map(i => <Sk key={i} h={58} r={10} />)}
               </View>
             )}
@@ -2310,71 +2057,48 @@ function NovaComandaScreen() {
                 // Linha que entra (item recém-adicionado) e sai; as de baixo deslizam para o lugar.
                 entering={UIDS_NOVOS.has(item.uid) ? ENTRADA_LINHA : undefined}
                 exiting={SAIDA_LINHA} layout={LAYOUT_LINHA}
-                style={{
-                backgroundColor: C.surface,
-                borderRadius: 12, padding: 14, marginBottom: 8,
-                borderWidth: 1, borderColor: C.border,
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                style={{ paddingLeft: 16, paddingRight: 8, paddingVertical: 12, borderTopWidth: idxItem ? 1 : 0, borderTopColor: C.linha }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
+                    <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>
                       {item.descricao}
                     </Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
+                    <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, marginTop: 1 }}>
                       {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
-                      {item.profissional ? ` · ${item.profissional}` : ''}
+                      {item.profissional ? `, com ${item.profissional.split(' ')[0]}` : ''}
                     </Text>
                   </View>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>
-                    {formatarMoeda(item.valor * item.quantidade)}
-                  </Text>
-                  {mostrarLixeira && (
-                    <TouchableOpacity
-                      onPress={() => item.tipo === 'agendamento' ? tirarAtendimento(item.agendamento_id!) : removerItem(item.uid)}
-                      accessibilityLabel={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
-                      style={{ width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                      <Trash2 size={14} color={C.redTexto} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Valor e quantidade editáveis; valor travado quando o atendimento é coberto por pacote */}
-                <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>R$</Text>
+                  {/* Valor editável; travado quando o atendimento é coberto por pacote */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: valorSoLeitura ? 'transparent' : C.border, borderRadius: 11, backgroundColor: valorSoLeitura ? 'transparent' : C.bg, marginRight: mostrarLixeira ? 0 : 8 }}>
+                    <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text3 }}>R$</Text>
                     <TextInput
                       key={`${item.uid}-${item.valor}`}
                       defaultValue={item.valor.toFixed(2).replace('.', ',')}
-                      keyboardType="decimal-pad"
-                      editable={!valorSoLeitura}
+                      keyboardType="decimal-pad" selectTextOnFocus
+                      editable={!valorSoLeitura} accessibilityLabel={`Valor de ${item.descricao}`}
                       onEndEditing={e => { if (!valorSoLeitura) atualizarValor(item.uid, e.nativeEvent.text); }}
-                      style={{ opacity: valorSoLeitura ? 0.6 : 1, minWidth: 80, borderWidth: 1, borderColor: C.border, borderRadius: 8, backgroundColor: C.surface, paddingHorizontal: 8, paddingVertical: 4, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}
+                      style={{ width: 66, paddingVertical: 0, fontFamily: F.semi, fontSize: 15, color: C.text, textAlign: 'right' }}
                     />
                   </View>
-                  {item.tipo !== 'agendamento' && qtdSoLeitura && (
-                    <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>Qtd {item.quantidade}</Text>
-                  )}
-                  {item.tipo !== 'agendamento' && !qtdSoLeitura && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <TouchableOpacity onPress={() => atualizarQtd(item.uid, -1)}
-                        style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>−</Text>
-                      </TouchableOpacity>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text, minWidth: 16, textAlign: 'center' }}>{item.quantidade}</Text>
-                      <TouchableOpacity onPress={() => atualizarQtd(item.uid, 1)}
-                        style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>+</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                  {item.quantidade > 1 && (
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
-                      {item.quantidade}x = {formatarMoeda(item.valor * item.quantidade)}
-                    </Text>
+                  {mostrarLixeira && (
+                    <BotaoIcone icone={Trash2}
+                      rotulo={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
+                      onPress={() => { if (item.tipo === 'agendamento') tirarAtendimento(item.agendamento_id!); else removerItem(item.uid); }} />
                   )}
                 </View>
+
+                {item.tipo !== 'agendamento' && (qtdSoLeitura ? (
+                  <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text3, marginTop: 6 }}>Quantidade {item.quantidade}{item.quantidade > 1 ? `, ${formatarMoeda(item.valor * item.quantidade)} no total` : ''}</Text>
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                    <Contador texto={String(item.quantidade)} menos={`Diminuir ${item.descricao}`} mais={`Aumentar ${item.descricao}`} semMenos={item.quantidade <= 1} aoMudar={d => atualizarQtd(item.uid, d)} />
+                    {item.quantidade > 1 && (
+                      <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.text }}>{formatarMoeda(item.valor * item.quantidade)}</Text>
+                    )}
+                  </View>
+                ))}
                 {aCobrar && !emEdicao && (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 6 }}>
+                  <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, marginTop: 6 }}>
                     {TEXTO_ITEM_A_COBRAR}
                   </Text>
                 )}
@@ -2383,23 +2107,13 @@ function NovaComandaScreen() {
                 {/* Profissional do serviço extra (gera a comissão) */}
                 {item.tipo === 'servico' && (
                   <>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>
-                      {[{ id: '', nome: 'Sem profissional' }, ...membros].map(m => {
-                        const ativo = (item.profissional_id ?? '') === m.id;
-                        return (
-                          <TouchableOpacity key={m.id || 'nenhum'}
-                            onPress={() => { if (!travadoComissao) atualizarProfissional(item.uid, m.id); }}
-                            disabled={travadoComissao}
-                            accessibilityState={{ selected: ativo, disabled: travadoComissao }}
-                            style={{ opacity: travadoComissao && !ativo ? 0.4 : 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: ativo ? C.primary : C.border, backgroundColor: ativo ? C.primarySoft : C.surface }}>
-                            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? C.primaryTexto : C.text3 }}>{m.nome}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
+                    <View style={{ marginTop: 10, marginLeft: -16, marginRight: -8, opacity: travadoComissao ? 0.5 : 1 }} pointerEvents={travadoComissao ? 'none' : 'auto'}>
+                      <Filtros ativo={item.profissional_id ?? ''} onChange={id => { if (!travadoComissao) atualizarProfissional(item.uid, id); }}
+                        itens={[{ key: '', label: 'Sem profissional' }, ...membros.map(m => ({ key: m.id, label: m.nome.split(' ')[0] }))]} />
+                    </View>
                     {travadoComissao && (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 6 }}>
-                        Comissão já paga — profissional e remoção travadas
+                      <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 12.5, color: C.text3, marginTop: 6 }}>
+                        Comissão já paga: a profissional e a remoção ficam travadas
                       </Text>
                     )}
                   </>
@@ -2421,20 +2135,20 @@ function NovaComandaScreen() {
                     // valor normal e fechamento bloqueado até "Desvincular" — igual ao web.
                     const parcial = atendimentosPacoteParcial.includes(agendamentoId);
                     return (
-                      <TouchableOpacity onPress={() => desvincularPacote(agendamentoId)}
-                        style={{ marginTop: 8, backgroundColor: parcial ? C.amberSoft : C.greenSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: parcial ? C.amberTexto : C.greenTexto, flex: 1 }}>
-                            {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE} — ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
+                      <Toque onPress={() => desvincularPacote(agendamentoId)} accessibilityRole="button"
+                        style={{ marginTop: 10, marginRight: 8, backgroundColor: parcial ? C.amberSoft : C.greenSoft, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <Text style={{ fontFamily: F.semi, fontSize: 14, color: parcial ? C.amberTexto : C.greenTexto, flex: 1 }}>
+                            {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE}: ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
                           </Text>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text4 }}>Desvincular</Text>
+                          <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.accent }}>Desvincular</Text>
                         </View>
                         {parcial && (
-                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.amberTexto, marginTop: 4 }}>
+                          <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.amberTexto, marginTop: 4 }}>
                             {AVISO_PACOTE_PARCIAL}
                           </Text>
                         )}
-                      </TouchableOpacity>
+                      </Toque>
                     );
                   }
                   // Na edição (105) vincular também vale: editar_comanda_v2 grava o vínculo junto com o
@@ -2446,24 +2160,25 @@ function NovaComandaScreen() {
                   const { elegiveis, temParcial } = pacotesDoAtendimento(pacotesClienteAtivos, servicoIds);
                   if (elegiveis.length === 0) {
                     return temParcial ? (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 8 }}>
+                      <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 12.5, color: C.text3, marginTop: 8 }}>
                         {AVISO_PACOTE_PARCIAL}
                       </Text>
                     ) : null;
                   }
                   return (
-                    <View style={{ marginTop: 8, gap: 4 }}>
+                    <View style={{ marginTop: 10, marginRight: 8, gap: 6 }}>
                       {elegiveis.map((p: any) => (
-                        <TouchableOpacity key={p.id}
+                        <Toque key={p.id} accessibilityRole="button"
                           onPress={() => vincularPacote(agendamentoId, p.id)}
-                          style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text }}>
-                            Vincular: {p.nome}
+                          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 8 }}>
+                          <Gift size={16} color={C.accent} strokeWidth={2} />
+                          <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 14, color: C.text }}>
+                            Usar {p.nome}
                           </Text>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3 }}>
+                          <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                             {p.saldoTexto}
                           </Text>
-                        </TouchableOpacity>
+                        </Toque>
                       ))}
                     </View>
                   );
@@ -2473,119 +2188,49 @@ function NovaComandaScreen() {
             })}
 
             {/* Adicionar extras */}
-            <TouchableOpacity onPress={() => setShowExtras(!showExtras)}
+            <Toque onPress={() => { setBuscaExtra(''); setShowExtras(true); }} accessibilityRole="button"
               // Enquanto a comanda fechada carrega, um extra incluído seria sobrescrito pela leitura.
               disabled={carregandoComanda}
-              activeOpacity={0.7}
-              style={{ opacity: carregandoComanda ? 0.5 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: C.border, borderStyle: 'dashed' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>+ Adicionar extra</Text>
-            </TouchableOpacity>
-
-            {showExtras && (
-              <View style={{ marginTop: 8, backgroundColor: C.bg, borderRadius: 14, padding: 12, gap: 4 }}>
-                {servicos.length > 0 && (
-                  <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginBottom: 4 }}>Serviços</Text>
-                    {servicos.map(s => (
-                      <TouchableOpacity key={s.id} onPress={() => adicionarServico(s)}
-                        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{s.nome}</Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>{formatarMoeda(s.preco)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </>
-                )}
-                {/* Produto e pacote não entram na edição: editarComanda não baixa estoque nem vende pacote (igual ao web) */}
-                {!emEdicao && produtos.length > 0 && (
-                  <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginTop: 8, marginBottom: 4 }}>Produtos</Text>
-                    {produtos.map(p => (
-                      <TouchableOpacity key={p.id} onPress={() => adicionarProduto(p)}
-                        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{p.nome}</Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>{formatarMoeda(p.preco_venda)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </>
-                )}
-                {!emEdicao && podeVenderPacote && pacotesCat.length > 0 && clienteSel && clienteSel.id !== '__sem__' && (
-                  <>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: C.text3, marginTop: 8, marginBottom: 4 }}>Pacotes</Text>
-                    {pacotesCat.map(p => (
-                      <TouchableOpacity key={p.id} onPress={() => adicionarPacote(p)}
-                        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.surface, marginBottom: 4 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{p.nome}</Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>{formatarMoeda(p.preco)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </>
-                )}
-              </View>
-            )}
-          </View>
+              style={{ opacity: carregandoComanda ? 0.5 : 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderTopWidth: itens.length ? 1 : 0, borderTopColor: C.linha }}>
+              <Plus size={18} color={C.accent} strokeWidth={2.2} />
+              <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.accent }}>{emEdicao ? 'Adicionar serviço extra' : 'Adicionar serviço, produto ou pacote'}</Text>
+            </Toque>
+          </Painel>
 
           {/* ── Desconto ── */}
+          <Painel>
           {podeDesconto && (
-          <View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5, color: C.text, marginBottom: 10 }}>Desconto</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 14, height: 48, borderWidth: 1, borderColor: erroDesconto ? C.red : C.border }}>
-              <Tag size={16} color={C.text3} />
-              <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2, marginLeft: 10 }}>Desconto</Text>
-              {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
-              <View style={{ flexDirection: 'row', borderRadius: 8, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginRight: 8 }}>
-                {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => {
-                  const ativo = descontoModo === modo;
-                  return (
-                    <TouchableOpacity key={modo}
-                      onPress={() => { if (!ativo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                      accessibilityRole="button" accessibilityState={{ selected: ativo }}
-                      style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: ativo ? C.primary : C.surface }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: ativo ? '#fff' : C.text3 }}>{rotulo}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
+            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.linha }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 14.5, color: C.text2 }}>Desconto</Text>
+                {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
+                <View style={{ width: 104 }}>
+                  <SmoothTabs variant="segmented" active={descontoModo} tabs={[{ key: 'percentual', label: '%' }, { key: 'valor', label: 'R$' }]}
+                    onChange={modo => { if (modo !== descontoModo) { setDescontoModo(modo as ModoDesconto); setDescontoEntrada(''); } }} />
+                </View>
+                <TextInput
+                  value={descontoEntrada} onChangeText={setDescontoEntrada} accessibilityLabel={descontoModo === 'percentual' ? 'Desconto em porcentagem' : 'Desconto em reais'}
+                  keyboardType="decimal-pad" placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
+                  placeholderTextColor={C.text4}
+                  style={{ width: 88, height: 44, paddingHorizontal: 11, paddingVertical: 0, borderWidth: 1, borderColor: erroDesconto ? C.redTexto : C.border, borderRadius: 11, backgroundColor: C.bg, fontFamily: F.semi, fontSize: 15, color: C.text, textAlign: 'right' }}
+                />
               </View>
-              <TextInput
-                value={descontoEntrada} onChangeText={setDescontoEntrada}
-                keyboardType="decimal-pad" placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
-                placeholderTextColor={C.text4}
-                style={{ width: 64, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text, textAlign: 'right' }}
-              />
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text3, marginLeft: 4 }}>
-                {descontoModo === 'percentual' ? '%' : 'R$'}
-              </Text>
+              {erroDesconto && (
+                <Text accessibilityRole="alert" style={{ fontFamily: F.semi, fontSize: 13.5, color: C.redTexto, marginTop: 6 }}>{erroDesconto}</Text>
+              )}
             </View>
-            {erroDesconto && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto, marginTop: 6 }}>{erroDesconto}</Text>
-            )}
-          </View>
           )}
 
           {/* ── Resumo ── */}
-          <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>Subtotal</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{formatarMoeda(subtotal)}</Text>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 8 }}>
+              <LinhaConta rotulo="Subtotal" valor={formatarMoeda(subtotal)} />
+              {descontoReservaAplicado > 0 && <LinhaConta rotulo="Taxa de reserva paga" valor={`− ${formatarMoeda(descontoReservaAplicado)}`} />}
+              {descontoN > 0 && (
+                <LinhaConta rotulo={`Desconto${descontoModo === 'percentual' ? ` de ${String(descontoEntradaN).replace('.', ',')}%` : ''}`} valor={`− ${formatarMoeda(descontoN)}`} />
+              )}
+              <LinhaConta total rotulo="Total" valor={formatarMoeda(total)} />
             </View>
-            {descontoReservaAplicado > 0 && (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>Taxa de reserva paga</Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>− {formatarMoeda(descontoReservaAplicado)}</Text>
-              </View>
-            )}
-            {descontoN > 0 && (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text2 }}>
-                  Desconto{descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}
-                </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>− {formatarMoeda(descontoN)}</Text>
-              </View>
-            )}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.text }}>Total</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: C.text }}>{formatarMoeda(total)}</Text>
-            </View>
-          </View>
+          </Painel>
 
           {/* ── Pagamento ── (bloco compartilhado com Vendas do app) */}
           <PagamentosEditor
@@ -2593,43 +2238,37 @@ function NovaComandaScreen() {
             resumo={{ recebido, falta, troco }}
             permitirCortesia={podeDesconto}
             topo={podeUsarSaldo && saldoUsavel > 0 ? (
-              <View style={{ marginBottom: 10, gap: 8 }}>
+              <View style={{ marginHorizontal: 16, marginBottom: 14, padding: 14, gap: 8, borderRadius: 13, backgroundColor: C.greenSoft }}>
                 {/* Saldo da cliente disponível (na edição, inclui o que esta comanda já usou) */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, paddingVertical: 10 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, flexShrink: 1 }}>
-                    {ROTULO_SALDO}: <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{formatarMoeda(saldoUsavel)}</SecretText> disponível
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                  <Wallet size={18} color={C.greenTexto} strokeWidth={2} />
+                  <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 14.5, color: C.text }}>
+                    {ROTULO_SALDO}: <SecretText style={{ fontFamily: F.forte, fontSize: 14.5, color: C.greenTexto }}>{formatarMoeda(saldoUsavel)}</SecretText>
                   </Text>
-                  {!splitSaldo && tetoSaldo > 0 && (
-                    <TouchableOpacity onPress={() => setSaldoEditado(false)} accessibilityRole="button" hitSlop={8}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto, textDecorationLine: 'underline' }}>Usar saldo</Text>
-                    </TouchableOpacity>
-                  )}
+                  {!splitSaldo && tetoSaldo > 0 && <Atalho texto="Usar saldo" onPress={() => setSaldoEditado(false)} />}
                 </View>
                 {/* Split de saldo: valor limitado ao disponível e ao total; sem maquininha/parcelas */}
                 {splitSaldo && (
-                  <View style={{ backgroundColor: METODO_SALDO.bg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: PALETA_CLARA.border, gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 32, gap: 8 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: METODO_SALDO.cor, flex: 1 }}>{METODO_SALDO.label}</Text>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: PALETA_CLARA.text3 }}>R$</Text>
-                      <TextInput
-                        value={splitSaldo.valor}
-                        onChangeText={atualizarValorSaldo}
-                        keyboardType="decimal-pad" placeholder="0,00"
-                        placeholderTextColor={PALETA_CLARA.text4}
-                        accessibilityLabel="Valor usado do saldo da cliente"
-                        style={{ width: 80, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: PALETA_CLARA.text, textAlign: 'right' }}
-                      />
-                    </View>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: PALETA_CLARA.text3, flexShrink: 1 }}>
+                  <>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ flex: 1, fontFamily: F.normal, fontSize: 13.5, color: C.text2 }}>
                         Até {formatarMoeda(tetoSaldo)} nesta comanda
                         {limiteTiposSaldo < totalAntesDoSaldo - 0.005 ? `. ${textoTiposSaldo(regrasSaldo)}` : ''}
                       </Text>
-                      <TouchableOpacity onPress={naoUsarSaldo} accessibilityRole="button" hitSlop={8}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: PALETA_CLARA.text2, textDecorationLine: 'underline' }}>Não usar saldo</Text>
-                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: C.border, borderRadius: 11, backgroundColor: C.surface }}>
+                        <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text3 }}>R$</Text>
+                        <TextInput
+                          value={splitSaldo.valor}
+                          onChangeText={atualizarValorSaldo}
+                          keyboardType="decimal-pad" placeholder="0,00"
+                          placeholderTextColor={C.text4}
+                          accessibilityLabel="Valor usado do saldo da cliente"
+                          style={{ width: 70, paddingVertical: 0, fontFamily: F.semi, fontSize: 15, color: C.text, textAlign: 'right' }}
+                        />
+                      </View>
                     </View>
-                  </View>
+                    <Atalho texto="Não usar saldo" onPress={naoUsarSaldo} />
+                  </>
                 )}
               </View>
             ) : null}
@@ -2637,132 +2276,139 @@ function NovaComandaScreen() {
             troco={{ podeGuardar: podeGuardarTroco, guardar: trocoParaSaldo, setGuardar: setTrocoParaSaldo }}
           />
           {acrescimoTotal > 0 && (
-            <View style={{ marginTop: 10, borderRadius: 12, padding: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, gap: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>Taxa repassada</Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>+ {formatarMoeda(acrescimoTotal)}</Text>
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>Cliente paga</Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>{formatarMoeda(recebido + acrescimoTotal)}</Text>
-              </View>
-            </View>
+            <Painel style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 8 }}>
+              <LinhaConta rotulo="Taxa repassada" valor={`+ ${formatarMoeda(acrescimoTotal)}`} />
+              <LinhaConta total rotulo="Cliente paga" valor={formatarMoeda(recebido + acrescimoTotal)} />
+            </Painel>
           )}
         </ScrollView>
 
         {/* Footer — Fechar comanda */}
-        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: insets.bottom + 12, paddingTop: 12, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.border }}>
+        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 12, paddingTop: 12, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.border }}>
           {!emEdicao && !podeFechar && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 13.5, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
               Você não tem permissão para fechar comanda.
             </Text>
           )}
           {emEdicao && !podeEditarFechada && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 13.5, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
               Você não tem permissão para editar comanda fechada.
             </Text>
           )}
           {emEdicao && cargaFalhou && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
               Volte e abra a comanda de novo antes de salvar.
             </Text>
           )}
           {bloqueioPacoteParcial && (
             <View style={{ alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: estadoPacotes === 'carregando' && bloqueioCargaPacote ? C.text3 : C.redTexto, textAlign: 'center' }}>
+              <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: estadoPacotes === 'carregando' && bloqueioCargaPacote ? C.text3 : C.redTexto, textAlign: 'center' }}>
                 {bloqueioPacoteParcial}
               </Text>
               {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                <TouchableOpacity onPress={() => setRecargaPacotes(n => n + 1)} activeOpacity={0.7} style={{ marginTop: 4 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto, textDecorationLine: 'underline' }}>
+                <Toque onPress={() => setRecargaPacotes(n => n + 1)} activeOpacity={0.7} style={{ minHeight: 40, justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 13.5, color: C.primaryTexto }}>
                     Tentar de novo
                   </Text>
-                </TouchableOpacity>
+                </Toque>
               )}
               {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                <TouchableOpacity
+                <Toque
                   onPress={() => { atendimentosVinculados(itens, pacoteLinks).forEach(id => desvincularPacote(id)); }}
-                  activeOpacity={0.7} style={{ marginTop: 6 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.redTexto, textDecorationLine: 'underline' }}>
+                  activeOpacity={0.7} style={{ minHeight: 40, justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 13.5, color: C.redTexto }}>
                     {ROTULO_DESVINCULAR_TODOS}
                   </Text>
-                </TouchableOpacity>
+                </Toque>
               )}
             </View>
           )}
           {bloqueioTaxaReserva && (
             <View style={{ alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto, textAlign: 'center' }}>
+              <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: C.redTexto, textAlign: 'center' }}>
                 {bloqueioTaxaReserva}
               </Text>
-              <TouchableOpacity onPress={recarregarTaxasReserva} disabled={recarregandoTaxas} activeOpacity={0.7}
-                style={{ marginTop: 4, opacity: recarregandoTaxas ? 0.5 : 1 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto, textDecorationLine: 'underline' }}>
+              <Toque onPress={recarregarTaxasReserva} disabled={recarregandoTaxas} activeOpacity={0.7}
+                style={{ minHeight: 40, justifyContent: 'center', opacity: recarregandoTaxas ? 0.5 : 1 }}>
+                <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 13.5, color: C.primaryTexto }}>
                   {recarregandoTaxas ? 'Carregando...' : 'Tentar de novo'}
                 </Text>
-              </TouchableOpacity>
+              </Toque>
             </View>
           )}
           {!emEdicao && clienteSel && pendentes[cartaoDoFechamento(clienteSel)] && (
             <View style={{ alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.amberTexto, textAlign: 'center' }}>
+              <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: C.amberTexto, textAlign: 'center' }}>
                 A tentativa anterior ficou sem resposta e pode ter fechado a comanda. Repita sem mudar nada, ou confira antes.
               </Text>
-              <TouchableOpacity onPress={conferirTentativaPendente} disabled={conferindoPendente} activeOpacity={0.7}
-                style={{ marginTop: 4, opacity: conferindoPendente ? 0.5 : 1 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto, textDecorationLine: 'underline' }}>
+              <Toque onPress={conferirTentativaPendente} disabled={conferindoPendente} activeOpacity={0.7}
+                style={{ minHeight: 40, justifyContent: 'center', opacity: conferindoPendente ? 0.5 : 1 }}>
+                <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 13.5, color: C.primaryTexto }}>
                   {conferindoPendente ? 'Conferindo...' : 'Recarregar'}
                 </Text>
-              </TouchableOpacity>
+              </Toque>
             </View>
           )}
           {!emEdicao && comandaParcialAberta && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: C.redTexto, textAlign: 'center', marginBottom: 8 }}>
               {AVISO_COMANDA_PARCIAL}
             </Text>
           )}
           {podeAcaoPrincipal && itens.length > 0 && resumo.motivo && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: erroDesconto ? C.redTexto : C.amberTexto, textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 13.5, color: erroDesconto ? C.redTexto : C.amberTexto, textAlign: 'center', marginBottom: 8 }}>
               {resumo.motivo}
             </Text>
           )}
           {podeAcaoPrincipal && itens.length > 0 && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, textAlign: 'center', marginBottom: 8 }}>
-              Total R$ 0 — será registrado como Cortesia
+            <Text style={{ fontFamily: 'Schibsted_400Regular', fontSize: 13.5, color: C.text3, textAlign: 'center', marginBottom: 8 }}>
+              Total R$ 0: será registrado como Cortesia
             </Text>
           )}
           {/* Total ao lado do botão (o resumo completo fica acima, na rolagem) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flexShrink: 0, maxWidth: '42%' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3 }}>Total</Text>
+              <Text style={{ fontFamily: F.medio, fontSize: 13, color: C.text3 }}>Total</Text>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
-                style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 19, color: C.text, letterSpacing: -0.2 }}>
+                style={{ fontFamily: F.forte, fontSize: 21, color: C.text, letterSpacing: -0.5 }}>
                 {formatarMoeda(total)}
               </Text>
             </View>
-            <TouchableOpacity
+            <Toque
               onPress={fecharComanda}
               disabled={botaoDesabilitado}
-              activeOpacity={0.8}
+              accessibilityRole="button"
               style={{
-                flex: 1, height: 50, borderRadius: 12, backgroundColor: C.primary,
+                flex: 1, height: 52, borderRadius: 13, backgroundColor: C.primary,
                 alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8,
                 opacity: botaoDesabilitado ? 0.5 : 1,
               }}>
               {fechando ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={C.sobre} />
               ) : (
                 <>
-                  <Check size={18} color="#fff" strokeWidth={2.5} />
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff' }}>
+                  <Check size={18} color={C.sobre} strokeWidth={2.5} />
+                  <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 15, color: C.sobre }}>
                     {emEdicao ? 'Salvar alterações' : 'Fechar comanda'}
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
+            </Toque>
           </View>
         </View>
       </View>
+      {/* Adicionar extras */}
+      <Gaveta visivel={showExtras} aoFechar={() => setShowExtras(false)} titulo="Adicionar à comanda" corpo={{ padding: 0, gap: 0 }}
+        pe={<Botao cheio texto="Pronto" onPress={() => setShowExtras(false)} />}>
+        {servicos.length + (emEdicao ? 0 : produtos.length) > 10 && (
+          <BarraBusca valor={buscaExtra} onChange={setBuscaExtra} placeholder="Buscar serviço ou produto" style={{ marginHorizontal: 16, marginBottom: 4 }} />
+        )}
+        <GrupoExtras titulo="Serviços" busca={buscaExtra} itens={servicos.map(s => ({ id: s.id, nome: s.nome, valor: s.preco, somar: () => adicionarServico(s) }))} />
+        {/* Produto e pacote não entram na edição: editarComanda não baixa estoque nem vende pacote (igual ao web) */}
+        {!emEdicao && <GrupoExtras titulo="Produtos" busca={buscaExtra} itens={produtos.map(p => ({ id: p.id, nome: p.nome, valor: p.preco_venda, somar: () => adicionarProduto(p) }))} />}
+        {!emEdicao && podeVenderPacote && clienteSel && clienteSel.id !== '__sem__' && (
+          <GrupoExtras titulo="Pacotes" busca={buscaExtra} itens={pacotesCat.map(p => ({ id: p.id, nome: p.nome, valor: p.preco, somar: () => adicionarPacote(p) }))} />
+        )}
+      </Gaveta>
       <ResumoAlteracaoModal
         resumo={resumoAlteracao}
         gravando={fechando}

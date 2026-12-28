@@ -11,7 +11,7 @@ describe('web Financeiro usa os números únicos de shared', () => {
     for (const trecho of [
       "from '@shared/kpis-financeiros'", "from '@shared/kpis-financeiros-consultas'", "from '@shared/periodos'",
       'carregarDadosFinanceiros(', 'calcularKpisFinanceiros(', 'evolucaoMensal(',
-      'resumoMetodosPagamento(', 'filtroDespesasDoMes(',
+      'formasDoPeriodo(', 'filtroDespesasDoMes(',
     ]) expect(src).toContain(trecho);
     expect(ler('web/app/(app)/financeiro/ResumoFinanceiro.tsx')).toContain('variacaoPercentual(');
   });
@@ -23,13 +23,13 @@ describe('web Financeiro usa os números únicos de shared', () => {
     expect(src).not.toContain("from '@/lib/financeiro/");
   });
   it('"Após retiradas" no card de Lucro Real; saldo da dona sobre todas as retiradas', () => {
-    expect(ler('web/components/financeiro/demonstrativo.ts')).toContain("rotulo: 'Após retiradas'");
+    expect(ler('shared/demonstrativo-financeiro.ts')).toContain("rotulo: 'Após retiradas'");
     expect(src).toContain('carregarRetiradas(');
     expect(src).toContain('saldoDevedorTotal(retiradasTodas');
   });
   it('o demonstrativo sai de uma lista só, com os cartões de receita avulsa de shared', () => {
     expect(src).toContain('linhasDemonstrativo(kpis');
-    expect(ler('web/components/financeiro/demonstrativo.ts')).toContain('cartoesReceitasAvulsas(kpis)');
+    expect(ler('shared/demonstrativo-financeiro.ts')).toContain('cartoesReceitasAvulsas(kpis)');
   });
   it('periodo-mensal.ts saiu (limites vêm de @shared/periodos)', () => {
     expect(existsSync(join(raiz, 'web/lib/financeiro/periodo-mensal.ts'))).toBe(false);

@@ -5,9 +5,10 @@
  * Dentro de um `Modal`, `editor` precisa ficar dentro dele: o iOS só abre um sobre o outro assim.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, Camera, ChevronDown, ListChecks, Minus, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
@@ -28,7 +29,7 @@ import { primeiroNome } from '@shared/saudacao';
 import { novoUuid } from '@shared/uuid';
 import { AndamentoVer, FaixaDeCor, FotoObs, type ClienteObs } from './LeituraObservacao';
 import { CantosDoOlho, NOME_DO_OLHO, OlhoCilios } from './OlhoCilios';
-import { Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Contador, Erro, F, Folha, ListaEmFolha, Marcar, Opcoes } from './Pecas';
+import { Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Contador, Erro, F, Folha, ListaEmFolha, Marcar, Opcoes } from '@/components/Pecas';
 import { apagarFotosObs, enviarFotoObs, escolherFotoObs, useAtualizarObs, useModelosObs, type FotoEscolhida } from './useObservacoes';
 
 export type AlvoObs = { cliente: ClienteObs; item: ObservacaoDoServico };
@@ -45,7 +46,7 @@ export function useEditorObservacao(): { editar: (a: AlvoObs) => void; editor: R
   return {
     editar: a => { setSalvo(''); setAlvo(a); },
     editor: alvo && <EditorObservacao {...alvo} aoFechar={() => setAlvo(null)} aoSalvar={texto => { setAlvo(null); setSalvo(texto); }} />,
-    salvo: !!salvo && <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.semi, fontSize: 13, color: C.greenTexto }}>{salvo}</Text>,
+    salvo: !!salvo && <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.semi, fontSize: 14, color: C.greenTexto }}>{salvo}</Text>,
   };
 }
 
@@ -61,10 +62,10 @@ function EditorDaMistura({ nome, valor: f, aoMudar }: { nome: string; valor: For
         <View key={n} style={{ gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.border }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: C.border, backgroundColor: TONS[i.n] ?? C.text4 }} />
-            <TouchableOpacity onPress={() => setCor(n)} accessibilityRole="button" accessibilityLabel={`Cor ${n + 1}: ${i.n}. Trocar`}
+            <Toque onPress={() => setCor(n)} accessibilityRole="button" accessibilityLabel={`Cor ${n + 1}: ${i.n}. Trocar`}
               style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ flexShrink: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{i.n}</Text><ChevronDown size={16} color={C.text3} />
-            </TouchableOpacity>
+            </Toque>
             <BotaoIcone icone={X} rotulo={`Tirar ${i.n}`} onPress={() => aoMudar({ ...f, itens: f.itens.filter((_, k) => k !== n) })} />
           </View>
           <Contador texto={`${i.p} ${i.p === 1 ? 'parte' : 'partes'}`} menos="Menos uma parte" mais="Mais uma parte" semMenos={i.p < 2}
@@ -87,12 +88,12 @@ function EditorDoMapa({ campo, campos, valores, aoMudar }: { campo: CampoComDono
   const doModelo = campoDoModelo(campos);
   const modelo = doModelo ? (valorDe(doModelo, valores) as string | null) : null;
   const curvatura = curvaturaDe(campos, valores);
-  const apoio = { fontFamily: F.normal, fontSize: 13, color: C.text3 } as const;
+  const apoio = { fontFamily: F.normal, fontSize: 14, color: C.text3 } as const;
   const passo = (rotulo: string, off: boolean, Icone: typeof Plus, onPress: () => void) => (
-    <TouchableOpacity onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
+    <Toque onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: '94%', maxWidth: 48, height: 42, borderRadius: 9, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }}>
       <Icone size={15} color={C.text2} strokeWidth={2.3} />
-    </TouchableOpacity>
+    </Toque>
   );
   return (
     <View style={{ gap: 12 }}>
@@ -105,7 +106,7 @@ function EditorDoMapa({ campo, campos, valores, aoMudar }: { campo: CampoComDono
         <>
           {(m.iguais ? ['d'] as const : ['d', 'e'] as const).map(lado => (
             <View key={lado} style={{ gap: 4 }}>
-              <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text2, textAlign: 'center' }}>{m.iguais ? 'Os dois olhos' : NOME_DO_OLHO[lado]}</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.text2, textAlign: 'center' }}>{m.iguais ? 'Os dois olhos' : NOME_DO_OLHO[lado]}</Text>
               <OlhoCilios mm={m[lado]} lado={lado} curvatura={curvatura} />
               <View style={{ flexDirection: 'row' }}>
                 {ordemDoOlho(lado).map(i => (
@@ -307,7 +308,7 @@ function EditorObservacao({ cliente, item, aoFechar, aoSalvar }: AlvoObs & { aoF
   }
 
   const secao = (nome: string, lista: CampoComDono[]) => lista.length > 0 && (
-    <View style={{ gap: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: C.border }}>
+    <View style={{ gap: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: C.linha }}>
       <Text accessibilityRole="header" style={{ ...titulo, flex: undefined }}>{nome}</Text>
       {lista.map(c => (
         <CampoEditavel key={c.id} campo={c} campos={campos} valores={valores} mudar={setValores}
@@ -322,8 +323,8 @@ function EditorObservacao({ cliente, item, aoFechar, aoSalvar }: AlvoObs & { aoF
       pe={
         <>
           <View>
-            <Text style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>{noAviso.length ? 'No aviso antes do horário' : 'Preencha um campo com sino para ele sair no aviso'}</Text>
-            {noAviso.length > 0 && <Text numberOfLines={2} style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text2 }}>{noAviso.map(l => l.texto).join('. ')}</Text>}
+            <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{noAviso.length ? 'No aviso antes do horário' : 'Preencha um campo com sino para ele sair no aviso'}</Text>
+            {noAviso.length > 0 && <Text numberOfLines={2} style={{ fontFamily: F.semi, fontSize: 14, color: C.text2 }}>{noAviso.map(l => l.texto).join('. ')}</Text>}
           </View>
           {!!erro && <Erro texto={erro} />}
           <View style={{ flexDirection: 'row', gap: 10 }}>

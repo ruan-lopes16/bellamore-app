@@ -2,7 +2,6 @@
 import type { ComponentType, CSSProperties } from 'react';
 import { Banknote, CreditCard, Gift, Wallet } from 'lucide-react';
 import { IconePix } from '@/components/IconePix';
-import { resumoMetodosPagamento, type PagamentoFinRow } from '@shared/kpis-financeiros';
 import type { MetodoPagamentoRetirada } from '@/types';
 
 export type Periodicidade = 'semanal' | 'mensal' | 'trimestral' | 'semestral' | 'anual';
@@ -17,14 +16,7 @@ export type Despesa = {
 };
 
 /** Uma forma de pagamento do mês. `liquido` = o que cai na conta depois da taxa do cartão. */
-export type FormaDoMes = { metodo: string; valor: number; liquido: number; quantidade: number; percentual: number };
-
-/** Formas de pagamento das linhas recebidas, com o que cai na conta em cada uma. */
-export function formasDoPeriodo(pagamentos: PagamentoFinRow[]): FormaDoMes[] {
-  const liquido: Record<string, number> = {};
-  for (const p of pagamentos) liquido[p.metodo] = (liquido[p.metodo] ?? 0) + Number(p.valor_liquido ?? p.valor ?? 0);
-  return resumoMetodosPagamento(pagamentos).map(f => ({ ...f, liquido: Math.round((liquido[f.metodo] ?? 0) * 100) / 100 }));
-}
+export { formasDoPeriodo, type FormaDoMes } from '@shared/demonstrativo-financeiro';
 
 export const CATEGORIAS_DESP = [
   'Aluguel', 'Energia', 'Água', 'Internet',

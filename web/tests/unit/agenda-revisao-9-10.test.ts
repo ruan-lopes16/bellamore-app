@@ -33,7 +33,7 @@ const WEB = 'web/app/(app)/agenda/page.tsx';
 const EMP = 'mobile/app/(empresa)/agendamento/[id].tsx';
 const PROF = 'mobile/app/(profissional)/agendamento/[id].tsx';
 const LIB = 'mobile/lib/statusAtendimento.ts';
-const EQUIPE = 'mobile/app/(empresa)/equipe.tsx';
+const EQUIPE = 'mobile/components/equipe/PessoaGaveta.tsx';
 
 describe('avisoTaxaPagaAoExcluir (shared, web e app)', () => {
   it('soma as taxas pagas de reserva e cancelamento do atendimento', async () => {
@@ -90,7 +90,7 @@ describe('contatos do app pela regra de shared (sem duplicar o DDI 55)', () => {
     for (const f of [EMP, PROF]) {
       expect(ler(f)).toMatch(/\.filter\(\(a\): a is AcaoRapida => !!a\)/);
     }
-    expect(ler(EMP)).toMatch(/clienteIdPerfil \? \{ icon: <User[^\n]*label: 'Perfil'/);
+    expect(ler(EMP)).toMatch(/clienteIdPerfil \? \{ icone: User, label: 'Perfil'/);
   });
   it('Equipe do app também não duplica o DDI', () => {
     const t = ler(EQUIPE);

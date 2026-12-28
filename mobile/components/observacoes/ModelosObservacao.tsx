@@ -5,8 +5,9 @@
  * escolha (`escolha` e `aoEscolher`) e do aviso no pé (`avisar`), que fica fora da rolagem.
  */
 import { useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { ArrowDown, ArrowLeft, ArrowUp, Bell, ChevronDown, ChevronRight, Link2, Plus, Trash2, X } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { Sk } from '@/components/Esqueleto';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
@@ -21,7 +22,7 @@ import { contarAnotacoesDoCampo, salvarModeloObs, type AlvoModelo } from '@share
 import { hojeBRT } from '@shared/periodos';
 import { novoUuid } from '@shared/uuid';
 import { ICONE_DO_TIPO } from './iconesDoCampo';
-import { Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Erro, F, Folha, ListaEmFolha, Marcar, Opcoes, type AvisoDaTela } from './Pecas';
+import { Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Erro, F, Folha, ListaEmFolha, Marcar, Opcoes, type AvisoDaTela } from '@/components/Pecas';
 import { PreviaDoAviso } from './PreviaDoAviso';
 import { useAtualizarObs, useModelosObs } from './useObservacoes';
 
@@ -43,9 +44,9 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
   const [campo, setCampo] = useState<CampoObs | 'novo' | null>(null);
   const [ligando, setLigando] = useState(false);
 
-  const cartao = { borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, overflow: 'hidden' } as const;
-  const dica = { fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 } as const;
-  const subtitulo = { flex: 1, fontFamily: F.semi, fontSize: 13.5, color: C.text2 } as const;
+  const cartao = { borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, overflow: 'hidden' } as const;
+  const dica = { fontFamily: F.normal, fontSize: 14, lineHeight: 19, color: C.text3 } as const;
+  const subtitulo = { flex: 1, fontFamily: F.semi, fontSize: 14, color: C.text2 } as const;
 
   if (erro) return <View style={{ ...cartao, padding: 16 }}><Erro texto={erro} aoTentar={recarregar} /></View>;
   if (carregando) return <View style={{ ...cartao, padding: 16, gap: 18 }} accessibilityLabel="Carregando os campos">{[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} h={18} />)}</View>;
@@ -67,25 +68,25 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
     return (
       <View style={cartao}>
         {comServico.map((c, n) => (
-          <View key={c.chave} style={{ borderTopWidth: n ? 1 : 0, borderTopColor: C.border, paddingVertical: 4 }}>
-            <TouchableOpacity onPress={() => aoEscolher({ categoria: c.chave, servico: null })} accessibilityRole="button" accessibilityLabel={`Categoria ${c.label}`}
+          <View key={c.chave} style={{ borderTopWidth: n ? 1 : 0, borderTopColor: C.linha, paddingVertical: 4 }}>
+            <Toque onPress={() => aoEscolher({ categoria: c.chave, servico: null })} accessibilityRole="button" accessibilityLabel={`Categoria ${c.label}`}
               style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16 }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.cor }} />
               <Text style={{ flex: 1, fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{c.label}</Text>
-              <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{camposDaCategoria(modelos, c.chave).length || ''}</Text>
+              <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>{camposDaCategoria(modelos, c.chave).length || ''}</Text>
               <ChevronRight size={16} color={C.text4} />
-            </TouchableOpacity>
+            </Toque>
             {daCat(c.chave).map(s => {
               const extras = camposDoServico(modelos, s).length;
               const ligado = servicoDaObservacao(modelos, s.id) !== s.id;
               return (
-                <TouchableOpacity key={s.id} onPress={() => aoEscolher({ categoria: c.chave, servico: s.id })} accessibilityRole="button"
+                <Toque key={s.id} onPress={() => aoEscolher({ categoria: c.chave, servico: s.id })} accessibilityRole="button"
                   accessibilityHint={ligado ? 'Usa a observação de outro serviço' : undefined}
                   style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingLeft: 37, paddingRight: 16 }}>
                   <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 14, color: C.text2 }}>{s.nome}</Text>
-                  {ligado ? <Link2 size={15} color={C.text3} /> : <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{extras ? `+${extras}` : ''}</Text>}
+                  {ligado ? <Link2 size={15} color={C.text3} /> : <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>{extras ? `+${extras}` : ''}</Text>}
                   <ChevronRight size={16} color={C.text4} />
-                </TouchableOpacity>
+                </Toque>
               );
             })}
           </View>
@@ -172,16 +173,16 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
 
         {podeLigar && (
           <Campo titulo="Observação deste serviço">
-            <TouchableOpacity onPress={() => setLigando(true)} disabled={ocupado} accessibilityRole="button"
+            <Toque onPress={() => setLigando(true)} disabled={ocupado} accessibilityRole="button"
               style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, opacity: ocupado ? 0.5 : 1 }}>
               <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 15, color: C.text }}>{ligadoA ? `A mesma de ${minuscula(ligadoA.nome)}` : 'Própria'}</Text>
               <ChevronDown size={17} color={C.text3} />
-            </TouchableOpacity>
+            </Toque>
           </Campo>
         )}
         {sugestao && (
           <View style={{ gap: 4, padding: 13, borderRadius: 12, backgroundColor: C.primarySoft }}>
-            <Text style={{ fontFamily: F.medio, fontSize: 13.5, lineHeight: 19, color: C.primaryTexto }}>A manutenção costuma repetir o que foi feito em {minuscula(sugestao.nome)}.</Text>
+            <Text style={{ fontFamily: F.medio, fontSize: 14, lineHeight: 19, color: C.primaryTexto }}>A manutenção costuma repetir o que foi feito em {minuscula(sugestao.nome)}.</Text>
             <BotaoTexto texto="Usar a mesma observação" icone={Link2} disabled={ocupado} onPress={() => ligar(sugestao.id)} />
           </View>
         )}
@@ -189,7 +190,7 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
         {ligadoA ? (
           <View style={{ flexDirection: 'row', gap: 10, padding: 13, borderRadius: 12, backgroundColor: C.bg }}>
             <Link2 size={18} color={C.text3} />
-            <Text style={{ flex: 1, fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text2 }}>
+            <Text style={{ flex: 1, fontFamily: F.normal, fontSize: 14, lineHeight: 19, color: C.text2 }}>
               <Text style={{ fontFamily: F.forte, color: C.text }}>Usa a mesma observação de {minuscula(ligadoA.nome)}.</Text> O que for anotado em um aparece no outro. O que já existia só neste serviço fica guardado e volta se você escolher “Própria”.
             </Text>
           </View>
@@ -206,7 +207,7 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
                     const Icone = ICONE_DO_TIPO[c.tipo];
                     return (
                       <View key={c.id} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, borderRadius: 9, backgroundColor: C.bg }}>
-                        <Icone size={15} color={C.text3} /><Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text2 }}>{c.nome}</Text>
+                        <Icone size={15} color={C.text3} /><Text style={{ fontFamily: F.medio, fontSize: 14, color: C.text2 }}>{c.nome}</Text>
                         {c.aviso && <View accessible accessibilityLabel="Sai no aviso"><Bell size={13} color={C.accent} /></View>}
                       </View>
                     );
@@ -221,16 +222,16 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
                 {proprios.map((c, i) => {
                   const Icone = ICONE_DO_TIPO[c.tipo];
                   return (
-                    <View key={c.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: C.border, paddingVertical: 8 }}>
-                      <TouchableOpacity onPress={() => setCampo(c)} accessibilityRole="button" accessibilityHint="Abre o campo para mudar"
+                    <View key={c.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: C.linha, paddingVertical: 8 }}>
+                      <Toque onPress={() => setCampo(c)} accessibilityRole="button" accessibilityHint="Abre o campo para mudar"
                         style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                         <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Icone size={18} color={C.primaryTexto} /></View>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={{ fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{c.nome}</Text>
-                          <Text numberOfLines={2} style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>{c.ops?.join(', ') ?? TIPOS_CAMPO[c.tipo].nome}</Text>
+                          <Text numberOfLines={2} style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{c.ops?.join(', ') ?? TIPOS_CAMPO[c.tipo].nome}</Text>
                         </View>
                         <ChevronRight size={16} color={C.text4} />
-                      </TouchableOpacity>
+                      </Toque>
                       <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 48 }}>
                         <View style={{ flex: 1 }}>
                           {c.tipo !== 'foto' && (
@@ -333,28 +334,28 @@ function JanelaDoCampo({ campo, onde, outros, aoFechar, aoSalvar, aoRemover }: {
             const Icone = ICONE_DO_TIPO[t];
             const on = tipo === t, off = !!campo && !on;
             return (
-              <TouchableOpacity key={t} onPress={() => { setTipo(t); setErro(''); }} disabled={!!campo} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!campo }}
+              <Toque key={t} onPress={() => { setTipo(t); setErro(''); }} disabled={!!campo} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!campo }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 11, borderWidth: on ? 1.5 : 1, borderColor: on ? C.accent : C.border, backgroundColor: on ? C.primarySoft : C.surface, opacity: off ? 0.45 : 1 }}>
                 <Icone size={19} color={on ? C.primaryTexto : C.text3} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: F.semi, fontSize: 14, color: on ? C.primaryTexto : C.text }}>{TIPOS_CAMPO[t].nome}</Text>
-                  <Text style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>{TIPOS_CAMPO[t].exemplo}</Text>
+                  <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{TIPOS_CAMPO[t].exemplo}</Text>
                 </View>
-              </TouchableOpacity>
+              </Toque>
             );
           })}
         </View>
-        {campo && <Text style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>O tipo não muda depois de criado, para não perder o que já foi anotado.</Text>}
+        {campo && <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>O tipo não muda depois de criado, para não perder o que já foi anotado.</Text>}
       </Campo>
       {tipo && temOpcoes(tipo) && (
         <Campo titulo="Opções">
           {ops.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {ops.map(o => (
-                <TouchableOpacity key={o} onPress={() => setOps(l => l.filter(x => x !== o))} accessibilityRole="button" accessibilityLabel={`Tirar ${o}`}
+                <Toque key={o} onPress={() => setOps(l => l.filter(x => x !== o))} accessibilityRole="button" accessibilityLabel={`Tirar ${o}`}
                   style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg }}>
                   <Text style={{ fontFamily: F.medio, fontSize: 14, color: C.text }}>{o}</Text><X size={14} color={C.text3} />
-                </TouchableOpacity>
+                </Toque>
               ))}
             </View>
           )}

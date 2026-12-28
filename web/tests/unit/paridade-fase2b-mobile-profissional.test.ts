@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 const hook = ler('mobile/hooks/useProfissional.ts');
-const tela = ler('mobile/app/(profissional)/comissoes.tsx');
+const tela = ler('mobile/app/(profissional)/comissoes.tsx') + ler('mobile/components/comissoes/ListaComissoes.tsx');
 const inicio = ler('mobile/app/(profissional)/inicio.tsx');
 
 describe('comissões da profissional iguais ao web', () => {

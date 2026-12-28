@@ -10,16 +10,22 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import { usePermissoes } from '@/lib/permissions';
-import { limitesDoPeriodo, uniaoLimites, hojeBRT, type PeriodoRelatorio, type OpcoesPeriodo } from '@shared/periodos';
+import { diasEntre, limitesDoPeriodo, uniaoLimites, hojeBRT, type PeriodoRelatorio, type OpcoesPeriodo } from '@shared/periodos';
 import {
   calcularKpisFinanceiros, recortarDados, rankingAtendimentos, clientesAtendidosNoPeriodo, metricasRetorno,
-  clientesSumidas, serieFaturamento, retiradasDoPeriodo,
+  clientesSumidas, serieFaturamento, serieFaturamentoPorDia, retiradasDoPeriodo, type PontoSerie,
 } from '@shared/kpis-financeiros';
 import { carregarDadosFinanceiros, carregarClientesComHistoricoAntes, carregarRetiradas, carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
 import {
-  rankingDespesasPorCategoria, comissaoPorProfissional, resumoInsumos, resumoAvaliacoes, linhasAtendimentosRelatorio, type AbaRelatorio,
+  rankingDespesasPorCategoria, comissaoPorProfissional, horasPorDiaTrabalhado, mapaDeHorarios, produtosMaisVendidos, resumoInsumos,
+  resumoAvaliacoes, linhasAtendimentosRelatorio, type AbaRelatorio,
 } from '@shared/relatorios';
-import { carregarSaidasEstoque, carregarAvaliacoes } from '@shared/relatorios-consultas';
+import { carregarSaidasEstoque, carregarAvaliacoes, carregarHorariosPeriodo, carregarProdutosVendidos } from '@shared/relatorios-consultas';
+import { formasDoPeriodo } from '@shared/demonstrativo-financeiro';
+import { carregarProdutosEstoque } from '@shared/estoque-consultas';
+import { carregarBaseClientes } from '@shared/clientes-consultas';
+import { agregarClientes, contarSegmentos } from '@shared/clientes-segmentos';
+import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
 import { normalizarComissoes, comissoesPorProfissional, resumoComissoes, MENSAGEM_PAGAMENTO_PARCIAL } from '@shared/comissoes';
 import { carregarComissoesDoPeriodo, pagarComissoes } from '@shared/comissoes-consultas';
 import { carregarUltimasVisitas } from '@shared/dashboard-consultas';
@@ -41,10 +47,17 @@ export interface MetricasCliente {
 }
 export interface ServicoRelatorio { servico_id: string; nome: string; quantidade: number; receita: number; percentual: number }
 export interface ProfissionalRelatorio {
-  profissional_id: string; nome: string; foto_url?: string; especialidades: string;
-  atendimentos: number; faturamento: number; comissao: number; percentual: number;
+  profissional_id: string; nome: string;
+  atendimentos: number; faturamento: number; comissao: number;
+  /** Faltas e cancelamentos no período. */
+  perdidos: number;
 }
 export interface ClienteRelatorio { cliente_id: string; nome: string; visitas: number; total: number; percentual: number }
+
+/** Faturamento no tempo, da série mais detalhada para a mais resumida. */
+export type SerieDoPeriodo = { passo: 'dia' | 'semana' | 'mes'; pontos: PontoSerie[] };
+/** Acima disso o gráfico fica por mês: barras por dia não caberiam (igual ao web). */
+const MAX_DIAS_NO_GRAFICO = 45;
 
 /**
  * Primeiro dia com registro financeiro do estúdio: início padrão da visão "Geral" (Financeiro e
@@ -68,11 +81,12 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
 
   const { atual, anterior } = limitesDoPeriodo(periodo, hojeBRT(), opcoes);
   const chave = `${periodo}_${atual.startDate}_${atual.endDate}`;
+  // Geral só carrega depois de saber a data do primeiro registro.
+  const periodoPronto = !!empresaId && !(periodo === 'geral' && !opcoes.geral?.ini);
 
   const dadosQ = useQuery({
     queryKey: ['rel-dados', empresaId, chave],
-    // Geral só carrega depois de saber a data do primeiro registro.
-    enabled: !!empresaId && !(periodo === 'geral' && !opcoes.geral?.ini),
+    enabled: periodoPronto,
     staleTime: 1000 * 60 * 5,
     queryFn: async () => {
       const dados = await carregarDadosFinanceiros(supabase, empresaId!, uniaoLimites(anterior, atual));
@@ -111,9 +125,63 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
   });
   const avaliacoesQ = useQuery({
     queryKey: ['rel-avaliacoes', empresaId, chave],
-    enabled: !!empresaId && aba === 'avaliacoes',
+    enabled: periodoPronto && (aba === 'avaliacoes' || aba === 'equipe'),
     staleTime: 1000 * 60 * 5,
     queryFn: () => carregarAvaliacoes(supabase, empresaId!, atual),
+  });
+
+  // Sob demanda, como no web: cada parte só busca com a aba dela aberta, e a falha fica só nela.
+  const horariosQ = useQuery({
+    queryKey: ['rel-horarios', empresaId, chave],
+    enabled: periodoPronto && (aba === 'financeiro' || aba === 'equipe'),
+    staleTime: 1000 * 60 * 5,
+    queryFn: () => carregarHorariosPeriodo(supabase, empresaId!, atual),
+  });
+  const vendidosQ = useQuery({
+    queryKey: ['rel-vendidos', empresaId, chave],
+    enabled: periodoPronto && aba === 'estoque',
+    staleTime: 1000 * 60 * 5,
+    queryFn: async () => {
+      const [vendas, produtos] = await Promise.all([carregarProdutosVendidos(supabase, empresaId!, atual), carregarProdutosEstoque(supabase, empresaId!)]);
+      return { vendidos: produtosMaisVendidos(vendas), produtos };
+    },
+  });
+  const cadastroQ = useQuery({
+    queryKey: ['rel-categorias', empresaId],
+    enabled: !!empresaId && aba === 'servicos',
+    staleTime: 1000 * 60 * 5,
+    queryFn: async () => {
+      const [rServ, rCat] = await Promise.all([
+        supabase.from('servicos').select('id, categoria, categoria_id').eq('empresa_id', empresaId!),
+        supabase.from('categorias_servico').select('*').eq('empresa_id', empresaId!),
+      ]);
+      const erro = rServ.error ?? rCat.error;
+      if (erro) throw erro;
+      const customs = (rCat.data ?? []) as CategoriaCustom[];
+      const porServico = Object.fromEntries((rServ.data ?? []).map(x => [x.id as string, resolverCategoriaServico(x.categoria, x.categoria_id, customs)]));
+      return { porServico, outros: resolverCategoriaServico(null, null, customs) };
+    },
+  });
+  // Notas usam o id do vínculo (empresa_membros); a tela, o da pessoa.
+  const membrosQ = useQuery({
+    queryKey: ['rel-membros', empresaId],
+    enabled: !!empresaId && aba === 'equipe',
+    staleTime: 1000 * 60 * 10,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('empresa_membros').select('id, user_id').eq('empresa_id', empresaId!);
+      if (error) throw error;
+      return (data ?? []) as { id: string; user_id: string }[];
+    },
+  });
+  const carteiraQ = useQuery({
+    queryKey: ['rel-carteira', empresaId, hojeBRT()],
+    enabled: !!empresaId && aba === 'clientes',
+    staleTime: 1000 * 60 * 5,
+    queryFn: async () => {
+      const base = await carregarBaseClientes(supabase, empresaId!);
+      const grupos = contarSegmentos(base.clientes, agregarClientes(base.atendimentos, base.extras, base.vendas), hojeBRT());
+      return { ativas: grupos.total, grupos };
+    },
   });
 
   // Clientes agendadas no período e no anterior (mesma regra do web; período futuro = já agendado).
@@ -159,25 +227,30 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
       servico_id: s.chave, nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual),
     }));
     const comPorProf = comissaoPorProfissional(doPeriodo.comissoes);
-    const extras: Record<string, { foto_url?: string; cats: Set<string> }> = {};
+    const perdidos: Record<string, number> = {};
     for (const a of ags) {
-      if (a.status !== 'concluido' || !a.profissional_id) continue;
-      const e = (extras[a.profissional_id] ??= { foto_url: a.profissional?.foto_url ?? undefined, cats: new Set() });
-      if (a.servico?.categoria) e.cats.add(a.servico.categoria);
+      if (a.profissional_id && (a.status === 'cancelado' || a.status === 'faltou')) perdidos[a.profissional_id] = (perdidos[a.profissional_id] ?? 0) + 1;
     }
     const profissionais: ProfissionalRelatorio[] = rankingAtendimentos(ags, 'profissional', doPeriodo.servicosExtras).map(p => ({
-      profissional_id: p.chave, nome: p.nome, foto_url: extras[p.chave]?.foto_url,
-      especialidades: [...(extras[p.chave]?.cats ?? [])].slice(0, 2).join(' · ') || 'Geral',
-      atendimentos: p.quantidade, faturamento: p.receita, comissao: comPorProf[p.chave] ?? 0, percentual: p.percentual,
+      profissional_id: p.chave, nome: p.nome, atendimentos: p.quantidade, faturamento: p.receita, comissao: comPorProf[p.chave] ?? 0, perdidos: perdidos[p.chave] ?? 0,
     }));
-    const topClientes: ClienteRelatorio[] = rankingAtendimentos(ags, 'cliente', doPeriodo.servicosExtras).slice(0, 10).map(c => ({
+    const todasClientes = rankingAtendimentos(ags, 'cliente', doPeriodo.servicosExtras);
+    const topClientes: ClienteRelatorio[] = todasClientes.slice(0, 10).map(c => ({
       cliente_id: c.chave, nome: c.nome, visitas: c.quantidade, total: c.receita, percentual: c.percentual,
     }));
+    // Até 10 dias a série já vem por dia; até 45, por semana (com a opção por dia); acima, por mês.
+    const dias = diasEntre(atual.startDate, atual.endDate) + 1;
+    const resumida = serieFaturamento(dados, atual);
+    const series: SerieDoPeriodo[] = dias <= 10 ? [{ passo: 'dia', pontos: resumida }]
+      : dias > MAX_DIAS_NO_GRAFICO ? [{ passo: 'mes', pontos: resumida }]
+      : [{ passo: 'dia', pontos: serieFaturamentoPorDia(dados, atual) }, { passo: 'semana', pontos: resumida }];
     // Concluídos + serviços extras da comanda (linha padrão da exportação da aba Financeiro, igual ao web).
     const concluidos = linhasAtendimentosRelatorio(doPeriodo, k.mesesComFechamento);
     return {
       kpis: k, kpisAnt: ka, resumo, retorno, servicos, profissionais, topClientes, concluidos,
-      serie: serieFaturamento(dados, atual).map(p => ({ rotulo: p.rotulo, valor: p.valor })),
+      series,
+      formas: formasDoPeriodo(doPeriodo.pagamentos),
+      gastoEmServicos: todasClientes.reduce((soma, c) => soma + c.receita, 0),
       despesasPorCategoria: rankingDespesasPorCategoria(doPeriodo.despesas),
       mesesComFechamento: k.mesesComFechamento,
     };
@@ -195,6 +268,19 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
 
   const itensComissao = comissoesQ.data ?? [];
 
+  /** Horas por dia trabalhado e nota de cada profissional, por id da pessoa. */
+  const extraEquipe = useMemo(() => {
+    if (!membrosQ.data || !horariosQ.data || !avaliacoesQ.data) return undefined;
+    const notas: Record<string, { media: number; qtd: number }> = {};
+    for (const m of membrosQ.data) {
+      const dela = avaliacoesQ.data.filter(a => a.profissional_id === m.id);
+      if (dela.length > 0) notas[m.user_id] = { media: dela.reduce((soma, a) => soma + a.nota, 0) / dela.length, qtd: dela.length };
+    }
+    return { horas: horasPorDiaTrabalhado(horariosQ.data), notas };
+  }, [membrosQ.data, horariosQ.data, avaliacoesQ.data]);
+  const mapa = useMemo(() => (horariosQ.data ? mapaDeHorarios(horariosQ.data) : undefined), [horariosQ.data]);
+  const deEquipe = [membrosQ, horariosQ, avaliacoesQ];
+
   // Consultas ativas agora: carga principal, sumidas, retiradas (dona) e a da aba aberta.
   const ativas: { isError: boolean; error: unknown; refetch: () => unknown }[] = [dadosQ, sumidosQ];
   if (isOwner) ativas.push(retiradasQ);
@@ -211,7 +297,9 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
     concluidos: calculado?.concluidos ?? [],
     profissionais: calculado?.profissionais ?? [],
     topClientes: calculado?.topClientes ?? [],
-    serie: calculado?.serie ?? [],
+    series: calculado?.series ?? [],
+    formas: calculado?.formas ?? [],
+    gastoEmServicos: calculado?.gastoEmServicos ?? 0,
     despesasPorCategoria: calculado?.despesasPorCategoria ?? [],
     mesesComFechamento: calculado?.mesesComFechamento ?? [],
     isOwner,
@@ -221,10 +309,20 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
       resumo: resumoComissoes(itensComissao),
       pronto: comissoesQ.isSuccess, isError: comissoesQ.isError, refetch: comissoesQ.refetch,
     },
-    insumos: resumoInsumos(estoqueQ.data ?? [], calculado?.kpis.atendimentos ?? 0),
+    insumos: resumoInsumos(estoqueQ.data ?? [], calculado?.kpis.atendimentos ?? 0, 10, 'custo'),
     insumosPronto: estoqueQ.isSuccess, insumosErro: estoqueQ.isError,
+    /** Produtos vendidos no período e o cadastro de hoje (aba Estoque). */
+    vendidos: { dados: vendidosQ.data, isError: vendidosQ.isError, repetir: () => { void vendidosQ.refetch(); } },
+    /** Quando o estúdio enche (Visão geral). */
+    horarios: { dados: mapa, isError: horariosQ.isError, repetir: () => { void horariosQ.refetch(); } },
+    /** Categoria de cada serviço (aba Serviços). */
+    categorias: { dados: cadastroQ.data, isError: cadastroQ.isError, repetir: () => { void cadastroQ.refetch(); } },
+    /** Horas e notas (aba Equipe). */
+    equipe: { dados: extraEquipe, isError: deEquipe.some(q => q.isError), repetir: () => { for (const q of deEquipe) if (q.isError) void q.refetch(); } },
+    /** Situação da carteira hoje (aba Clientes). */
+    carteira: { dados: carteiraQ.data, isError: carteiraQ.isError, repetir: () => { void carteiraQ.refetch(); } },
     avaliacoes: resumoAvaliacoes(avaliacoesQ.data ?? []),
-    avaliacoesRecentes: (avaliacoesQ.data ?? []).slice(0, 20),
+    avaliacoesLista: avaliacoesQ.data ?? [],
     avaliacoesPronto: avaliacoesQ.isSuccess, avaliacoesErro: avaliacoesQ.isError,
     /** Clientes agendadas no período e no anterior (null = carregando/erro → '—'). */
     agendadas: agendadasQ.data ?? null,
@@ -236,6 +334,10 @@ export function useRelatorios(periodo: PeriodoRelatorio, opcoes: OpcoesPeriodo, 
     isError: ativas.some(q => q.isError),
     erro: ativas.find(q => q.isError)?.error ?? null,
     // Refaz só o que está ativo (nada de buscar abas que não foram abertas).
-    refetch: () => { ativas.forEach(q => { q.refetch(); }); },
+    refetch: () => {
+      const daAba = aba === 'financeiro' ? [horariosQ] : aba === 'equipe' ? deEquipe : aba === 'estoque' ? [vendidosQ]
+        : aba === 'servicos' ? [cadastroQ] : aba === 'clientes' ? [carteiraQ] : [];
+      [...ativas, ...daAba].forEach(q => { q.refetch(); });
+    },
   };
 }

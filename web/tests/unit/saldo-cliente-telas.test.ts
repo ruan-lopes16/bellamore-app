@@ -25,7 +25,7 @@ describe('Saldo da cliente — telas', () => {
     for (const f of [CONFIG_WEB, CONFIG_APP]) {
       expect(f).toContain('saldo_expira_ativo');
       expect(f).toContain('saldo_validade_dias');
-      expect(f).toContain('Informe a validade em dias.');
+      expect(f).toMatch(/Informe a validade em dias\.|return MSG_VALIDADE_INVALIDA/);
     }
   });
 });

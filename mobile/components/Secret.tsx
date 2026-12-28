@@ -1,5 +1,6 @@
-import { Text, TouchableOpacity, type TextStyle, type StyleProp, type TextProps } from 'react-native';
+import { Text, type TextStyle, type StyleProp, type TextProps } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { usePrivacyStore } from '@/stores/privacyStore';
 import { useTema } from '@/lib/tema';
 
@@ -46,7 +47,7 @@ export function PrivacyToggle({
 }: { color?: string; bg?: string; borderColor?: string; size?: number; /** Padrão 2026-12: círculo. */ redondo?: boolean }) {
   const { hidden, toggle } = usePrivacyStore();
   return (
-    <TouchableOpacity
+    <Toque
       onPress={toggle}
       accessibilityRole="button"
       accessibilityLabel={hidden ? 'Mostrar valores' : 'Ocultar valores'}
@@ -57,7 +58,7 @@ export function PrivacyToggle({
         alignItems: 'center', justifyContent: 'center',
       }}
     >
-      {hidden ? <EyeOff size={redondo ? 18 : 16} color={color} strokeWidth={2} /> : <Eye size={redondo ? 18 : 16} color={color} strokeWidth={2} />}
-    </TouchableOpacity>
+      {hidden ? <EyeOff size={19} color={color} strokeWidth={2} /> : <Eye size={19} color={color} strokeWidth={2} />}
+    </Toque>
   );
 }

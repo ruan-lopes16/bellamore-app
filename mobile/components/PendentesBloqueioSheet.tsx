@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { Text, View } from 'react-native';
 import { format } from 'date-fns';
-import { X } from 'lucide-react-native';
 import { motivoBloqueioLabel } from '@shared/bloqueios';
+import { Gaveta } from '@/components/Gaveta';
+import { Botao, F } from '@/components/Pecas';
 import type { BloqueioAgenda } from '@/hooks/useAgenda';
 import { useTema } from '@/lib/tema';
 
@@ -41,43 +42,27 @@ export function PendentesBloqueioSheet({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderColor: C.border }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: C.text }}>Bloqueios pendentes</Text>
-            <TouchableOpacity onPress={onClose}><X size={20} color={C.text3} /></TouchableOpacity>
+    <Gaveta visivel={visible} aoFechar={onClose} titulo="Bloqueios pendentes" corpo={{ gap: 0 }}>
+      {pendentes.length === 0 && (
+        <Text style={{ fontFamily: F.normal, fontSize: 14.5, color: C.text3, textAlign: 'center', paddingVertical: 20 }}>
+          Nada pendente.
+        </Text>
+      )}
+      {pendentes.map((b, i) => {
+        const ocupado = busyId === b.id;
+        return (
+          <View key={b.id} style={{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: C.linha }}>
+            <Text style={{ fontFamily: F.forte, fontSize: 15, color: C.text }}>{b.autorNome}</Text>
+            <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3, marginTop: 2 }}>
+              {motivoBloqueioLabel(b.motivo)}, {format(new Date(b.data_inicio), 'dd/MM')} das {format(new Date(b.data_inicio), 'HH:mm')} às {format(new Date(b.data_fim), 'HH:mm')}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <Botao flex={1} perigo texto="Recusar" onPress={() => disparar(b.id, onRecusar)} disabled={ocupado} />
+              <Botao flex={1} cheio texto="Aprovar" onPress={() => disparar(b.id, onAprovar)} disabled={ocupado} />
+            </View>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-            {pendentes.length === 0 && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3, textAlign: 'center', paddingVertical: 20 }}>
-                Nada pendente.
-              </Text>
-            )}
-            {pendentes.map((b) => {
-              const ocupado = busyId === b.id;
-              return (
-                <View key={b.id} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 12 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>{b.autorNome}</Text>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
-                    {format(new Date(b.data_inicio), 'dd/MM HH:mm')}–{format(new Date(b.data_fim), 'HH:mm')} · {motivoBloqueioLabel(b.motivo)}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <TouchableOpacity onPress={() => disparar(b.id, onAprovar)} disabled={ocupado}
-                      style={{ flex: 1, height: 34, borderRadius: 8, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', opacity: ocupado ? 0.5 : 1 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Aprovar</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => disparar(b.id, onRecusar)} disabled={ocupado}
-                      style={{ flex: 1, height: 34, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: ocupado ? 0.5 : 1 }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.redTexto }}>Recusar</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+        );
+      })}
+    </Gaveta>
   );
 }

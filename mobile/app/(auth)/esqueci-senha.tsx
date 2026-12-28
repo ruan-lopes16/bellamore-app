@@ -1,229 +1,55 @@
+/** @file esqueci-senha.tsx Pede o link de redefinição de senha por e-mail (a senha nova é criada no web). */
 import { useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform,
-  ActivityIndicator, StatusBar, ScrollView,
-} from 'react-native';
-import { Link, router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MotiView } from 'moti';
-import { entrada } from '@/lib/movimento';
-import { ChevronLeft, Mail } from 'lucide-react-native';
-import {
-  useFonts,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
-
+import { Text } from 'react-native';
+import { router } from 'expo-router';
+import { ArrowLeft, Mail } from 'lucide-react-native';
+import { mensagemErroEntrada } from '@shared/erros-entrada';
+import { IconeEntrada, Quadro, RodapeEntrada, TituloEntrada } from '@/components/entrada/Quadro';
+import { Entrada } from '@/components/Formulario';
+import { Botao, BotaoTexto, Erro, F } from '@/components/Pecas';
 import { supabase } from '@/lib/supabase';
-import { comTemaDoUsuario, useTema } from '@/lib/tema';
-
-// ── Campo de input ───────────────────────────────────────────
-
-function Campo({
-  label, value, onChangeText, placeholder, keyboardType, icon,
-}: {
-  label: string; value: string;
-  onChangeText: (v: string) => void;
-  placeholder: string;
-  keyboardType?: any;
-  icon: React.ReactNode;
-}) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={{
-        fontFamily: 'PlusJakartaSans_600SemiBold',
-        fontSize: 12, color: C.text, marginBottom: 6,
-      }}>
-        {label}
-      </Text>
-      <View style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 14, flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: 14,
-        shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-      }}>
-        <View style={{ marginRight: 10 }}>{icon}</View>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={C.text4}
-          keyboardType={keyboardType}
-          autoCapitalize="none"
-          style={{
-            flex: 1, paddingVertical: 14,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 14, color: C.text,
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
-// ── Tela ─────────────────────────────────────────────────────
+import { comTemaDoUsuario } from '@/lib/tema';
 
 function EsqueciSenha() {
-  const { C } = useTema();
-  const insets = useSafeAreaInsets();
-  const [email, setEmail]     = useState('');
-  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
-  const [erro, setErro]       = useState('');
-
-  const [fontsLoaded] = useFonts({
-    Fraunces_700Bold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
-
-  if (!fontsLoaded) return null;
+  const [erro, setErro] = useState('');
+  const irParaLogin = () => router.replace('/(auth)/login');
 
   async function enviar() {
-    if (!email) return;
-    setErro('');
-    setLoading(true);
+    if (!email.trim() || enviando) return;
+    setErro(''); setEnviando(true);
     const apiUrl = process.env.EXPO_PUBLIC_API_URL;
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${apiUrl}/auth/callback?next=/redefinir-senha`,
     });
-    setLoading(false);
-    if (error) {
-      setErro(error.message);
-      return;
-    }
+    setEnviando(false);
+    if (error) { setErro(mensagemErroEntrada(error, 'enviar o link')); return; }
     setEnviado(true);
   }
 
+  if (enviado) {
+    return (
+      <Quadro key="enviado">
+        <IconeEntrada icone={Mail} />
+        <TituloEntrada titulo="Veja sua caixa de entrada" apoio={<>
+          Se <Text style={{ fontFamily: F.forte }}>{email.trim()}</Text> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.
+        </>} />
+        <Botao cheio texto="Voltar para o login" onPress={irParaLogin} />
+        <Botao texto="Usar outro e-mail" onPress={() => setEnviado(false)} />
+      </Quadro>
+    );
+  }
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1, backgroundColor: C.bg }}
-    >
-      <StatusBar barStyle="light-content" />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* ── Hero ── */}
-        <LinearGradient
-          colors={['#2C1654', '#3D1F72']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 32, paddingBottom: 40 }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={{
-              width: 34, height: 34, backgroundColor: 'rgba(255,255,255,0.1)',
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10,
-              alignItems: 'center', justifyContent: 'center', marginBottom: 20,
-            }}
-          >
-            <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          <MotiView
-            from={{ opacity: 0, translateY: -8 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={entrada()}
-          >
-            <Text style={{
-              fontFamily: 'Fraunces_700Bold',
-              fontSize: 30, color: '#fff', lineHeight: 36, marginBottom: 8,
-            }}>
-              Esqueceu a{'\n'}senha?
-            </Text>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_400Regular',
-              fontSize: 13, color: 'rgba(255,255,255,0.5)',
-            }}>
-              Informe seu e-mail e enviaremos um link para redefinir
-            </Text>
-          </MotiView>
-        </LinearGradient>
-
-        {/* ── Formulário ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(100)}
-          style={{
-            flex: 1, paddingHorizontal: 24,
-            paddingTop: 32, paddingBottom: insets.bottom + 24,
-          }}
-        >
-          {enviado ? (
-            <View>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_400Regular',
-                fontSize: 14, color: C.text2, lineHeight: 20, marginBottom: 20,
-              }}>
-                Se <Text style={{ fontFamily: 'PlusJakartaSans_700Bold' }}>{email}</Text> estiver
-                cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.
-              </Text>
-              <Link href="/(auth)/login" asChild>
-                <TouchableOpacity style={{ alignItems: 'center', paddingVertical: 8 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.accent }}>
-                    Voltar para o login
-                  </Text>
-                </TouchableOpacity>
-              </Link>
-            </View>
-          ) : (
-            <>
-              <Campo
-                label="E-mail"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="seu@email.com"
-                keyboardType="email-address"
-                icon={<Mail size={16} color={C.text4} strokeWidth={1.8} />}
-              />
-
-              {erro ? (
-                <Text style={{ color: C.redTexto, fontSize: 13, textAlign: 'center', marginBottom: 12 }}>
-                  {erro}
-                </Text>
-              ) : null}
-
-              <TouchableOpacity
-                onPress={enviar} disabled={loading || !email} activeOpacity={0.85}
-                style={{ marginTop: 10, marginBottom: 16 }}
-              >
-                <LinearGradient
-                  colors={[C.primary, '#5B2D99']}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                  style={{
-                    borderRadius: 16, paddingVertical: 16, alignItems: 'center',
-                    shadowColor: C.primary, shadowOpacity: 0.3,
-                    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-                    opacity: !email ? 0.6 : 1,
-                  }}
-                >
-                  {loading
-                    ? <ActivityIndicator color="#fff" />
-                    : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff', letterSpacing: 0.3 }}>
-                        Enviar link
-                      </Text>
-                  }
-                </LinearGradient>
-              </TouchableOpacity>
-            </>
-          )}
-        </MotiView>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Quadro key="pedir">
+      <TituloEntrada titulo="Vamos recuperar seu acesso" apoio="Informe seu e-mail e enviaremos um link de redefinição" />
+      <Entrada titulo="E-mail" value={email} onChangeText={setEmail} placeholder="seu@email.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email"
+        returnKeyType="send" onSubmitEditing={() => void enviar()} />
+      {!!erro && <Erro texto={erro} />}
+      <Botao cheio texto={enviando ? 'Enviando…' : 'Enviar link de redefinição'} onPress={() => void enviar()} disabled={enviando || !email.trim()} />
+      <RodapeEntrada acao={<BotaoTexto icone={ArrowLeft} texto="Voltar para o login" onPress={irParaLogin} />} />
+    </Quadro>
   );
 }
 

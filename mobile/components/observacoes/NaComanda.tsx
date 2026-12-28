@@ -4,8 +4,9 @@
  * para anotar o que mudou, enquanto o atendimento ainda está fresco.
  */
 import { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { ChevronRight, Pencil, Plus } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { usePermissoes } from '@/lib/permissions';
 import { useTema } from '@/lib/tema';
 import { linhasDaObservacao, temAnotacao } from '@shared/observacoes';
@@ -13,7 +14,7 @@ import { chaveDiaBRT, hojeBRT } from '@shared/periodos';
 import { primeiroNome } from '@shared/saudacao';
 import { useEditorObservacao } from './EditorObservacao';
 import { LinhasDaObservacao, ObservacoesDoHorario, resumoDoHorario, type ClienteObs } from './LeituraObservacao';
-import { Botao, F, Folha } from './Pecas';
+import { Botao, F, Folha } from '@/components/Pecas';
 import { useObservacoes } from './useObservacoes';
 
 type Props = { cliente: ClienteObs; servicoIds: string[]; recado?: string | null };
@@ -28,11 +29,11 @@ export function LembreteDaComanda(p: Props) {
   if (!linhas.length) return null;
   return (
     <>
-      <TouchableOpacity onPress={() => setAberta(true)} accessibilityRole="button" accessibilityHint="Abre a observação inteira"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg }}>
+      <Toque onPress={() => setAberta(true)} accessibilityRole="button" accessibilityHint="Abre a observação inteira"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.primarySoft }}>
         <View style={{ flex: 1, gap: 6 }}><LinhasDaObservacao linhas={linhas} /></View>
         <ChevronRight size={17} color={C.text3} />
-      </TouchableOpacity>
+      </Toque>
       {aberta && (
         <Folha titulo={p.cliente.nome} apoio="O que lembrar neste atendimento" aoFechar={() => setAberta(false)}>
           <ObservacoesDoHorario {...p} sobre="cartao" />
@@ -62,12 +63,12 @@ export function ObservacaoAoFechar({ cliente, servicoIds, aoEditar }: {
         const deHoje = tem && chaveDiaBRT(item.observacao!.atualizado_em) === hoje;
         const texto = !tem ? `${primeiroNome(cliente.nome)} ainda não tem observação ${itens.length > 1 ? `em ${item.servico.nome.toLowerCase()}` : 'neste serviço'}.`
           : deHoje ? 'Observação atualizada hoje.'
-          : linhasDaObservacao([item], hoje).at(-1)?.texto ?? 'Nada marcado para sair no aviso.';
+          : linhasDaObservacao([item], hoje).slice(-1)[0]?.texto ?? 'Nada marcado para sair no aviso.';
         return (
-          <View key={item.servico.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+          <View key={item.servico.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: F.forte, fontSize: 14, color: C.text }}>{itens.length > 1 ? item.servico.nome : tem ? 'Mudou algo no atendimento?' : 'O que lembrar da próxima vez?'}</Text>
-              <Text style={{ marginTop: 2, fontFamily: F.normal, fontSize: 13, lineHeight: 18, color: C.text3 }}>{texto}</Text>
+              <Text style={{ marginTop: 2, fontFamily: F.normal, fontSize: 14, lineHeight: 18, color: C.text3 }}>{texto}</Text>
             </View>
             <Botao texto={tem ? 'Atualizar' : 'Anotar'} icone={tem ? Pencil : Plus} onPress={() => { aoEditar(); editar({ cliente, item }); }} />
           </View>

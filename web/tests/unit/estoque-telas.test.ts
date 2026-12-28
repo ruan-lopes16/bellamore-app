@@ -83,7 +83,10 @@ describe('app', () => {
     expect(hook).toMatch(/finally \{[^}]*invalidateQueries/);
   });
   it('cadastro e edição pela mesma regra do web, sem as listas antigas', () => {
-    for (const src of [novo, editar]) {
+    const campos = ler('mobile', 'components', 'estoque', 'CamposProduto.tsx');
+    for (const tela of [novo, editar]) {
+      expect(tela).toContain('CamposProduto');
+      const src = tela + campos;
       expect(src).toContain('montarProduto');
       expect(src).toContain('CATEGORIAS_PRODUTO');
       expect(src).toContain('unidadesParaSeletor');
@@ -95,7 +98,7 @@ describe('app', () => {
   });
   it('tela com cartões, movimentações em Brasília, filtros pelo id e exportação', () => {
     for (const f of ['resumoMovimentos', 'useMovimentosMes', 'chaveMesBRT', 'somarMeses', 'definicaoEstoqueMovimentacoes',
-      'Materiais / Insumos', 'Para venda (PDV)', 'Precisam de reposição', 'Valor total em estoque', 'UnidadesEstoqueModal']) {
+      'Materiais / Insumos', 'Para venda (PDV)', 'Precisam de reposição', 'formatarMoeda(resumo.valorTotal)', 'UnidadesEstoqueModal']) {
       expect(tela).toContain(f);
     }
     expect(tela).toContain('produto_id === filtroProdId');

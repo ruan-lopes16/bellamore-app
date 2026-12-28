@@ -6,24 +6,13 @@ import { ChevronRight, Users } from 'lucide-react';
 import { Retrato } from '@/components/Retrato';
 import { Sk } from '@/components/Skeleton';
 import { Vazio } from '@/components/Vazio';
-import { ROTULO_FILTRO, type Segmento } from '@shared/clientes-segmentos';
-import { DIAS_EM_RISCO, DIAS_NUNCA_ATENDIDA, DIAS_SUMIDA, RECORRENTE_ATENDIMENTOS, VIP_ATENDIMENTOS } from '@shared/clientes-constantes';
+import { GRUPOS_CARTEIRA, ROTULO_FILTRO, type Segmento } from '@shared/clientes-segmentos';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { ErroDaAba, Numeros, Ranking, type Numero } from './pecas';
 import { PainelRelatorioSkeleton } from './RelatoriosSkeleton';
 
 export type Carteira = { ativas: number; grupos: Record<Segmento, number> };
 export type ClienteDoPeriodo = { id: string; nome: string; valor: number; qtd: number; pct: number };
-
-/** O que cada grupo quer dizer, na ordem em que pede atenção. */
-const GRUPOS: { key: Segmento; explica: string; tom?: 'rosa' | 'ambar' }[] = [
-  { key: 'recorrente', explica: `${RECORRENTE_ATENDIMENTOS} ou mais visitas, a última há até ${DIAS_EM_RISCO} dias` },
-  { key: 'vip', explica: `Gastam mais ou já vieram ${VIP_ATENDIMENTOS} vezes` },
-  { key: 'nova', explica: 'Cadastradas neste mês' },
-  { key: 'em_risco', explica: `Sem vir há mais de ${DIAS_EM_RISCO} dias`, tom: 'ambar' },
-  { key: 'sumida', explica: `Sem vir há mais de ${DIAS_SUMIDA} dias`, tom: 'rosa' },
-  { key: 'nunca_atendida', explica: `Cadastradas há ${DIAS_NUNCA_ATENDIDA} dias ou mais, sem nenhuma visita` },
-];
 
 export function AbaClientes({ carregando, numeros, clientes, carteira }: {
   carregando: boolean;
@@ -54,7 +43,7 @@ export function AbaClientes({ carregando, numeros, clientes, carteira }: {
             : (
               <>
                 <ul className="pc-lista rel-carteira">
-                  {GRUPOS.map(g => (
+                  {GRUPOS_CARTEIRA.map(g => (
                     <li key={g.key}>
                       <Link href={`/clientes?filtro=${g.key === 'nova' ? 'novas' : g.key}`} data-item className={`pc-linha ${g.tom ?? ''}`}>
                         <span className="pc-meio">

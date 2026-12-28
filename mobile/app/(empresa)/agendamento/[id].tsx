@@ -1,31 +1,12 @@
-import { useState, type ReactNode } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity,
-  StatusBar, Alert, Linking,
-} from 'react-native';
+import { useState } from 'react';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
+import { Toque } from '@/components/Toque';
 import { entrada } from '@/lib/movimento';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
-import {
-  ChevronLeft, Phone, MessageCircle, User,
-  Clock, DollarSign, FileText, Check, X, AlertTriangle,
-  Calendar, Scissors, Trash2,
-} from 'lucide-react-native';
-import {
-  useFonts,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { Banknote, Check, Clock, MessageCircle, Pencil, Phone, Receipt, Scissors, Trash2, User, X } from 'lucide-react-native';
 import { format, differenceInMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -46,38 +27,16 @@ import { avisoTaxaPagaAoExcluir, confirmarAlerta } from '@/lib/statusAtendimento
 import { contatosCliente, precisaConfirmarStatus, rotuloAgendadoEm, rotuloComandaFechadaEm, type StatusAg } from '@shared/agenda';
 import { invalidarAgenda } from '@shared/agenda-consultas';
 import { BotoesStatus } from '@/components/atendimento/BotoesStatus';
+import { AvisoSituacao, DadoAtendimento, TopoAtendimento, type AcaoRapida } from '@/components/atendimento/TopoAtendimento';
+import { CabecalhoTela, COR_FAIXA, FaixaTopo } from '@/components/CabecalhoTela';
+import { F, Painel, TituloPainel } from '@/components/Pecas';
+import { infoMetodo } from '@/components/financeiro/FormasPagamento';
+import { SecretText } from '@/components/Secret';
 import { AvaliacaoAtendimento } from '@/components/atendimento/AvaliacaoAtendimento';
 
-// ── Constantes ───────────────────────────────────────────────
-
-/** Botão das ações rápidas do topo (Ligar / WhatsApp / Perfil). */
-type AcaoRapida = { icon: ReactNode; label: string; onPress: () => void };
-
-import { comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
+import { comTemaDoUsuario, useTema } from '@/lib/tema';
 import { SkDetalhe } from '@/components/Esqueleto';
 
-const AVATAR_COLORS: [string, string][] = [
-  ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
-  ['#0D7E5F', '#34D399'], ['#B45309', '#F59E0B'],
-  ['#1D4ED8', '#60A5FA'], ['#7C2D12', '#EA580C'],
-];
-
-const statusConfig = (C: Paleta): Record<AgendamentoStatus, { label: string; bg: string; color: string; heroBg: [string, string] }> => ({
-  agendado:   { label: 'Agendado',   bg: C.primarySoft, color: C.primaryTexto,  heroBg: ['#2C1654', '#3D1F72'] },
-  confirmado: { label: 'Confirmado', bg: C.greenSoft,   color: C.greenTexto,    heroBg: ['#065F46', '#0D7E5F'] },
-  concluido:  { label: 'Concluído',  bg: C.greenSoft,   color: C.greenTexto,    heroBg: ['#065F46', '#0D7E5F'] },
-  cancelado:  { label: 'Cancelado',  bg: C.redSoft,     color: C.redTexto,      heroBg: ['#7F1D1D', '#991B1B'] },
-  faltou:     { label: 'Faltou',     bg: C.amberSoft,   color: C.amberTexto,    heroBg: ['#78350F', '#92400E'] },
-});
-
-// ── Helpers ──────────────────────────────────────────────────
-
-function avatarColors(nome: string): [string, string] {
-  return AVATAR_COLORS[(nome?.charCodeAt(0) ?? 0) % AVATAR_COLORS.length];
-}
-function iniciaisNome(nome: string) {
-  return (nome ?? '').split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
-}
 // ── Hook de detalhe ──────────────────────────────────────────
 
 function useAgendamentoDetalhe(id: string, modoComanda: boolean) {
@@ -104,29 +63,6 @@ function useAgendamentoDetalhe(id: string, modoComanda: boolean) {
       return data as any;
     },
   });
-}
-
-// ── Linha de info ────────────────────────────────────────────
-
-function InfoRow({ icon, label, value, last = false }: {
-  icon: React.ReactNode; label: string; value: string; last?: boolean;
-}) {
-  const { C } = useTema();
-  return (
-    <View style={{
-      paddingVertical: 11, paddingHorizontal: 16,
-      flexDirection: 'row', alignItems: 'center', gap: 12,
-      borderBottomWidth: last ? 0 : 1, borderBottomColor: C.border,
-    }}>
-      <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-        {icon}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginBottom: 1 }}>{label}</Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{value}</Text>
-      </View>
-    </View>
-  );
 }
 
 // ── Detalhe da comanda ───────────────────────────────────────
@@ -174,24 +110,11 @@ function useComandaDetalhe(comandaId: string | null, agendamentoId: string | nul
 
 /** Cartao de secao do detalhe, no mesmo formato visual do bloco "Detalhes". */
 function SecaoDetalhe({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  const { C } = useTema();
   return (
-    <View style={{ paddingHorizontal: 24, marginBottom: 14 }}>
-      <Text style={{
-        fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11,
-        color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8,
-        marginBottom: 7, marginLeft: 2,
-      }}>
-        {titulo}
-      </Text>
-      <View style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 16, overflow: 'hidden',
-        shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-      }}>
-        {children}
-      </View>
-    </View>
+    <Painel style={{ marginHorizontal: 16, marginBottom: 14 }}>
+      <TituloPainel titulo={titulo} />
+      {children}
+    </Painel>
   );
 }
 
@@ -202,19 +125,19 @@ function LinhaValor({ rotulo, valor, destaque = false, last = false }: {
   const { C } = useTema();
   return (
     <View style={{
-      paddingVertical: 10, paddingHorizontal: 16,
+      paddingVertical: 11, paddingHorizontal: 16,
       flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-      borderBottomWidth: last ? 0 : 1, borderBottomColor: C.border,
+      borderBottomWidth: last ? 0 : 1, borderBottomColor: C.linha,
     }}>
       <Text style={{
-        fontFamily: destaque ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_400Regular',
-        fontSize: 13, color: destaque ? C.text : C.text2,
+        fontFamily: destaque ? 'Schibsted_700Bold' : 'Schibsted_400Regular',
+        fontSize: 14, color: destaque ? C.text : C.text2,
       }}>
         {rotulo}
       </Text>
       <Text style={{
-        fontFamily: destaque ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium',
-        fontSize: 13, color: destaque ? C.text : C.text2,
+        fontFamily: destaque ? 'Schibsted_700Bold' : 'Schibsted_500Medium',
+        fontSize: 14, color: destaque ? C.text : C.text2,
       }}>
         {valor}
       </Text>
@@ -239,8 +162,8 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
   if (aviso) {
     return (
       <Text style={{
-        fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12,
-        color: C.text3, paddingHorizontal: 24, marginBottom: 14,
+        fontFamily: 'Schibsted_400Regular', fontSize: 13,
+        color: C.text3, paddingHorizontal: 16, marginBottom: 14,
       }}>
         {aviso}
       </Text>
@@ -256,24 +179,24 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
             paddingVertical: 10, paddingHorizontal: 16,
             flexDirection: 'row', alignItems: 'flex-start', gap: 12,
             borderBottomWidth: i === detalhe.itens.length - 1 ? 0 : 1,
-            borderBottomColor: C.border,
+            borderBottomColor: C.linha,
           }}>
             <View style={{ flex: 1 }}>
               <Text style={{
                 fontFamily: item.esteAtendimento
-                  ? 'PlusJakartaSans_700Bold'
-                  : 'PlusJakartaSans_500Medium',
-                fontSize: 13, color: C.text,
+                  ? 'Schibsted_700Bold'
+                  : 'Schibsted_500Medium',
+                fontSize: 14, color: C.text,
               }}>
                 {item.quantidade > 1 ? `${item.quantidade}× ` : ''}{item.descricao}
               </Text>
               {!!item.profissional && (
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
+                <Text style={{ fontFamily: 'Schibsted_400Regular', fontSize: 12.5, color: C.text3, marginTop: 2 }}>
                   com {item.profissional.split(' ')[0]}
                 </Text>
               )}
             </View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>
+            <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 14, color: C.text2 }}>
               {formatarMoeda(item.valorLinha)}
             </Text>
           </View>
@@ -294,7 +217,7 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
       <SecaoDetalhe titulo="Como foi pago">
         {detalhe.pagamentos.length === 0 ? (
           <Text style={{
-            fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12,
+            fontFamily: 'Schibsted_400Regular', fontSize: 13,
             color: C.text4, paddingVertical: 10, paddingHorizontal: 16,
           }}>
             Nenhum pagamento registrado.
@@ -304,21 +227,21 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
             paddingVertical: 10, paddingHorizontal: 16,
             flexDirection: 'row', alignItems: 'flex-start', gap: 12,
             borderBottomWidth: i === detalhe.pagamentos.length - 1 ? 0 : 1,
-            borderBottomColor: C.border,
+            borderBottomColor: C.linha,
           }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text, textTransform: 'capitalize' }}>
-                {p.metodo}
-                {p.bandeira ? ` · ${p.bandeira}` : ''}
-                {p.parcelas > 1 ? ` · ${p.parcelas}×` : ''}
+              <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 14, color: C.text }}>
+                {infoMetodo(p.metodo).label}
+                {p.bandeira ? `, ${p.bandeira}` : ''}
+                {p.parcelas > 1 ? ` em ${p.parcelas}×` : ''}
               </Text>
               {p.taxaPerc != null && (
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
-                  taxa {p.taxaPerc}% · líquido {formatarMoeda(p.valorLiquido ?? 0)}
+                <Text style={{ fontFamily: 'Schibsted_400Regular', fontSize: 12.5, color: C.text3, marginTop: 2 }}>
+                  Taxa de {String(p.taxaPerc).replace('.', ',')}%, ficam {formatarMoeda(p.valorLiquido ?? 0)}
                 </Text>
               )}
             </View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>
+            <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 14, color: C.text2 }}>
               {formatarMoeda(p.valor)}
             </Text>
           </View>
@@ -326,14 +249,14 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
       </SecaoDetalhe>
 
       {detalhe.outrosAtendimentos.length > 0 && (
-        <View style={{ paddingHorizontal: 24, marginBottom: 14 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>
+        <View style={{ paddingHorizontal: 16, marginBottom: 14 }}>
+          <Text style={{ fontFamily: 'Schibsted_400Regular', fontSize: 12.5, color: C.text3 }}>
             Esta comanda fechou {detalhe.outrosAtendimentos.length + 1} atendimentos do mesmo
             dia — os valores acima são do total da visita:
           </Text>
           {detalhe.outrosAtendimentos.map((o) => (
             <Text key={o.id} style={{
-              fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11,
+              fontFamily: 'Schibsted_400Regular', fontSize: 12.5,
               color: C.text4, marginTop: 3,
             }}>
               {format(new Date(o.dataHoraInicio), 'HH:mm')} — {o.servicos ?? 'Serviço'}
@@ -348,10 +271,9 @@ function SecoesComanda({ detalhe }: { detalhe?: DetalheAtendimento }) {
 // ── Tela principal ───────────────────────────────────────────
 
 function AgendamentoDetalhe() {
-  const { C, escuro } = useTema();
+  const { C } = useTema();
   const { id, tipo } = useLocalSearchParams<{ id: string; tipo?: string }>();
   const modoComanda = tipo === 'comanda';
-  const insets  = useSafeAreaInsets();
   const qc      = useQueryClient();
   const { empresaAtiva, user } = useAuthStore();
   const { pode } = usePermissoes();
@@ -362,16 +284,8 @@ function AgendamentoDetalhe() {
   const comandaId = modoComanda ? id : ((ag as any)?.comanda_id ?? null);
   const { data: detalhe } = useComandaDetalhe(comandaId, modoComanda ? null : id);
 
-  const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
-  if (!fontsLoaded || (!modoComanda && (isLoading || !ag))) {
+  if ((!modoComanda && (isLoading || !ag))) {
     return (
       <SkDetalhe />
     );
@@ -382,39 +296,23 @@ function AgendamentoDetalhe() {
   if (modoComanda) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <StatusBar barStyle={escuro ? 'light-content' : 'dark-content'} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-          <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 18 }}>
-            <TouchableOpacity onPress={() => router.back()} style={{
-              width: 36, height: 36, borderRadius: 12, marginBottom: 12,
-              alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface,
-              borderWidth: 1, borderColor: C.border,
-            }}>
-              <ChevronLeft size={18} color={C.text2} strokeWidth={2} />
-            </TouchableOpacity>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 22, color: C.text }}>
-              Atendimento avulso
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
-              Lançado direto na comanda, sem horário marcado
-            </Text>
-          </View>
+          <FaixaTopo semBusca marginBottom={14}>
+            <CabecalhoTela titulo="Atendimento avulso" apoio="Lançado direto na comanda, sem horário marcado" voltar={() => router.back()} semOlho />
+          </FaixaTopo>
           <SecoesComanda detalhe={detalhe} />
         </ScrollView>
       </View>
     );
   }
 
-  const statusCfg = statusConfig(C)[ag.status as AgendamentoStatus] ?? statusConfig(C).agendado;
   const inicio    = new Date(ag.data_hora_inicio);
   const fim       = new Date(ag.data_hora_fim);
   const duracao   = differenceInMinutes(fim, inicio);
 
-  const [c1Cliente, c2Cliente]   = avatarColors(ag.cliente?.nome ?? '');
   // Ligar / WhatsApp pela regra de shared (não duplica o DDI 55); null sem telefone.
   const contatos = contatosCliente(ag.cliente?.telefone);
   const clienteIdPerfil = ag.cliente_id ?? ag.cliente?.id ?? null;
-  const [c1Prof,    c2Prof]      = avatarColors(ag.profissional?.nome ?? '');
 
   /**
    * Troca de status pela regra única (`statusPermitidos`, nos botões). Cancelar/faltar com taxa
@@ -465,6 +363,8 @@ function AgendamentoDetalhe() {
   const podeEditar = podeAlterar && !(ag.status === 'concluido' && ag.comanda_id);
   const estaConcluido  = ag.status === 'concluido';
   const estaCancelado  = ag.status === 'cancelado';
+  /** Abrir a comanda direto daqui: o próximo passo de quem está atendendo. */
+  const podeCobrar = podeAlterar && pode('comanda.fechar') && !ag.comanda_id && !estaCancelado && ag.status !== 'faltou';
 
   const podeExcluir = podeExcluirAgendamento(ag.status, pode('agenda.excluir'));
 
@@ -511,144 +411,45 @@ function AgendamentoDetalhe() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
-
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
 
-        {/* ── Hero ── */}
-        <LinearGradient
-          colors={statusCfg.heroBg}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={{
-              width: 34, height: 34,
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-              borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 20,
-            }}
-          >
-            <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          {/* Cliente */}
-          <MotiView
-            from={{ opacity: 0, translateY: -8 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={entrada()}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }}
-          >
-            <LinearGradient
-              colors={[c1Cliente, c2Cliente]}
-              style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)' }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: '#fff' }}>
-                {iniciaisNome(ag.cliente?.nome ?? '')}
-              </Text>
-            </LinearGradient>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 22, color: '#fff', lineHeight: 26, marginBottom: 3 }}>
-                {ag.cliente?.nome}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
-                {ag.cliente?.telefone ?? 'Sem telefone'}
-              </Text>
-              {/* Badge status */}
-              <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  {statusCfg.label}
-                </Text>
-              </View>
-            </View>
-          </MotiView>
-
-          {/* Ações rápidas */}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {/* Mesma regra do web (contatosCliente): somem sem telefone; "Perfil" some sem cliente. */}
-            {([
-              contatos ? { icon: <Phone size={15} color="rgba(255,255,255,0.7)" strokeWidth={2} />, label: 'Ligar', onPress: () => Linking.openURL(contatos.ligar) } : null,
-              contatos ? { icon: <MessageCircle size={15} color="rgba(255,255,255,0.7)" strokeWidth={2} />, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
-              clienteIdPerfil ? { icon: <User size={15} color="rgba(255,255,255,0.7)" strokeWidth={2} />, label: 'Perfil', onPress: () => router.push(`/(empresa)/cliente/${clienteIdPerfil}` as any) } : null,
-            ] as (AcaoRapida | null)[]).filter((a): a is AcaoRapida => !!a).map((a) => (
-              <TouchableOpacity
-                key={a.label}
-                onPress={a.onPress}
-                style={{
-                  flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
-                  borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-                  borderRadius: 12, paddingVertical: 10, alignItems: 'center', gap: 4,
-                }}
-              >
-                {a.icon}
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  {a.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </LinearGradient>
-
-        {/* ── KPIs ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: -8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada()}
-          style={{ marginHorizontal: 24, marginTop: -16, flexDirection: 'row', gap: 8 }}
-        >
-          {[
-            { value: format(inicio, 'HH:mm'), label: 'Início', color: C.primaryTexto },
-            { value: format(fim,    'HH:mm'), label: 'Término', color: C.primaryTexto },
-            { value: `${duracao} min`,        label: 'Duração', color: C.text },
-          ].map((k) => (
-            <View key={k.label} style={{
-              flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-              borderRadius: 14, padding: 12, alignItems: 'center',
-              shadowColor: C.primary, shadowOpacity: 0.08, shadowRadius: 8,
-              shadowOffset: { width: 0, height: 4 }, elevation: 3,
-            }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: k.color, letterSpacing: -0.5, marginBottom: 2 }}>
-                {k.value}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                {k.label}
-              </Text>
-            </View>
-          ))}
-        </MotiView>
+        <TopoAtendimento
+          nome={ag.cliente?.nome ?? 'Cliente'} telefone={ag.cliente?.telefone} status={ag.status}
+          dia={format(inicio, "EEEE',' d 'de' MMMM 'de' yyyy", { locale: ptBR }).replace(/^\w/, c => c.toUpperCase())}
+          horario={`${format(inicio, 'HH:mm')} às ${format(fim, 'HH:mm')}`}
+          duracao={`${duracao} min`}
+          // Mesma regra do web (contatosCliente): somem sem telefone; "Perfil" some sem cliente.
+          acoes={([
+            contatos ? { icone: Phone, label: 'Ligar', onPress: () => Linking.openURL(contatos.ligar) } : null,
+            contatos ? { icone: MessageCircle, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
+            clienteIdPerfil ? { icone: User, label: 'Perfil', onPress: () => router.push(`/(empresa)/cliente/${clienteIdPerfil}` as any) } : null,
+          ] as (AcaoRapida | null)[]).filter((a): a is AcaoRapida => !!a)}>
+          {podeCobrar && (
+            <Toque onPress={() => router.push(`/(empresa)/nova-comanda?atendimento=${id}` as any)} accessibilityRole="button"
+              style={{ minHeight: 48, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 13, backgroundColor: C.heroiBotao }}>
+              <Receipt size={18} color={COR_FAIXA} strokeWidth={2.1} />
+              <Text style={{ fontFamily: F.forte, fontSize: 15, color: COR_FAIXA }}>Abrir comanda</Text>
+            </Toque>
+          )}
+        </TopoAtendimento>
 
         {/* ── Detalhes ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(80)}
-          style={{ marginHorizontal: 24, marginTop: 16, marginBottom: 14 }}
-        >
-          <View style={{
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-            borderRadius: 18, overflow: 'hidden',
-            shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-          }}>
-            <InfoRow icon={<Calendar size={13} color={C.primaryTexto} strokeWidth={2} />} label="Data" value={format(inicio, "EEEE',' d 'de' MMMM 'de' yyyy", { locale: ptBR }).replace(/^\w/, c => c.toUpperCase())} />
-            <InfoRow icon={<Scissors size={13} color={C.primaryTexto} strokeWidth={2} />} label="Serviço" value={descreverServicos(ag) ?? '—'} />
-            <InfoRow
-              icon={<User size={13} color={C.primaryTexto} strokeWidth={2} />}
-              label="Profissional"
-              value={ag.profissional?.nome ?? '—'}
-            />
-            <InfoRow icon={<DollarSign size={13} color={C.primaryTexto} strokeWidth={2} />} label="Valor" value={formatarMoeda(ag.valor)} />
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada()}>
+          <Painel style={{ marginHorizontal: 16, marginBottom: 14 }}>
+            <DadoAtendimento primeiro icone={Scissors} label="Serviço" value={descreverServicos(ag) ?? '—'} />
+            <DadoAtendimento icone={User} label="Profissional" value={ag.profissional?.nome ?? '—'} />
+            <DadoAtendimento icone={Banknote} label="Valor" value={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(ag.valor)}</SecretText>} />
             {/* Quando foi agendado e quando a comanda fechou (Brasília) */}
             {ag.created_at && (
-              <InfoRow icon={<Clock size={13} color={C.primaryTexto} strokeWidth={2} />} label="Registro"
-                value={[rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(detalhe?.fechadaAt)].filter(Boolean).join('\n')} last />
+              <DadoAtendimento icone={Clock} label="Registro"
+                value={[rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(detalhe?.fechadaAt)].filter(Boolean).join('\n')} />
             )}
-          </View>
+          </Painel>
         </MotiView>
 
         {/* ── Observações: o recado deste horário e o que está anotado por procedimento (115) ── */}
         {!!(ag.cliente?.id ?? ag.cliente_id) && (
-          <View style={{ marginHorizontal: 24, marginBottom: 14 }}>
+          <View style={{ marginHorizontal: 16, marginBottom: 14 }}>
             <ObservacoesDoHorario cliente={{ id: ag.cliente?.id ?? ag.cliente_id, nome: ag.cliente?.nome ?? 'Cliente' }} recado={ag.observacao}
               servicoIds={estaCancelado || ag.status === 'faltou' ? [] : servicosDoHorario(ag)} />
           </View>
@@ -659,17 +460,19 @@ function AgendamentoDetalhe() {
 
         {/* ── Editar: só quem pode mexer; atendimento concluído com comanda é editado pela comanda ── */}
         {podeEditar && (
-          <TouchableOpacity
+          <Toque
             onPress={() => router.push(`/(empresa)/novo-agendamento?id=${id}` as any)}
+            accessibilityRole="button"
             style={{
-              marginHorizontal: 24, marginBottom: 14, paddingVertical: 14, borderRadius: 14,
-              backgroundColor: C.primarySoft, alignItems: 'center',
+              marginHorizontal: 16, marginBottom: 14, minHeight: 48, borderRadius: 13, flexDirection: 'row', gap: 8,
+              backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>
+            <Pencil size={16} color={C.primaryTexto} strokeWidth={2} />
+            <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.primaryTexto }}>
               Editar atendimento
             </Text>
-          </TouchableOpacity>
+          </Toque>
         )}
 
         {/* ── Ações de status: regra única de shared/agenda (concluído com comanda mostra o aviso) ── */}
@@ -683,39 +486,8 @@ function AgendamentoDetalhe() {
         )}
 
         {/* ── Status final ── */}
-        {(estaConcluido || estaCancelado) && (
-          <MotiView
-            from={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={entrada(100)}
-            style={{ marginHorizontal: 24, marginBottom: 14 }}
-          >
-            <View style={{
-              backgroundColor: estaConcluido ? C.greenSoft : C.redSoft,
-              borderWidth: 1, borderColor: C.border,
-              borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12,
-            }}>
-              <View style={{
-                width: 36, height: 36, borderRadius: 10,
-                backgroundColor: C.surface,
-                alignItems: 'center', justifyContent: 'center',
-              }}>
-                {estaConcluido
-                  ? <Check size={18} color={C.greenTexto} strokeWidth={2.5} />
-                  : <X     size={18} color={C.redTexto}   strokeWidth={2.5} />
-                }
-              </View>
-              <View>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: estaConcluido ? C.greenTexto : C.redTexto }}>
-                  {estaConcluido ? 'Atendimento concluído' : 'Agendamento cancelado'}
-                </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
-                  {estaConcluido ? `Valor: ${formatarMoeda(ag.valor)}` : 'Não gera comissão'}
-                </Text>
-              </View>
-            </View>
-          </MotiView>
-        )}
+        {estaConcluido && <AvisoSituacao icone={Check} tom="verde" titulo="Atendimento concluído" texto={<>Valor: <SecretText>{formatarMoeda(ag.valor)}</SecretText></>} />}
+        {estaCancelado && <AvisoSituacao icone={X} tom="rosa" titulo="Agendamento cancelado" texto="Não gera comissão" />}
 
         {/* ── Avaliação: só concluído e só para quem pode mexer no atendimento ── */}
         {podeAlterar && ag.status === 'concluido' && !!(ag.cliente_id ?? ag.cliente?.id) && !!empresaAtiva?.id && (
@@ -727,21 +499,18 @@ function AgendamentoDetalhe() {
         )}
 
         {podeExcluir && (
-          <View style={{ marginHorizontal: 24, marginBottom: 28 }}>
-            <TouchableOpacity
+          <View style={{ marginHorizontal: 16, marginBottom: 28 }}>
+            <Toque
               onPress={confirmarExclusao}
               disabled={atualizando}
-              style={{
-                borderWidth: 1, borderColor: C.redTexto,
-                borderRadius: 14, padding: 14, flexDirection: 'row',
-                alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
+              accessibilityRole="button"
+              style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: atualizando ? 0.5 : 1 }}
             >
               <Trash2 size={15} color={C.redTexto} strokeWidth={2} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.redTexto }}>
+              <Text style={{ fontFamily: 'Schibsted_700Bold', fontSize: 14, color: C.redTexto }}>
                 Excluir agendamento
               </Text>
-            </TouchableOpacity>
+            </Toque>
           </View>
         )}
 

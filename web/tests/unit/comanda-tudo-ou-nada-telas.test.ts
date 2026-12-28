@@ -111,7 +111,7 @@ describe('app', () => {
     // Trava: cliente, desconto, pagamentos e "Limpar"
     expect(vendas).toContain("pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}");
     expect(vendas).toContain('desabilitado={travada}');
-    expect(vendas).toContain('{cart.length > 0 && !travada && (');
+    expect(vendas).toMatch(/acao=\{cart\.length > 0 && !travada \? <Atalho [^\n]*texto="Limpar"/);
   });
 });
 

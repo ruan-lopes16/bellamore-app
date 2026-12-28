@@ -128,13 +128,17 @@ app-estetica/
 │   └── api/
 │       └── profissionais/      # API Route para update de usuários (admin SDK)
 │
-├── mobile/                     # Aplicação React Native (Expo) — em desenvolvimento
+├── mobile/                     # App do celular (Expo / React Native)
 │   ├── app/
+│   │   ├── (auth)/             # Entrar, criar conta, senha
 │   │   ├── (empresa)/          # Telas para gestores/owners
-│   │   ├── (profissional)/     # Telas para profissionais
-│   │   └── (cliente)/          # Telas para clientes
+│   │   └── (profissional)/     # Telas para profissionais
+│   ├── assets/                 # Fonte do app (Schibsted Grotesk) e a marca
+│   ├── components/             # Peças comuns e uma pasta por assunto
 │   ├── hooks/                  # Hooks de dados (useAgenda, useClientes, etc.)
-│   └── lib/                    # Supabase client + utils
+│   └── lib/                    # Supabase client, tema, fonte, movimento
+│
+├── shared/                     # Regras usadas pelo web e pelo app
 │
 └── supabase/
     └── migrations/             # SQL de criação e evolução do schema
@@ -321,6 +325,12 @@ Dropdown com busca em tempo real. Substitui o `<select>` nativo em todos os form
 
 ### Peças das telas em lista (`app/pecas.css`)
 `Gaveta` (painel lateral no computador, de baixo no celular), `MenuSuspenso` (menu preso ao botão), `Vazio` (lista vazia com ação) e `SeletorMes`. Teclas de uma letra da tela: `useAtalhos` (`lib/useAtalhos.ts`); setas em listas e grades: `percorrerItens` com `data-item` e `data-busca` (`lib/atalhosTeclado.ts`).
+
+### Peças do app do celular (`mobile/components`)
+- **`Pecas.tsx`**: `Painel`, `Linha`, `Botao`, `Atalho`, `Selo`, `Opcoes`, `Campo`, `Numeros`, `Vazio` e `Erro`. Uma tela nova se monta com elas, sem cor nem sombra própria.
+- **`CabecalhoTela.tsx`** (a faixa roxa com título, ações e abas), **`Gaveta.tsx`** (painel que sobe de baixo), **`Toque.tsx`** (resposta ao toque) e **`Formulario.tsx`** (`TelaFormulario`, `Entrada`, `Interruptor`, `Alternar`, `BarraSalvar`).
+- **Tema:** `useTema()` dá as cores do claro e do escuro (`shared/paleta-tema.ts`). **Fonte:** `lib/fontes.ts`, um arquivo por peso. **Movimento:** `lib/movimento.ts`, com os tempos de `shared/movimento.ts`.
+- O app roda no Hermes, que não tem tudo o que o navegador tem: `tests/unit/app-motor-hermes.test.ts` recusa `findLast`, `toSorted`, `structuredClone` e `\p{…}` em `mobile/` e `shared/`.
 
 ### `Skeleton` (`components/Skeleton.tsx`)
 Sistema de loading states com animação shimmer.
@@ -555,7 +565,16 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 
 ### Entrada (web)
 - ✅ Entrar, criar conta, criar estúdio (dois passos), convite, senha e verificar e-mail na mesma moldura (`components/entrada/Quadro.tsx`)
-- ✅ Erros do login chegam em português (`lib/auth/erros-entrada.ts`); e-mail sem confirmar oferece reenviar o link
+- ✅ Erros do login chegam em português (`shared/erros-entrada.ts`, também no app); e-mail sem confirmar oferece reenviar o link
+
+### App do celular
+- ✅ Mesmo desenho do web nos dois temas, para a gestão e para a profissional. Barra de baixo da gestão: Início, Agenda, Comanda, Clientes e Mais (o Financeiro fica em Mais)
+- ✅ Agendar em quatro escolhas, com os horários livres do dia, quem está livre na hora escolhida e aviso de horário ocupado, bloqueado ou passado antes de salvar (`shared/agenda-horarios.ts`)
+- ✅ Comanda com pagamento de um toque; ficha da cliente com próximo horário e ritmo de retorno
+- ✅ Financeiro com a cascata do mês, calendário com os valores por dia e os últimos seis meses; Relatórios com horários de pico, formas de pagamento e situação da carteira
+- ✅ Serviços com chave de ativo (e desfazer), margem e custo dos insumos; Pacotes comparados com o preço avulso; Equipe com o dia de cada pessoa e a gaveta dela
+- ✅ Configurações por assunto, com busca nas permissões; entrada com "Esqueci minha senha" e erros em português
+- ✅ Profissional: comissões com busca e filtro, e meta pessoal que ela muda ou tira
 
 ### Comissões (gestão, web e app)
 - ✅ Entrada com os 3 números do período e a lista de profissionais, todas fechadas

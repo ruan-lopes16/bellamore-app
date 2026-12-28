@@ -24,6 +24,12 @@ const centavos = (v: number) => Math.round(v * 100) / 100;
 export const valorNoCampo = (v: number) => v.toFixed(2).replace('.', ',');
 const soma = (l: FormaNaTela[]) => centavos(l.reduce((t, s) => t + Math.max(parseValorBR(s.valor), 0), 0));
 
+/** Posição do último que serve, ou -1. Sem `findLastIndex`: o motor do app (Hermes) pode não ter. */
+function ultimoIndice<T>(lista: T[], serve: (item: T) => boolean): number {
+  for (let i = lista.length - 1; i >= 0; i--) if (serve(lista[i])) return i;
+  return -1;
+}
+
 /**
  * Toque numa forma. `nova(valor)` monta o pagamento (maquininha padrão, repasse) com o valor dado.
  * Devolve a MESMA lista quando não há o que mudar.
@@ -35,11 +41,11 @@ export function tocarForma<S extends FormaNaTela>(lista: S[], metodo: string, to
   // Linha que ficou sem valor não acompanha a nova (o saldo e o que já foi gravado continuam).
   if (falta > 0) return [...lista.filter(s => parseValorBR(s.valor) > 0 || s.pagamentoId || s.metodo === 'saldo'), criar(falta)];
 
-  const igual = lista.findLastIndex(s => s.metodo === metodo);
+  const igual = ultimoIndice(lista, s => s.metodo === metodo);
   if (igual >= 0) return lista[igual].pagamentoId ? lista : lista.filter((_, i) => i !== igual);
 
   // Tudo coberto: a forma nova entra no lugar da última comum. Coberto só pelo saldo, no lugar dele.
-  const comum = lista.findLastIndex(s => s.metodo !== 'saldo');
+  const comum = ultimoIndice(lista, s => s.metodo !== 'saldo');
   const troca = comum >= 0 ? comum : lista.length - 1;
   const resto = centavos(total - soma(lista.filter((_, i) => i !== troca)));
   if (resto <= 0) return lista;

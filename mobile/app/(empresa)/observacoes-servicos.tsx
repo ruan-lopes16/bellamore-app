@@ -7,7 +7,7 @@ import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, View } f
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AbasFaixa, CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
 import { ModelosObservacao, type CategoriaDosModelos, type EscolhaDoModelo } from '@/components/observacoes/ModelosObservacao';
-import { AvisoCurto, F, type AvisoDaTela } from '@/components/observacoes/Pecas';
+import { AvisoCurto, F, type AvisoDaTela } from '@/components/Pecas';
 import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { usePermissoes } from '@/lib/permissions';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';

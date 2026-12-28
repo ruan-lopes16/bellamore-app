@@ -464,3 +464,8 @@ export function atalhosVisaoGeral(hoje: string, inicio: string | null): AtalhoVi
     { key: 'mes_anterior', rotulo: 'Mês anterior', ini: `${mesAnterior}-01`, fim: ultimoDiaDoMes(mesAnterior) },
   ];
 }
+
+/** O período em datas: '12 de dezembro de 2026' ou 'De 01/12/2026 a 31/12/2026'. */
+export function datasDoPeriodo(l: Limites): string {
+  return l.startDate === l.endDate ? rotuloDiaExtenso(l.startDate) : `De ${rotuloDataBR(l.startDate)} a ${rotuloDataBR(l.endDate)}`;
+}

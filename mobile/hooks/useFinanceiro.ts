@@ -9,18 +9,20 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
-import type { PagamentoMetodo, TaxaCancelamento, TaxaReserva } from '@/types';
+import type { TaxaCancelamento, TaxaReserva } from '@/types';
 import { recorrentesParaLancarNoMes, montarLancamentosRecorrentes, chaveDespesa, fimDoMesAnterior, type DespesaRecorrenteTemplate } from '@shared/despesas';
 import { carregarHistoricoRecorrentesMensais, lancarRecorrentesMensais, carregarChavesPuladas, pularMesRecorrente, encerrarSerieRecorrente } from '@shared/despesas-consultas';
 import { limitesMes, somarMeses, uniaoLimites, chaveDoMesExibido } from '@shared/periodos';
 import {
   calcularKpisFinanceiros, recortarDados, evolucaoMensal, rankingAtendimentos,
-  resumoMetodosPagamento, retiradasDoPeriodo, listarRetiradasDoPeriodo, resultadoAposRetiradas,
-  DADOS_VAZIOS, cartoesReceitasAvulsas, notaAvulsasNoFechamento, type CartaoReceitaAvulsa,
+  retiradasDoPeriodo, listarRetiradasDoPeriodo, resultadoAposRetiradas,
+  DADOS_VAZIOS, cartoesReceitasAvulsas, notaAvulsasNoFechamento, type CartaoReceitaAvulsa, type PontoEvolucao,
 } from '@shared/kpis-financeiros';
 import {
   carregarDadosFinanceiros, carregarRetiradas, filtroDespesasDoMes,
 } from '@shared/kpis-financeiros-consultas';
+import { formasDoPeriodo } from '@shared/demonstrativo-financeiro';
+import { getFechamentoForMonth } from '@shared/fechamentos-mensais';
 import { somaDevolucoesPorRetirada, saldoDevedorTotal } from '@shared/retiradas-socia';
 
 // ── Tipos ────────────────────────────────────────────────────
@@ -43,13 +45,6 @@ export interface ResumoMes {
   /** Nota quando o mês tem fechamento importado (avulsas incluídas nele); null sem fechamento. */
   notaFechamento: string | null;
   mesesComFechamento: string[];
-}
-
-export interface MetodoPagamento {
-  metodo: PagamentoMetodo;
-  valor: number;
-  quantidade: number;
-  percentual: number;
 }
 
 export interface TopServico {
@@ -76,12 +71,6 @@ export interface DespesaItem {
   data_pagamento?: string;
   created_at?: string;
   status: 'pendente' | 'pago';
-}
-
-export interface EvolucaoMes {
-  mes: string;       // 'jan', 'fev' … (rotuloMesCurto)
-  receita: number;
-  gastos: number;
 }
 
 // ── Hook principal ───────────────────────────────────────────
@@ -238,19 +227,22 @@ export function useFinanceiro(mesRef: Date) {
     mesesComFechamento: kpis.mesesComFechamento,
   } : undefined;
 
-  const metodos: MetodoPagamento[] = resumoMetodosPagamento(doMes.pagamentos)
-    .map(m => ({ ...m, metodo: m.metodo as PagamentoMetodo }));
+  const formas = formasDoPeriodo(doMes.pagamentos);
 
   const topServicos: TopServico[] = rankingAtendimentos(doMes.agendamentos, 'servico', doMes.servicosExtras).slice(0, 5)
     .map(s => ({ servico_id: s.chave, nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual) }));
 
-  const evolucao: EvolucaoMes[] = dadosQ.data && !erroKpis
-    ? evolucaoMensal(dados, chaves6).map(p => ({ mes: p.rotulo, receita: p.bruto, gastos: p.despesas }))
-    : [];
+  /** Seis meses até o exibido, com faturamento e lucro de cada um. */
+  const evolucao: PontoEvolucao[] = dadosQ.data && !erroKpis ? evolucaoMensal(dados, chaves6) : [];
 
   return {
     resumo,
-    metodos,
+    /** Números do mês exibido e os dados de onde saíram (cascata e calendário); null com erro ou sem carga. */
+    kpis: dadosQ.data && !erroKpis ? kpis : null,
+    dados,
+    /** Parte do faturamento que veio de fechamento importado. */
+    importado: getFechamentoForMonth(dados.fechamentos, chave)?.receitaBruta ?? 0,
+    formas,
     topServicos,
     despesas:          despesas.data ?? [],
     despesasHistorico: historicoQ.data ?? [],
@@ -265,6 +257,7 @@ export function useFinanceiro(mesRef: Date) {
     evolucao,
     isOwner,
     retiradas,
+    todasRetiradas,
     retiradasDevs,
     aDonaDeve,
     retiradasPeriodo,

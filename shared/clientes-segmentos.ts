@@ -259,3 +259,13 @@ export const AVISO_CLIENTE_ARQUIVADA = 'Cliente arquivada: fora da lista e dos s
 export function textoListaVazia(filtro: FiltroClientes, busca: string): string {
   return busca.trim() || filtro !== 'todas' ? 'Nenhuma cliente encontrada.' : 'Nenhuma cliente cadastrada ainda.';
 }
+
+/** O que cada grupo da carteira quer dizer, na ordem em que pede atenção (Relatórios, aba Clientes). */
+export const GRUPOS_CARTEIRA: { key: Segmento; explica: string; tom?: 'rosa' | 'ambar' }[] = [
+  { key: 'recorrente', explica: `${RECORRENTE_ATENDIMENTOS} ou mais visitas, a última há até ${DIAS_EM_RISCO} dias` },
+  { key: 'vip', explica: `Gastam mais ou já vieram ${VIP_ATENDIMENTOS} vezes` },
+  { key: 'nova', explica: 'Cadastradas neste mês' },
+  { key: 'em_risco', explica: `Sem vir há mais de ${DIAS_EM_RISCO} dias`, tom: 'ambar' },
+  { key: 'sumida', explica: `Sem vir há mais de ${DIAS_SUMIDA} dias`, tom: 'rosa' },
+  { key: 'nunca_atendida', explica: `Cadastradas há ${DIAS_NUNCA_ATENDIDA} dias ou mais, sem nenhuma visita` },
+];

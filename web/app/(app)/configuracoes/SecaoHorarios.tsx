@@ -3,23 +3,12 @@
 import type { CSSProperties } from 'react';
 import { Clock, Copy } from 'lucide-react';
 import { Interruptor } from '@/components/Campos';
-import { DIAS, horasPorSemana, minutosDoDia, type DiaSemana, type HorarioDia, type Horarios } from './tipos';
-
-/** A barra de cada dia vai das 6h às 22h, ou mais, se algum dia abrir antes ou fechar depois. */
-function faixa(h: Horarios): [number, number] {
-  const horas = DIAS.flatMap(({ key }) => (h[key].aberto ? [minutosDoDia(h[key].inicio), minutosDoDia(h[key].fim)] : []))
-    .filter((m): m is number => m !== null);
-  return [Math.min(360, ...horas), Math.max(1320, ...horas)];
-}
+import { DIAS, faixaDaSemana, horasPorSemana, minutosDoDia, repetirSegunda, type DiaSemana, type HorarioDia, type Horarios } from './tipos';
 
 export function SecaoHorarios({ horarios, mudar }: { horarios: Horarios; mudar: (h: Horarios) => void }) {
-  const [de, ate] = faixa(horarios);
+  const [de, ate] = faixaDaSemana(horarios);
   function mudarDia(dia: DiaSemana, parte: Partial<HorarioDia>) {
     mudar({ ...horarios, [dia]: { ...horarios[dia], ...parte } });
-  }
-  function repetirSegunda() {
-    const seg = horarios.seg;
-    mudar({ ...horarios, ter: { ...seg }, qua: { ...seg }, qui: { ...seg }, sex: { ...seg } });
   }
 
   return (
@@ -52,7 +41,7 @@ export function SecaoHorarios({ horarios, mudar }: { horarios: Horarios; mudar: 
       </ul>
       <div className="cf-resumo">
         <p><Clock size={17} aria-hidden/> Aberto <b>{horasPorSemana(horarios)}</b> por semana</p>
-        <button type="button" className="cmd-botao pequeno" onClick={repetirSegunda}>
+        <button type="button" className="cmd-botao pequeno" onClick={() => mudar(repetirSegunda(horarios))}>
           <Copy size={15} aria-hidden/> Usar o horário de segunda até sexta
         </button>
       </div>

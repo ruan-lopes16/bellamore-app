@@ -54,7 +54,7 @@ describe('web', () => {
 });
 
 describe('app', () => {
-  const equipe = ler('mobile/app/(empresa)/equipe.tsx');
+  const equipe = ler('mobile/app/(empresa)/equipe.tsx') + ler('mobile/components/equipe/PessoaGaveta.tsx');
   // Arquivo novo: lido com fallback para o teste falhar por asserção, não derrubar o arquivo inteiro.
   const editar = (() => { try { return ler('mobile/app/(empresa)/editar-profissional/[id].tsx'); } catch { return ''; } })();
   const convite = ler('mobile/app/(empresa)/convidar-profissional.tsx');
@@ -92,7 +92,7 @@ describe('app', () => {
     expect(equipe).toContain('alterarAtivo(');
     expect(equipe).toContain('alterarPapel(');
     expect(equipe).toContain('meses anteriores');
-    expect(equipe).toContain('Tentar de novo');
+    expect(equipe).toContain('aoTentar='); // botão "Tentar de novo" do aviso de erro
     expect(equipe).toContain('rotuloContrato');
     expect(equipe).toContain('invalidarFinanceiro(qc)');
     expect(equipe).toContain('podeAtribuirRole');

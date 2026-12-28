@@ -47,7 +47,7 @@ describe('app: Serviços (paridade com o web)', () => {
   });
 
   it('insumos: mesmo editor e mesma gravação do web (shared, por diferença), erros conferidos', () => {
-    expect(comp).toContain("from('produtos').select('id, nome, unidade')");
+    expect(comp).toContain("from('produtos').select('id, nome, unidade, preco_custo')");
     expect(comp).toContain("from '@shared/servicos-consultas'");
     expect(comp).toContain('sincronizarInsumos(supabase');
     expect(comp).toContain('SELECT_INSUMOS_SERVICO');

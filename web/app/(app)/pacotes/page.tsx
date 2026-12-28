@@ -62,6 +62,7 @@ import PacotesLoading from './loading';
 import { PacotesSkeleton } from './PacotesSkeleton';
 import { Vendidos } from './Vendidos';
 import { VendidoGaveta } from './VendidoGaveta';
+import { vencemAte, vendasDoMes } from '@shared/pacotes-cartao';
 import { enriquecer, type Servico, type Vendido } from './tipos';
 
 const supabase = createClient();
@@ -224,12 +225,10 @@ function Pacotes() {
   // A venda conta no mês do início do pacote (data da venda). "Vencem em 15 dias": em andamento com
   // validade entre hoje e hoje + 15 (Brasília).
   const [mesPac, setMesPac] = useState(() => hojeBRT().slice(0, 7));
-  const vendasDoMes = vendidos ? vendidos.filter(v => (v.data_inicio ?? '').slice(0, 7) === mesPac) : null;
-  const valorVendasMes = vendasDoMes ? vendasDoMes.reduce((s, v) => s + Math.round(Number(v.valor_pago ?? 0) * 100), 0) / 100 : null;
+  const doMes = vendidos && vendasDoMes(vendidos, mesPac);
   const vencem15 = useMemo(() => {
-    if (!vendidos) return null;
-    const hoje = hojeBRT(); const limite = somarDias(hoje, 15);
-    return vendidos.filter(v => v.statusExibido === 'ativo' && v.data_validade && v.data_validade >= hoje && v.data_validade <= limite).length;
+    const hoje = hojeBRT();
+    return vendidos && vencemAte(vendidos, hoje, somarDias(hoje, 15));
   }, [vendidos]);
   const sessoesRestantes = vendidos
     ? vendidos.filter(v => v.statusExibido === 'ativo' && v.total != null).reduce((s, v) => s + Math.max(0, (v.total ?? 0) - v.usadas), 0)
@@ -428,8 +427,8 @@ function Pacotes() {
         {loading ? <Sk className="h-4 w-56"/> : (
           <p>
             Vendas realizadas no mês:{' '}
-            <b>{stat(vendasDoMes ? vendasDoMes.length : null)}</b>{' · '}
-            <b><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></b>
+            <b>{stat(doMes && doMes.quantidade)}</b>{' · '}
+            <b><Secret>{doMes ? formatarMoeda(doMes.valor) : '—'}</Secret></b>
             {vencem15 != null && vencem15 > 0 && <em>{` · ${vencem15} ${vencem15 === 1 ? 'vence' : 'vencem'} em 15 dias`}</em>}
           </p>
         )}

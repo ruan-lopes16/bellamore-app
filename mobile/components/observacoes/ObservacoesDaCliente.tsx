@@ -3,8 +3,9 @@
  * Aba "Observações" da ficha no app: uma observação por procedimento, com o que mudou em cada uma.
  */
 import { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, History, NotebookPen, Pencil, Plus } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { Sk } from '@/components/Esqueleto';
 import { usePermissoes } from '@/lib/permissions';
 import { useTema } from '@/lib/tema';
@@ -18,7 +19,7 @@ import { chaveDiaBRT, hojeBRT } from '@shared/periodos';
 import { primeiroNome } from '@shared/saudacao';
 import { useEditorObservacao } from './EditorObservacao';
 import { CorpoDaObservacao, type ClienteObs } from './LeituraObservacao';
-import { Botao, Erro, F, ListaEmFolha } from './Pecas';
+import { Botao, Erro, F, ListaEmFolha } from '@/components/Pecas';
 import { useHistoricoObs, useObservacoes } from './useObservacoes';
 
 /** Quantas observações a cliente tem, para o título da aba. `null` esconde a aba (sem a 115). */
@@ -42,7 +43,7 @@ export function ObservacoesDaCliente({ cliente, feitos = [], proximo }: {
   const [aberta, setAberta] = useState<string | null | undefined>();
   const [historico, setHistorico] = useState<string | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
-  const cartao = { borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, overflow: 'hidden' } as const;
+  const cartao = { borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, overflow: 'hidden' } as const;
 
   if (obs.erro) return <View style={{ ...cartao, padding: 16 }}><Erro texto={obs.erro} aoTentar={obs.recarregar} /></View>;
   if (obs.carregando) return <View style={{ ...cartao, padding: 16, gap: 12 }} accessibilityLabel="Carregando as observações"><Sk h={44} r={10} /><Sk h={44} r={10} /></View>;
@@ -81,7 +82,7 @@ export function ObservacoesDaCliente({ cliente, feitos = [], proximo }: {
         <View style={{ ...cartao, padding: 26, alignItems: 'center', gap: 10 }}>
           <NotebookPen size={26} color={C.text3} strokeWidth={1.7} />
           <Text style={{ fontFamily: F.forte, fontSize: 15.5, color: C.text, textAlign: 'center' }}>Nada anotado para {primeiroNome(cliente.nome)}</Text>
-          <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3, textAlign: 'center' }}>Cada procedimento tem a sua observação. Ela volta no aviso antes de todo horário.</Text>
+          <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 19, color: C.text3, textAlign: 'center' }}>Cada procedimento tem a sua observação. Ela volta no aviso antes de todo horário.</Text>
           {podeCriar && <Botao texto="Nova observação" icone={Plus} cheio onPress={() => setEscolhendo(true)} />}
         </View>
         {fim}
@@ -99,23 +100,23 @@ export function ObservacoesDaCliente({ cliente, feitos = [], proximo }: {
           const outros = item.feitos.filter(f => f.id !== s.id).map(f => f.nome.toLowerCase());
           const venceu = o.andamento.some(x => prazoVenceu(x, hojeBRT()));
           return (
-            <View key={s.id} style={{ borderTopWidth: n ? 1 : 0, borderTopColor: C.border }}>
-              <TouchableOpacity onPress={() => { setAberta(aberto ? null : s.id); setHistorico(null); }} accessibilityRole="button" accessibilityState={{ expanded: aberto }}
+            <View key={s.id} style={{ borderTopWidth: n ? 1 : 0, borderTopColor: C.linha }}>
+              <Toque onPress={() => { setAberta(aberto ? null : s.id); setHistorico(null); }} accessibilityRole="button" accessibilityState={{ expanded: aberto }}
                 style={{ minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, paddingVertical: 11 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cor(s) }} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{s.nome}</Text>
-                  <Text style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>
+                  <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                     {outros.length > 0 && `Vale também para ${outros.join(' e ')}. `}Atualizada em {ddmm(chaveDiaBRT(o.atualizado_em))}{o.autor && ` por ${primeiroNome(o.autor)}`}
                   </Text>
                   {o.andamento.length > 0 && (
-                    <Text style={{ alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7, overflow: 'hidden', fontFamily: F.semi, fontSize: 12, color: venceu ? C.rose : C.amberTexto, backgroundColor: venceu ? C.roseSoft : C.amberSoft }}>
+                    <Text style={{ alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7, overflow: 'hidden', fontFamily: F.semi, fontSize: 13, color: venceu ? C.rose : C.amberTexto, backgroundColor: venceu ? C.roseSoft : C.amberSoft }}>
                       {venceu ? 'Prazo venceu' : `${o.andamento.length} em andamento`}
                     </Text>
                   )}
                 </View>
                 <Seta size={18} color={C.text3} />
-              </TouchableOpacity>
+              </Toque>
               {aberto && (
                 <View style={{ gap: 14, paddingHorizontal: 16, paddingBottom: 18 }}>
                   <CorpoDaObservacao item={item} clienteId={cliente.id} />
@@ -147,9 +148,9 @@ function OQueMudou({ observacao }: { observacao: ObservacaoCliente }) {
         <View key={h.id} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 7, height: 7, borderRadius: 4, marginTop: 7, backgroundColor: C.text4 }} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text }}>{ddmm(h.dia)}{h.autor && `, ${primeiroNome(h.autor)}`}</Text>
+            <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.text }}>{ddmm(h.dia)}{h.autor && `, ${primeiroNome(h.autor)}`}</Text>
             {h.mudancas.map(([nome, de, para], i) => (
-              <Text key={i} style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text2 }}>
+              <Text key={i} style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 19, color: C.text2 }}>
                 {nome}{(de || para) && ': '}{!!de && <><Text style={{ textDecorationLine: 'line-through', color: C.text3 }}>{de}</Text> </>}{para}
               </Text>
             ))}

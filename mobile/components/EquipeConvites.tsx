@@ -1,27 +1,32 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MailQuestion, X } from 'lucide-react-native';
+import { AtSign, FileText, History, Mail, Percent, Power, PowerOff, UserCheck, UserCog, UserX, X, type LucideIcon } from 'lucide-react-native';
 
+import { BotaoTexto, Erro, F, Linha, Painel, QuadroIcone, Selo, TituloPainel } from '@/components/Pecas';
+import { Toque } from '@/components/Toque';
 import { supabase } from '@/lib/supabase';
-import { useTema, type Paleta } from '@/lib/tema';
+import { useTema } from '@/lib/tema';
 import {
   carregarConvitesPendentes, cancelarConvite, carregarHistoricoEquipe, cursorHistoricoEquipe, podeCancelarConvite,
   type ConvitePendente,
 } from '@shared/convites-consultas';
 import {
-  rotuloPapelEquipe, rotuloContrato, descreverHistoricoEquipe, quandoHistoricoEquipe,
+  rotuloPapelEquipe, descreverHistoricoEquipe, quandoHistoricoEquipe,
   type LinhaHistoricoEquipe,
 } from '@shared/equipe';
 
-/** Estilo do título de seção, com a cor do tema. */
-const tituloDe = (C: Paleta) => ({
-  fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14.5, color: C.text,
-  marginHorizontal: 16, marginBottom: 8,
-} as const);
+/** Um ícone por tipo de mudança, os mesmos do web. */
+const ICONES: Record<string, LucideIcon> = {
+  convite_enviado: Mail, convite_aceito: UserCheck, convite_recusado: UserX, convite_cancelado: UserX,
+  login_trocado: AtSign, desativado: PowerOff, reativado: Power, papel_trocado: UserCog,
+  comissao_trocada: Percent, contrato_trocado: FileText,
+};
 
-/** "16/10/2026" a partir do instante ISO (Brasília, sem Intl). */
-const diaDe = (iso: string) => quandoHistoricoEquipe(iso).slice(0, 10);
+function ErroDaSecao({ texto, aoTentar }: { texto: string; aoTentar: () => void }) {
+  const { C } = useTema();
+  return <Painel style={{ padding: 16, backgroundColor: C.redSoft, borderColor: C.redSoft }}><Erro texto={texto} aoTentar={aoTentar} /></Painel>;
+}
 
 /**
  * Seção "Convites pendentes" da Equipe (migration 092): nome, e-mail, papel, data e Cancelar com
@@ -30,7 +35,6 @@ const diaDe = (iso: string) => quandoHistoricoEquipe(iso).slice(0, 10);
  */
 export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: string; isOwner: boolean }) {
   const { C } = useTema();
-  const titulo = tituloDe(C);
   const qc = useQueryClient();
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
 
@@ -65,61 +69,27 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
     );
   }
 
-  if (isError) {
-    return (
-      <View style={{ marginHorizontal: 16, marginBottom: 20, backgroundColor: C.roseSoft, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, lineHeight: 18 }}>
-          {error instanceof Error ? error.message : 'Não foi possível carregar os convites pendentes.'}
-        </Text>
-        <TouchableOpacity onPress={() => refetch()}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose, textDecorationLine: 'underline' }}>Tentar de novo</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (isError) return <ErroDaSecao texto={error instanceof Error ? error.message : 'Não foi possível carregar os convites pendentes.'} aoTentar={() => refetch()} />;
   if (convites.length === 0) return null;
 
   return (
-    <View style={{ marginBottom: 20 }}>
-      <Text style={titulo}>Convites pendentes · {convites.length}</Text>
-      <View style={{ marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
-        {convites.map((c, i) => (
-          <View key={c.id} style={{
-            paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg,
-            flexDirection: 'row', alignItems: 'center', gap: 12,
-          }}>
-            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <MailQuestion size={16} color={C.primaryTexto}strokeWidth={2} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>
-                {c.nome || c.email}
-              </Text>
-              <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
-                {c.email}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 1 }}>
-                {rotuloPapelEquipe(c.role)}{c.tipo_contrato ? ` · ${rotuloContrato(c.tipo_contrato)}` : ''} · enviado em {diaDe(c.criado_em)}
-              </Text>
-            </View>
-            {podeCancelarConvite(c.role, isOwner) && (
-            <TouchableOpacity
-              onPress={() => confirmarCancelar(c)} disabled={cancelandoId !== null}
-              style={{
-                flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 34, borderRadius: 8,
-                borderWidth: 1, borderColor: C.border, opacity: cancelandoId !== null ? 0.5 : 1,
-              }}
-            >
-              {cancelandoId === c.id
-                ? <ActivityIndicator size="small" color={C.rose} />
-                : <X size={13} color={C.rose} strokeWidth={2.5} />}
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.rose }}>Cancelar</Text>
-            </TouchableOpacity>
-            )}
-          </View>
-        ))}
-      </View>
-    </View>
+    <Painel>
+      <TituloPainel titulo="Convites pendentes" acao={<Selo tom="ambar" texto={`${convites.length} aguardando aceite`} />} />
+      {convites.map((c) => (
+        <Linha key={c.id} antes={<QuadroIcone icone={Mail} tom="ambar" />} titulo={c.nome || c.email}
+          apoio={<>
+            {!!c.nome && <Text numberOfLines={1} style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{c.email}</Text>}
+            <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{rotuloPapelEquipe(c.role)}, {quandoHistoricoEquipe(c.criado_em)}</Text>
+          </>}
+          depois={podeCancelarConvite(c.role, isOwner) ? (
+            <Toque onPress={() => confirmarCancelar(c)} disabled={cancelandoId !== null} accessibilityRole="button" accessibilityLabel={`Cancelar o convite de ${c.nome || c.email}`}
+              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, opacity: cancelandoId !== null ? 0.5 : 1 }}>
+              <X size={15} color={C.rose} strokeWidth={2.2} />
+              <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.rose }}>{cancelandoId === c.id ? 'Cancelando…' : 'Cancelar'}</Text>
+            </Toque>
+          ) : undefined} />
+      ))}
+    </Painel>
   );
 }
 
@@ -130,7 +100,6 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
  */
 export function HistoricoEquipeSecao({ empresaId, nomes }: { empresaId: string; nomes: Record<string, string> }) {
   const { C } = useTema();
-  const titulo = tituloDe(C);
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroMais, setErroMais] = useState('');
   // Páginas além da primeira; a primeira vem do useQuery e se renova ao invalidar (aí as extras zeram).
@@ -162,61 +131,27 @@ export function HistoricoEquipeSecao({ empresaId, nomes }: { empresaId: string; 
     }
   }
 
-  if (isError) {
-    return (
-      <View style={{ marginHorizontal: 16, marginTop: 8, backgroundColor: C.roseSoft, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, lineHeight: 18 }}>
-          {error instanceof Error ? error.message : 'Não foi possível carregar o histórico da equipe.'}
-        </Text>
-        <TouchableOpacity onPress={() => refetch()}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose, textDecorationLine: 'underline' }}>Tentar de novo</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (isError) return <ErroDaSecao texto={error instanceof Error ? error.message : 'Não foi possível carregar o histórico da equipe.'} aoTentar={() => refetch()} />;
   if (!data || !data.disponivel) return null;
 
   const linhas = [...data.linhas, ...extras.linhas];
   const temMais = extras.paginas === 0 ? data.temMais : extras.temMais;
 
   return (
-    <View style={{ marginTop: 8 }}>
-      <Text style={titulo}>Histórico</Text>
-      <View style={{ paddingHorizontal: 16 }}>
-        {linhas.length === 0 ? (
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 20, alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
-              Nada registrado ainda.
-            </Text>
-          </View>
-        ) : (
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
-            {linhas.map((h, i) => (
-              <View key={h.id} style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text, lineHeight: 19 }}>
-                  {descreverHistoricoEquipe(h, nomes)}
-                </Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
-                  {quandoHistoricoEquipe(h.criado_em)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-        {erroMais ? (
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.rose, marginTop: 8, textAlign: 'center' }}>{erroMais}</Text>
-        ) : null}
-        {temMais && (
-          <TouchableOpacity
-            onPress={mostrarMais} disabled={carregandoMais}
-            style={{ marginTop: 10, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: carregandoMais ? 0.6 : 1 }}
-          >
-            {carregandoMais
-              ? <ActivityIndicator color={C.primaryTexto} />
-              : <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>Mostrar mais</Text>}
-          </TouchableOpacity>
-        )}
-      </View>
-    </View>
+    <Painel>
+      <TituloPainel titulo="Mudanças na equipe" />
+      {linhas.length === 0 && <Text style={{ paddingHorizontal: 16, paddingBottom: 16, fontFamily: F.normal, fontSize: 14, color: C.text3 }}>Nada no histórico ainda.</Text>}
+      {linhas.map((h) => (
+        <Linha key={h.id} antes={<QuadroIcone icone={ICONES[h.acao] ?? History} />}
+          titulo={<Text style={{ fontFamily: F.medio, fontSize: 14.5, lineHeight: 20, color: C.text }}>{descreverHistoricoEquipe(h, nomes)}</Text>}
+          apoio={quandoHistoricoEquipe(h.criado_em)} />
+      ))}
+      {(temMais || !!erroMais) && (
+        <View style={{ borderTopWidth: 1, borderTopColor: C.linha, paddingHorizontal: 16, paddingVertical: 4 }}>
+          {!!erroMais && <Text accessibilityRole="alert" style={{ fontFamily: F.semi, fontSize: 13.5, color: C.redTexto, paddingTop: 8 }}>{erroMais}</Text>}
+          {temMais && <BotaoTexto texto={carregandoMais ? 'Carregando…' : 'Mostrar mais'} onPress={mostrarMais} disabled={carregandoMais} />}
+        </View>
+      )}
+    </Painel>
   );
 }

@@ -5,6 +5,7 @@ import { join } from 'path';
 const raiz = join(__dirname, '..', '..', '..');
 const hook = readFileSync(join(raiz, 'mobile/hooks/useFinanceiro.ts'), 'utf8');
 const tela = readFileSync(join(raiz, 'mobile/app/(empresa)/financeiro.tsx'), 'utf8');
+const conta = readFileSync(join(raiz, 'shared/demonstrativo-financeiro.ts'), 'utf8');
 
 describe('mobile Financeiro = web Financeiro', () => {
   it('receita não vem mais de pagamentos', () => {
@@ -13,7 +14,8 @@ describe('mobile Financeiro = web Financeiro', () => {
     expect(hook).toContain('calcularKpisFinanceiros(');
   });
   it('evolução, top serviços e formas de pagamento pelas funções únicas', () => {
-    for (const t of ['evolucaoMensal(', 'rankingAtendimentos(', 'resumoMetodosPagamento(']) expect(hook).toContain(t);
+    for (const t of ['evolucaoMensal(', 'rankingAtendimentos(', 'formasDoPeriodo(']) expect(hook).toContain(t);
+    expect(conta).toContain('resumoMetodosPagamento(');
   });
   it('limites do mês em Brasília (nada de endOfMonth(...).toISOString())', () => {
     expect(hook).toContain("from '@shared/periodos'");
@@ -27,12 +29,11 @@ describe('mobile Financeiro = web Financeiro', () => {
     expect(hook).toContain('retiradasDoPeriodo(');
   });
   it('tela mostra taxa de cartão, líquido e comissões; lucro já os desconta', () => {
-    expect(tela).toContain("label: 'Taxas de cartão'");
-    expect(tela).toContain("label: 'Líquido após taxas'");
-    expect(tela).toContain("label: 'Comissões'");
+    // A conta é a mesma do web, em shared.
+    expect(tela).toContain('linhasDemonstrativo(kpis');
+    for (const r of ['Taxas de cartão', 'Líquido após taxas', 'Comissões', 'Após retiradas']) expect(conta).toContain(`rotulo: '${r}'`);
     expect(tela).toContain('variacaoPercentual(');
     expect(tela).not.toMatch(/function deltaPercent\(/);
-    expect(tela).toContain('resumo?.aposRetiradas');
   });
   it('erros das consultas viram estado de erro visível, sem zeros', () => {
     expect(hook).toContain('isError');

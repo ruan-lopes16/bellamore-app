@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
 import { supabase } from '@/lib/supabase';
 import { salvarAvaliacao, carregarAvaliacao } from '@shared/agenda-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 
 import { useTema } from '@/lib/tema';
 import { Sk } from '@/components/Esqueleto';
+import { Botao, Painel, TituloPainel } from '@/components/Pecas';
 
 type AvaliacaoExistente = { nota: number; comentario: string | null } | null;
 
@@ -58,28 +60,20 @@ export function AvaliacaoAtendimento({ empresaId, agendamentoId, clienteId }: {
   }
 
   return (
-    <View style={{ marginHorizontal: 24, marginTop: 16, marginBottom: 14 }}>
-      <Text style={{
-        fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11,
-        color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10,
-      }}>
-        Avaliação do atendimento
-      </Text>
-      <View style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 16, padding: 16, gap: 12,
-      }}>
+    <Painel style={{ marginHorizontal: 16, marginBottom: 14 }}>
+      <TituloPainel titulo="Avaliação do atendimento" />
+      <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
         {isLoading ? (
           <View style={{ gap: 10 }}><Sk w="40%" h={12} /><Sk w={180} h={28} r={8} /></View>
         ) : erroCarga ? (
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>
+          <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 13, color: C.redTexto }}>
             {(erroCarga as Error).message}
           </Text>
         ) : (
           <>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <TouchableOpacity
+                <Toque
                   key={n}
                   onPress={() => setNota(n)}
                   disabled={salvando}
@@ -92,7 +86,7 @@ export function AvaliacaoAtendimento({ empresaId, agendamentoId, clienteId }: {
                     fill={n <= nota ? C.amberTexto : 'transparent'}
                     strokeWidth={1.8}
                   />
-                </TouchableOpacity>
+                </Toque>
               ))}
             </View>
 
@@ -106,31 +100,20 @@ export function AvaliacaoAtendimento({ empresaId, agendamentoId, clienteId }: {
               style={{
                 minHeight: 72, textAlignVertical: 'top',
                 backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 12,
-                padding: 12, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text,
+                padding: 12, fontFamily: 'Schibsted_400Regular', fontSize: 14, color: C.text,
               }}
             />
 
             {msg && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: msg.tipo === 'ok' ? C.greenTexto : C.redTexto }}>
+              <Text style={{ fontFamily: 'Schibsted_500Medium', fontSize: 13, color: msg.tipo === 'ok' ? C.greenTexto : C.redTexto }}>
                 {msg.texto}
               </Text>
             )}
 
-            <TouchableOpacity
-              onPress={salvar}
-              disabled={salvando || nota < 1}
-              style={{
-                backgroundColor: C.primary, borderRadius: 12, paddingVertical: 12, alignItems: 'center',
-                opacity: salvando || nota < 1 ? 0.5 : 1,
-              }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>
-                {salvando ? 'Salvando...' : existente ? 'Atualizar avaliação' : 'Salvar avaliação'}
-              </Text>
-            </TouchableOpacity>
+            <Botao cheio texto={salvando ? 'Salvando...' : existente ? 'Atualizar avaliação' : 'Salvar avaliação'} onPress={salvar} disabled={salvando || nota < 1} />
           </>
         )}
       </View>
-    </View>
+    </Painel>
   );
 }

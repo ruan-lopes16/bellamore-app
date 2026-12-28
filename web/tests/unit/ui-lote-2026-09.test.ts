@@ -77,7 +77,7 @@ describe('A5 web — timeline mostra horário e todos os serviços', () => {
 });
 
 describe('A5 mobile — card da timeline concatena serviços', () => {
-  const src = read('../mobile/app/(empresa)/agenda.tsx');
+  const src = read('../mobile/app/(empresa)/agenda.tsx') + read('../mobile/components/agenda/CartoesDaGrade.tsx');
   it('usa helper nomesServicos(ag) em vez de ag.servico?.nome isolado', () => {
     expect(src).toContain('nomesServicos(ag)');
   });
@@ -112,10 +112,12 @@ describe('Financeiro do app — demonstrativo igual ao web (redesign 2026-12)', 
   const src = read('../mobile/app/(empresa)/financeiro.tsx');
   it('demonstrativo na ordem bruto → cartão → líquido → comissões → despesas → lucro', () => {
     expect(src).toContain('De onde veio e para onde foi');
-    expect(src).toMatch(/label: 'Faturamento bruto'[\s\S]{0,400}label: 'Taxas de cartão'[\s\S]{0,200}label: 'Líquido após taxas'[\s\S]{0,200}label: 'Comissões'[\s\S]{0,200}label: 'Despesas pagas'[\s\S]{0,200}label: 'Lucro do mês'/);
+    // Uma lista só, em shared, para web e app.
+    expect(src).toMatch(/linhasDemonstrativo\(kpis,[^\n]*resultado: 'Lucro do mês'/);
+    expect(read('../shared/demonstrativo-financeiro.ts')).toMatch(/rotulo: 'Faturamento bruto'[\s\S]{0,200}rotulo: 'Taxas de cartão'[\s\S]{0,200}rotulo: 'Líquido após taxas'[\s\S]{0,200}rotulo: 'Comissões'[\s\S]{0,200}rotulo: 'Despesas pagas'[\s\S]{0,200}rotulo: resultado/);
   });
   it('abas iguais às do web', () => {
-    expect(src).toContain("useState<'resumo' | 'despesas' | 'retiradas' | 'taxas'>('resumo')");
+    expect(src).toContain("useState<'resumo' | 'calendario' | 'despesas' | 'retiradas' | 'taxas' | 'geral'>('resumo')");
   });
 });
 
@@ -147,7 +149,7 @@ describe('C1/C2/C3 mobile — Relatórios', () => {
     expect(src).not.toContain('Funil de atendimentos');
   });
   it('comissão por profissional vem da regra única e sem cor de alerta', () => {
-    expect(src).toContain('p.comissao > 0');
+    expect(src).toContain('<LinhaConta rotulo="Comissão" valor={formatarMoeda(p.comissao)} />');
     expect(src).not.toContain('text-pink-500');
   });
 });

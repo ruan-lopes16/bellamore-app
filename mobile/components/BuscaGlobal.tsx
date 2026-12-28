@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -10,10 +10,14 @@ import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { useTema } from '@/lib/tema';
+import { FONTE } from '@/lib/fontes';
+import { useSino } from '@/hooks/useNotificacoes';
+import { Toque } from '@/components/Toque';
+import { iniciais } from '@/components/Pecas';
 import { supabase } from '@/lib/supabase';
 import { destinosDoEstudio, type Destino } from '@/lib/navegacaoEstudio';
 
-const forte = 'PlusJakartaSans_600SemiBold';
+const forte = FONTE.titulo;
 
 /** A busca só monta o catálogo durante a consulta. O banco filtra os dados pela sessão. */
 function Resultados({ profissional, empresa, fechar }: { profissional: boolean; empresa: string; fechar: () => void }) {
@@ -51,7 +55,7 @@ function Resultados({ profissional, empresa, fechar }: { profissional: boolean; 
 
   return (
     <Modal transparent visible onRequestClose={fechar} animationType={reduzir ? 'none' : 'fade'}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#18102675', paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: insets.bottom + 10 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: C.veu, paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: insets.bottom + 10 }}>
         <Pressable accessible={false} onPress={fechar} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View accessibilityViewIsModal style={{ backgroundColor: C.surface, borderRadius: 16, maxHeight: '92%', width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 14, paddingRight: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
@@ -59,23 +63,23 @@ function Resultados({ profissional, empresa, fechar }: { profissional: boolean; 
             <TextInput accessibilityLabel="Busca geral" autoFocus autoCapitalize="none" autoCorrect={false} value={termo} onChangeText={definir}
               placeholder={profissional ? 'Serviço ou tela' : 'Cliente, serviço ou tela'} placeholderTextColor={C.text3}
               returnKeyType="search" onSubmitEditing={() => destinos[0] && abrir(destinos[0])}
-              style={{ flex: 1, minHeight: 54, fontSize: 16, color: C.text }} />
-            <TouchableOpacity onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar busca"
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={19} color={C.text2} /></TouchableOpacity>
+              style={{ flex: 1, minHeight: 54, fontFamily: FONTE.media, fontSize: 16, color: C.text }} />
+            <Toque onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar busca"
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={19} color={C.text2} /></Toque>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 8 }}>
             {destinos.map(item => (
-              <TouchableOpacity key={item.rota} onPress={() => abrir(item)} accessibilityRole="button"
+              <Toque key={item.rota} onPress={() => abrir(item)} accessibilityRole="button"
                 style={{ flexDirection: 'row', gap: 10, minHeight: 48, paddingHorizontal: 8, alignItems: 'center' }}>
-                <Text numberOfLines={2} style={{ flex: 1, color: C.text, fontFamily: forte, fontSize: 14 }}>{item.nome}</Text>
-                <Text style={{ fontSize: 12, color: C.text3 }}>{item.tipo}</Text>
+                <Text numberOfLines={2} style={{ flex: 1, color: C.text, fontFamily: FONTE.forte, fontSize: 15 }}>{item.nome}</Text>
+                <Text style={{ fontFamily: FONTE.normal, fontSize: 13, color: C.text3 }}>{item.tipo}</Text>
                 <ArrowUpRight size={16} color={C.text3} />
-              </TouchableOpacity>
+              </Toque>
             ))}
             {!!texto && (consulta.isLoading ? <ActivityIndicator color={C.accent} style={{ margin: 16 }} /> :
-              consulta.isError ? <TouchableOpacity onPress={() => consulta.refetch()} accessibilityRole="button" style={{ padding: 16 }}>
-                <Text style={{ color: C.redTexto }}>Falha na busca. Toque para tentar de novo.</Text>
-              </TouchableOpacity> : !destinos.length ? <Text accessibilityLiveRegion="polite" style={{ color: C.text3, padding: 16 }}>Nenhum resultado. Tente uma parte do nome.</Text> : null)}
+              consulta.isError ? <Toque onPress={() => consulta.refetch()} accessibilityRole="button" style={{ padding: 16 }}>
+                <Text style={{ fontFamily: FONTE.forte, fontSize: 14, color: C.redTexto }}>Falha na busca. Toque para tentar de novo.</Text>
+              </Toque> : !destinos.length ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONTE.normal, fontSize: 14, color: C.text3, padding: 16 }}>Nenhum resultado. Tente uma parte do nome.</Text> : null)}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -89,28 +93,33 @@ export function BuscaGlobal({ clara = false, soBusca = false }: { clara?: boolea
   const { permissoesCarregadas, permissoesErro } = usePermissoes();
   const { user, empresaAtiva, isOwner, roleAtivo } = useAuthStore();
   const [aberta, mostrar] = useState(false);
+  const sino = useSino();
   if (!user || !empresaAtiva || !permissoesCarregadas || permissoesErro) return null;
   const profissional = !isOwner && roleAtivo === 'profissional';
   const grupo = profissional ? '/(profissional)' : '/(empresa)';
-  const cor = clara ? C.text2 : '#fff';
+  const cor = clara ? C.text2 : '#FFFFFF';
   const rotulo = profissional ? 'Buscar serviço ou tela' : 'Buscar cliente, serviço ou tela';
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={rotulo} onPress={() => mostrar(true)}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8, minHeight: 44, borderRadius: 11,
-          backgroundColor: clara ? C.surface : '#ffffff1a', borderColor: clara ? C.border : '#ffffff18', borderWidth: 1 }}>
-        <Search size={17} color={cor} />
-        <Text numberOfLines={1} style={{ flex: 1, color: cor, fontSize: 13, fontFamily: 'PlusJakartaSans_500Medium' }}>{rotulo}</Text>
-      </TouchableOpacity>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 14,
+      ...(clara ? null : { marginHorizontal: -16, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.12)' }) }}>
+      <Toque accessibilityRole="button" accessibilityLabel={rotulo} onPress={() => mostrar(true)}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 9, minHeight: 42, borderRadius: 12,
+          backgroundColor: clara ? C.surface : 'rgba(255,255,255,0.11)', borderColor: C.border, borderWidth: clara ? 1 : 0 }}>
+        <Search size={18} color={cor} strokeWidth={2} />
+        <Text numberOfLines={1} style={{ flex: 1, color: clara ? C.text3 : '#E2D7F3', fontSize: 14, fontFamily: FONTE.media }}>{rotulo}</Text>
+      </Toque>
       {!soBusca && <>
-        <TouchableOpacity onPress={() => router.push((grupo + '/notificacoes') as never)} accessibilityLabel="Notificações" accessibilityRole="button"
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Bell size={19} color={cor} /></TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push((grupo + '/configuracoes') as never)} accessibilityLabel="Configurações" accessibilityRole="button"
+        <Toque onPress={() => router.push((grupo + '/notificacoes') as never)} accessibilityLabel={sino ? `Notificações, ${sino} para ver` : 'Notificações'} accessibilityRole="button"
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ backgroundColor: C.primarySoft, borderRadius: 18, width: 35, height: 35, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: forte, color: C.primaryTexto }}>{(user.nome || '?').trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase()}</Text>
+          <Bell size={20} color={cor} strokeWidth={1.9} />
+          {!!sino && <View style={{ position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF8FB3', borderWidth: clara ? 0 : 1, borderColor: C.faixa }} />}
+        </Toque>
+        <Toque onPress={() => router.push((grupo + '/configuracoes') as never)} accessibilityLabel="Meu perfil e configurações" accessibilityRole="button"
+          style={{ width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+          <View style={{ backgroundColor: '#EEE8FA', borderRadius: 18, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: forte, fontSize: 13, color: '#2C1750' }}>{iniciais(user.nome)}</Text>
           </View>
-        </TouchableOpacity>
+        </Toque>
       </>}
       {aberta && <Resultados key={empresaAtiva.id + user.id} empresa={empresaAtiva.id} profissional={profissional} fechar={() => mostrar(false)} />}
     </View>

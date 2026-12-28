@@ -202,6 +202,6 @@ describe('Paridade Clientes: mesmos textos nas duas plataformas', () => {
   });
 
   it('edição do app: telefone obrigatório com "*", como no web', () => {
-    expect(ler(APP_EDITAR)).toContain('label="Telefone / WhatsApp *"');
+    expect(ler(APP_EDITAR)).toContain('titulo="Telefone / WhatsApp" obrigatorio');
   });
 });

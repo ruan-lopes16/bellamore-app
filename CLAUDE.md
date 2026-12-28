@@ -253,7 +253,7 @@
 ### 2026-12-27 — Financeiro, Comissões e Relatórios no web (etapa 4 do protótipo)
 - Sem migration. No app do celular só mudou o ponto decimal das porcentagens ("33,3%"); o resto fica para a etapa 6.
 - Em Relatórios, "Mês anterior" e "Próximo mês" viraram as setas do Mês, que vão quantos meses para trás for preciso e só um para a frente.
-- Insumos consumidos: no web a ordem e as barras são por custo (gramas não se comparam com unidades); no app continuam por quantidade. A exportação de cada um segue a própria tela.
+- Insumos consumidos: a ordem e as barras são por custo (gramas não se comparam com unidades).
 - "Quando o estúdio enche" conta todo atendimento marcado, menos cancelado e falta; o que cruza a meia-noite fica no dia em que começou.
 - "Horas por dia trabalhado" soma a duração marcada dos concluídos, não o tempo real; dois atendimentos ao mesmo tempo somam os dois.
 - "Produtos vendidos" junta venda avulsa e da comanda e usa o preço da venda; "Parado em estoque" e a margem usam o custo de hoje.
@@ -271,6 +271,16 @@
 - A tela de entrar continua sem link para "Criar conta": o cadastro é por convite (já era assim).
 - `tests/e2e/smoke.spec.ts` foi ajustado ao novo título, mas não foi rodado.
 - Conferido no navegador com dados fictícios (teclado, toque, movimento reduzido, contraste, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, e-mail de verdade, aparelho de verdade nem Safari.
+
+### 2026-12-28 — App do celular (etapa 6 do protótipo)
+- Sem migration e sem biblioteca nova. As fontes Fraunces e Plus Jakarta Sans saíram do `package.json`; a Schibsted Grotesk vem de `mobile/assets/fonts`.
+- Na barra de baixo da gestão, a Comanda entrou no lugar do Financeiro, que agora fica em Mais.
+- No Início, o mês é comparado com o mesmo trecho do mês anterior (igual ao web), não mais com o mês inteiro.
+- O detalhe do atendimento da profissional mostrava o valor cheio do serviço como comissão; agora mostra a comissão dela.
+- CNPJ: o app só confere os números quando ele foi alterado; o web confere sempre.
+- Semana em faixas, arrastar para mudar de horário e escolha de profissionais por checkbox continuam só no web.
+- O app roda no Hermes: `findLast`, `toSorted`, `structuredClone` e `\p{…}` podem faltar lá, e o teste `app-motor-hermes` recusa esses usos em `mobile/` e `shared/`.
+- Conferido numa prévia no navegador com dados fictícios (claro, escuro, gestão e profissional) e com o pacote Android e iOS montado pelo Metro/Hermes sem erro. Falta conferir em aparelho de verdade (teclado, voltar do Android, leitor de tela, câmera e galeria) e com o banco real.
 
 ### 2026-12-27 — Observações de atendimento (115)
 - A 115 precisa ser aplicada depois da 114. Em banco sem ela, as telas escondem as observações, a nota do horário segue como antes e o aviso sai 30 min antes, sem observação.

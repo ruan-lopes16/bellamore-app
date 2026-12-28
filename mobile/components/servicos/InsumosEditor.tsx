@@ -1,13 +1,23 @@
 import { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, FlatList } from 'react-native';
-import { Package, Plus, Trash2, X, Search } from 'lucide-react-native';
+import { View, Text, TextInput } from 'react-native';
+import { Plus, X } from 'lucide-react-native';
 import type { InsumoItem, ProdutoInsumo } from './servicos-gravacao';
+import { Grupo } from '@/components/Formulario';
+import { BotaoIcone, BotaoTexto, Erro, F, ListaEmFolha } from '@/components/Pecas';
 import { useTema } from '@/lib/tema';
+import { parseValorBR } from '@shared/comanda-fechamento';
+import { formatarMoeda } from '@shared/moeda';
 
+/** Custo dos insumos de um atendimento, pelo preço de custo de cada produto. */
+export function custoDosInsumos(insumos: InsumoItem[], produtos: ProdutoInsumo[]): number {
+  return Math.round(insumos.reduce((t, i) => t + custoDe(i, produtos), 0) * 100) / 100;
+}
+const custoDe = (i: InsumoItem, produtos: ProdutoInsumo[]) =>
+  parseValorBR(i.quantidade) * Number(produtos.find(p => p.id === i.produto_id)?.preco_custo ?? 0);
 
 /**
- * Editor de insumos do serviço (mesmo do web): produto, quantidade e unidade; os produtos são
- * debitados do estoque ao concluir um atendimento deste serviço.
+ * Editor de insumos do serviço (mesmo do web): produto, quantidade e unidade. É a receita do
+ * atendimento e serve para calcular o custo; o estoque não baixa sozinho.
  */
 export function InsumosEditor({ produtos, insumos, onChange, erroProdutos }: {
   produtos: ProdutoInsumo[];
@@ -17,130 +27,41 @@ export function InsumosEditor({ produtos, insumos, onChange, erroProdutos }: {
 }) {
   const { C } = useTema();
   const [escolhendo, setEscolhendo] = useState(false);
-  const [busca, setBusca] = useState('');
 
-  const disponiveis = produtos
-    .filter((p) => !insumos.some((i) => i.produto_id === p.id))
-    .filter((p) => p.nome.toLowerCase().includes(busca.trim().toLowerCase()));
-
-  function adicionar(p: ProdutoInsumo) {
-    if (insumos.some((i) => i.produto_id === p.id)) return;
-    onChange([...insumos, { produto_id: p.id, nome: p.nome, unidade: p.unidade, quantidade: '1' }]);
+  function adicionar(id: string) {
+    const p = produtos.find(x => x.id === id);
     setEscolhendo(false);
-    setBusca('');
+    if (!p || insumos.some((i) => i.produto_id === p.id)) return;
+    onChange([...insumos, { produto_id: p.id, nome: p.nome, unidade: p.unidade, quantidade: '1' }]);
   }
 
   return (
-    <View style={{ marginBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <Package size={13} color={C.text3} strokeWidth={2} />
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>
-          Insumos consumidos (opcional)
-        </Text>
-      </View>
-      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginBottom: 10 }}>
-        Produtos debitados do estoque ao concluir um agendamento deste serviço.
-      </Text>
-
-      {insumos.map((ins) => (
-        <View key={ins.produto_id} style={{
-          flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6,
-          backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12,
-          paddingHorizontal: 12, paddingVertical: 8,
-        }}>
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>
-            {ins.nome}
-          </Text>
-          <TextInput
-            value={ins.quantidade}
-            onChangeText={(q) => onChange(insumos.map((i) => i.produto_id === ins.produto_id ? { ...i, quantidade: q } : i))}
-            keyboardType="decimal-pad"
-            accessibilityLabel={`Quantidade de ${ins.nome}`}
-            style={{
-              width: 60, height: 34, borderRadius: 8, borderWidth: 1, borderColor: C.border,
-              backgroundColor: C.bg, textAlign: 'center',
-              fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text,
-            }}
-          />
-          <Text style={{ width: 28, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4 }}>
-            {ins.unidade}
-          </Text>
-          <TouchableOpacity
-            onPress={() => onChange(insumos.filter((i) => i.produto_id !== ins.produto_id))}
-            accessibilityLabel={`Remover ${ins.nome}`}
-            style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Trash2 size={14} color={C.redTexto} strokeWidth={2} />
-          </TouchableOpacity>
-        </View>
-      ))}
-
-      {erroProdutos ? (
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erroProdutos}</Text>
-      ) : (
-        <TouchableOpacity
-          onPress={() => setEscolhendo(true)}
-          style={{
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-            borderWidth: 1, borderStyle: 'dashed', borderColor: C.accent, borderRadius: 12,
-            paddingVertical: 10, backgroundColor: C.accentSoft,
-          }}
-        >
-          <Plus size={14} color={C.primaryTexto} strokeWidth={2.5} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.primaryTexto }}>
-            Adicionar insumo
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      <Modal visible={escolhendo} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEscolhendo(false)}>
-        <View style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', padding: 20, paddingTop: 24, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text }}>Escolher insumo</Text>
-            <TouchableOpacity onPress={() => setEscolhendo(false)} accessibilityLabel="Fechar">
-              <X size={18} color={C.text3} strokeWidth={2} />
-            </TouchableOpacity>
-          </View>
-          <View style={{
-            flexDirection: 'row', alignItems: 'center', gap: 8, margin: 16, marginBottom: 0,
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 12,
-          }}>
-            <Search size={14} color={C.text3} strokeWidth={2} />
-            <TextInput
-              value={busca}
-              onChangeText={setBusca}
-              placeholder="Buscar produto..."
-              placeholderTextColor={C.text4}
-              style={{ flex: 1, height: 42, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text }}
-            />
-          </View>
-          <FlatList
-            data={disponiveis}
-            keyExtractor={(p) => p.id}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 16, gap: 6 }}
-            renderItem={({ item: p }) => (
-              <TouchableOpacity
-                onPress={() => adicionar(p)}
-                style={{
-                  backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14,
-                  padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12,
-                }}
-              >
-                <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{p.nome}</Text>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>{p.unidade}</Text>
-              </TouchableOpacity>
-            )}
-            ListEmptyComponent={() => (
-              <View style={{ padding: 32, alignItems: 'center' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: C.text3 }}>
-                  Nenhum produto disponível
-                </Text>
+    <Grupo titulo="Insumos consumidos" apoio="Opcional. Serve de receita e para calcular o custo. O estoque não baixa sozinho: registre a saída no Estoque.">
+      {insumos.length > 0 && (
+        <View style={{ marginVertical: -4 }}>
+          {insumos.map((ins, i) => {
+            const custo = custoDe(ins, produtos);
+            return (
+              <View key={ins.produto_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.linha }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.text }}>{ins.nome}</Text>
+                  {custo > 0 && <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{formatarMoeda(custo)}</Text>}
+                </View>
+                <TextInput value={ins.quantidade} keyboardType="decimal-pad" accessibilityLabel={`Quantidade de ${ins.nome}`}
+                  onChangeText={(q) => onChange(insumos.map((x) => x.produto_id === ins.produto_id ? { ...x, quantidade: q } : x))}
+                  style={{ width: 64, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, textAlign: 'center', fontFamily: F.semi, fontSize: 15, color: C.text }} />
+                <Text style={{ minWidth: 26, fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{ins.unidade}</Text>
+                <BotaoIcone icone={X} rotulo={`Remover ${ins.nome}`} onPress={() => onChange(insumos.filter((x) => x.produto_id !== ins.produto_id))} />
               </View>
-            )}
-          />
+            );
+          })}
         </View>
-      </Modal>
-    </View>
+      )}
+      {erroProdutos ? <Erro texto={erroProdutos} /> : <BotaoTexto icone={Plus} texto="Adicionar insumo do estoque" onPress={() => setEscolhendo(true)} />}
+      {escolhendo && (
+        <ListaEmFolha titulo="Escolher insumo" busca="Buscar produto" aoFechar={() => setEscolhendo(false)} aoEscolher={adicionar}
+          itens={produtos.filter(p => !insumos.some(i => i.produto_id === p.id)).map(p => ({ chave: p.id, rotulo: p.nome, valor: p.unidade }))} />
+      )}
+    </Grupo>
   );
 }

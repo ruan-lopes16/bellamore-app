@@ -4,8 +4,10 @@
  * preferências por pessoa, salvas na hora (sem botão Salvar), com o resultado conferido.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Switch, ActivityIndicator, AppState, Linking } from 'react-native';
-import { Bell } from 'lucide-react-native';
+import { AppState, Linking, Text, View } from 'react-native';
+import { Bell, BellOff, BellRing, type LucideIcon } from 'lucide-react-native';
+import { Alternar, Grupo } from '@/components/Formulario';
+import { Botao, Erro, F, Painel, QuadroIcone, type Tom } from '@/components/Pecas';
 import { useAuthStore } from '@/stores/authStore';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
@@ -86,82 +88,46 @@ export function CardNotificacoesCelular() {
   }
 
   const ativado = permissao === 'concedida' && (resultado === 'registrado' || resultado === 'sem_migration') && !erro;
+  const frase = fraseDoAviso(aviso.config);
 
-  let status: { cor: string; texto: string };
-  if (permissao === null) status = { cor: C.text3, texto: 'Verificando…' };
-  else if (permissao === 'sem_suporte') status = { cor: C.text3, texto: 'Este aparelho não recebe notificações (simulador).' };
-  else if (erro) status = { cor: C.redTexto, texto: `Não foi possível registrar este aparelho: ${erro}` };
-  else if (ativado) status = { cor: C.greenTexto, texto: 'Ativadas neste aparelho.' };
-  else if (permissao === 'negada') status = {
-    cor: C.amberTexto,
-    texto: 'Permissão negada. Abra os ajustes do aparelho → Notificações → App Estética e permita.',
-  };
-  else status = { cor: C.text3, texto: 'Desativadas neste aparelho.' };
+  let status: { icone: LucideIcon; tom: Tom; titulo: string; texto: string };
+  if (permissao === null) status = { icone: Bell, tom: 'neutro', titulo: 'Verificando…', texto: 'Conferindo se este aparelho recebe os avisos.' };
+  else if (permissao === 'sem_suporte') status = { icone: BellOff, tom: 'neutro', titulo: 'Sem notificações aqui', texto: 'Este aparelho não recebe notificações (simulador).' };
+  else if (erro) status = { icone: BellOff, tom: 'rosa', titulo: 'Este aparelho não está recebendo', texto: `Não foi possível registrar este aparelho: ${erro}` };
+  else if (ativado) status = { icone: BellRing, tom: 'verde', titulo: 'Ativadas neste aparelho', texto: `Você recebe o resumo do dia e um aviso ${frase}.` };
+  else if (permissao === 'negada') status = { icone: BellOff, tom: 'ambar', titulo: 'Permissão negada', texto: 'Abra os ajustes do aparelho, entre em Notificações, Bellamore, e permita.' };
+  else status = { icone: Bell, tom: 'marca', titulo: 'Desativadas neste aparelho', texto: `Receba o resumo do dia e um aviso ${frase}, direto na tela do celular.` };
 
-  const botao = (rotulo: string, onPress: () => void) => (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={ativando}
-      style={{
-        height: 44, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
-        flexDirection: 'row', gap: 8, opacity: ativando ? 0.7 : 1,
-      }}
-    >
-      {ativando
-        ? <ActivityIndicator color="#fff" size="small" />
-        : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>{rotulo}</Text>}
-    </TouchableOpacity>
-  );
+  const botao = (rotulo: string, onPress: () => void) => <Botao cheio texto={ativando ? 'Ativando…' : rotulo} onPress={onPress} disabled={ativando} />;
+  const acao = permissao === null || permissao === 'sem_suporte' ? null
+    : erro ? botao('Tentar de novo', () => void ativar())
+      : permissao === 'negada' ? botao('Abrir ajustes do aparelho', () => void Linking.openSettings())
+        : ativado ? null : botao('Ativar notificações', () => void ativar());
 
   return (
-    <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 18, gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Bell size={16} color={C.primaryTexto} strokeWidth={1.8} />
-        <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 16, color: C.text }}>Notificações no celular</Text>
-      </View>
-
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: status.cor }}>{status.texto}</Text>
-
-      {permissao !== null && permissao !== 'sem_suporte' && (
-        erro
-          ? botao('Tentar de novo', () => void ativar())
-          : permissao === 'negada'
-            ? botao('Abrir ajustes do aparelho', () => void Linking.openSettings())
-            : !ativado && botao('Ativar notificações', () => void ativar())
-      )}
-
-      {PREFERENCIAS.map((p) => (
-        <TouchableOpacity
-          key={p.campo}
-          onPress={() => void alterarPref(p.campo, !prefs[p.campo])}
-          disabled={!!gravando}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-        >
-          <Switch
-            value={prefs[p.campo]}
-            onValueChange={(v) => void alterarPref(p.campo, v)}
-            disabled={!!gravando}
-            trackColor={{ false: C.border, true: C.primary }}
-            thumbColor="#fff"
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{p.titulo}</Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>{p.detalhe || fraseDoAviso(aviso.config)}</Text>
+    <>
+      <Painel style={{ padding: 16, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <QuadroIcone icone={status.icone} tom={status.tom} tamanho={44} />
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.forte, fontSize: 15.5, color: C.text }}>{status.titulo}</Text>
+            <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 }}>{status.texto}</Text>
           </View>
-          {gravando === p.campo && <ActivityIndicator size="small" color={C.accent} />}
-        </TouchableOpacity>
-      ))}
-      {msgPref && (
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: msgPref.ok ? C.greenTexto : C.redTexto }}>
-          {msgPref.texto}
-        </Text>
-      )}
-      {pode('dona') && empresaAtiva && aviso.config && (
-        <ConfigAvisoHorario empresaId={empresaAtiva.id} config={aviso.config} aoMudar={aviso.setConfig} />
-      )}
-      {pode('dona') && !!aviso.erro && (
-        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.redTexto }}>{aviso.erro}</Text>
-      )}
-    </View>
+        </View>
+        {acao}
+      </Painel>
+      <Grupo titulo="O que avisar">
+        {PREFERENCIAS.map(p => (
+          <Alternar key={p.campo} titulo={p.titulo} apoio={p.detalhe || frase} valor={prefs[p.campo]} disabled={!!gravando} aoMudar={v => void alterarPref(p.campo, v)} />
+        ))}
+        {msgPref && (
+          <Text accessibilityRole={msgPref.ok ? undefined : 'alert'} accessibilityLiveRegion="polite" style={{ fontFamily: F.semi, fontSize: 13.5, color: msgPref.ok ? C.greenTexto : C.redTexto }}>{msgPref.texto}</Text>
+        )}
+        {pode('dona') && empresaAtiva && aviso.config && (
+          <ConfigAvisoHorario empresaId={empresaAtiva.id} config={aviso.config} aoMudar={aviso.setConfig} />
+        )}
+        {pode('dona') && !!aviso.erro && <Erro texto={aviso.erro} />}
+      </Grupo>
+    </>
   );
 }

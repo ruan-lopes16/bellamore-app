@@ -5,10 +5,12 @@
  */
 import { useRef, useState, useCallback, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Alert, ActivityIndicator,
-  KeyboardAvoidingView, Platform,
+  View, Text, Alert,
 } from 'react-native';
-import { CreditCard, Star, Plus, Pencil, Trash2, Undo2, X, ChevronDown, ChevronRight } from 'lucide-react-native';
+import { CreditCard, Plus, Pencil, Star, Trash2, Undo2, ChevronDown, ChevronRight } from 'lucide-react-native';
+import { Entrada, Interruptor } from '@/components/Formulario';
+import { Gaveta } from '@/components/Gaveta';
+import { AcaoDaLinha, AcoesDaLinha, Atalho, Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Erro, F, Linha, Nota, Painel, QuadroIcone, Selo, TituloPainel } from '@/components/Pecas';
 import { supabase } from '@/lib/supabase';
 import { usePermissoes } from '@/lib/permissions';
 import { mensagemErroBanco } from '@shared/erros';
@@ -18,13 +20,8 @@ import {
   type BandeiraCartao, type ConfigCartoes, type GradeTaxas, type Maquininha, type ResumoTaxas, type TaxaLinha,
 } from '@shared/taxas-cartao';
 import { carregarConfigCartoes, definirPadrao, excluirBandeira, salvarBandeira, salvarMaquininha } from '@shared/taxas-cartao-consultas';
-import { useTema, type Paleta } from '@/lib/tema';
-import { Sk } from '@/components/Esqueleto';
-
-const F = {
-  r: 'PlusJakartaSans_400Regular', m: 'PlusJakartaSans_500Medium',
-  s: 'PlusJakartaSans_600SemiBold', b: 'PlusJakartaSans_700Bold', t: 'Fraunces_600SemiBold',
-};
+import { useTema } from '@/lib/tema';
+import { SkLista } from '@/components/Esqueleto';
 
 type Editor = {
   id?: string; nome: string; max: string; ativa: boolean; padrao: boolean; ordem: number;
@@ -35,36 +32,14 @@ function msgErro(e: unknown, acao: string): string {
   return e instanceof Error && e.message ? e.message : mensagemErroBanco(e as Parameters<typeof mensagemErroBanco>[0], acao);
 }
 
-const estiloInput = (C: Paleta) => ({
-  height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg,
-  paddingHorizontal: 12, fontFamily: F.m, fontSize: 14, color: C.text,
-} as const);
-
-function BotaoSec({ children, onPress, disabled, flex }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; flex?: boolean }) {
-  const { C } = useTema();
-  return (
-    <TouchableOpacity onPress={onPress} disabled={disabled} activeOpacity={0.7}
-      style={{
-        height: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.border,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-        opacity: disabled ? 0.5 : 1, flexShrink: flex ? 0 : undefined,
-      }}>
-      {children}
-    </TouchableOpacity>
-  );
-}
-const estiloTxtSec = (C: Paleta) => ({ fontFamily: F.s, fontSize: 12, color: C.text2 } as const);
-
 /** Linha do resumo: nome da bandeira (ou "Padrão") e suas três taxas. */
-function LinhaResumo({ nome, taxas, cabecalho, destaque }: { nome: string; taxas: ResumoTaxas; cabecalho?: boolean; destaque?: boolean }) {
+function LinhaResumo({ nome, taxas, cabecalho = false }: { nome: string; taxas: ResumoTaxas; cabecalho?: boolean }) {
   const { C } = useTema();
-  const fonte = cabecalho ? { fontFamily: F.b, fontSize: 10, color: C.text3 } : { fontFamily: F.m, fontSize: 12, color: C.text2 };
+  const valor = cabecalho ? { fontFamily: F.semi, fontSize: 12.5, color: C.text3 } : { fontFamily: F.semi, fontSize: 14, color: C.text };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 6, backgroundColor: cabecalho ? C.bg : destaque ? C.primarySoft : undefined }}>
-      <Text numberOfLines={1} style={[fonte, { flex: 1.5 }, !cabecalho && { fontFamily: F.s, color: C.text }]}>{nome}</Text>
-      <Text style={[fonte, { flex: 1 }]}>{taxas.debito}</Text>
-      <Text style={[fonte, { flex: 1 }]}>{taxas.creditoAvista}</Text>
-      <Text style={[fonte, { flex: 1 }]}>{taxas.creditoParcelado}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: cabecalho ? 6 : 9, gap: 6, borderTopWidth: cabecalho ? 0 : 1, borderTopColor: C.linha }}>
+      <Text numberOfLines={1} style={cabecalho ? [valor, { flex: 1.35 }] : { flex: 1.35, fontFamily: F.medio, fontSize: 14, color: C.text2 }}>{nome}</Text>
+      {[taxas.debito, taxas.creditoAvista, taxas.creditoParcelado].map((t, i) => <Text key={i} style={[valor, { flex: 1, textAlign: 'right' }]}>{t}</Text>)}
     </View>
   );
 }
@@ -74,12 +49,12 @@ function ResumoTaxasMaquininha({ m, bandeiras }: { m: Maquininha; bandeiras: Ban
   const { C } = useTema();
   const r = resumoMaquininha(m, bandeiras);
   return (
-    <View style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
-      <LinhaResumo cabecalho nome="BANDEIRA" taxas={{ debito: 'DÉBITO', creditoAvista: 'CRÉD. 1x', creditoParcelado: (r.faixaParcelado ?? 'PARCELADO').toUpperCase() }} />
-      <LinhaResumo destaque nome={r.excecoes.length ? 'Padrão (demais)' : 'Padrão (todas)'} taxas={r.padrao} />
+    <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+      <LinhaResumo cabecalho nome="Bandeira" taxas={{ debito: 'Débito', creditoAvista: 'Crédito 1x', creditoParcelado: r.faixaParcelado ?? 'Parcelado' }} />
+      <LinhaResumo nome={r.excecoes.length ? 'Demais bandeiras' : 'Todas'} taxas={r.padrao} />
       {r.excecoes.map(e => <LinhaResumo key={e.bandeira.id} nome={e.bandeira.nome} taxas={e.taxas} />)}
-      {r.usamPadrao.length > 0 && (
-        <Text style={{ fontFamily: F.r, fontSize: 11, color: C.text3, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+      {r.excecoes.length > 0 && r.usamPadrao.length > 0 && (
+        <Text style={{ fontFamily: F.normal, fontSize: 13, lineHeight: 18, color: C.text3, paddingTop: 6 }}>
           Usam a tabela padrão: {r.usamPadrao.map(b => b.nome).join(', ')}
         </Text>
       )}
@@ -92,16 +67,15 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
   rotulo: string; valor: string; onChange: (v: string) => void; desabilitado: boolean; placeholder?: string;
 }) {
   const { C } = useTema();
-  const inputStyle = estiloInput(C);
   return (
-    <View style={{ width: '31%', minWidth: 90, flexGrow: 1 }}>
-      <Text style={{ fontFamily: F.s, fontSize: 11, color: C.text3, marginBottom: 4 }}>{rotulo}</Text>
-      <View>
-        <TextInput value={valor} onChangeText={v => onChange(mascararPercentual(v))} keyboardType="decimal-pad"
-          placeholder={placeholder ?? '0,00'} placeholderTextColor={C.text4} editable={!desabilitado}
-          style={[inputStyle, { paddingRight: 28, opacity: desabilitado ? 0.6 : 1 }]} />
-        <Text style={{ position: 'absolute', right: 10, top: 10, fontFamily: F.b, fontSize: 12, color: C.text3 }}>%</Text>
-      </View>
+    <View style={{ width: '30%', flexGrow: 1 }}>
+      <Campo titulo={rotulo}>
+        <View style={{ justifyContent: 'center' }}>
+          <CampoTexto accessibilityLabel={`Taxa, ${rotulo}`} value={valor} onChangeText={v => onChange(mascararPercentual(v))} keyboardType="decimal-pad" selectTextOnFocus
+            placeholder={placeholder ?? '0,00'} editable={!desabilitado} recuo={30} />
+          <Text accessible={false} style={{ position: 'absolute', right: 12, fontFamily: F.semi, fontSize: 14, color: C.text3 }}>%</Text>
+        </View>
+      </Campo>
     </View>
   );
 }
@@ -109,41 +83,28 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
 function GradeEditor({ grade, max, onChange, desabilitado, vazioOk }: {
   grade: GradeTaxas; max: number; onChange: (g: GradeTaxas) => void; desabilitado: boolean; vazioOk?: boolean;
 }) {
-  const { C } = useTema();
-  const ph = vazioOk ? 'usa a padrão' : '0,00';
-  const bloco = { borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, gap: 8 } as const;
-  const tituloBloco = { fontFamily: F.b, fontSize: 11, letterSpacing: 0.6, color: C.text3 } as const;
-  // Dois blocos (Débito e Crédito por parcela), igual ao web.
+  const ph = vazioOk ? 'padrão' : '0,00';
+  const colunas = Math.ceil((max + 1) / 3) * 3;
+  // Débito e cada parcela do crédito na mesma grade de três colunas.
   return (
-    <View style={{ gap: 10 }}>
-      <View style={bloco}>
-        <Text style={tituloBloco}>DÉBITO</Text>
-        <View style={{ flexDirection: 'row' }}>
-          <CampoTaxa rotulo="À vista" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
-            onChange={v => onChange({ ...grade, debito: v })} />
-        </View>
-      </View>
-      <View style={bloco}>
-        <Text style={tituloBloco}>CRÉDITO <Text style={{ fontFamily: F.m, letterSpacing: 0, color: C.text4 }}>· até {max}x</Text></Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {Array.from({ length: max }, (_, i) => (
-            <CampoTaxa key={i} rotulo={i === 0 ? '1x (à vista)' : `${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
-              onChange={v => {
-                const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
-                credito[i] = v;
-                onChange({ ...grade, credito });
-              }} />
-          ))}
-        </View>
-      </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      <CampoTaxa rotulo="Débito" valor={grade.debito} desabilitado={desabilitado} placeholder={ph} onChange={v => onChange({ ...grade, debito: v })} />
+      {Array.from({ length: max }, (_, i) => (
+        <CampoTaxa key={i} rotulo={`Crédito ${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
+          onChange={v => {
+            const credito = Array.from({ length: max }, (_, j) => grade.credito[j] ?? '');
+            credito[i] = v;
+            onChange({ ...grade, credito });
+          }} />
+      ))}
+      {/* Completa a última fileira, para os campos ficarem todos da mesma largura. */}
+      {Array.from({ length: colunas - max - 1 }, (_, i) => <View key={`v${i}`} style={{ width: '30%', flexGrow: 1 }} />)}
     </View>
   );
 }
 
 export function CartoesConfig({ empresaId }: { empresaId: string }) {
   const { C } = useTema();
-  const inputStyle = estiloInput(C);
-  const txtSec = estiloTxtSec(C);
   const { pode } = usePermissoes();
   const podeEditar = pode('config.taxas');
   const [config, setConfig] = useState<ConfigCartoes | null>(null);
@@ -192,8 +153,8 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
 
   if (!config) {
     return erroCarga
-      ? <Text style={{ fontFamily: F.m, fontSize: 13, color: C.redTexto }}>{erroCarga}</Text>
-      : <View style={{ gap: 8, marginVertical: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={48} r={10} />)}</View>;
+      ? <Erro texto={erroCarga} aoTentar={() => void recarregar()} />
+      : <SkLista linhas={4} avatar={false} style={{ marginHorizontal: 0 }} />;
   }
 
   const cfg: ConfigCartoes = config;
@@ -356,179 +317,122 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   const bandeirasSemExcecao = editor ? bandeirasAtivas(cfg).filter(b => !editor.excecoes[b.id]) : [];
 
   return (
-    <View style={{ gap: 18 }}>
-      <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>
+    <View style={{ gap: 14 }}>
+      <Text style={{ paddingHorizontal: 4, fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>
         Cadastre suas maquininhas, as bandeiras aceitas e a taxa de cada parcela. Valem para os próximos pagamentos; os já registrados mantêm a taxa de quando foram feitos.
       </Text>
-      {cfg.legado && <Text style={{ fontFamily: F.s, fontSize: 12, color: C.text3 }}>Disponível após a atualização do sistema</Text>}
-      {!cfg.legado && !podeEditar && <Text style={{ fontFamily: F.s, fontSize: 12, color: C.text3 }}>Você pode consultar, mas não editar as taxas.</Text>}
-      {!!erro && <Text style={{ fontFamily: F.m, fontSize: 13, color: C.redTexto }}>{erro}</Text>}
-      {!!aviso && <Text style={{ fontFamily: F.m, fontSize: 13, color: C.text2 }}>{aviso}</Text>}
+      {cfg.legado && <Nota tom="ambar" texto="Disponível após a atualização do sistema" />}
+      {!cfg.legado && !podeEditar && <Nota tom="neutro" texto="Você pode consultar, mas não editar as taxas." />}
+      {!!erro && <Nota tom="rosa" texto={erro} />}
+      {!!aviso && <Nota texto={aviso} />}
 
       {/* Maquininhas */}
-      <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontFamily: F.b, fontSize: 14, color: C.text }}>Maquininhas</Text>
+      {ativas.map(m => (
+        <Painel key={m.id}>
+          <Linha primeira antes={<QuadroIcone icone={CreditCard} />} titulo={m.nome} apoio={`Parcela em até ${m.maxParcelas}x`}
+            depois={m.padrao ? <View><Selo texto="Padrão" tom="marca" icone={Star} /></View> : undefined} />
+          <ResumoTaxasMaquininha m={m} bandeiras={cfg.bandeiras} />
           {!somenteLeitura && (
-            <BotaoSec onPress={abrirNova} disabled={ocupado}><Plus size={14} color={C.text2} /><Text style={txtSec}>Adicionar maquininha</Text></BotaoSec>
+            <AcoesDaLinha>
+              <AcaoDaLinha icone={Pencil} texto="Editar" rotulo={`Editar ${m.nome}`} onPress={() => { if (!ocupado) abrirEdicao(m); }} />
+              {!m.padrao && <AcaoDaLinha icone={Star} texto="Tornar padrão" rotulo={`Tornar ${m.nome} a padrão`} onPress={() => { if (!ocupado) tornarPadrao(m); }} />}
+              <AcaoDaLinha icone={Trash2} texto="Remover" cor={C.redTexto} rotulo={`Remover ${m.nome}`} onPress={() => { if (!ocupado) remover(m); }} />
+            </AcoesDaLinha>
+          )}
+        </Painel>
+      ))}
+      {!somenteLeitura && <Botao icone={Plus} texto="Adicionar maquininha" onPress={abrirNova} disabled={ocupado} />}
+      {removidas.length > 0 && (
+        <View>
+          <View style={{ paddingHorizontal: 4 }}>
+            <BotaoTexto icone={removidasAbertas ? ChevronDown : ChevronRight} texto={`Removidas (${removidas.length})`} onPress={() => setRemovidasAbertas(v => !v)} />
+          </View>
+          {removidasAbertas && (
+            <Painel>
+              {removidas.map((m, i) => (
+                <Linha key={m.id} primeira={i === 0} titulo={<Text numberOfLines={1} style={{ fontFamily: F.medio, fontSize: 15, color: C.text2 }}>{m.nome}</Text>}
+                  depois={somenteLeitura ? undefined : <Atalho icone={Undo2} texto="Restaurar" onPress={() => { if (!ocupado) restaurar(m); }} />} />
+              ))}
+            </Painel>
           )}
         </View>
-        {ativas.map(m => (
-          <View key={m.id} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 12, gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <CreditCard size={16} color={C.text3} />
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={{ fontFamily: F.s, fontSize: 14, color: C.text }}>{m.nome}</Text>
-                <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>até {m.maxParcelas}x</Text>
-              </View>
-              {m.padrao && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: C.primarySoft }}>
-                  <Star size={11} color={C.primaryTexto} />
-                  <Text style={{ fontFamily: F.b, fontSize: 11, color: C.primaryTexto }}>Padrão</Text>
-                </View>
-              )}
-            </View>
-            <ResumoTaxasMaquininha m={m} bandeiras={cfg.bandeiras} />
-            {!somenteLeitura && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {!m.padrao && <BotaoSec onPress={() => tornarPadrao(m)} disabled={ocupado}><Text style={txtSec}>Tornar padrão</Text></BotaoSec>}
-                <BotaoSec onPress={() => abrirEdicao(m)} disabled={ocupado}><Pencil size={13} color={C.text2} /><Text style={txtSec}>Editar</Text></BotaoSec>
-                <BotaoSec onPress={() => remover(m)} disabled={ocupado}><Trash2 size={13} color={C.redTexto} /><Text style={txtSec}>Remover</Text></BotaoSec>
-              </View>
-            )}
-          </View>
-        ))}
-        {removidas.length > 0 && (
-          <View>
-            <TouchableOpacity onPress={() => setRemovidasAbertas(v => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              {removidasAbertas ? <ChevronDown size={14} color={C.text3} /> : <ChevronRight size={14} color={C.text3} />}
-              <Text style={{ fontFamily: F.s, fontSize: 12, color: C.text3 }}>Removidas ({removidas.length})</Text>
-            </TouchableOpacity>
-            {removidasAbertas && (
-              <View style={{ gap: 8, marginTop: 8 }}>
-                {removidas.map(m => (
-                  <View key={m.id} style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: C.border, borderRadius: 16, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: 0.85 }}>
-                    <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.m, fontSize: 14, color: C.text2 }}>{m.nome}</Text>
-                    {!somenteLeitura && (
-                      <BotaoSec onPress={() => restaurar(m)} disabled={ocupado}><Undo2 size={13} color={C.text2} /><Text style={txtSec}>Restaurar</Text></BotaoSec>
-                    )}
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-      </View>
+      )}
 
       {/* Bandeiras */}
-      <View style={{ gap: 10 }}>
-        <Text style={{ fontFamily: F.b, fontSize: 14, color: C.text }}>Bandeiras</Text>
-        {bandeiras.map(b => (
-          <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: b.ativa ? 1 : 0.6 }}>
-            <TextInput value={nomesBandeira[b.id] ?? b.nome} editable={!somenteLeitura && !ocupado}
-              onChangeText={v => setNomesBandeira(s => ({ ...s, [b.id]: v }))}
-              onEndEditing={() => renomearBandeira(b.id)} returnKeyType="done"
-              style={[inputStyle, { flex: 1 }]} />
-            {!somenteLeitura && (
-              <BotaoSec flex onPress={() => alternarBandeira(b.id)} disabled={ocupado}>
-                <Text style={txtSec}>{b.ativa ? 'Desativar' : 'Ativar'}</Text>
-              </BotaoSec>
-            )}
-            {!somenteLeitura && (
-              <BotaoSec onPress={() => excluirBandeiraAcao(b.id)} disabled={ocupado}><Trash2 size={13} color={C.redTexto} /></BotaoSec>
-            )}
-          </View>
-        ))}
-        {!somenteLeitura && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TextInput value={novaBandeira} onChangeText={setNovaBandeira} placeholder="Nome da nova bandeira"
-              placeholderTextColor={C.text4} editable={!ocupado} onSubmitEditing={adicionarBandeira} returnKeyType="done"
-              style={[inputStyle, { flex: 1 }]} />
-            <BotaoSec flex onPress={adicionarBandeira} disabled={ocupado}><Plus size={14} color={C.text2} /><Text style={txtSec}>Adicionar</Text></BotaoSec>
-          </View>
-        )}
-      </View>
+      <Painel>
+        <TituloPainel titulo="Bandeiras" apoio="As ligadas aparecem na hora de receber" />
+        <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 16, gap: 10 }}>
+          {bandeiras.map(b => (
+            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <CampoTexto flex={1} accessibilityLabel={`Nome da bandeira ${b.nome}`} value={nomesBandeira[b.id] ?? b.nome} editable={!somenteLeitura && !ocupado && b.ativa}
+                onChangeText={v => setNomesBandeira(s => ({ ...s, [b.id]: v }))} onEndEditing={() => renomearBandeira(b.id)} returnKeyType="done" />
+              <Interruptor rotulo={`Aceitar ${b.nome}`} valor={b.ativa} disabled={somenteLeitura || ocupado} aoMudar={() => alternarBandeira(b.id)} />
+              {!somenteLeitura && <BotaoIcone icone={Trash2} rotulo={`Excluir ${b.nome}`} onPress={() => excluirBandeiraAcao(b.id)} disabled={ocupado} />}
+            </View>
+          ))}
+          {!somenteLeitura && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <CampoTexto flex={1} accessibilityLabel="Nome da nova bandeira" value={novaBandeira} onChangeText={setNovaBandeira} placeholder="Nome da nova bandeira"
+                editable={!ocupado} onSubmitEditing={adicionarBandeira} returnKeyType="done" />
+              <Botao icone={Plus} texto="Adicionar" rotulo="Adicionar bandeira" onPress={adicionarBandeira} disabled={ocupado} />
+            </View>
+          )}
+        </View>
+      </Painel>
 
       {/* Editor de maquininha */}
-      <Modal visible={!!editor} animationType="slide" transparent onRequestClose={fecharEditor}>
+      <Gaveta visivel={!!editor} titulo={editor?.id ? 'Editar maquininha' : 'Nova maquininha'} aoFechar={fecharEditor} corpo={{ gap: 20 }}
+        pe={<>
+          {!!erroEditor && <Erro texto={erroEditor} />}
+          <Botao cheio texto={ocupado ? 'Salvando…' : 'Salvar maquininha'} onPress={() => void salvarEditor()} disabled={ocupado} />
+        </>}>
         {editor && (
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-            <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderBottomColor: C.border }}>
-                <Text style={{ fontFamily: F.t, fontSize: 18, color: C.text }}>{editor.id ? 'Editar maquininha' : 'Nova maquininha'}</Text>
-                <TouchableOpacity onPress={fecharEditor} accessibilityLabel="Fechar" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><X size={18} color={C.text3} /></TouchableOpacity>
-              </View>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 20 }}>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: F.s, fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Nome *</Text>
-                    <TextInput value={editor.nome} onChangeText={v => setEditor({ ...editor, nome: v })} placeholder="Ex: InfinitePay"
-                      placeholderTextColor={C.text4} style={inputStyle} />
-                  </View>
-                  <View style={{ width: 110 }}>
-                    <Text style={{ fontFamily: F.s, fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Máx. parcelas</Text>
-                    <TextInput value={editor.max} keyboardType="number-pad" style={inputStyle}
-                      onChangeText={v => setEditor({ ...editor, max: v.replace(/\D/g, '').slice(0, 2) })} />
-                  </View>
-                </View>
-
-                <View style={{ gap: 10 }}>
-                  <Text style={{ fontFamily: F.b, fontSize: 14, color: C.text }}>Tabela padrão</Text>
-                  <GradeEditor grade={editor.padraoGrade} max={maxEditor} desabilitado={ocupado}
-                    onChange={g => setEditor({ ...editor, padraoGrade: g })} />
-                </View>
-
-                <View style={{ gap: 10 }}>
-                  <Text style={{ fontFamily: F.b, fontSize: 14, color: C.text }}>Exceções por bandeira</Text>
-                  <Text style={{ fontFamily: F.r, fontSize: 12, color: C.text3 }}>Preencha só o que muda; o que ficar vazio usa a tabela padrão.</Text>
-                  {Object.entries(editor.excecoes).map(([bid, g]) => {
-                    const b = cfg.bandeiras.find(x => x.id === bid);
-                    return (
-                      <View key={bid} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 12, gap: 10 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ fontFamily: F.s, fontSize: 14, color: C.text }}>{b?.nome ?? 'Bandeira'}</Text>
-                          <BotaoSec disabled={ocupado} onPress={() => { const { [bid]: _, ...resto } = editor.excecoes; setEditor({ ...editor, excecoes: resto }); }}>
-                            <Trash2 size={13} color={C.redTexto} /><Text style={txtSec}>Remover exceção</Text>
-                          </BotaoSec>
-                        </View>
-                        <GradeEditor grade={g} max={maxEditor} desabilitado={ocupado} vazioOk
-                          onChange={ng => setEditor({ ...editor, excecoes: { ...editor.excecoes, [bid]: ng } })} />
-                      </View>
-                    );
-                  })}
-                  {bandeirasSemExcecao.length > 0 && (
-                    <View style={{ gap: 6 }}>
-                      <Text style={{ fontFamily: F.s, fontSize: 11, color: C.text3 }}>Adicionar exceção para:</Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                        {bandeirasSemExcecao.map(b => (
-                          <TouchableOpacity key={b.id} disabled={ocupado} activeOpacity={0.7}
-                            onPress={() => setEditor({ ...editor, excecoes: { ...editor.excecoes, [b.id]: {
-                              debito: editor.padraoGrade.debito,
-                              credito: Array.from({ length: maxEditor }, (_, i) => editor.padraoGrade.credito[i] ?? ''),
-                            } } })}
-                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: C.border }}>
-                            <Plus size={12} color={C.text2} />
-                            <Text style={txtSec}>{b.nome}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </View>
-                {!!erroEditor && <Text style={{ fontFamily: F.m, fontSize: 13, color: C.redTexto }}>{erroEditor}</Text>}
-              </ScrollView>
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 18, borderTopWidth: 1, borderTopColor: C.border }}>
-                <BotaoSec onPress={fecharEditor} disabled={ocupado}><Text style={txtSec}>Cancelar</Text></BotaoSec>
-                <TouchableOpacity onPress={salvarEditor} disabled={ocupado} activeOpacity={0.8}
-                  style={{ height: 36, paddingHorizontal: 18, borderRadius: 12, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: ocupado ? 0.5 : 1 }}>
-                  {ocupado && <ActivityIndicator size="small" color="#fff" />}
-                  <Text style={{ fontFamily: F.b, fontSize: 13, color: '#fff' }}>Salvar</Text>
-                </TouchableOpacity>
+          <>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Entrada flex={1} titulo="Nome" obrigatorio value={editor.nome} onChangeText={v => setEditor({ ...editor, nome: v })} placeholder="Ex: InfinitePay" />
+              <View style={{ width: 118 }}>
+                <Entrada titulo="Máx. parcelas" value={editor.max} keyboardType="number-pad" onChangeText={v => setEditor({ ...editor, max: v.replace(/\D/g, '').slice(0, 2) })} />
               </View>
             </View>
-          </KeyboardAvoidingView>
+            <View style={{ gap: 10 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: F.forte, fontSize: 16, color: C.text }}>Tabela padrão</Text>
+              <GradeEditor grade={editor.padraoGrade} max={maxEditor} desabilitado={ocupado} onChange={g => setEditor({ ...editor, padraoGrade: g })} />
+            </View>
+            <View style={{ gap: 10 }}>
+              <View>
+                <Text accessibilityRole="header" style={{ fontFamily: F.forte, fontSize: 16, color: C.text }}>Exceções por bandeira</Text>
+                <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 }}>Preencha só o que muda; o que ficar vazio usa a tabela padrão.</Text>
+              </View>
+              {Object.entries(editor.excecoes).map(([bid, g]) => {
+                const nome = cfg.bandeiras.find(x => x.id === bid)?.nome ?? 'Bandeira';
+                return (
+                  <View key={bid} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 13, paddingLeft: 13, paddingRight: 13, paddingBottom: 13, gap: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -8 }}>
+                      <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{nome}</Text>
+                      <BotaoIcone icone={Trash2} rotulo={`Remover exceção de ${nome}`} disabled={ocupado}
+                        onPress={() => { const { [bid]: _, ...resto } = editor.excecoes; setEditor({ ...editor, excecoes: resto }); }} />
+                    </View>
+                    <GradeEditor grade={g} max={maxEditor} desabilitado={ocupado} vazioOk onChange={ng => setEditor({ ...editor, excecoes: { ...editor.excecoes, [bid]: ng } })} />
+                  </View>
+                );
+              })}
+              {bandeirasSemExcecao.length > 0 && (
+                <Campo titulo="Adicionar exceção para">
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {bandeirasSemExcecao.map(b => (
+                      <Botao key={b.id} icone={Plus} texto={b.nome} rotulo={`Adicionar exceção para ${b.nome}`} disabled={ocupado}
+                        onPress={() => setEditor({ ...editor, excecoes: { ...editor.excecoes, [b.id]: {
+                          debito: editor.padraoGrade.debito,
+                          credito: Array.from({ length: maxEditor }, (_, i) => editor.padraoGrade.credito[i] ?? ''),
+                        } } })} />
+                    ))}
+                  </View>
+                </Campo>
+              )}
+            </View>
+          </>
         )}
-      </Modal>
+      </Gaveta>
     </View>
   );
 }

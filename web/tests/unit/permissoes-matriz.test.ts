@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import {
   CATALOGO_PERMISSOES, CHAVES_PERMISSAO, podeArquivarCliente, podeEditarAnamnese,
   type Acesso, type ChavePermissao,
@@ -183,7 +183,7 @@ describe('matriz de permissões — correções de tela', () => {
   });
 
   it('vincular atendimento ao pacote: vínculo conferido antes de lançar a sessão (D8)', () => {
-    for (const p of ['web/components/pacotes/GerenciarSessoes.tsx', 'mobile/app/(empresa)/pacotes.tsx']) {
+    for (const p of ['web/components/pacotes/GerenciarSessoes.tsx', 'mobile/components/pacotes/GerenciarSessoes.tsx']) {
       const src = tela(p);
       const ini = src.indexOf('async function vincularAtendimento');
       const corpo = src.slice(ini, src.indexOf('\n  }', ini));

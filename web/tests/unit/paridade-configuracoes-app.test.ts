@@ -133,11 +133,16 @@ describe('app: Notificações com alertas e avisos', () => {
   it('profissional: tela registrada sem aba e sino no Início', () => {
     expect(existsSync(join(mob, 'app/(profissional)/notificacoes.tsx'))).toBe(true);
     expect(ler('app/(profissional)/_layout.tsx')).toMatch(/name="notificacoes"[^/]*href: null/);
-    expect(ler('app/(profissional)/inicio.tsx')).toContain("/(profissional)/notificacoes");
-    expect(ler('app/(profissional)/inicio.tsx')).toContain('useSino(');
+    // O sino fica na faixa do topo (BuscaGlobal), em todas as telas de menu das duas áreas.
+    const busca = ler('components/BuscaGlobal.tsx');
+    expect(busca).toContain('useSino(');
+    expect(busca).toContain("grupo + '/notificacoes'");
+    expect(ler('components/CabecalhoTela.tsx')).toContain('<BuscaGlobal />');
+    expect(ler('app/(profissional)/inicio.tsx')).toContain('<FaixaTopo');
   });
   it('sino da empresa usa contagemSino (avisos + alertas)', () => {
-    expect(ler('app/(empresa)/dashboard.tsx')).toContain('useSino(');
+    expect(ler('app/(empresa)/dashboard.tsx')).toContain('<FaixaTopo');
+    expect(ler('components/BuscaGlobal.tsx')).toContain('useSino(');
   });
   it('badge de comandas não fechadas no menu Mais', () => {
     const m = ler('app/(empresa)/mais.tsx');

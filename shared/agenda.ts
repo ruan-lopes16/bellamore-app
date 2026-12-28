@@ -66,6 +66,8 @@ export type StatusAg = 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | '
 
 export const MSG_CONCLUIDO_COM_COMANDA = 'Já fechado na comanda. Para mudar, edite a comanda.';
 export const MSG_HORARIO_PASSADO = 'Esse horário já passou. Registrar mesmo assim?';
+/** Aviso na própria tela, antes de salvar. */
+export const AVISO_HORARIO_PASSADO = 'Esse horário já passou. Ao salvar, a tela pergunta se é para registrar mesmo assim.';
 export const MSG_REABRIR = 'Reabrir este atendimento?';
 
 /** Aviso de conflito de horário da mesma profissional. */

@@ -126,6 +126,7 @@ describe('web e app usam as mesmas regras de shared', () => {
     webForm: ler('web/components/pacotes/PacoteForm.tsx'),
     webSessoes: ler('web/components/pacotes/GerenciarSessoes.tsx'),
     appTela: ler('mobile/app/(empresa)/pacotes.tsx'),
+    appSessoes: ler('mobile/components/pacotes/GerenciarSessoes.tsx'),
     appSheet: ler('mobile/components/pacotes/VenderPacoteSheet.tsx'),
     appForm: ler('mobile/components/pacotes/PacoteForm.tsx'),
   };
@@ -171,8 +172,8 @@ describe('web e app usam as mesmas regras de shared', () => {
   });
   it('sessões: avulsa só com pacotes.vender; vínculo filtrado por atendimentosVinculaveis', () => {
     expect(telas.webSessoes).toContain('atendimentosVinculaveis(');
-    expect(telas.appTela).toContain('atendimentosVinculaveis(');
+    expect(telas.appSessoes).toContain('atendimentosVinculaveis(');
     expect(telas.webSessoes).toContain('profissional_id');
-    expect(telas.appTela).toMatch(/select\('id, data_hora_inicio, servico_id, pacote_cliente_id, profissional_id/);
+    expect(telas.appSessoes).toMatch(/select\('id, data_hora_inicio, servico_id, pacote_cliente_id, profissional_id/);
   });
 });

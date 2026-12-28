@@ -88,7 +88,7 @@ describe('Clientes app: perfil pela fonte única de shared', () => {
   });
 
   it('na edição, o rótulo do telefone ganha "*"', () => {
-    expect(ler(EDITAR)).toContain('label="Telefone / WhatsApp *"');
+    expect(ler(EDITAR)).toContain('titulo="Telefone / WhatsApp" obrigatorio');
   });
 });
 
@@ -121,6 +121,6 @@ describe('Clientes app: perfil igual ao web (revisão das Tasks 5/6)', () => {
   });
 
   it('Ligar e Mensagem só aparecem com telefone', () => {
-    expect(ler(TELA)).toMatch(/\{contatos && \(/);
+    for (const rotulo of ['Ligar', 'WhatsApp']) expect(ler(TELA)).toMatch(new RegExp(`\\{contatos && <AcaoTopo [^\\n]*rotulo="${rotulo}"`));
   });
 });

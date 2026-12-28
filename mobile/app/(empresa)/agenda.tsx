@@ -1,43 +1,27 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, Pressable, Alert, } from 'react-native';
-import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MotiView } from 'moti';
-import { entrada } from '@/lib/movimento';
-import {
-  Plus, Ban, X,
-} from 'lucide-react-native';
-import {
-  useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Toque } from '@/components/Toque';
+import { Ban } from 'lucide-react-native';
 import {
   useAgendamentoDia, useContinuacoesVespera, useProfissionais, useDiasComAgendamento,
   CATEGORIA_CONFIG,
   useBloqueiosDia, useBloqueiosPendentes, useCriarBloqueio,
   useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio, useEditarBloqueio,
-  type AgendamentoCompleto, type ProfissionalAgenda, type BloqueioAgenda,
+  type AgendamentoCompleto, type BloqueioAgenda,
 } from '@/hooks/useAgenda';
 import { useAuthStore } from '@/stores/authStore';
 import { usePreferenciaAgenda } from '@/hooks/usePreferenciaAgenda';
 import { usePermissoes } from '@/lib/permissions';
 import { agendarLembretesLocais } from '@/lib/notifications';
-import { motivoBloqueioLabel, podeEditarBloqueio } from '@shared/bloqueios';
+import { podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
-import { rotuloMesAno } from '@shared/periodos';
-import { hojeBRT, horaBRT } from '@shared/periodos';
+import { hojeBRT } from '@shared/periodos';
 import { filtrarPorBusca } from '@shared/busca';
 import { BarraBusca } from '@/components/BarraBusca';
+import { F, Filtros, SITUACAO } from '@/components/Pecas';
+import { CartaoAgendamento, CartaoBloqueio, corDaSituacao, HorarioLivre, LinhaDaHora, nomesServicos } from '@/components/agenda/CartoesDaGrade';
 import { HoraAtual, useHoraDaAgenda } from '@/components/agenda/HoraAtual';
 import { ClientesAgendadasFaixa } from '@/components/agenda/ClientesAgendadasFaixa';
 import { FaixaSemana } from '@/components/agenda/FaixaSemana';
@@ -54,178 +38,14 @@ import { PendentesBloqueioSheet } from '@/components/PendentesBloqueioSheet';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { definicaoAgenda } from '@shared/exportacao/agenda';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
-import { formatarMoeda } from '@shared/moeda';
-import { IconeDaMarca, useMarcasDoDia, type MarcaDoCartao } from '@/components/observacoes/LeituraObservacao';
-import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
-import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
+import { useMarcasDoDia } from '@/components/observacoes/LeituraObservacao';
+import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { Sk, SkTela, SkGradeDia } from '@/components/Esqueleto';
-
-// ── Constantes ───────────────────────────────────────────────
-
-
-/** Cores de cada status no tema aplicado. */
-const statusConfig = (C: Paleta) => ({
-  agendado:   { label: 'Agendado',   bg: C.primarySoft, color: C.primaryTexto },
-  confirmado: { label: 'Confirmado', bg: C.greenSoft,   color: C.greenTexto },
-  concluido:  { label: 'Concluído',  bg: C.bg,          color: C.text3 },
-  faltou:     { label: 'Faltou',     bg: C.amberSoft,   color: C.amberTexto },
-  cancelado:  { label: 'Cancelado',  bg: C.redSoft,     color: C.redTexto },
-} as Record<string, { label: string; bg: string; color: string }>);
-
-const AVATAR_COLORS: [string, string][] = [
-  ['#7C3AED', '#A855F7'], ['#D4608A', '#F472B6'],
-  ['#0D7E5F', '#34D399'], ['#B45309', '#F59E0B'],
-  ['#1D4ED8', '#60A5FA'], ['#0891B2', '#22D3EE'],
-];
-
-// ── Helpers ──────────────────────────────────────────────────
-
-function avatarColors(nome: string): [string, string] {
-  return AVATAR_COLORS[(nome?.charCodeAt(0) ?? 0) % AVATAR_COLORS.length];
-}
-function iniciaisNome(nome: string) {
-  return (nome ?? '').split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
-}
-/** "HH:mm" em Brasília (a grade agrupa pela hora de Brasília, não do aparelho). */
-function horaStr(iso: string) {
-  return horaBRT(iso);
-}
-/** Nomes de todos os serviços do agendamento, unidos por " + " (fallback: serviço único). */
-function nomesServicos(ag: AgendamentoCompleto): string {
-  const multi = ag.agendamento_servicos ?? [];
-  if (multi.length > 0) {
-    return [...multi].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ') || '—';
-  }
-  return ag.servico?.nome ?? '—';
-}
-
-// ── Card de agendamento ──────────────────────────────────────
-
-function AgendamentoCard({ ag, index, marca }: { ag: AgendamentoCompleto; index: number; marca: MarcaDoCartao }) {
-  const { C, escuro } = useTema();
-  const cfgBase    = CATEGORIA_CONFIG[ag.categoria];
-  const corCat     = ag.categoriaResolvida?.cor ?? cfgBase.border;
-  // Pedido do dono (2026-12): em aberto, o cartão todo pintado na cor da categoria; concluído com a
-  // comanda fechada, a mesma cor um pouco acinzentada e mais clara (igual ao web).
-  const fechado    = ag.status === 'concluido' && !!ag.comanda_id;
-  const cores      = coresCartaoAgendamento(corCat, fechado, escuro);
-  const border     = cores.borda;
-  const bgPintado  = cores.fundo;
-  // Escuro: o pastel claro com o texto claro do tema ficaria ilegível — usa a cor translúcida.
-  const cfg        = {
-    bg:     bgPintado ?? fundoCategoriaNoTema(border, ag.categoriaResolvida?.bg ?? cfgBase.bg, escuro) ?? C.surface,
-    border,
-  };
-  const statusCfg  = statusConfig(C)[ag.status] ?? statusConfig(C).agendado;
-  const [c1, c2]   = avatarColors(ag.profissional?.nome ?? '');
-
-  return (
-    <MotiView
-      from={{ opacity: 0, translateX: -6 }}
-      animate={{ opacity: 1, translateX: 0 }}
-      transition={entrada(index * 50)}
-    >
-      <TouchableOpacity
-        onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
-        activeOpacity={0.85}
-        style={{
-          backgroundColor: cfg.bg,
-          borderRadius: 14,
-          borderLeftWidth: 3,
-          borderLeftColor: cfg.border,
-          borderWidth: 1,
-          borderColor: cores.contorno,
-          padding: 11,
-          marginBottom: 6,
-        }}
-      >
-        {/* Linha 1: cliente + horário */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text, flex: 1 }} numberOfLines={1}>
-            {ag.cliente?.nome}
-          </Text>
-          {marca && <View style={{ marginLeft: 6 }}><IconeDaMarca marca={marca} /></View>}
-          <View style={{ backgroundColor: escuro ? C.surface : 'rgba(255,255,255,0.7)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginLeft: 8 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3 }}>
-              {horaStr(ag.data_hora_inicio)} – {horaStr(ag.data_hora_fim)}
-            </Text>
-          </View>
-        </View>
-
-        {/* Linha 2: serviço(s) */}
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginBottom: 8 }} numberOfLines={1}>
-          {nomesServicos(ag)}
-        </Text>
-
-        {/* Linha 3: profissional + valor + status */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <LinearGradient
-              colors={[c1, c2]}
-              style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 8, color: '#fff' }}>
-                {iniciaisNome(ag.profissional?.nome ?? '')}
-              </Text>
-            </LinearGradient>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3 }}>
-              {ag.profissional?.nome?.split(' ')[0]}
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text }}>
-              {formatarMoeda(ag.valor)}
-            </Text>
-            <View style={{ backgroundColor: statusCfg.bg, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: statusCfg.color, textTransform: 'uppercase' }}>
-                {statusCfg.label}
-              </Text>
-            </View>
-          </View>
-        </View>
-      </TouchableOpacity>
-    </MotiView>
-  );
-}
-
-// ── Slot vazio ───────────────────────────────────────────────
-
-/**
- * Horário vazio da grade: abre o novo agendamento já no dia, na hora e na profissional da coluna.
- * Quem chama só o desenha quando não há bloqueio dessa profissional nem bloqueio geral na hora.
- */
-function SlotVazio({ hora, dia, profissionalId }: { hora: number; dia: string; profissionalId: string }) {
-  const { C } = useTema();
-  return (
-    <TouchableOpacity
-      onPress={() => router.push(`/(empresa)/novo-agendamento?data=${dia}&hora=${String(hora).padStart(2, '0')}:00&profissional=${profissionalId}` as any)}
-      style={{
-        height: 48, borderRadius: 10,
-        borderWidth: 1, borderColor: '#D9D0E6',
-        marginBottom: 6, flexDirection: 'row',
-        alignItems: 'center', justifyContent: 'center', gap: 6,
-        backgroundColor: C.accentSoft,
-      }}
-    >
-      <View style={{
-        width: 18, height: 18, borderRadius: 6,
-        backgroundColor: 'rgba(155,111,232,0.15)',
-        alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Plus size={11} color={C.accent} strokeWidth={2.5} />
-      </View>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3 }}>
-        Agendar neste horário
-      </Text>
-    </TouchableOpacity>
-  );
-}
 
 // ── Tela principal ───────────────────────────────────────────
 
 function Agenda() {
-  const { C, escuro } = useTema();
-  const insets = useSafeAreaInsets();
+  const { C } = useTema();
   const { empresaAtiva, user } = useAuthStore();
   const { pode, permissoesCarregadas } = usePermissoes();
   const preferencia = usePreferenciaAgenda();
@@ -238,6 +58,15 @@ function Agenda() {
   const [dia, setDia] = useState(hoje);
   const agora = useHoraDaAgenda(dia);
   const [visao, setVisao] = useState<VisaoAgenda>('dia');
+  // Vindo de Relatórios, abre no dia tocado no gráfico; vindo da Equipe, na agenda da pessoa.
+  const { dia: diaPedido, profissional: profissionalPedida } = useLocalSearchParams<{ dia?: string; profissional?: string }>();
+  useEffect(() => {
+    if (!diaPedido && !profissionalPedida) return;
+    if (diaPedido) setDia(diaPedido);
+    if (profissionalPedida) setFiltroManual(profissionalPedida);
+    setVisao('dia');
+    router.setParams({ dia: '', profissional: '' });
+  }, [diaPedido, profissionalPedida]);
   const [mesVisto, setMesVisto] = useState(hoje.slice(0, 7));
   // Escolha manual na tela (null = ainda não mexeu). Não altera a preferência salva.
   const [filtroManual, setFiltroManual] = useState<string | null>(null);
@@ -307,13 +136,6 @@ function Agenda() {
     ).values(),
   );
 
-  const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
   const onRefresh = useCallback(() => {
     refetch(); refetchMes(); refetchMes2(); refetchBloqueios(); refetchProfissionais(); setVersaoRefresh((v) => v + 1);
@@ -332,7 +154,6 @@ function Agenda() {
     agendarLembretesLocais(futuros, user?.notif_lembrete_atendimento ?? true).catch(() => {});
   }, [agendamentos, user?.notif_lembrete_atendimento]);
 
-  if (!fontsLoaded) return null;
   if (aguardandoFiltro) {
     return (
       <SkTela titulo="Agenda" linha2={<><Sk w="62%" h={40} r={10} /><Sk w={110} h={40} r={10} style={{ marginLeft: 'auto' }} /></>}>
@@ -370,42 +191,13 @@ function Agenda() {
     colunas.map((c) => [c.profissional.id, bloqueiosPorHora(bloqueiosDaProfissional(bloqueios, c.profissional.id), dia, horas)]),
   );
 
-  const renderBloqueio = (b: BloqueioAgenda) => {
-    const podeRemover =
-      podeAprovarBloqueios
-      || (b.situacao === 'pendente' && b.criado_por === user?.id);
-    return (
-      <View key={b.id} style={{
-        borderRadius: 10, borderWidth: 1, borderColor: 'rgba(201,82,127,0.35)',
-        backgroundColor: b.situacao === 'pendente' ? 'rgba(201,82,127,0.06)' : C.roseSoft,
-        padding: 10, marginBottom: 6, flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-      }}>
-        <TouchableOpacity style={{ flex: 1 }} onPress={() => setBloqueioEditar(b)}
-          disabled={!podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '')}
-          accessibilityRole="button" accessibilityLabel={`Editar bloqueio ${b.titulo || motivoBloqueioLabel(b.motivo)}`}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>
-            {b.titulo || motivoBloqueioLabel(b.motivo)}
-          </Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3 }}>
-            {horaBRT(b.data_inicio)}–{horaBRT(b.data_fim)}
-            {b.situacao === 'pendente' ? '  · aguardando aprovação' : ''}
-          </Text>
-          {podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '') && (
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text2, marginTop: 2 }}>Toque para editar</Text>
-          )}
-        </TouchableOpacity>
-        {podeRemover && (
-          <TouchableOpacity
-            onPress={() => setBloqueioParaRemover(b)}
-            disabled={remover.isPending}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={{ padding: 2, opacity: remover.isPending ? 0.4 : 1 }}>
-            <X size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2.5} />
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  };
+  const renderBloqueio = (b: BloqueioAgenda) => (
+    <CartaoBloqueio key={b.id} b={b} removendo={remover.isPending}
+      podeEditar={podeEditarBloqueio(b, podeAprovarBloqueios, user?.id ?? '')}
+      podeRemover={podeAprovarBloqueios || (b.situacao === 'pendente' && b.criado_por === user?.id)}
+      aoEditar={() => setBloqueioEditar(b)} aoRemover={() => setBloqueioParaRemover(b)} />
+  );
+  const abrir = (ag: AgendamentoCompleto) => router.push(`/(empresa)/agendamento/${ag.id}` as any);
 
   /** Conteúdo de uma hora para uma profissional: atendimentos, bloqueios ou o horário vazio. */
   const renderCelula = (
@@ -414,15 +206,18 @@ function Agenda() {
   ) => (
     <>
       {ags.length > 0
-        ? ags.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} />)
-        : bloqs.length > 0 || conts.length > 0 ? null : <SlotVazio hora={hora} dia={dia} profissionalId={profissionalId} />}
+        ? ags.map((ag, i) => <CartaoAgendamento key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} onPress={() => abrir(ag)} />)
+        : bloqs.length > 0 || conts.length > 0 ? null : (
+          // Abre o novo agendamento já no dia, na hora e na profissional da coluna.
+          <HorarioLivre hora={hora} onPress={() => router.push(`/(empresa)/novo-agendamento?data=${dia}&hora=${String(hora).padStart(2, '0')}:00&profissional=${profissionalId}` as any)} />
+        )}
       {conts.map((ag) => (
         <ContinuacaoAtendimento
           key={`cont-${ag.id}`}
           nome={ag.cliente?.nome}
           fim={ag.data_hora_fim}
-          cor={(statusConfig(C)[ag.status] ?? statusConfig(C).agendado).color}
-          onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
+          cor={corDaSituacao(C, ag.status)}
+          onPress={() => abrir(ag)}
         />
       ))}
       {bloqs.map(renderBloqueio)}
@@ -446,33 +241,34 @@ function Agenda() {
         <View onLayout={agora.cabecalho} style={{ backgroundColor: C.bg }}>
           {/* Cabeçalho padrão: Exportar no topo (a linha 2 não tem espaço no celular) */}
           <FaixaTopo>
-            <CabecalhoTela rotulo={rotuloMesAno(dia.slice(0, 7))} titulo="Agenda" marginBottom={12}
+            <CabecalhoTela rotulo="Atendimento" titulo="Agenda"
+              apoio={isLoading || erroDia ? ' ' : `${agendamentos.length || 'Nenhum'} ${agendamentos.length > 1 ? 'horários marcados' : 'horário marcado'} ${dia === hoje ? 'hoje' : `em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`}`}
               acoesTopo={
                 <BotaoExportar
                   redondo
                   disabled={isLoading || erroAgendamentos}
                   definicao={definicaoAgenda(dia)}
-                  getLinhas={() => agendamentos.map((a) => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: statusConfig(C)[a.status]?.label ?? a.status }))}
+                  getLinhas={() => agendamentos.map((a) => ({ inicio: a.data_hora_inicio, cliente: a.cliente?.nome ?? null, servico: a.servico?.nome ?? null, profissional: a.profissional?.nome ?? null, valor: a.valor, status: SITUACAO[a.status]?.rotulo ?? a.status }))}
                   cor={C.text2}
                 />
               }>
-              <TouchableOpacity onPress={() => setModalBloqueio(true)}
-                // Levemente vermelho (pedido do dono, 2026-12): fundo rosado e texto rosa.
-                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: `${escuro ? '#E8729A' : '#C9527F'}4D`, backgroundColor: C.roseSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ban size={14} color={escuro ? C.rose : '#C9527F'} strokeWidth={2} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: escuro ? C.rose : '#C9527F' }}>Bloquear</Text>
-              </TouchableOpacity>
               {pendentes.length > 0 && (
-                <TouchableOpacity onPress={() => setSheetPendentes(true)}
-                  style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.amberSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.amberTexto }}>Pendentes ({pendentes.length})</Text>
-                </TouchableOpacity>
+                <Toque onPress={() => setSheetPendentes(true)} accessibilityRole="button"
+                  style={{ minHeight: 42, paddingHorizontal: 10, borderRadius: 12, backgroundColor: C.amberSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontFamily: F.forte, fontSize: 14, color: C.amberTexto }}>Pendentes ({pendentes.length})</Text>
+                </Toque>
               )}
+              {/* Levemente vermelho (pedido do dono, 2026-12). */}
+              <Toque onPress={() => setModalBloqueio(true)} accessibilityRole="button"
+                style={{ minHeight: 42, paddingHorizontal: 10, borderRadius: 12, backgroundColor: C.roseSoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ban size={16} color={C.rose} strokeWidth={2} />
+                <Text style={{ fontFamily: F.forte, fontSize: 14, color: C.rose }}>Bloquear</Text>
+              </Toque>
               <Espacador />
-              <BotaoCriar rotulo="Novo" onPress={() => router.push('/(empresa)/novo-agendamento' as any)} />
+              <BotaoCriar rotulo="Agendar" onPress={() => router.push('/(empresa)/novo-agendamento' as any)} />
             </CabecalhoTela>
             {pendentesErro && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.redTexto, marginTop: -6, marginBottom: 10 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 13, color: '#FFC2D4', marginTop: 10 }}>
                 Erro ao carregar pendentes
               </Text>
             )}
@@ -504,36 +300,16 @@ function Agenda() {
             profissionalId={filtro === TODAS ? null : filtro} versao={versaoAgenda} />
 
           {visao === 'dia' && (<>
-          {/* Legenda categorias */}
+          {/* Legenda das categorias */}
           <ScrollView
             horizontal showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 24, gap: 5, paddingBottom: 2 }}
-            style={{ marginBottom: 14 }}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
+            style={{ marginBottom: 14, flexGrow: 0 }}
           >
-            {Object.entries(CATEGORIA_CONFIG).map(([key, cfg]) => (
-              <View key={key} style={{
-                flexDirection: 'row', alignItems: 'center', gap: 4,
-                backgroundColor: cfg.bg, borderWidth: 1,
-                borderColor: `${cfg.border}40`,
-                borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9,
-              }}>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: cfg.accent }} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: cfg.accent, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                  {cfg.label}
-                </Text>
-              </View>
-            ))}
-            {customsNoDia.map((info) => (
-              <View key={info.label} style={{
-                flexDirection: 'row', alignItems: 'center', gap: 4,
-                backgroundColor: info.bg, borderWidth: 1,
-                borderColor: `${info.cor}40`,
-                borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9,
-              }}>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: info.cor }} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: info.cor, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                  {info.label}
-                </Text>
+            {[...Object.values(CATEGORIA_CONFIG).map((c) => ({ nome: c.label, cor: c.accent })), ...customsNoDia.map((c) => ({ nome: c.label, cor: c.cor }))].map((c) => (
+              <View key={c.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.cor }} />
+                <Text style={{ fontFamily: F.medio, fontSize: 12.5, color: C.text3 }}>{c.nome}</Text>
               </View>
             ))}
           </ScrollView>
@@ -541,60 +317,17 @@ function Agenda() {
 
           {/* Filtro profissional: "Todas" e as colegas só com agenda.ver_equipe */}
           {podeVerEquipe && (
-          <ScrollView
-            horizontal showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 24, gap: 6, paddingBottom: 14 }}
-          >
-            <TouchableOpacity
-              onPress={() => setFiltroProfissional(TODAS)}
-              accessibilityState={{ selected: filtro === TODAS }}
-              style={{
-                paddingHorizontal: 16, paddingVertical: 6, borderRadius: 20,
-                backgroundColor: filtro === TODAS ? C.primary : C.surface,
-                borderWidth: 1, borderColor: filtro === TODAS ? C.primary : C.border,
-              }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: filtro === TODAS ? '#fff' : C.text3 }}>
-                Todas
-              </Text>
-            </TouchableOpacity>
-
-            {profissionais.map((prof) => {
-              const ativo = filtro === prof.id;
-              const [c1, c2] = avatarColors(prof.nome);
-              return (
-                <TouchableOpacity
-                  key={prof.id}
-                  onPress={() => setFiltroProfissional(prof.id)}
-                  accessibilityState={{ selected: ativo }}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', gap: 6,
-                    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
-                    backgroundColor: ativo ? C.primarySoft : C.surface,
-                    borderWidth: 1, borderColor: ativo ? C.primary : C.border,
-                    shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
-                  }}
-                >
-                  <LinearGradient
-                    colors={[c1, c2]}
-                    style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 8, color: '#fff' }}>
-                      {iniciaisNome(prof.nome)}
-                    </Text>
-                  </LinearGradient>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: ativo ? C.primaryTexto : C.text2 }}>
-                    {prof.nome.split(' ')[0]}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            <Filtros
+              itens={[{ key: TODAS, label: 'Todas' }, ...profissionais.map((p) => ({ key: p.id, label: p.nome.split(' ')[0] }))]}
+              ativo={filtro}
+              onChange={(k) => (k === TODAS ? setFiltroProfissional(TODAS) : setFiltroProfissional(k))}
+              style={{ marginBottom: 14 }}
+            />
           )}
         </View>
 
         {visao === 'dia' && !erroDia && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 16 }}>
             <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar cliente, serviço ou profissional"
               style={{ flex: 1 }} />
             {!buscando && horas.includes(agora.hora) && (filtro !== TODAS || colunas.length > 0) && <HoraAtual agora={agora} />}
@@ -603,16 +336,16 @@ function Agenda() {
 
         {/* ── Timeline (visão Dia) — buscando, mostra só os atendimentos encontrados ── */}
         {visao === 'dia' && (erroDia ? (
-          <Text style={{ marginHorizontal: 24, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.redTexto }}>
+          <Text style={{ marginHorizontal: 16, fontFamily: F.semi, fontSize: 14, lineHeight: 20, color: C.redTexto }}>
             Não foi possível carregar a agenda do dia. Puxe para atualizar.
           </Text>
         ) : buscando ? (
-          <View style={{ paddingHorizontal: 24 }}>
+          <View style={{ paddingHorizontal: 16 }}>
             {agsBusca.length === 0 ? (
-              <Text style={{ textAlign: 'center', marginTop: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
+              <Text style={{ textAlign: 'center', marginTop: 16, fontFamily: F.medio, fontSize: 14, color: C.text3 }}>
                 Nada encontrado para “{busca.trim()}” neste dia.
               </Text>
-            ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} />)}
+            ) : agsBusca.map((ag, i) => <CartaoAgendamento key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} comProfissional onPress={() => abrir(ag)} />)}
           </View>
         ) : filtro === TODAS ? (
           <TimelineColunas
@@ -625,24 +358,12 @@ function Agenda() {
               renderCelula(profissionalId, ags, bloqPorColuna.get(profissionalId)?.[hora] ?? [], hora, conts)}
           />
         ) : (
-          <View onLayout={agora.grade} style={{ paddingHorizontal: 24 }}>
+          <View onLayout={agora.grade} style={{ paddingHorizontal: 16 }}>
             {horas.map((hora) => (
               <View key={hora} onLayout={e => agora.linha(hora, e)} style={{ flexDirection: 'row', gap: 12, minHeight: 64 }}>
-                {/* Hora */}
-                <View style={{ minWidth: 44, alignItems: 'flex-end', paddingTop: 0 }}>
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 12, color: agora.hora === hora ? C.primaryTexto : C.text2, letterSpacing: -0.3, marginTop: -6,
-                  }}>
-                    {String(hora).padStart(2, '0')}:00
-                  </Text>
-                </View>
-
-                {/* Conteúdo */}
-                <View style={{ flex: 1 }}>
-                  <View style={{ height: agora.hora === hora ? 2 : 1, backgroundColor: agora.hora === hora ? C.accent : C.linha, marginBottom: 6 }} />
+                <LinhaDaHora hora={hora} atual={agora.hora === hora}>
                   {renderCelula(filtro, agPorHora[hora] ?? [], bloqPorHora[hora] ?? [], hora, contPorHora[hora] ?? [])}
-                </View>
+                </LinhaDaHora>
               </View>
             ))}
           </View>

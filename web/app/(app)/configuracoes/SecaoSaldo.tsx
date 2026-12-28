@@ -1,19 +1,9 @@
 'use client';
 
 import { LinhaChave } from '@/components/Campos';
+import { PRAZOS_SALDO, SALDO_PAGA } from '@shared/configuracoes-empresa';
 import type { RegrasSaldo } from '@shared/saldo-cliente';
 import type { CamposEmpresa, MudarCampos } from './tipos';
-
-const PRAZOS = [
-  { dias: '30', label: '30 dias' }, { dias: '60', label: '60 dias' }, { dias: '90', label: '90 dias' },
-  { dias: '180', label: '6 meses' }, { dias: '365', label: '1 ano' },
-];
-const PAGA: { key: 'pagaServicos' | 'pagaExtras' | 'pagaProdutos' | 'pagaPacotes'; label: string }[] = [
-  { key: 'pagaServicos', label: 'Serviços (atendimentos)' },
-  { key: 'pagaExtras', label: 'Serviços extras da comanda' },
-  { key: 'pagaProdutos', label: 'Produtos' },
-  { key: 'pagaPacotes', label: 'Pacotes' },
-];
 
 export function SecaoSaldo({ campos, mudar, podeEditar }: { campos: CamposEmpresa; mudar: MudarCampos; podeEditar: boolean }) {
   const { regrasSaldo } = campos;
@@ -31,7 +21,7 @@ export function SecaoSaldo({ campos, mudar, podeEditar }: { campos: CamposEmpres
               inputMode="numeric" placeholder="90" disabled={!podeEditar} aria-label="Validade do saldo em dias" autoComplete="off"/>
           </label>
           <div className="pc-filtros" role="group" aria-label="Prazos comuns">
-            {PRAZOS.map(p => (
+            {PRAZOS_SALDO.map(p => (
               <button key={p.dias} type="button" disabled={!podeEditar} aria-pressed={campos.saldoValidadeDias === p.dias}
                 onClick={() => mudar({ saldoValidadeDias: p.dias })}>{p.label}</button>
             ))}
@@ -44,7 +34,7 @@ export function SecaoSaldo({ campos, mudar, podeEditar }: { campos: CamposEmpres
             Na comanda, o troco pode ficar como saldo da cliente em vez de ser devolvido (só com cliente cadastrada).
           </LinhaChave>
           <h3>O saldo pode pagar</h3>
-          {PAGA.map(p => (
+          {SALDO_PAGA.map(p => (
             <LinhaChave key={p.key} titulo={p.label} ligado={regrasSaldo[p.key]} disabled={!podeEditar} onChange={v => mudarRegra({ [p.key]: v })}/>
           ))}
         </>

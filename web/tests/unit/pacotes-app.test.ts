@@ -50,7 +50,7 @@ describe('app: Pacotes (paridade com o web)', () => {
       expect(f).not.toMatch(/new Date\(\w*validade\w*\) >= /);
     }
     expect(comp).toContain('Sem validade');
-    expect(tela).toContain('rotuloValidade(');
+    expect(comp).toContain('rotuloValidade(');
   });
 
   it('cadastro: tipo Com sessões/Combo, ∞ por serviço, validade livre, num componente único', () => {

@@ -50,7 +50,7 @@ export function Sk({ w = '100%', h = 12, r = 6, style }: {
   const { C, escuro } = useTema();
   const naFaixa = useNaFaixa();
   const opacity = usePulso();
-  const cor = naFaixa ? 'rgba(255,255,255,0.16)' : escuro ? C.border : '#E6E0D9';
+  const cor = naFaixa ? 'rgba(255,255,255,0.16)' : escuro ? C.border : C.trilho;
   return <Animated.View accessible={false} style={[{ width: w, height: h, borderRadius: r, backgroundColor: cor, opacity }, style]} />;
 }
 
@@ -58,7 +58,7 @@ export function Sk({ w = '100%', h = 12, r = 6, style }: {
 export function SkPainel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { C } = useTema();
   return (
-    <View style={[{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, overflow: 'hidden' }, style]}>
+    <View style={[{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, overflow: 'hidden' }, style]}>
       {children}
     </View>
   );
@@ -74,7 +74,7 @@ export function SkLista({ linhas = 6, avatar = true, valor = true, style }: {
     <SkPainel style={[{ marginHorizontal: 16 }, style]}>
       {Array.from({ length: linhas }, (_, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13,
-          borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.border }}>
+          borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.linha }}>
           {avatar && <Sk w={36} h={36} r={18} />}
           <View style={{ flex: 1, gap: 7 }}>
             <Sk w={larguras[i % larguras.length]} h={12} />
@@ -144,7 +144,7 @@ export function SkGradeDia({ linhas = 7, style }: { linhas?: number; style?: Sty
     <SkPainel style={[{ marginHorizontal: 16 }, style]}>
       {Array.from({ length: linhas }, (_, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 12, height: 64, alignItems: 'center',
-          borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.border }}>
+          borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.linha }}>
           <Sk w={34} h={10} />
           {i % 3 !== 2 && <Sk w={i % 2 ? '68%' : '52%'} h={44} r={8} />}
         </View>
@@ -167,10 +167,10 @@ export function SkTela({ titulo, rotulo, linha2, abas, children }: {
       <FaixaTopo>
         <CabecalhoTela titulo={titulo} rotulo={rotulo} marginBottom={12}>{linha2}</CabecalhoTela>
         {abas ? (
-          <View style={{ flexDirection: 'row', gap: 18, marginTop: 14, marginBottom: -14 }}>
+          <View style={{ flexDirection: 'row', gap: 20, marginTop: 14, marginBottom: -16 }}>
             {abas.map((a, i) => (
-              <View key={a} style={{ paddingTop: 6, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: i === 0 ? '#fff' : 'transparent' }}>
-                <Text style={{ fontFamily: i === 0 ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium', fontSize: 13.5, color: i === 0 ? '#fff' : '#C9BBE2' }}>{a}</Text>
+              <View key={a} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: i === 0 ? '#FFFFFF' : 'transparent' }}>
+                <Text style={{ fontFamily: i === 0 ? 'Schibsted_700Bold' : 'Schibsted_500Medium', fontSize: 14, color: i === 0 ? '#FFFFFF' : C.faixaTexto2 }}>{a}</Text>
               </View>
             ))}
           </View>

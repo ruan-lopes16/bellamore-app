@@ -24,9 +24,9 @@ describe('Clientes: lista igual no web e no app', () => {
   }
 
   it('contagem dos filtros em "—" enquanto carrega ou com erro (nunca 0)', () => {
-    expect(telas.app).toContain('n: contagem && !isError ? contagem[f] : null');
+    expect(telas.app).toContain("n: contagem && !isError ? contagem[f] : '—'");
     expect(telas.web).toContain('n: contagem ? contagem[f] : null');
-    for (const src of Object.values(telas)) expect(src).toContain("n ?? '—'");
+    expect(telas.web).toContain("n ?? '—'");
   });
 });
 

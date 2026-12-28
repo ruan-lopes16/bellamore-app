@@ -3,7 +3,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 const hook = ler('mobile/hooks/useComissoesGestor.ts');
-const tela = ler('mobile/app/(empresa)/comissoes.tsx');
+// A lista com busca e filtros é a mesma da área da profissional.
+const tela = ler('mobile/app/(empresa)/comissoes.tsx') + ler('mobile/components/comissoes/ListaComissoes.tsx');
 const mais = ler('mobile/app/(empresa)/mais.tsx');
 const dash = ler('mobile/hooks/useDashboard.ts');
 

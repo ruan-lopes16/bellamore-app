@@ -43,7 +43,10 @@ describe('observações no app: telas', () => {
   it('agenda: a marca aparece nos cartões das duas áreas e some depois de concluído ou com falta', () => {
     for (const tela of [EMP, PROF]) {
       const t = ler(tela + 'agenda.tsx');
-      expect(t.match(/<AgendamentoCard [^>]*marca=\{marcaDe\(ag\)\}/g)).toHaveLength(2);
+      // Todo cartão da grade e da busca leva a marca.
+      const cartoes = t.match(/<CartaoAgendamento /g) ?? [];
+      expect(cartoes.length).toBeGreaterThan(0);
+      expect(t.match(/<CartaoAgendamento [^>]*marca=\{marcaDe\(ag\)\}/g)).toHaveLength(cartoes.length);
       expect(t).toContain('useMarcasDoDia(agendamentos)');
     }
     expect(ler('mobile/components/observacoes/LeituraObservacao.tsx')).toContain("a.status !== 'concluido' && a.status !== 'faltou'");

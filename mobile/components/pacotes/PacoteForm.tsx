@@ -11,19 +11,10 @@
  *   a composição também fica travada até recarregar (nunca é tratada como "não vendido").
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, StatusBar, Alert, ActivityIndicator,
-  KeyboardAvoidingView, Platform, Switch,
-} from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, Trash2, AlertCircle } from 'lucide-react-native';
+import { AlertCircle, Lock, Plus, Power, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
 import { useAuthStore } from '@/stores/authStore';
 import { supabase } from '@/lib/supabase';
@@ -32,8 +23,12 @@ import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda } from '@shared/moeda';
 import { rotuloValidade, validarPacote, MSG_VENDIDO_NAO_CONFERIDO } from '@shared/pacotes';
 import { sincronizarServicosPacote } from '@shared/pacotes-consultas';
-import { type Paleta, useTema } from '@/lib/tema';
-import { SkFormulario } from '@/components/Esqueleto';
+import { precoAvulso } from '@shared/pacotes-cartao';
+import { useTema } from '@/lib/tema';
+import { Alternar, AvisoTela, Entrada, Grupo, TelaFormulario } from '@/components/Formulario';
+import { Botao, BotaoIcone, BotaoTexto, Contador, Erro, F, ListaEmFolha, Nota, Opcoes, Selo } from '@/components/Pecas';
+import { SmoothTabs } from '@/components/SmoothTabs';
+import { parseValorBR } from '@shared/comanda-fechamento';
 
 
 /** Atalhos de validade (dias); qualquer número inteiro positivo vale. */
@@ -46,28 +41,9 @@ export const MSG_VENDIDO_ERRO = MSG_VENDIDO_NAO_CONFERIDO;
 type Item = { servico_id: string; nome: string; quantidade: number | null };
 type ServicoOpcao = { id: string; nome: string; preco: number };
 
-const inputStyle = (C: Paleta) => ({
-  backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-  borderRadius: 12, paddingHorizontal: 14, height: 48,
-  fontFamily: 'PlusJakartaSans_500Medium', fontSize: 15, color: C.text,
-} as const);
-
-function Campo({ label, children, dica }: { label: string; children: React.ReactNode; dica?: string }) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 8 }}>{label}</Text>
-      {children}
-      {dica ? <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4, marginTop: 6 }}>{dica}</Text> : null}
-    </View>
-  );
-}
-
 export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
   const empresaId = useAuthStore(s => s.empresaAtiva?.id ?? null);
-  const empresaNome = useAuthStore(s => s.empresaAtiva?.nome ?? '');
   const qc = useQueryClient();
   const editando = !!pacoteId;
 
@@ -87,12 +63,10 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
   const [erroVendido, setErroVendido] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
-  const [buscaServico, setBuscaServico] = useState('');
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [ativo, setAtivo] = useState(true);
   const reqRef = useRef(0);
 
-  const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  });
 
   // Tipo, serviços e quantidades travados: pacote já vendido, ou não deu para conferir.
   const composicaoTravada = jaVendido || !!erroVendido;
@@ -110,7 +84,7 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
 
       if (pacoteId) {
         const { data, error } = await supabase.from('pacotes')
-          .select('id, nome, preco, validade_dias, controla_sessoes, servicos:pacote_servicos(servico_id, quantidade, servico:servicos(nome))')
+          .select('id, nome, preco, ativo, validade_dias, controla_sessoes, servicos:pacote_servicos(servico_id, quantidade, servico:servicos(nome))')
           .eq('id', pacoteId).eq('empresa_id', empresaId).maybeSingle();
         if (req !== reqRef.current) return;
         if (error) throw error;
@@ -118,6 +92,7 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const p = data as any;
         setNome(p.nome ?? '');
+        setAtivo(p.ativo !== false);
         setPreco(Number(p.preco ?? 0).toFixed(2).replace('.', ','));
         setSemValidade(p.validade_dias == null);
         setValidade(p.validade_dias != null ? String(p.validade_dias) : '');
@@ -147,12 +122,12 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  if (!fontsLoaded) return null;
 
-  function adicionarServico(s: ServicoOpcao) {
-    if (composicaoTravada || itens.some(i => i.servico_id === s.id)) return;
+  function adicionarServico(id: string) {
+    const s = servicos.find(x => x.id === id);
+    setEscolhendo(false);
+    if (!s || composicaoTravada || itens.some(i => i.servico_id === s.id)) return;
     setItens(prev => [...prev, { servico_id: s.id, nome: s.nome, quantidade: 1 }]);
-    setBuscaServico('');
   }
   function mudarQtd(id: string, delta: number) {
     if (composicaoTravada) return;
@@ -251,206 +226,98 @@ export function PacoteForm({ pacoteId }: { pacoteId?: string }) {
     );
   }
 
-  const q = buscaServico.trim().toLowerCase();
-  const disponiveis = servicos
-    .filter(s => !itens.some(i => i.servico_id === s.id))
-    .filter(s => !q || s.nome.toLowerCase().includes(q))
-    .slice(0, q ? 20 : 8);
+  const titulo = editando ? 'Editar pacote' : 'Novo pacote';
+  const voltar = () => router.back();
+  if (carregando) return <TelaFormulario rotulo="Pacotes" titulo={titulo} voltar={voltar} carregando />;
+  if (erroCarga) return <AvisoTela titulo={titulo} icone={AlertCircle} texto={erroCarga} voltar={voltar} tentar={carregar} />;
+
+  const precoAtual = parseValorBR(preco);
+  // Combo grava sempre quantidade concreta, mesmo que o serviço estivesse como uso livre.
+  const avulso = precoAvulso({ servicos: itens.map(i => ({ servico_id: i.servico_id, quantidade: controlaSessoes ? i.quantidade : (i.quantidade ?? 1) })) }, servicos);
+  const economia = avulso === null ? 0 : avulso - precoAtual;
+  const apoio = { fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 } as const;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
-        <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar"
-              style={{ width: 34, height: 34, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
-              <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
-            </TouchableOpacity>
-            {editando && !carregando && !erroCarga && (
-              <TouchableOpacity onPress={desativar} accessibilityLabel="Desativar pacote"
-                style={{ width: 34, height: 34, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
-                <Trash2 size={15} color="rgba(255,100,100,0.8)" strokeWidth={2} />
-              </TouchableOpacity>
-            )}
-          </View>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-            {editando ? 'Editar' : empresaNome}
-          </Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: '#fff' }}>
-            {editando ? (nome || 'Pacote') : 'Novo Pacote'}
-          </Text>
-        </LinearGradient>
+    <TelaFormulario rotulo="Pacotes" titulo={titulo} apoio={editando ? nome : undefined} voltar={voltar}
+      antesDoBotao={erro ? <Erro texto={erro} /> : undefined}
+      acao={{ texto: editando ? 'Salvar alterações' : 'Criar pacote', onPress: salvar, carregando: salvando }}>
+      <Grupo>
+        <Entrada titulo="Nome do pacote" obrigatorio value={nome} onChangeText={setNome} placeholder="Ex.: Manicure do mês" autoCapitalize="sentences" />
+      </Grupo>
 
-        {carregando ? (
-          <SkFormulario campos={5} style={{ paddingTop: 24, paddingHorizontal: 24 }} />
-        ) : erroCarga ? (
-          <View style={{ margin: 24, backgroundColor: C.redSoft, borderRadius: 14, padding: 16, gap: 10 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{erroCarga}</Text>
-            <TouchableOpacity onPress={carregar} style={{ alignSelf: 'flex-start', backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Recarregar</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={{ padding: 24 }}>
-            <Campo label="Nome do pacote *">
-              <TextInput value={nome} onChangeText={setNome} placeholder="Ex: Pacote Escova Mensal" placeholderTextColor={C.text4} style={inputStyle(C)} />
-            </Campo>
+      {jaVendido && <Nota tom="ambar" icone={Lock} texto="Pacote já vendido — o tipo, os serviços e as quantidades não podem ser alterados." />}
+      {erroVendido && <Nota tom="rosa" icone={AlertCircle} texto={erroVendido}><Botao texto="Recarregar" onPress={carregar} /></Nota>}
 
-            {jaVendido && (
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.amberSoft, borderRadius: 12, padding: 12, marginBottom: 20 }}>
-                <AlertCircle size={14} color={C.amberTexto} />
-                <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.amberTexto }}>
-                  Pacote já vendido — o tipo, os serviços e as quantidades não podem ser alterados.
-                </Text>
-              </View>
-            )}
-            {erroVendido && (
-              <View style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12, marginBottom: 20, gap: 8 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erroVendido}</Text>
-                <TouchableOpacity onPress={carregar} style={{ alignSelf: 'flex-start', backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#fff' }}>Recarregar</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+      <Grupo titulo="Tipo de pacote">
+        <View pointerEvents={composicaoTravada ? 'none' : 'auto'} accessibilityState={{ disabled: composicaoTravada }} style={{ opacity: composicaoTravada ? 0.55 : 1 }}>
+          <SmoothTabs variant="segmented" active={controlaSessoes ? 'sessoes' : 'combo'} onChange={v => { if (!composicaoTravada) setControlaSessoes(v === 'sessoes'); }}
+            tabs={[{ key: 'sessoes', label: 'Com sessões' }, { key: 'combo', label: 'Combo' }]} />
+        </View>
+        <Text style={apoio}>
+          {controlaSessoes
+            ? 'Conta as sessões que faltam a cada atendimento. Ex.: 10 sessões de manicure.'
+            : 'Junta serviços para um mesmo atendimento, sem contar sessões. Ex.: spa dos lábios, design e buço.'}
+        </Text>
+      </Grupo>
 
-            <Campo
-              label="Tipo de pacote"
-              dica={controlaSessoes
-                ? 'Rastreia sessões restantes por atendimento (ex: 10 sessões de manicure)'
-                : 'Só agrupa serviços para um mesmo atendimento, sem controle de sessões (ex: spa dos lábios + design + buço)'}
-            >
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {([['Com sessões', true], ['Combo', false]] as const).map(([rotulo, valor]) => {
-                  const ativo = controlaSessoes === valor;
-                  return (
-                    <TouchableOpacity key={rotulo} disabled={composicaoTravada} onPress={() => setControlaSessoes(valor)}
-                      style={{
-                        flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-                        backgroundColor: ativo ? C.primary : C.surface, borderColor: ativo ? C.primaryTexto : C.border,
-                        opacity: composicaoTravada ? 0.5 : 1,
-                      }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: ativo ? '#fff' : C.text3 }}>{rotulo}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </Campo>
-
-            <Campo label="Preço *">
-              <View style={{ ...inputStyle(C), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text3 }}>R$</Text>
-                <TextInput value={preco} onChangeText={setPreco} placeholder="0,00" placeholderTextColor={C.text4}
-                  keyboardType="decimal-pad" accessibilityLabel="Preço"
-                  style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text }} />
-              </View>
-            </Campo>
-
-            <Campo label="Validade" dica={semValidade ? 'Vale enquanto houver sessões.' : rotuloValidade(Number(validade) || null)}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2 }}>Sem validade</Text>
-                <Switch value={semValidade} onValueChange={setSemValidade} trackColor={{ false: C.border, true: C.primary }} thumbColor="#fff" />
-              </View>
-              {!semValidade && (
-                <>
-                  <TextInput value={validade} onChangeText={v => setValidade(v.replace(/\D/g, '').slice(0, 4))}
-                    keyboardType="number-pad" placeholder="Dias" placeholderTextColor={C.text4}
-                    accessibilityLabel="Validade em dias" style={inputStyle(C)} />
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                    {ATALHOS_VALIDADE.map(d => {
-                      const ativo = validade === String(d);
-                      return (
-                        <TouchableOpacity key={d} onPress={() => setValidade(String(d))}
-                          style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, backgroundColor: ativo ? C.primarySoft : C.surface, borderColor: ativo ? C.primaryTexto : C.border }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? C.primaryTexto : C.text3 }}>{d} dias</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </>
-              )}
-            </Campo>
-
-            <Campo label="Serviços incluídos *">
-              <View style={{ gap: 6 }}>
-                {itens.map(item => (
-                  <View key={item.servico_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10 }}>
-                    <Text numberOfLines={2} style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{item.nome}</Text>
-                    {controlaSessoes && item.quantidade == null ? (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Ilimitado</Text>
-                    ) : composicaoTravada ? (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text }}>
-                        {item.quantidade ?? 1} {controlaSessoes ? 'sessões' : '×'}
-                      </Text>
-                    ) : (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <TouchableOpacity onPress={() => mudarQtd(item.servico_id, -1)} accessibilityLabel="Diminuir"
-                          style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>−</Text>
-                        </TouchableOpacity>
-                        <Text style={{ minWidth: 22, textAlign: 'center', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.primaryTexto }}>{item.quantidade ?? 1}</Text>
-                        <TouchableOpacity onPress={() => mudarQtd(item.servico_id, 1)} accessibilityLabel="Aumentar"
-                          style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>+</Text>
-                        </TouchableOpacity>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text4 }}>{controlaSessoes ? 'sessões' : '×'}</Text>
+      <Grupo titulo="Serviços incluídos *">
+        {itens.length === 0
+          ? <Text style={apoio}>Nenhum serviço adicionado.</Text>
+          : (
+            <View style={{ marginTop: -8 }}>
+              {itens.map((item, i) => {
+                const livre = controlaSessoes && item.quantidade == null;
+                const qtd = item.quantidade ?? 1;
+                const unidade = !controlaSessoes ? `${qtd}×` : `${qtd} ${qtd === 1 ? 'sessão' : 'sessões'}`;
+                return (
+                  <View key={item.servico_id} style={{ gap: 6, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.linha }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+                      <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{item.nome}</Text>
+                      {composicaoTravada
+                        ? livre ? <Selo texto="Uso livre" tom="marca" /> : <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.text2 }}>{unidade}</Text>
+                        : <BotaoIcone icone={X} rotulo={`Remover ${item.nome}`} onPress={() => remover(item.servico_id)} />}
+                    </View>
+                    {!composicaoTravada && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                        {!livre && <Contador texto={unidade} menos={`Diminuir ${item.nome}`} mais={`Aumentar ${item.nome}`} semMenos={qtd <= 1} aoMudar={d => mudarQtd(item.servico_id, d)} />}
+                        {controlaSessoes && <Opcoes rotulo={`Uso livre de ${item.nome}`} opcoes={[{ valor: 'livre', rotulo: '∞ Uso livre' }]} marcada={() => livre} aoEscolher={() => alternarIlimitado(item.servico_id)} />}
                       </View>
                     )}
-                    {controlaSessoes && !composicaoTravada && (
-                      <TouchableOpacity onPress={() => alternarIlimitado(item.servico_id)}
-                        accessibilityLabel={item.quantidade == null ? 'Definir quantidade' : 'Tornar ilimitado'}
-                        style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: item.quantidade == null ? C.primarySoft : C.bg }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: item.quantidade == null ? C.primaryTexto : C.text4 }}>∞</Text>
-                      </TouchableOpacity>
-                    )}
-                    {!composicaoTravada && (
-                      <TouchableOpacity onPress={() => remover(item.servico_id)} accessibilityLabel="Remover serviço"
-                        style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                        <Trash2 size={13} color={C.text4} />
-                      </TouchableOpacity>
-                    )}
                   </View>
-                ))}
-                {itens.length === 0 && (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4 }}>Nenhum serviço adicionado.</Text>
-                )}
-              </View>
+                );
+              })}
+            </View>
+          )}
+        {!composicaoTravada && (servicos.length === 0
+          ? <Text style={apoio}>Nenhum serviço ativo cadastrado.</Text>
+          : <BotaoTexto icone={Plus} texto="Adicionar serviço" onPress={() => setEscolhendo(true)} />)}
+      </Grupo>
 
-              {!composicaoTravada && (
-                <View style={{ marginTop: 12 }}>
-                  <TextInput value={buscaServico} onChangeText={setBuscaServico} placeholder="+ Adicionar serviço..."
-                    placeholderTextColor={C.text4} style={inputStyle(C)} />
-                  <View style={{ marginTop: 6, gap: 4 }}>
-                    {disponiveis.map(s => (
-                      <TouchableOpacity key={s.id} onPress={() => adicionarServico(s)}
-                        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border }}>
-                        <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{s.nome}</Text>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.text3 }}>{formatarMoeda(s.preco)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                    {servicos.length === 0 && (
-                      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4 }}>Nenhum serviço ativo cadastrado.</Text>
-                    )}
-                  </View>
-                </View>
-              )}
-            </Campo>
+      <Grupo>
+        <Entrada titulo="Preço do pacote (R$)" obrigatorio value={preco} onChangeText={setPreco} placeholder="0,00" keyboardType="decimal-pad"
+          apoio={avulso === null || !(precoAtual > 0) ? undefined
+            : economia >= 0.01 ? `Avulso sai por ${formatarMoeda(avulso)}. A cliente economiza ${formatarMoeda(economia)}.`
+              : `Avulso sai por ${formatarMoeda(avulso)}: o pacote não está mais barato.`} />
+      </Grupo>
 
-            {erro ? (
-              <View style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12, marginBottom: 16 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{erro}</Text>
-              </View>
-            ) : null}
-
-            <TouchableOpacity onPress={salvar} disabled={salvando}
-              style={{ backgroundColor: C.primary, borderRadius: 14, height: 54, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.7 : 1 }}>
-              {salvando
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#fff' }}>{editando ? 'Salvar alterações' : 'Criar pacote'}</Text>}
-            </TouchableOpacity>
-          </View>
+      <Grupo titulo="Validade">
+        <Alternar titulo="Sem validade" apoio="Vale enquanto houver sessões." valor={semValidade} aoMudar={setSemValidade} />
+        {!semValidade && (
+          <>
+            <Entrada titulo="Dias a partir da venda" value={validade} onChangeText={v => setValidade(v.replace(/\D/g, '').slice(0, 4))}
+              keyboardType="number-pad" placeholder="Ex.: 90" accessibilityLabel="Validade em dias" apoio={rotuloValidade(Number(validade) || null)} />
+            <Opcoes rotulo="Validades mais usadas" marcada={d => validade === d} aoEscolher={setValidade}
+              opcoes={ATALHOS_VALIDADE.map(d => ({ valor: String(d), rotulo: d === 365 ? '1 ano' : `${d} dias` }))} />
+          </>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </Grupo>
+
+      {editando && ativo && <Botao icone={Power} texto="Desativar pacote" onPress={desativar} disabled={salvando} />}
+
+      {escolhendo && (
+        <ListaEmFolha titulo="Adicionar serviço" busca="Buscar serviço" aoFechar={() => setEscolhendo(false)} aoEscolher={adicionarServico}
+          itens={servicos.filter(s => !itens.some(i => i.servico_id === s.id)).map(s => ({ chave: s.id, rotulo: s.nome, valor: formatarMoeda(s.preco) }))} />
+      )}
+    </TelaFormulario>
   );
 }

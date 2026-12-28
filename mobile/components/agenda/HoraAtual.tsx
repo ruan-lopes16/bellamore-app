@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { horaBRT, hojeBRT } from '@shared/periodos';
+import { Toque } from '@/components/Toque';
 import { useRelogio } from '@/hooks/useRelogio';
 import { useTema } from '@/lib/tema';
 
@@ -33,11 +34,11 @@ export function useHoraDaAgenda(dia: string) {
 export function HoraAtual({ agora }: { agora: ReturnType<typeof useHoraDaAgenda> }) {
   const { C } = useTema();
   return (
-    <TouchableOpacity onPress={agora.irParaAgora} accessibilityRole="button"
+    <Toque onPress={agora.irParaAgora} accessibilityRole="button"
       accessibilityLabel={'Ir para a hora atual, ' + agora.horaMinuto + ', horário de Brasília'}
-      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, backgroundColor: C.primarySoft, borderRadius: 14 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.primaryTexto }}>Agora</Text>
-      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto, fontVariant: ['tabular-nums'] }}>{agora.horaMinuto}</Text>
-    </TouchableOpacity>
+      style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.rose }} />
+      <Text style={{ fontFamily: 'Schibsted_600SemiBold', fontSize: 14, color: C.text }}>Agora, {agora.horaMinuto}</Text>
+    </Toque>
   );
 }

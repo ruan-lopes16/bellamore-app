@@ -19,7 +19,7 @@ import { chaveDiaBRT, hojeBRT, somarDias } from '@shared/periodos';
 import { primeiroNome } from '@shared/saudacao';
 import { useEditorObservacao } from './EditorObservacao';
 import { MapaDosCilios } from './OlhoCilios';
-import { Botao, BotaoTexto, Erro, F } from './Pecas';
+import { Botao, BotaoTexto, Erro, F } from '@/components/Pecas';
 import { useAtualizarObs, useFotoObs, useObservacoes } from './useObservacoes';
 
 export type ClienteObs = { id: string; nome: string };
@@ -54,7 +54,7 @@ export function FaixaDeCor({ itens, largura }: { itens: Formula['itens']; largur
 export function FotoObs({ caminho, nome, local }: { caminho: string; nome: string; local?: string }) {
   const { C } = useTema();
   const { url, erro } = useFotoObs(local ? null : caminho);
-  if (erro) return <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>Não foi possível abrir a foto.</Text>;
+  if (erro) return <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>Não foi possível abrir a foto.</Text>;
   const uri = local ?? url;
   return uri ? <Image source={{ uri }} accessibilityLabel={nome} style={{ width: 132, height: 132, marginTop: 5, borderRadius: 12 }} /> : <Sk w={132} h={132} r={12} style={{ marginTop: 5 }} />;
 }
@@ -75,7 +75,7 @@ export function AndamentoVer({ x, aoTerminar, aoProrrogar, ocupado = false }: {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontFamily: F.forte, fontSize: 15, lineHeight: 20, color: cor }}>{andamentoEmTexto(x)}</Text>
         {!!x.cuidado && <Text style={{ marginTop: 2, fontFamily: F.semi, fontSize: 14, color: cor }}>{x.cuidado}.</Text>}
-        {!!apoio && <Text style={{ marginTop: 4, fontFamily: F.medio, fontSize: 13, color: cor }}>{apoio}</Text>}
+        {!!apoio && <Text style={{ marginTop: 4, fontFamily: F.medio, fontSize: 14, color: cor }}>{apoio}</Text>}
         {venceu && aoTerminar && aoProrrogar && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 9 }}>
             <Botao texto="Acabou" icone={Check} disabled={ocupado} onPress={aoTerminar} />
@@ -106,7 +106,7 @@ function ValorDoCampo({ campo, valores, curvatura }: { campo: CampoComDono; valo
               ? f.itens.map((i, n) => <Text key={n}>{n > 0 && ' + '}<Text style={{ fontFamily: F.forte }}>{i.p}</Text> {i.n}</Text>)
               : <Text style={{ fontFamily: F.forte }}>{f.itens[0]?.n ?? f.marca}</Text>}
           </Text>
-          {!!f.marca && f.itens.length > 0 && <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{f.marca}</Text>}
+          {!!f.marca && f.itens.length > 0 && <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>{f.marca}</Text>}
         </View>
       </View>
     );
@@ -156,7 +156,7 @@ export function CorpoDaObservacao({ item, clienteId, soAviso = false }: { item: 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 12 }}>
           {preenchidos.map(c => (
             <View key={c.id} style={largo(c) ? { width: '100%' } : { flexGrow: 1, flexBasis: '40%', minWidth: 118 }}>
-              <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3, marginBottom: 1 }}>{c.nome}</Text>
+              <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3, marginBottom: 1 }}>{c.nome}</Text>
               <ValorDoCampo campo={c} valores={o.valores} curvatura={curvaturaDe(campos, o.valores)} />
             </View>
           ))}
@@ -169,7 +169,7 @@ export function CorpoDaObservacao({ item, clienteId, soAviso = false }: { item: 
 const ICONE_DA_LINHA = { recado: CalendarDays, andamento: CircleAlert, campos: NotebookPen } as const;
 
 /** Uma ou poucas linhas, para onde não cabe o bloco (Início e Comanda). */
-export function LinhasDaObservacao({ linhas, maximo }: { linhas: LinhaResumo[]; maximo?: number }) {
+export function LinhasDaObservacao({ linhas, maximo, cor }: { linhas: LinhaResumo[]; maximo?: number; /** Cor única, para fundo escuro nos dois temas. */ cor?: string }) {
   const { C } = useTema();
   return (
     <>
@@ -178,8 +178,8 @@ export function LinhasDaObservacao({ linhas, maximo }: { linhas: LinhaResumo[]; 
         const forte = l.tipo === 'andamento';
         return (
           <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ marginTop: 2 }}><Icone size={15} color={forte ? C.amberTexto : C.text3} strokeWidth={2} /></View>
-            <Text numberOfLines={maximo} style={{ flex: 1, fontFamily: forte ? F.semi : F.medio, fontSize: 13.5, lineHeight: 19, color: forte ? C.amberTexto : C.text2 }}>{l.texto}</Text>
+            <View style={{ marginTop: 2 }}><Icone size={15} color={cor ?? (forte ? C.amberTexto : C.text3)} strokeWidth={2} /></View>
+            <Text numberOfLines={maximo} style={{ flex: 1, fontFamily: forte ? F.semi : F.medio, fontSize: 14, lineHeight: 19, color: cor ?? (forte ? C.amberTexto : C.text2) }}>{l.texto}</Text>
           </View>
         );
       })}
@@ -266,7 +266,7 @@ export function ObservacoesDoHorario({ cliente, servicoIds, recado, soAviso = fa
             {o ? (
               <>
                 <CorpoDaObservacao item={item} clienteId={cliente.id} soAviso={soAviso} />
-                <Text style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>
+                <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                   Atualizada em {ddmm(chaveDiaBRT(o.atualizado_em))}{o.autor && ` por ${primeiroNome(o.autor)}`}.{outro && ` É a mesma de ${item.servico.nome.toLowerCase()}.`}
                 </Text>
               </>

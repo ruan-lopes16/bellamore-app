@@ -31,7 +31,9 @@ describe('Fase 2B — correções da revisão final', () => {
     expect(mais).toContain("so(pode('comissoes.ver_todas'),");
   });
   it('Relatórios mobile: badge de variação só sem erro', () => {
-    expect(ler('mobile/app/(empresa)/relatorios.tsx')).toContain('{dFat !== null && !isError && (<View style={{');
+    const rel = ler('mobile/app/(empresa)/relatorios.tsx');
+    expect(rel).toMatch(/!isError[^\n]*\n\s*\? cartoesKpiRelatorio\(/);
+    expect(rel).toContain('c.delta !== null');
   });
   it('invalidação financeira inclui as chaves da profissional e reconquista', () => {
     for (const k of ['dash-reconquista', 'prof-comissoes', 'prof-kpis-dia']) expect(CHAVES_FINANCEIRO).toContain(k);
