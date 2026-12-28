@@ -10,6 +10,7 @@ import { destinoCallback, urlCallback } from '@/lib/auth/destino-pos-login';
 import { validarNovaSenha, SENHA_MINIMA } from '@/lib/senha';
 import { gravarInscricaoWebPush } from '@/lib/push/inscricao-web';
 import { isProtectedAppPath } from '@/lib/auth/proxy-rules';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 
@@ -96,7 +97,7 @@ describe('validarNovaSenha', () => {
 });
 
 describe('Configurações web', () => {
-  const src = ler('web/app/(app)/configuracoes/page.tsx');
+  const src = telaConfiguracoes();
   it('troca de senha logada', () => {
     expect(src).toContain('updateUser({ password: novaSenha })');
     expect(src).toContain('validarNovaSenha(novaSenha, novaSenhaConf)');

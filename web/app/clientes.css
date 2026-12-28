@@ -284,24 +284,6 @@
   color: var(--color-ink3);
   font-size: 13px;
 }
-.fic-sessoes {
-  display: flex;
-  gap: 4px;
-}
-.fic-sessoes i {
-  flex: 1;
-  max-width: 34px;
-  height: 7px;
-  border-radius: 4px;
-  background: var(--color-bg2);
-}
-.dark .fic-sessoes i {
-  background: var(--color-border);
-}
-.fic-sessoes i.feita {
-  background: var(--color-accent);
-}
-
 /* ── Ritmo de retorno ── */
 .rit {
   padding: 16px 20px 13px;

@@ -5,6 +5,7 @@ import { fraseDoAviso } from '@shared/observacoes-consultas';
 import { SENHA_MINIMA } from '@shared/senha';
 import { MENSAGEM_EMAIL_CONFIRMACAO } from '@shared/configuracoes-empresa';
 import { TEXTOS_NOTIFICACOES } from '@shared/notificacoes';
+import { telaConfiguracoes } from './fixtures/telas';
 
 // Task 8 da fase "Paridade Configurações, Notificações e Papéis": varredura cruzada web × app.
 // Configurações e Notificações têm de usar as mesmas regras e os mesmos textos nas duas plataformas.
@@ -29,7 +30,6 @@ function fontes(dir: string): string[] {
   return out;
 }
 
-const WEB_CONFIG = 'web/app/(app)/configuracoes/page.tsx';
 const APP_CONFIG_EMPRESA = 'mobile/app/(empresa)/configuracoes.tsx';
 const APP_CONFIG_PROF = 'mobile/app/(profissional)/configuracoes.tsx';
 const APP_CARD_NOTIF = 'mobile/components/configuracoes/CardNotificacoesCelular.tsx';
@@ -38,7 +38,8 @@ const WEB_NOTIF = 'web/app/(app)/notificacoes/page.tsx';
 const APP_NOTIF = 'mobile/components/TelaNotificacoes.tsx';
 const APP_NOTIF_HOOK = 'mobile/hooks/useNotificacoes.ts';
 
-const web = ler(WEB_CONFIG);
+// Cada plataforma divide a tela em partes (web: um arquivo por assunto).
+const web = telaConfiguracoes();
 // O app divide a tela em componentes; o conjunto (empresa + componentes) é o que a pessoa vê.
 const app = [APP_CONFIG_EMPRESA, APP_CARD_NOTIF, APP_TROCAR_EMAIL].map(ler).join('\n');
 
@@ -246,9 +247,9 @@ describe('senha mínima vinda de shared', () => {
     expect(ler('web/lib/senha.ts')).toContain("from '@shared/senha'");
   });
 
-  for (const p of [WEB_CONFIG, 'web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx']) {
+  for (const p of ['Configurações', 'web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx']) {
     it(`${p}: validarNovaSenha e SENHA_MINIMA, sem número fixo`, () => {
-      const src = ler(p);
+      const src = p === 'Configurações' ? web : ler(p);
       expect(src).toContain('validarNovaSenha(');
       expect(src).toContain('SENHA_MINIMA');
       expect(src).not.toMatch(/length\s*<\s*\d/);

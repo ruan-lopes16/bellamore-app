@@ -218,6 +218,23 @@ export function pendentesPorProfissional(
   return out;
 }
 
+/** Pendentes de antes do período, por profissional: o que "Pagar também" marca, à parte do período. */
+export function pendentesAnteriores(
+  rows: { id: string; profissional_id: string; valor_comissao: Valor; created_at: string }[],
+  l: Limites,
+): Record<string, { ids: string[]; valor: number }> {
+  const out: Record<string, { ids: string[]; valor: number }> = {};
+  const inicio = instanteMs(l.startIso);
+  for (const c of rows) {
+    if (instanteMs(c.created_at) >= inicio) continue;
+    const p = (out[c.profissional_id] ??= { ids: [], valor: 0 });
+    p.ids.push(c.id);
+    p.valor += num(c.valor_comissao);
+  }
+  for (const p of Object.values(out)) p.valor = arredondar(p.valor);
+  return out;
+}
+
 export function rotuloPercentualComissao(percentual: number | null): string {
   return percentual == null ? 'vários %' : `${String(percentual).replace('.', ',')}%`;
 }

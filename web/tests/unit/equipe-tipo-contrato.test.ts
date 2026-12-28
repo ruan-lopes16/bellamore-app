@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-const equipe = readFileSync(join(process.cwd(), 'app', '(app)', 'equipe', 'page.tsx'), 'utf8');
+const equipe = ['page', 'ConvidarGaveta', 'PessoaGaveta']
+  .map(f => readFileSync(join(process.cwd(), 'app', '(app)', 'equipe', `${f}.tsx`), 'utf8')).join('\n');
 const api    = readFileSync(join(process.cwd(), 'app', 'api', 'profissionais', 'route.ts'), 'utf8');
 
 describe('equipe: tipo de contrato', () => {

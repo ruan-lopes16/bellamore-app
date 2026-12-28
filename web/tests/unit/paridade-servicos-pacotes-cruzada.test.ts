@@ -24,7 +24,8 @@ const texto = (s: string) => s.replace(/&quot;/g, '"');
 
 // ── Telas por lado ──────────────────────────────────────────────────────────
 const WEB_PACOTES = [
-  'web/app/(app)/pacotes/page.tsx', 'web/components/pacotes/PacoteForm.tsx',
+  'web/app/(app)/pacotes/page.tsx', 'web/app/(app)/pacotes/tipos.ts', 'web/app/(app)/pacotes/Catalogo.tsx',
+  'web/app/(app)/pacotes/Vendidos.tsx', 'web/app/(app)/pacotes/VendidoGaveta.tsx', 'web/components/pacotes/PacoteForm.tsx',
   'web/components/pacotes/GerenciarSessoes.tsx', 'web/components/pacotes/RelatorioPacotes.tsx',
 ];
 const APP_PACOTES = [
@@ -32,7 +33,7 @@ const APP_PACOTES = [
 ];
 const WEB_VENDA = 'web/components/pacotes/VenderPacoteModal.tsx';
 const APP_VENDA = 'mobile/components/pacotes/VenderPacoteSheet.tsx';
-const WEB_SERVICOS = ['web/app/(app)/servicos/page.tsx'];
+const WEB_SERVICOS = ['page', 'ListaServicos', 'ServicoGaveta', 'CategoriasGaveta'].map(f => `web/app/(app)/servicos/${f}.tsx`);
 const APP_SERVICOS = [
   'mobile/app/(empresa)/servicos.tsx', 'mobile/components/servicos/ServicoForm.tsx',
   'mobile/components/servicos/servicos-gravacao.ts', 'mobile/components/servicos/DuracaoSeletor.tsx',
@@ -285,7 +286,10 @@ describe('Pacotes: mesmas abas e mesmos filtros', () => {
       'observacoes:Observações', 'relatorio:Relatório',
       'todos:Todos', 'ativo:Ativos', 'concluido:Concluídos', 'expirado:Expirados', 'a_cobrar:A cobrar',
     ];
-    expect(abas('web/app/(app)/pacotes/page.tsx')).toEqual(esperado);
+    // O web ainda filtra o catálogo (Todos, Pacotes, Combos, Inativos): essas chaves são a mais.
+    const web = abas('web/app/(app)/pacotes/page.tsx');
+    expect(web.filter(x => !/^(todos|pacote|combo|inativo):/.test(x)).sort()).toEqual(esperado.filter(x => x !== 'todos:Todos').sort());
+    expect(web).toContain('todos:Todos');
     expect(abas('mobile/app/(empresa)/pacotes.tsx')).toEqual(esperado);
   });
   it('os filtros são os de filtrarVendidos (FiltroVendidos)', () => {

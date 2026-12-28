@@ -13,6 +13,7 @@
  */
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { horaDoClique, horaDosMinutos, PASSO_MIN, TL_HOUR_H, TL_MIN_H, type AlvoMover } from './visoes';
+import { movimentoReduzido } from '@/lib/aparelho';
 import type { Janela } from '@shared/agenda';
 
 export type OrigemMover = AlvoMover & { duracao: number };
@@ -27,7 +28,6 @@ export type RegrasMover = {
 };
 
 const MARGEM_ROLAGEM = 56;
-const calmo = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Coluna sob o ponto: no Dia basta a horizontal; na Semana a célula tem altura própria. */
@@ -190,7 +190,7 @@ function pegar(
       return;
     }
     limpar();
-    if (!calmo()) cartao.animate?.([{ transform: de }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' });
+    if (!movimentoReduzido()) cartao.animate?.([{ transform: de }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' });
     if (mudou) regras()?.negar(id, alvo!);
   }
 

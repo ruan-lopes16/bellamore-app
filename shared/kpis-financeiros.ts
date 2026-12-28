@@ -588,6 +588,21 @@ export function serieFaturamento(dados: DadosFinanceiros, l: Limites): PontoSeri
   return pontos;
 }
 
+/** Faturamento bruto de cada dia do período. O rótulo é o dia do mês ('1', '2'...). */
+export function serieFaturamentoPorDia(dados: DadosFinanceiros, l: Limites): PontoSerie[] {
+  const pontos: PontoSerie[] = [];
+  for (let dia = l.startDate; dia <= l.endDate; dia = somarDias(dia, 1)) {
+    pontos.push({ chave: dia, rotulo: String(Number(dia.slice(8, 10))), valor: calcularKpisFinanceiros(dados, limitesDias(dia, dia)).bruto });
+  }
+  return pontos;
+}
+
+/** Média dos pontos em que entrou dinheiro (dia fechado não puxa a média para baixo); 0 sem nenhum. */
+export function mediaDaSerie(pontos: Pick<PontoSerie, 'valor'>[]): number {
+  const com = pontos.filter(p => p.valor > 0);
+  return com.length > 0 ? arredondar(com.reduce((s, p) => s + p.valor, 0) / com.length) : 0;
+}
+
 /** Bruto acumulado dia a dia, do início dos limites até `ateDia` (sparkline do Dashboard). */
 export function receitaAcumuladaPorDia(dados: DadosFinanceiros, l: Limites, ateDia: string): number[] {
   const fim = ateDia < l.endDate ? ateDia : l.endDate;

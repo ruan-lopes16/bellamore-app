@@ -1,11 +1,11 @@
 /**
  * @file relatorios-consultas.ts
- * Consultas ÚNICAS das abas sob demanda dos Relatórios (Estoque, Avaliações).
+ * Consultas ÚNICAS das abas sob demanda dos Relatórios (Estoque, Avaliações, Equipe, horários).
  * Paginadas e lançam erro.
  */
 import { buscarTodasOuLancar, type ClienteDb } from './kpis-financeiros-consultas';
 import type { Limites } from './periodos';
-import type { AvaliacaoRow, MovEstoqueRow } from './relatorios';
+import type { AvaliacaoRow, HorarioRow, MovEstoqueRow, VendaComItensRow } from './relatorios';
 
 /**
  * Insumos consumidos: só saídas de produtos do tipo `material`. Produto de venda (ex.: bebida
@@ -35,5 +35,25 @@ export async function carregarAvaliacoes(db: ClienteDb, empresaId: string, l: Li
     .eq('empresa_id', empresaId)
     .gte('created_at', l.startIso).lte('created_at', l.endIso)
     .order('created_at', { ascending: false }).order('id')
+    .range(de, ate));
+}
+
+/** Horários do período (sem cancelados): mapa "Quando o estúdio enche" e horas por profissional. */
+export async function carregarHorariosPeriodo(db: ClienteDb, empresaId: string, l: Limites): Promise<HorarioRow[]> {
+  return buscarTodasOuLancar<HorarioRow>((de, ate) => db.from('agendamentos')
+    .select('profissional_id, status, data_hora_inicio, data_hora_fim')
+    .eq('empresa_id', empresaId).neq('status', 'cancelado')
+    .gte('data_hora_inicio', l.startIso).lte('data_hora_inicio', l.endIso)
+    .order('data_hora_inicio').order('id')
+    .range(de, ate));
+}
+
+/** Vendas de produtos do período, avulsas e da comanda. `!inner`: venda sem item (pacote) fica de fora. */
+export async function carregarProdutosVendidos(db: ClienteDb, empresaId: string, l: Limites): Promise<VendaComItensRow[]> {
+  return buscarTodasOuLancar<VendaComItensRow>((de, ate) => db.from('vendas')
+    .select('desconto, itens:venda_itens!inner(produto_id, quantidade, preco_unitario, produto:produtos(nome))')
+    .eq('empresa_id', empresaId)
+    .gte('created_at', l.startIso).lte('created_at', l.endIso)
+    .order('created_at').order('id')
     .range(de, ate));
 }

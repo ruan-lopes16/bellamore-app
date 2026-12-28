@@ -33,6 +33,13 @@ Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barr
 | Editar o cadastro, na ficha da cliente | **E** (**Esc** volta para a lista) |
 | Escolher a forma de pagamento e ir para **Finalizar venda** | **1** a **5** e **F** |
 | Comprei, Usei, Perdi ou venceu, no Estoque | **C**, **U** ou **P** |
+| Lançar despesa (ou retirada, na aba dela) e buscar, no Financeiro | **D** e **/** |
+| Período anterior ou próximo no Financeiro, em Comissões e em Relatórios | **[** e **]** |
+| Pagar uma profissional, com o botão em foco | segure **Enter** (um toque só abre a confirmação) |
+| Trocar de aba em Relatórios | **←** e **→** (no gráfico, elas leem as barras) |
+| Novo serviço, ou pacote nas abas dele, e convidar na Equipe | **N** |
+| Buscar em Serviços e pacotes, na Equipe e nas Permissões | **/**, e **↓** para entrar na lista |
+| Passar pelos assuntos de Configurações e pelos avisos | **↑** e **↓** |
 
 Na **Agenda**, as setas do calendário mudam o dia ou a semana. Na [grade diária](prototipo/previas/app-grade-teclado.png), **↑** e **↓** percorrem intervalos de 15 minutos e **←** e **→** mudam a profissional. **Page Up** e **Page Down** movem o horário em uma hora. Pressione **Enter** para abrir o horário. Confira os dados e ative **Agendar**. Um horário passado exige uma segunda confirmação.
 
@@ -83,10 +90,10 @@ O sistema é uma plataforma multi-tenant para gestão de estúdios de estética.
 | Serviços     | ✅ Pronto  | Catálogo com categorias + receita de insumos      |
 | Equipe       | ✅ Pronto  | Profissionais + comissão + ativar/desativar       |
 | Estoque      | ✅ Pronto  | Hoje, produtos, dinheiro e movimentações          |
-| Pacotes      | 🔜 Pendente | Pacotes de serviços para clientes                |
-| Relatórios   | ✅ Completo | KPIs, rankings, gráfico de evolução, 5 abas      |
-| Vendas       | 🔜 Pendente | Venda de produtos/bebidas avulsos                |
-| Configurações| 🔜 Pendente | Dados da empresa, CNPJ, horários                 |
+| Pacotes      | ✅ Pronto  | Catálogo, venda, sessões e relatório              |
+| Relatórios   | ✅ Completo | KPIs, rankings, gráfico por dia, 7 abas          |
+| Vendas       | ✅ Pronto  | Venda avulsa de produtos, com histórico           |
+| Configurações| ✅ Pronto  | Estúdio, cobrança, permissões e preferências     |
 
 ---
 
@@ -531,10 +538,29 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Gestão de despesas com suporte a recorrentes
 - ✅ Despesas recorrentes permitem ajustar o valor apenas no mês vigente ao confirmar pagamento
 - ✅ Marcar despesa como paga com data e forma de pagamento
+- ✅ Web: "De onde veio e para onde foi" em cascata, do que entrou até o lucro (`components/financeiro/demonstrativo.ts`), calendário do mês e lançamentos numa gaveta ao lado
+
+### Relatórios (web)
+- ✅ Sete abas, cada uma num arquivo de `app/(app)/relatorios/`; a página só carrega, calcula com as funções de `shared/`, paga e exporta
+- ✅ Faturamento por dia ou por semana, com a média; no gráfico por dia, a barra abre a Agenda naquele dia (`serieFaturamentoPorDia`)
+- ✅ "Quando o estúdio enche": atendimentos por hora e dia da semana (`mapaDeHorarios`)
+- ✅ Equipe com horas por dia trabalhado, nota das clientes, faltas e cancelamentos; Clientes com a situação da carteira, que abre a lista já filtrada (`/clientes?filtro=<grupo>`); Estoque com produtos mais vendidos e margem
+- ✅ O que é de uma aba só é buscado quando ela abre, uma vez por período (`useSobDemanda`)
+
+### Serviços e pacotes, Equipe, Configurações e Notificações (web)
+- ✅ Serviços: lista por categoria com margem e chave de ativo; criar e editar numa gaveta. Pacotes em cartões, e cada pacote vendido abre a própria gaveta com as sessões
+- ✅ Equipe: uma linha por pessoa com o dia e o mês; tocar abre a gaveta com comissão, permissões, promover e desativar (as duas últimas pedem confirmação)
+- ✅ Configurações: um arquivo por assunto em `app/(app)/configuracoes/`, índice ao lado, endereço por assunto (`?aba=`) e uma barra que diz o que falta salvar (`components/BarraSalvar.tsx`)
+- ✅ Notificações: alertas do dia e avisos em dois painéis; urgente e não lido têm texto ou ponto, não só cor
+
+### Entrada (web)
+- ✅ Entrar, criar conta, criar estúdio (dois passos), convite, senha e verificar e-mail na mesma moldura (`components/entrada/Quadro.tsx`)
+- ✅ Erros do login chegam em português (`lib/auth/erros-entrada.ts`); e-mail sem confirmar oferece reenviar o link
 
 ### Comissões (gestão, web e app)
 - ✅ Entrada com os 3 números do período e a lista de profissionais, todas fechadas
 - ✅ Tocar numa profissional abre bruto, comissão e serviços feitos (`comissoesPorProfissional`: `bruto` e `servicos`, com o extra da comanda e sem contar ajuste), com o pago e o que falta
+- ✅ Web: segurar o botão paga; um toque só abre a confirmação de sempre (`components/SegurarBotao.tsx`). Pendentes de antes do período aparecem à parte
 - ✅ "Ver histórico": comissões uma a uma, com filtro e busca (no web em `/comissoes?historico=<id>`; exportar leva só as dela)
 
 ### Comanda (web)
@@ -581,10 +607,10 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 ## Pendências e Roadmap
 
 ### Próximas telas
-- [x] **Relatórios** — KPIs, gráfico evolução, 5 abas (Financeiro, Serviços, Equipe, Clientes, Estoque)
-- [ ] **Pacotes** — pacotes de serviços para venda
-- [ ] **Configurações** — dados da empresa (CNPJ, logo, horários)
-- [ ] **Notificações** — central de notificações
+- [x] **Relatórios** — KPIs, gráfico, 7 abas (Visão geral, Serviços, Equipe, Clientes, Estoque, Comissões, Avaliações)
+- [x] **Pacotes** — pacotes de serviços para venda
+- [x] **Configurações** — dados da empresa (CNPJ, logo, horários)
+- [x] **Notificações** — central de notificações
 
 ### Features planejadas
 - [ ] **Módulo de Vendas** — venda de produtos/bebidas avulsos (fora de agendamentos). Registrado em 2026-06-04.

@@ -11,6 +11,7 @@ import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
 import { casaBusca, normalizarBusca } from '@shared/busca';
 import { pode, type PermissoesUsuario } from '@shared/permissoes';
 import type { PerfilAtual } from '@/lib/auth/perfil';
+import { atalhosLigados } from '@/lib/aparelho';
 import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 import { SETORES_NAV, RODAPE_NAV, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
@@ -151,7 +152,7 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
       const letra = letraAtalho(e);
       const busca = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && letra === 'k';
       const rapido = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && ['a', 'c'].includes(letra);
-      const ajuda = e.key === '?' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      const ajuda = e.key === '?' && atalhosLigados() && !e.altKey && !e.ctrlKey && !e.metaKey &&
         !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[role=combobox]'));
       if (!busca && !rapido && !ajuda) return;
       if (busca) e.preventDefault();
@@ -243,6 +244,39 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
             <div><dt>Comprei, Usei, Perdi ou venceu</dt><dd><kbd>C</kbd> <kbd>U</kbd> <kbd>P</kbd></dd></div>
             <div><dt>Novo produto</dt><dd><kbd>N</kbd></dd></div>
             <div><dt>Buscar produto</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>No Financeiro</h3>
+          <dl>
+            <div><dt>Lançar uma despesa, ou retirada na aba dela</dt><dd><kbd>D</kbd></dd></div>
+            <div><dt>Buscar despesa</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Mês anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+          </dl>
+          <h3>Em Comissões</h3>
+          <dl>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Pagar, com o botão em foco</dt><dd>segure <kbd>Enter</kbd></dd></div>
+            <div><dt>Buscar no histórico e voltar</dt><dd><kbd>/</kbd> <kbd>Esc</kbd></dd></div>
+          </dl>
+          <h3>Em Relatórios</h3>
+          <dl>
+            <div><dt>Aba anterior ou próxima</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+            <div><dt>Semana, mês ou ano anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Ler as barras do gráfico, com ele em foco</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+          </dl>
+          <h3>Em Serviços e pacotes</h3>
+          <dl>
+            <div><dt>Novo serviço, ou pacote nas abas dele</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>Na Equipe</h3>
+          <dl>
+            <div><dt>Convidar profissional</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar pessoa</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>Em Configurações</h3>
+          <dl>
+            <div><dt>Passar pelos assuntos</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+            <div><dt>Buscar permissão</dt><dd><kbd>/</kbd></dd></div>
           </dl>
           <p>Use Tab para avançar e Shift + Tab para voltar. Nas listas, use as setas e confirme com Enter. Esc fecha a lista ou janela atual.</p>
           <p>Revise o total antes de pressionar Enter no botão de fechar a comanda ou de finalizar a venda.</p>

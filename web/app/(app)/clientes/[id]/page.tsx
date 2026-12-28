@@ -1246,7 +1246,7 @@ export default function ClientePerfilPage() {
               <div key={p.id} className="fic-pacote">
                 <p>{p.nome}</p>
                 {p.total !== null && p.total <= 20 && (
-                  <span className="fic-sessoes" aria-hidden>{Array.from({ length: p.total }, (_, i) => <i key={i} className={i < p.usadas ? 'feita' : undefined}/>)}</span>
+                  <span className="pc-sessoes" aria-hidden>{Array.from({ length: p.total }, (_, i) => <i key={i} className={i < p.usadas ? 'feita' : undefined}/>)}</span>
                 )}
                 <small>{p.saldoTexto}{p.validade ? `, válido até ${p.validade.slice(8, 10)}/${p.validade.slice(5, 7)}` : ''}</small>
               </div>

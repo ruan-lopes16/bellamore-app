@@ -66,3 +66,14 @@ function vizinho(itens: HTMLElement[], i: number, passo: 1 | -1): HTMLElement | 
   }
   return melhor?.el ?? null;
 }
+
+/**
+ * O botão usado sumiu da tela (a comissão foi paga): se o teclado ficou solto, continua em `id`.
+ * Espera a janela de confirmação devolver o foco antes de decidir.
+ */
+export function continuarEm(id: string) {
+  window.setTimeout(() => {
+    const foco = document.activeElement;
+    if (!foco || foco === document.body || foco.id === 'conteudo-principal') document.getElementById(id)?.focus({ preventScroll: true });
+  }, 60);
+}

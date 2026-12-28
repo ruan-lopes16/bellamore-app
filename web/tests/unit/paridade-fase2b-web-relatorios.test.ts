@@ -19,13 +19,12 @@ describe('web Relatórios com as regras únicas', () => {
   });
   it('Pagar sem flip otimista e abas lazy com guarda', () => {
     const h = src.slice(src.indexOf('async function marcarComoPago'));
-    const corpo = h.slice(0, h.indexOf('// Estado de accordion'));
+    const corpo = h.slice(0, h.indexOf('// ── Séries do gráfico'));
     expect(corpo.indexOf('await pagarComissoes(')).toBeGreaterThan(-1);
     const antes = corpo.slice(0, corpo.indexOf('await pagarComissoes('));
     expect(antes.includes('marcar(')).toBe(false);
     expect(src).toContain('marcar(r.confirmados');
-    const est = src.slice(src.indexOf('Aba Estoque'), src.indexOf('Números únicos'));
-    expect((est.match(/let ativo = true/g) ?? []).length).toBe(2);
-    expect(est.split('return () => { ativo = false; };').length - 1).toBe(2);
+    // A guarda (só a aba aberta busca, resposta velha é descartada) está em useSobDemanda: relatorios-web.test.tsx.
+    for (const aba of ["useSobDemanda(aba === 'estoque'", "useSobDemanda(aba === 'avaliacoes'"]) expect(src).toContain(aba);
   });
 });

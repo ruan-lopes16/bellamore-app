@@ -40,9 +40,10 @@ describe('I2: numerosVisiveis', () => {
     expect(vals[4]).toBe('—');
   });
 
-  for (const [plataforma, arquivo] of [['web', 'web/app/(app)/equipe/page.tsx'], ['app', 'mobile/app/(empresa)/equipe.tsx']]) {
+  const WEB = ['page', 'ListaEquipe', 'PessoaGaveta'].map(f => `web/app/(app)/equipe/${f}.tsx`);
+  for (const [plataforma, arquivos] of [['web', WEB], ['app', ['mobile/app/(empresa)/equipe.tsx']]] as const) {
     it(`${plataforma}: a Equipe usa numerosVisiveis nos cards e na exportação`, () => {
-      const src = ler(arquivo);
+      const src = arquivos.map(ler).join('\n');
       expect(src.match(/numerosVisiveis\(/g)?.length).toBeGreaterThanOrEqual(2);
       expect(src).toMatch(/temPendente = visiveis\.comissao &&/);
       expect(src).toMatch(/visiveis\.producao \?/);

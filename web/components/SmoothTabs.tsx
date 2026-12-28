@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { movimentoReduzido } from '@/lib/aparelho';
 
 export type SmoothTabItem = {
   key: string;
@@ -52,8 +53,8 @@ export function SmoothTabs({
     const b = btn.getBoundingClientRect();
     const r = rolo.getBoundingClientRect();
     const left = b.right + 40 > r.right ? b.right + 40 - r.right : Math.min(0, b.left - 40 - r.left);
-    if (left) rolo.scrollBy({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [active]);
+    if (left) rolo.scrollBy({ left, behavior: movimentoReduzido() ? 'auto' : 'smooth' });
+  }, [active, tabs.length]);
 
   const isPill = variant === 'pill';
   const activeItem = tabs.find(t => t.key === active);

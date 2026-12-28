@@ -41,6 +41,8 @@ describe('modais ancorados no viewport dinamico', () => {
     'app/(app)/equipe/page.tsx',
     'app/(app)/estoque/page.tsx',
     'app/(app)/financeiro/page.tsx',
+    'app/(app)/financeiro/DespesaGaveta.tsx',
+    'app/(app)/financeiro/RetiradaGaveta.tsx',
     'app/(app)/pacotes/page.tsx',
     'app/(app)/servicos/page.tsx',
     'app/(app)/vendas/page.tsx',
@@ -64,10 +66,10 @@ describe('modais ancorados no viewport dinamico', () => {
     expect(folha).toMatch(/\.agenda-rolagem \{[^}]*height: max\(\d+px, calc\(100dvh/);
     expect(folha).not.toMatch(/\d+vh/);
 
-    expect(read('app/(app)/financeiro/page.tsx')).toContain('max-h-[90dvh]');
-    // Gaveta comum: altura na folha das peças.
+    // As janelas do Financeiro são a Gaveta comum, com a altura na folha das peças.
+    expect(read('app/(app)/financeiro/DespesaGaveta.tsx')).toContain('<Gaveta ');
     expect(read('app/pecas.css')).toMatch(/max-height: calc\(100dvh/);
-    expect(read('components/pacotes/PacoteForm.tsx')).toContain('max-h-[94dvh]');
+    expect(read('components/pacotes/PacoteForm.tsx')).toContain('<Gaveta ');
 
     // Carrinho preso ao lado da vitrine, com altura em dvh para o Finalizar ficar sempre à vista.
     const vendas = read('app/vendas.css');

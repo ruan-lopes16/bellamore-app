@@ -1,13 +1,16 @@
 'use client';
 
+/**
+ * Escolha da categoria no cadastro do serviço: as 8 fixas, as da empresa e "Nova", que cria uma sem
+ * sair do cadastro. A paleta e os ícones também servem ao editor de categorias.
+ */
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
 import {
-  ALL_CATEGORIAS, CATEGORIA_LABEL, CATEGORIA_COR, CATEGORIA_BG,
-  CATEGORIA_PALETA, CATEGORIA_ICONES, bgDaCor,
-  type CategoriaCustom, type CategoriaServico,
+  ALL_CATEGORIAS, CATEGORIA_LABEL, CATEGORIA_COR, CATEGORIA_PALETA, CATEGORIA_ICONES, bgDaCor,
+  type CategoriaCustom,
 } from '@shared/categorias';
 import { fundoNoTema, pontoNoTema, tintaNoTema } from '@/lib/cores';
 
@@ -22,26 +25,52 @@ type Props = {
   onCustomCriada: (c: CategoriaCustom) => void;
 };
 
-const chipBase =
-  'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition';
-
 export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, onSelect, onCustomCriada }: Props) {
   const [criando, setCriando] = useState(false);
+  return (
+    <>
+      <div className="pc-filtros cat-escolha">
+        {ALL_CATEGORIAS.map(k => {
+          const ativo = categoria === k && !categoriaId;
+          return (
+            <button key={k} type="button" aria-pressed={ativo} onClick={() => onSelect(k, null)}>
+              <CategoriaIcon categoria={k} size={15} style={{ color: tintaNoTema(CATEGORIA_COR[k]) }}/>{CATEGORIA_LABEL[k]}
+            </button>
+          );
+        })}
+        {customs.map(c => (
+          <button key={c.id} type="button" aria-pressed={categoriaId === c.id} onClick={() => onSelect(null, c.id)}>
+            <CategoriaIconCustom name={c.icone} size={15} style={{ color: tintaNoTema(c.cor) }}/>{c.nome}
+          </button>
+        ))}
+        <button type="button" className="cat-nova" aria-expanded={criando} onClick={() => setCriando(v => !v)}><Plus size={15}/>Nova</button>
+      </div>
+      {criando && <NovaCategoria empresaId={empresaId} customs={customs} onFechar={() => setCriando(false)}
+        onCriada={c => { onCustomCriada(c); onSelect(null, c.id); setCriando(false); }}/>}
+    </>
+  );
+}
+
+function NovaCategoria({ empresaId, customs, onCriada, onFechar }: {
+  empresaId: string;
+  customs: CategoriaCustom[];
+  onCriada: (c: CategoriaCustom) => void;
+  onFechar: () => void;
+}) {
   const [nome, setNome]   = useState('');
   const [cor,  setCor]    = useState(CATEGORIA_PALETA[0].cor);
   const [icone, setIcone] = useState<string>(CATEGORIA_ICONES[0]);
   const [erro, setErro]   = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  const nomesUsados = new Set<string>([
-    ...ALL_CATEGORIAS.map((k) => CATEGORIA_LABEL[k].toLowerCase()),
-    ...customs.map((c) => c.nome.toLowerCase()),
-  ]);
-
   async function criar() {
     const limpo = nome.trim();
     if (!limpo) { setErro('Dê um nome à categoria.'); return; }
-    if (nomesUsados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
+    const usados = new Set<string>([
+      ...ALL_CATEGORIAS.map(k => CATEGORIA_LABEL[k].toLowerCase()),
+      ...customs.map(c => c.nome.toLowerCase()),
+    ]);
+    if (usados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
     setErro(''); setSalvando(true);
     const { data, error } = await supabase
       .from('categorias_servico')
@@ -57,88 +86,57 @@ export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, on
       );
       return;
     }
-    const nova = data as CategoriaCustom;
-    onCustomCriada(nova);
-    onSelect(null, nova.id);
-    setCriando(false); setNome(''); setCor(CATEGORIA_PALETA[0].cor); setIcone(CATEGORIA_ICONES[0]);
+    onCriada(data as CategoriaCustom);
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2">
-        {ALL_CATEGORIAS.map((k: CategoriaServico) => {
-          const ativo = categoria === k && !categoriaId;
-          return (
-            <button key={k} type="button" onClick={() => onSelect(k, null)}
-              className={chipBase}
-              style={{
-                backgroundColor: ativo ? fundoNoTema(CATEGORIA_COR[k], CATEGORIA_BG[k]) : undefined,
-                borderColor: ativo ? tintaNoTema(CATEGORIA_COR[k]) : 'var(--color-border)',
-                color: ativo ? tintaNoTema(CATEGORIA_COR[k]) : undefined,
-              }}
-              data-inactive={!ativo || undefined}>
-              <CategoriaIcon categoria={k} size={12}
-                className={!ativo ? 'text-text-4' : ''} />
-              <span className={!ativo ? 'text-text-3' : ''}>{CATEGORIA_LABEL[k]}</span>
-            </button>
-          );
-        })}
-        {customs.map((c) => {
-          const ativo = categoriaId === c.id;
-          return (
-            <button key={c.id} type="button" onClick={() => onSelect(null, c.id)}
-              className={chipBase}
-              style={{
-                backgroundColor: ativo ? fundoNoTema(c.cor, bgDaCor(c.cor)) : undefined,
-                borderColor: ativo ? tintaNoTema(c.cor) : 'var(--color-border)',
-                color: ativo ? tintaNoTema(c.cor) : undefined,
-              }}
-              data-inactive={!ativo || undefined}>
-              <CategoriaIconCustom name={c.icone} size={12}
-                className={!ativo ? 'text-text-4' : ''} />
-              <span className={!ativo ? 'text-text-3' : ''}>{c.nome}</span>
-            </button>
-          );
-        })}
-        <button type="button" onClick={() => setCriando((v) => !v)}
-          className={`${chipBase} border-dashed border-border text-text-3 hover:border-accent hover:text-accent`}>
-          <Plus size={12} strokeWidth={2.5} /> Nova
-        </button>
+    <div className="cat-criar" role="group" aria-label="Nova categoria">
+      <label className="pc-campo">Nome da categoria
+        <input autoFocus value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex.: Massagem" autoComplete="off"
+          onKeyDown={e => {
+            // Enter cria a categoria: não pode avançar nem enviar o cadastro do serviço.
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); void criar(); }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onFechar(); }
+          }}/>
+      </label>
+      <EscolherCor cor={cor} onChange={setCor}/>
+      <EscolherIcone icone={icone} cor={cor} onChange={setIcone}/>
+      {erro && <p role="alert" className="pc-nota rosa">{erro}</p>}
+      <div className="flex gap-2">
+        <button type="button" className="cmd-botao pequeno" onClick={onFechar}>Cancelar</button>
+        <button type="button" className="cmd-botao pequeno cheio" onClick={criar} disabled={salvando}>{salvando ? 'Salvando...' : 'Criar categoria'}</button>
       </div>
+    </div>
+  );
+}
 
-      {criando && (
-        <div className="mt-3 rounded-xl border border-border bg-bg p-3 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-text-2 uppercase tracking-wide">Nova categoria</span>
-            <button type="button" onClick={() => setCriando(false)} className="text-text-4 hover:text-text-2"><X size={14} /></button>
-          </div>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (ex: Massagem)"
-            className="w-full h-9 px-3 rounded-lg border border-border bg-surface text-text text-sm focus:outline-none focus:border-accent" />
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIA_PALETA.map((p) => (
-              <button key={p.cor} type="button" onClick={() => setCor(p.cor)}
-                className="w-7 h-7 rounded-full border-2 transition"
-                style={{ background: fundoNoTema(p.cor, p.bg), borderColor: cor === p.cor ? tintaNoTema(p.cor) : 'transparent' }}>
-                <span className="block w-3 h-3 rounded-full mx-auto" style={{ background: pontoNoTema(p.cor) }} />
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIA_ICONES.map((n) => (
-              <button key={n} type="button" onClick={() => setIcone(n)}
-                className="w-8 h-8 rounded-lg border flex items-center justify-center transition"
-                style={{ borderColor: icone === n ? cor : 'var(--color-border)', color: icone === n ? cor : 'var(--color-ink3)' }}>
-                <CategoriaIconCustom name={n} size={15} />
-              </button>
-            ))}
-          </div>
-          {erro && <p className="text-red text-xs">{erro}</p>}
-          <button type="button" onClick={criar} disabled={salvando}
-            className="h-9 rounded-lg bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
-            {salvando ? 'Salvando...' : 'Salvar categoria'}
+/** Amostras da paleta de categorias. */
+export function EscolherCor({ cor, onChange }: { cor: string; onChange: (cor: string) => void }) {
+  return (
+    <div className="pc-campo" role="group" aria-label="Cor">
+      <span>Cor</span>
+      <div className="cat-cores">
+        {CATEGORIA_PALETA.map((p, i) => (
+          <button key={p.cor} type="button" onClick={() => onChange(p.cor)} aria-label={`Cor ${i + 1}`} aria-pressed={cor === p.cor}
+            style={{ background: pontoNoTema(p.cor) }}>{cor === p.cor && <Check size={16} strokeWidth={3}/>}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function EscolherIcone({ icone, onChange, cor }: { icone: string; onChange: (nome: string) => void; cor: string }) {
+  return (
+    <div className="pc-campo" role="group" aria-label="Ícone">
+      <span>Ícone</span>
+      <div className="cat-icones">
+        {CATEGORIA_ICONES.map((n, i) => (
+          <button key={n} type="button" onClick={() => onChange(n)} aria-label={`Ícone ${i + 1}`} aria-pressed={icone === n}
+            style={icone === n ? { background: fundoNoTema(cor, bgDaCor(cor)), color: tintaNoTema(cor), boxShadow: `inset 0 0 0 2px ${tintaNoTema(cor)}` } : undefined}>
+            <CategoriaIconCustom name={n} size={18}/>
           </button>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }

@@ -12,11 +12,20 @@ import './pecas.css';
 import './clientes.css';
 import './vendas.css';
 import './estoque.css';
+import './financeiro.css';
+import './comissoes.css';
+import './relatorios.css';
+import './catalogo.css';
+import './equipe.css';
+import './configuracoes.css';
+import './notificacoes.css';
+import './entrada.css';
 import './observacoes.css';
 import { Movimento } from '@/components/Movimento';
 import { Providers } from './providers';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';
 import { MENU_NOFLASH_SCRIPT } from '@/lib/menu-lateral';
+import { APARELHO_NOFLASH_SCRIPT } from '@/lib/aparelho';
 
 /** Fonte única do sistema (redesign Fichário, 2026-12-07): títulos, rótulos e números. */
 const ui = localFont({
@@ -61,7 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRIVACY_NOFLASH_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: MENU_NOFLASH_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('bellamore_dark_mode')==='true')document.documentElement.classList.add('dark')}catch{}" }} />
+        <script dangerouslySetInnerHTML={{ __html: APARELHO_NOFLASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <Movimento />

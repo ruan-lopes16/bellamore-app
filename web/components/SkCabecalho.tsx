@@ -10,7 +10,7 @@ import { SmoothTabs } from '@/components/SmoothTabs';
 import { Sk } from '@/components/Skeleton';
 
 export function SkCabecalho({
-  titulo, rotulo, apoio = false, acoes = 0, linha2, abas, className,
+  titulo, rotulo, apoio = false, acoes = 0, linha2, abas, abaAtiva, className,
 }: {
   titulo: string;
   rotulo?: string;
@@ -20,8 +20,10 @@ export function SkCabecalho({
   acoes?: number;
   /** Linha 2 do cabeçalho (seletor de período, busca, "+ Criar"…), já em blocos cinza. */
   linha2?: ReactNode;
-  /** Abas da tela, com a primeira ativa. */
+  /** Abas da tela. */
   abas?: string[];
+  /** Aba marcada (sem ela, a primeira). */
+  abaAtiva?: string;
   className?: string;
 }) {
   return (
@@ -33,7 +35,7 @@ export function SkCabecalho({
       apoio={apoio ? <span className="sk inline-block h-3.5 w-48 align-middle" /> : undefined}
       acoesTopo={acoes > 0 ? <>{Array.from({ length: acoes }, (_, i) => <Sk key={i} className="h-9 w-9 rounded-lg" />)}</> : undefined}
       abas={abas ? (
-        <SmoothTabs variant="underline" tabs={abas.map(a => ({ key: a, label: a }))} active={abas[0]} onChange={() => {}} />
+        <SmoothTabs variant="underline" tabs={abas.map(a => ({ key: a, label: a }))} active={abaAtiva ?? abas[0]} onChange={() => {}} />
       ) : undefined}>
       {linha2}
     </CabecalhoTela>

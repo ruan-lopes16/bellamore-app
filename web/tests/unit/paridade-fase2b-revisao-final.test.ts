@@ -22,7 +22,7 @@ describe('Fase 2B — correções da revisão final', () => {
   it('Relatórios web: Pagar desabilitado enquanto a chamada roda', () => {
     const s = ler('web/app/(app)/relatorios/page.tsx');
     expect(s).toContain('setPagandoId(profissionalId)');
-    expect(s).toContain('disabled={pagandoId !== null}');
+    expect(ler('web/app/(app)/relatorios/AbaComissoes.tsx')).toContain('disabled={pagandoId !== null}');
   });
   it('Mais: badge de comissões só consulta com permissão', () => {
     // Desde a revisão das Tasks 5/6: contagens leves pela permissão (carregarContagensSino) e o item só com a chave.

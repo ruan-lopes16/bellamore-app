@@ -4,6 +4,7 @@ import { join } from 'path';
 import { fundoCategoriaNoTema } from '@shared/tema';
 import { validarSenhaOpcionalComConfirmacao } from '@shared/senha';
 import { temAlteracoes, MENSAGEM_ALTERACOES_NAO_SALVAS } from '@shared/configuracoes-empresa';
+import { telaConfiguracoes } from './fixtures/telas';
 
 // Correções da revisão da Task 7 (Configurações do app + modo escuro).
 const raiz = join(__dirname, '..', '..', '..');
@@ -93,7 +94,7 @@ describe('expo-image-picker: só a galeria', () => {
 });
 
 describe('web: troca de e-mail e preferências pelas regras de shared', () => {
-  const src = ler('web/app/(app)/configuracoes/page.tsx');
+  const src = telaConfiguracoes();
   it('validação e mensagem exatas de shared', () => {
     expect(src).toContain('validarTrocaEmail(');
     expect(src).toContain('MENSAGEM_EMAIL_CONFIRMACAO');

@@ -140,7 +140,7 @@ describe('Pacotes: textos de sessões, vendidos e sucesso únicos (web e app)', 
       expect(f).not.toContain("'Nenhum pacote a cobrar");
       expect(f).not.toContain('Nenhuma venda "');
     }
-    expect(pagWeb).toContain('title={MSG_VENDIDO_A_COBRAR}');
+    expect(ler('web/app/(app)/pacotes/Vendidos.tsx')).toContain('title={MSG_VENDIDO_A_COBRAR}');
   });
   it('sucesso da venda: mesmo título e mesmo texto do "a cobrar"', () => {
     expect(modal).toContain('tituloSucessoVendaPacote(sucesso.cobranca)');

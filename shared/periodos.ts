@@ -199,6 +199,8 @@ export const ROTULO_COMPARACAO: Record<PeriodoRelatorio, string> = {
 };
 
 export type OpcoesPeriodo = {
+  /** Meses a partir do atual (0 = este, −1 = passado, 1 = próximo). Só em 'mes'. */
+  mesOffset?: number;
   /** Semanas a partir da atual (0 = esta, −1 = passada). Só em 'semana'. */
   semanaOffset?: number;
   /** Anos a partir do atual. Só em 'ano'. */
@@ -242,8 +244,10 @@ export function limitesDoPeriodo(
         anterior: limitesDias(somarDias(ini, -7), somarDias(ini, -1)),
       };
     }
-    case 'mes':
-      return { atual: limitesMes(mes), anterior: limitesMes(somarMeses(mes, -1)) };
+    case 'mes': {
+      const alvo = somarMeses(mes, opcoes.mesOffset ?? 0);
+      return { atual: limitesMes(alvo), anterior: limitesMes(somarMeses(alvo, -1)) };
+    }
     case 'mes_anterior':
       return { atual: limitesMes(somarMeses(mes, -1)), anterior: limitesMes(somarMeses(mes, -2)) };
     case 'proximo_mes':

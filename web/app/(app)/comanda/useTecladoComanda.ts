@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { atalhosLigados } from '@/lib/aparelho';
 import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 
 const BUSCA = '[data-busca-comanda] input';
@@ -129,7 +130,7 @@ export function useTecladoComanda({
         evento.ctrlKey || evento.metaKey || evento.getModifierState('AltGraph') || camadaAberta() || editandoFora(tela)) return;
       if (!evento.altKey && !evento.shiftKey) {
         // Uma tecla só, fora dos campos: 1 a 9 escolhe a forma de pagamento e F vai conferir.
-        if (!chave || recibo || (evento.target as Element | null)?.closest?.(CAMPO)) return;
+        if (!chave || recibo || !atalhosLigados() || (evento.target as Element | null)?.closest?.(CAMPO)) return;
         if (/^[1-9]$/.test(evento.key)) { evento.preventDefault(); aoEscolher(Number(evento.key)); }
         else if (evento.key.toLowerCase() === 'f') { evento.preventDefault(); conferir(tela); }
         return;

@@ -37,7 +37,7 @@ describe('banner da convidada', () => {
 });
 
 describe('Equipe', () => {
-  const src = ler('web/app/(app)/equipe/page.tsx');
+  const src = ['page', 'Embaixo', 'ConvidarGaveta'].map(f => ler(`web/app/(app)/equipe/${f}.tsx`)).join('\n');
   it('convites pendentes e histórico só com equipe.gerenciar (histórico também para a dona)', () => {
     expect(src).toContain('carregarConvitesPendentes(');
     expect(src).toContain('cancelarConvite(');
@@ -47,7 +47,7 @@ describe('Equipe', () => {
     expect(src).toContain('descreverHistoricoEquipe(');
     expect(src).toContain('quandoHistoricoEquipe(');
     expect(src).toContain('podeEquipe || isOwner');
-    expect(src).toContain('SmoothTabs');
+    expect(src).toContain('Mudanças na equipe'); // o histórico saiu da aba e fica na mesma tela (etapa 5)
   });
   it('modais usam a mensagem de convite pendente', () => {
     expect(src).toContain('mensagemCadastroEquipe(');

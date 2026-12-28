@@ -977,48 +977,6 @@ html[data-privacy='on'] .curva .grafico,
   }
 }
 
-/* A entrada conserva a marca do aplicativo e os campos dos formulários. */
-
-.entrada {
-  min-height: 100dvh;
-  padding-block: calc(38px + env(safe-area-inset-top, 0px))
-    calc(22px + env(safe-area-inset-bottom, 0px));
-}
-.entrada > div > .text-center:first-child {
-  margin-bottom: 22px;
-}
-.entrada > div > .text-center:first-child img {
-  width: 60px;
-  height: 60px;
-  filter: none !important;
-}
-.entrada h1 {
-  font-size: 26px;
-  letter-spacing: -0.026em;
-  font-weight: 670;
-}
-.entrada .bg-surface {
-  border-radius: 16px;
-  box-shadow: 0 8px 32px #23143908;
-}
-.entrada form label {
-  font-size: 13px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.entrada form input {
-  background: var(--color-surface2);
-  font-weight: 440;
-}
-.entrada .esqueci {
-  display: block;
-  text-align: center;
-  color: var(--color-primary);
-  font-size: 14px;
-  font-weight: 600;
-  padding-top: 17px;
-}
-
 @media (max-width: 639px) {
   .bm-faixa button[aria-pressed] {
     min-height: 39px;
@@ -1110,21 +1068,17 @@ html[data-privacy='on'] .curva .grafico,
     }
   }
   .perfil > button,
-  .detalhe dl > div,
-  .entrada form > div {
+  .detalhe dl > div {
     animation: bm-stagger var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
   }
-  :is(.perfil, .detalhe dl, .entrada form) > :nth-child(2) {
+  :is(.perfil, .detalhe dl) > :nth-child(2) {
     animation-delay: 25ms;
   }
-  :is(.perfil, .detalhe dl, .entrada form) > :nth-child(3) {
+  :is(.perfil, .detalhe dl) > :nth-child(3) {
     animation-delay: 50ms;
   }
-  :is(.perfil, .detalhe dl, .entrada form) > :nth-child(n + 4) {
+  :is(.perfil, .detalhe dl) > :nth-child(n + 4) {
     animation-delay: 75ms;
-  }
-  .entrada {
-    animation: bm-screen 260ms var(--bm-curva-chegada) backwards;
   }
   :is(.bm-modal, .bm-modal-mobile)
     > .relative:not(.bm-entra-modal, .bm-entra-gaveta, .bm-sai-gaveta) {
@@ -1263,28 +1217,7 @@ html[data-privacy='on'] .curva .grafico,
 [data-rota='financeiro'] .h-36 .h-28 > div {
   flex-shrink: 1;
 }
-.entrada img[alt='Bellamore'] {
-  border-radius: 22%;
-}
-.entrada .esqueci {
-  padding-block: 12px;
-}
 @media (max-width: 549px) {
-  [data-rota='notificacoes'] .bm-faixa > div:first-child {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 9px;
-  }
-  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes {
-    display: contents;
-  }
-  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes > button:last-child {
-    grid-area: 1/2;
-  }
-  [data-rota='notificacoes'] .bm-faixa-acoes > button:not(:last-child) {
-    grid-column: 1/-1;
-    justify-content: center;
-  }
   [data-rota='financeiro'] .h-36 .h-28 {
     gap: 2px;
   }

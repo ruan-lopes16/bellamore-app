@@ -149,7 +149,9 @@ describe('serviços extras da comanda no faturamento (decisão do dono, 2026-10-
     const TELAS: Record<string, string[]> = {
       'web/app/(app)/relatorios/page.tsx': ['dadosPeriodo.servicosExtras', 'linhasAtendimentosRelatorio('],
       'mobile/hooks/useRelatorios.ts': ['doPeriodo.servicosExtras', 'linhasAtendimentosRelatorio('],
-      'web/app/(app)/financeiro/page.tsx': ['doMes.servicosExtras', 'cartoesReceitasAvulsas(kpis)'],
+      // O ranking do web ficou só em Relatórios: no Financeiro os extras entram no demonstrativo e no calendário.
+      'web/components/financeiro/demonstrativo.ts': ['cartoesReceitasAvulsas(kpis)'],
+      'web/app/(app)/financeiro/CalendarioFinanceiro.tsx': ['d.servicosExtras'],
       'mobile/hooks/useFinanceiro.ts': ['doMes.servicosExtras', 'cartoesReceitasAvulsas(kpis)'],
       'web/app/(app)/equipe/page.tsx': ['carregarEquipe('],
       'mobile/app/(empresa)/equipe.tsx': ['carregarEquipe('],

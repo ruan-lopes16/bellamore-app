@@ -110,7 +110,7 @@ describe('cartões de KPI do mês (mesma lista nas duas plataformas)', () => {
     expect(c[0]).toMatchObject({ rotulo: 'Líquido após taxas', valor: 'R$552.5' });
     expect(c[1]).toMatchObject({ rotulo: 'Lucro do mês', valor: 'R$117', delta: 368, sub: null });
     expect(c[2]).toMatchObject({ sub: 'R$80 de R$140 pendente', subDestaque: true });
-    expect(c[3]).toMatchObject({ valor: '33.3%', sub: '2 perdido(s)' });
+    expect(c[3]).toMatchObject({ valor: '33,3%', sub: '2 perdido(s)' });
   });
   it('dona com retiradas e empréstimos', () => {
     const c = cartoesKpiDashboard(k, kAnt, { isOwner: true, retiradasMes: 17, emprestimosAbertos: 50, fmt });

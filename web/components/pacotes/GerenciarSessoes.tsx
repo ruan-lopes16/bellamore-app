@@ -2,17 +2,16 @@
 
 /**
  * @file GerenciarSessoes.tsx
- * Sessões de um pacote vendido: listar, lançar avulsa, vincular atendimento concluído, editar e
+ * Sessões de um pacote vendido, dentro da gaveta dele: listar, lançar avulsa, vincular atendimento concluído, editar e
  * excluir (com confirmação). Toda escrita em `pacote_uso` vai com `.select('id')` e é conferida por
  * `erroEscritaPacoteUso`: desde a 093 só escreve quem tem "pacotes.vender", ou o atendimento é dela
  * / "agenda.gerenciar_outras" — a RLS recusa devolvendo 0 linhas.
  */
-import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useState } from 'react';
-import { X, Edit3, Trash2 } from 'lucide-react';
+import { AlertCircle, CalendarCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
-import { useScrollLock } from '@/lib/useScrollLock';
+import { Sessoes } from '@/components/Campos';
 import { Sk } from '@/components/Skeleton';
 import { SearchSelect } from '@/components/SearchSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -24,7 +23,6 @@ import { TITULO_EXCLUIR_SESSAO, textoExcluirSessao } from '@shared/pacotes';
 import { atendimentosVinculaveis } from '@shared/permissoes';
 
 const supabase = createClient();
-const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
 
 type PacoteUsoRow = {
   id: string;
@@ -41,7 +39,7 @@ type AgConcluido = {
   servico?: { nome: string } | null;
 };
 
-/** Pacote vendido aberto no modal. `total` null = sessões ilimitadas. */
+/** Pacote vendido aberto na gaveta. `total` null = sessões ilimitadas. */
 export type PacoteParaSessoes = {
   id: string;
   cliente: { id: string; nome: string };
@@ -50,7 +48,7 @@ export type PacoteParaSessoes = {
 };
 
 export function GerenciarSessoes({
-  pc, empresaId, podeLancarAvulsa, vincularDeOutras, onChanged, onClose,
+  pc, empresaId, podeLancarAvulsa, vincularDeOutras, onChanged,
 }: {
   pc:        PacoteParaSessoes;
   empresaId: string;
@@ -58,10 +56,8 @@ export function GerenciarSessoes({
   podeLancarAvulsa: boolean;
   /** Sem "agenda.gerenciar_outras" só os atendimentos da própria pessoa podem ser vinculados. */
   vincularDeOutras: boolean;
-  onChanged: () => void;   // recarrega a página; NÃO fecha o modal
-  onClose:   () => void;
+  onChanged: () => void;   // recarrega a página; NÃO fecha a gaveta
 }) {
-  useScrollLock();
   const servicosPac = pc.pacote.servicos;
   const servUnicoId = servicosPac.length === 1 ? servicosPac[0].servico_id : '';
   const opcServico = servicosPac.map(s => ({ value: s.servico_id, label: s.nome }));
@@ -207,119 +203,95 @@ export function GerenciarSessoes({
   const esgotado = total != null && usadas >= total;
 
   return (
-    <ModalTeclado aria-label="Sessões" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
-      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
-        <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-          <div>
-            <h2 className="text-[17px] font-semibold text-text">Sessões</h2>
-            <p className="text-xs text-text-3 mt-0.5">{pc.cliente.nome} · {pc.pacote.nome}</p>
-          </div>
-          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
-        </div>
-
-        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
-          <div className="bg-bg rounded-xl p-3 flex items-center justify-between border border-border">
-            <span className="text-sm text-text-2">Usadas</span>
-            <span className="text-lg font-bold text-text">
-              {erroCarga ? '—' : usadas}{total != null ? ` / ${total}` : ' (ilimitado)'}
-            </span>
-          </div>
-
-          {erroCarga && (
-            <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2 border border-red/20">
-              <p className="text-sm text-red flex-1">{erroCarga}</p>
-              <button onClick={carregar} className="text-xs font-bold text-primary underline flex-shrink-0">Tentar de novo</button>
-            </div>
-          )}
-
-          {loading ? (
-            <div className="flex flex-col gap-2">{[1,2,3].map(i => <Sk key={i} className="h-12 rounded-[10px]"/>)}</div>
-          ) : erroCarga ? null : sessoes.length === 0 ? (
-            <p className="text-sm text-text-4 text-center py-2">Nenhuma sessão registrada.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {sessoes.map(s => editId === s.id ? (
-                <div key={s.id} className="bg-bg rounded-xl p-3 flex flex-col gap-2 border border-primary/30">
-                  {opcServico.length > 1 && (
-                    <SearchSelect options={opcServico} value={edServ} onChange={setEdServ} placeholder="Serviço" />
-                  )}
-                  <input type="date" value={edData} onChange={e => setEdData(e.target.value)} className={inputCls}/>
-                  <input value={edObs} onChange={e => setEdObs(e.target.value)} placeholder="Observação" className={inputCls}/>
-                  <div className="flex gap-2">
-                    <button onClick={() => setEditId(null)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                    <button onClick={salvarEdicao} disabled={busy} className="flex-1 h-8 rounded-lg bg-primary text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Salvar</button>
-                  </div>
-                </div>
-              ) : (
-                <div key={s.id} className="bg-bg rounded-xl p-3 flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-text truncate">{s.servico?.nome ?? 'Sem serviço'}</p>
-                    <p className="text-[11px] text-text-4">
-                      {format(parseISO(s.created_at), 'dd/MM/yyyy')}
-                      {' · '}{s.agendamento_id ? 'via agendamento' : 'avulsa'}
-                      {s.observacao ? ` · ${s.observacao}` : ''}
-                    </p>
-                  </div>
-                  <button onClick={() => abrirEdicao(s)} title="Editar sessão" className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-primary hover:bg-primary-soft transition"><Edit3 size={13}/></button>
-                  <button onClick={() => setConfirmExcluir(s)} disabled={busy} title="Excluir sessão" className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition"><Trash2 size={13}/></button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {erro && <p className="text-sm text-red">{erro}</p>}
-
-          {/* Adicionar avulsa */}
-          {addOpen ? (
-            <div className="bg-bg rounded-xl p-3 flex flex-col gap-2 border border-border">
-              <p className="text-xs font-semibold text-text-2">Nova sessão avulsa</p>
-              {opcServico.length > 1 && (
-                <SearchSelect options={opcServico} value={novoServ} onChange={setNovoServ} placeholder="Serviço" />
-              )}
-              <input type="date" value={novaData} onChange={e => setNovaData(e.target.value)} className={inputCls}/>
-              <input value={novaObs} onChange={e => setNovaObs(e.target.value)} placeholder="Observação (opcional)" className={inputCls}/>
-              <div className="flex gap-2">
-                <button onClick={() => setAddOpen(false)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                <button onClick={addAvulsa} disabled={busy} className="flex-1 h-8 rounded-lg bg-green text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Adicionar</button>
-              </div>
-            </div>
-          ) : podeLancarAvulsa ? (
-            <button onClick={() => { setErro(''); setAddOpen(true); setVincOpen(false); }} disabled={!!erroCarga}
-              className="w-full h-9 rounded-xl border border-border text-text-3 text-xs font-semibold hover:bg-bg transition disabled:opacity-40">
-              + Sessão avulsa {esgotado ? '(pacote já esgotado)' : ''}
-            </button>
-          ) : null}
-
-          {/* Vincular atendimento já realizado */}
-          {vincOpen ? (
-            <div className="bg-bg rounded-xl p-3 flex flex-col gap-2 border border-border">
-              <p className="text-xs font-semibold text-text-2">Vincular atendimento concluído</p>
-              {candidatos.length === 0 ? (
-                <p className="text-xs text-text-4">Nenhum atendimento concluído do cliente sem vínculo.</p>
-              ) : (
-                <SearchSelect
-                  options={candidatos.map(a => ({
-                    value: a.id,
-                    label: `${format(parseISO(a.data_hora_inicio), 'dd/MM/yyyy')} · ${a.servico?.nome ?? 'Serviço'}`,
-                  }))}
-                  value={vincAg} onChange={setVincAg}
-                  placeholder="Escolher atendimento"
-                />
-              )}
-              <div className="flex gap-2">
-                <button onClick={() => setVincOpen(false)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                <button onClick={vincularAtendimento} disabled={busy || candidatos.length === 0} className="flex-1 h-8 rounded-lg bg-primary text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Vincular</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={() => { setErro(''); setVincOpen(true); setAddOpen(false); }} disabled={!!erroCarga}
-              className="w-full h-9 rounded-xl border border-border text-text-3 text-xs font-semibold hover:bg-bg transition disabled:opacity-40">
-              Vincular atendimento já realizado
-            </button>
-          )}
-        </div>
+    <section className="pac-sessoes" aria-label="Gerenciar sessões">
+      <div className="pac-sessoes-topo">
+        <h3>Sessões</h3>
+        <span>{erroCarga ? '—' : usadas}{total != null ? ` de ${total}` : ''} {usadas === 1 && total == null ? 'usada' : 'usadas'}{total == null && ', sem limite'}</span>
       </div>
+      {!erroCarga && <Sessoes total={total} usadas={usadas}/>}
+
+      {erroCarga && (
+        <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erroCarga} <button type="button" onClick={carregar}>Tentar de novo</button></span></p>
+      )}
+
+      {loading ? (
+        <div className="flex flex-col gap-2">{[1,2,3].map(i => <Sk key={i} className="h-12 rounded-[10px]"/>)}</div>
+      ) : erroCarga ? null : sessoes.length === 0 ? (
+        <p className="pac-vazio">Nenhuma sessão registrada. Elas entram sozinhas quando o atendimento é concluído.</p>
+      ) : (
+        <ul className="pac-usos">
+          {sessoes.map(s => editId === s.id ? (
+            <li key={s.id} className="pc-bloco">
+              <h4>Editar sessão</h4>
+              <CamposSessao opcServico={opcServico} serv={edServ} setServ={setEdServ} data={edData} setData={setEdData} obs={edObs} setObs={setEdObs}/>
+              <div className="pac-acoes">
+                <button type="button" className="cmd-botao pequeno" onClick={() => setEditId(null)}>Cancelar</button>
+                <button type="button" className="cmd-botao pequeno cheio" onClick={salvarEdicao} disabled={busy}>Salvar</button>
+              </div>
+            </li>
+          ) : (
+            <li key={s.id}>
+              <span className="pc-meio">
+                <b>{s.servico?.nome ?? 'Sem serviço'}</b>
+                <small>{format(parseISO(s.created_at), 'dd/MM/yyyy')}, {s.agendamento_id ? 'pelo atendimento' : 'avulsa'}{s.observacao ? `. ${s.observacao}` : ''}</small>
+              </span>
+              <button type="button" className="cmd-icone" onClick={() => abrirEdicao(s)} title="Editar sessão" aria-label={`Editar a sessão de ${format(parseISO(s.created_at), 'dd/MM')}`}><Pencil size={16}/></button>
+              <button type="button" className="cmd-icone" onClick={() => setConfirmExcluir(s)} disabled={busy} title="Excluir sessão" aria-label={`Excluir a sessão de ${format(parseISO(s.created_at), 'dd/MM')}`}><Trash2 size={16}/></button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {erro && <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erro}</span></p>}
+
+      {/* Adicionar avulsa */}
+      {addOpen && (
+        <div className="pc-bloco">
+          <h4>Nova sessão avulsa</h4>
+          <CamposSessao opcServico={opcServico} serv={novoServ} setServ={setNovoServ} data={novaData} setData={setNovaData} obs={novaObs} setObs={setNovaObs}/>
+          <div className="pac-acoes">
+            <button type="button" className="cmd-botao pequeno" onClick={() => setAddOpen(false)}>Cancelar</button>
+            <button type="button" className="cmd-botao pequeno cheio" onClick={addAvulsa} disabled={busy}>Adicionar</button>
+          </div>
+        </div>
+      )}
+
+      {/* Vincular atendimento já realizado */}
+      {vincOpen && (
+        <div className="pc-bloco">
+          <h4>Vincular atendimento concluído</h4>
+          {candidatos.length === 0 ? (
+            <p className="pac-vazio">Nenhum atendimento concluído da cliente sem vínculo.</p>
+          ) : (
+            <SearchSelect
+              options={candidatos.map(a => ({
+                value: a.id,
+                label: `${format(parseISO(a.data_hora_inicio), 'dd/MM/yyyy')} · ${a.servico?.nome ?? 'Serviço'}`,
+              }))}
+              value={vincAg} onChange={setVincAg}
+              placeholder="Escolher atendimento"
+            />
+          )}
+          <div className="pac-acoes">
+            <button type="button" className="cmd-botao pequeno" onClick={() => setVincOpen(false)}>Cancelar</button>
+            <button type="button" className="cmd-botao pequeno cheio" onClick={vincularAtendimento} disabled={busy || candidatos.length === 0}>Vincular</button>
+          </div>
+        </div>
+      )}
+
+      {!addOpen && !vincOpen && (
+        <div className="pac-acoes">
+          {podeLancarAvulsa && (
+            <button type="button" className="cmd-botao pequeno" onClick={() => { setErro(''); setAddOpen(true); setVincOpen(false); }} disabled={!!erroCarga}
+              title={esgotado ? 'As sessões deste pacote já acabaram' : undefined}>
+              <Plus size={15}/>Sessão avulsa{esgotado ? ' (pacote já esgotado)' : ''}
+            </button>
+          )}
+          <button type="button" className="cmd-botao pequeno" onClick={() => { setErro(''); setVincOpen(true); setAddOpen(false); }} disabled={!!erroCarga}>
+            <CalendarCheck size={15}/>Vincular atendimento já realizado
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmExcluir !== null}
@@ -331,6 +303,22 @@ export function GerenciarSessoes({
         onConfirm={() => { if (confirmExcluir) excluirSessao(confirmExcluir.id); }}
         onCancel={() => setConfirmExcluir(null)}
       />
-    </ModalTeclado>
+    </section>
+  );
+}
+
+/** Serviço (quando o pacote tem mais de um), data e observação da sessão. */
+function CamposSessao({ opcServico, serv, setServ, data, setData, obs, setObs }: {
+  opcServico: { value: string; label: string }[];
+  serv: string; setServ: (v: string) => void;
+  data: string; setData: (v: string) => void;
+  obs: string; setObs: (v: string) => void;
+}) {
+  return (
+    <>
+      {opcServico.length > 1 && <SearchSelect options={opcServico} value={serv} onChange={setServ} placeholder="Serviço"/>}
+      <input type="date" className="pc-entrada" aria-label="Data da sessão" value={data} onChange={e => setData(e.target.value)}/>
+      <input className="pc-entrada" aria-label="Observação da sessão" value={obs} onChange={e => setObs(e.target.value)} placeholder="Observação (opcional)" autoComplete="off"/>
+    </>
   );
 }

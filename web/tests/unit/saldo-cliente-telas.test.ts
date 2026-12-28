@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const raiz = join(process.cwd(), '..');
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8');
 const AGENDA_WEB = ler('web/app/(app)/agenda/page.tsx');
 const FICHA_WEB = ler('web/app/(app)/clientes/[id]/page.tsx');
 const AGENDA_APP = ler('mobile/app/(empresa)/novo-agendamento.tsx');
-const CONFIG_WEB = ler('web/app/(app)/configuracoes/page.tsx');
+const CONFIG_WEB = telaConfiguracoes();
 const CONFIG_APP = ler('mobile/app/(empresa)/configuracoes.tsx');
 
 describe('Saldo da cliente — telas', () => {

@@ -18,6 +18,7 @@ import { carregarContagensSino, type DadosAlertas } from '@shared/notificacoes-c
 import { SENHA_MINIMA, validarNovaSenha, validarSenhaOpcional } from '@shared/senha';
 import { CHAVES_FINANCEIRO } from '@shared/invalidacao-financeira';
 import type { PermissoesUsuario, Acesso } from '@shared/permissoes';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 
@@ -232,7 +233,7 @@ describe('senha mínima 8 em toda troca de senha', () => {
     expect(validarSenhaOpcional('12345678')).toBeNull();
   });
   it.each(['web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx', 'web/app/(app)/configuracoes/page.tsx'])('%s usa a regra', (p) => {
-    const s = ler(p);
+    const s = p.includes('/configuracoes/') ? telaConfiguracoes() : ler(p);
     expect(s).toContain('validarNovaSenha(');
     expect(s).not.toMatch(/length < 6|minLength=\{6\}|mínimo 6/);
   });

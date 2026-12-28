@@ -154,7 +154,8 @@ describe('filtro A cobrar', () => {
 
 // ── Telas ─────────────────────────────────────────────────────────────────────────────────────
 const ler = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
-const pagina = ler('app/(app)/pacotes/page.tsx');
+// Etapa 5 do protótipo: cada aba e a gaveta do vendido ficam em arquivos próprios.
+const pagina = ['page.tsx', 'tipos.ts', 'Catalogo.tsx', 'Vendidos.tsx', 'VendidoGaveta.tsx'].map(f => ler(`app/(app)/pacotes/${f}`)).join('\n');
 const modal = ler('components/pacotes/VenderPacoteModal.tsx');
 const sessoes = ler('components/pacotes/GerenciarSessoes.tsx');
 const form = ler('components/pacotes/PacoteForm.tsx');
@@ -173,7 +174,8 @@ describe('tela de Pacotes (web)', () => {
     expect(pagina).toContain("key: 'a_cobrar'");
     expect(pagina).toMatch(/A cobrar/);
     expect(pagina).toContain('filtrarVendidos(');
-    expect(pagina).toContain('Cancelado');
+    // O nome do status (inclusive "Cancelado") vem de shared, igual ao app.
+    expect(pagina).toContain('ROTULO_STATUS_PACOTE[v.statusExibido]');
   });
   it('excluir vendido pela função, com confirmação; sem a 096 a exclusão fica indisponível', () => {
     expect(pagina).toContain('excluirPacoteCliente(supabase');

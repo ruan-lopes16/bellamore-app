@@ -250,6 +250,28 @@
 - Em Vendas, F leva ao botão "Finalizar venda"; quem registra é o Enter, como na Comanda.
 - Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
 
+### 2026-12-27 — Financeiro, Comissões e Relatórios no web (etapa 4 do protótipo)
+- Sem migration. No app do celular só mudou o ponto decimal das porcentagens ("33,3%"); o resto fica para a etapa 6.
+- Em Relatórios, "Mês anterior" e "Próximo mês" viraram as setas do Mês, que vão quantos meses para trás for preciso e só um para a frente.
+- Insumos consumidos: no web a ordem e as barras são por custo (gramas não se comparam com unidades); no app continuam por quantidade. A exportação de cada um segue a própria tela.
+- "Quando o estúdio enche" conta todo atendimento marcado, menos cancelado e falta; o que cruza a meia-noite fica no dia em que começou.
+- "Horas por dia trabalhado" soma a duração marcada dos concluídos, não o tempo real; dois atendimentos ao mesmo tempo somam os dois.
+- "Produtos vendidos" junta venda avulsa e da comanda e usa o preço da venda; "Parado em estoque" e a margem usam o custo de hoje.
+- "Situação da carteira" é sempre a de hoje, não a do período, e a mesma cliente pode estar em mais de um grupo.
+- `FinanceMonthCalendar` não é mais usado pelo Financeiro do web (ficou com o teste dele).
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Serviços, Equipe, Configurações, Notificações e entrada no web (etapa 5 do protótipo)
+- Sem migration. O app do celular não mudou (etapa 6).
+- Do protótipo ficaram de fora, por falta de suporte no sistema: "Reenviar convite", "Enviar link de senha" pela Equipe, "Serviços que faz" e o código de 6 dígitos para a senha (o app usa link por e-mail).
+- Em Configurações, a barra "Salvar" vale para os dados do estúdio e o perfil; Cartões, Permissões, Observações no aviso e Aparência gravam no próprio lugar. Alteração por salvar continua ao trocar de assunto, menos a das Permissões, que pede confirmação.
+- O texto antigo dizia que a taxa de cancelamento era cobrada sozinha; o sistema pergunta antes, e a tela agora diz isso.
+- Criar o estúdio virou dois passos (nome; telefone e endereço); nada é gravado antes do último.
+- Os serviços que passam na capa da entrada são enfeite fixo, não dados do estúdio.
+- A tela de entrar continua sem link para "Criar conta": o cadastro é por convite (já era assim).
+- `tests/e2e/smoke.spec.ts` foi ajustado ao novo título, mas não foi rodado.
+- Conferido no navegador com dados fictícios (teclado, toque, movimento reduzido, contraste, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, e-mail de verdade, aparelho de verdade nem Safari.
+
 ### 2026-12-27 — Observações de atendimento (115)
 - A 115 precisa ser aplicada depois da 114. Em banco sem ela, as telas escondem as observações, a nota do horário segue como antes e o aviso sai 30 min antes, sem observação.
 - Horário marcado com menos de 10 minutos de antecedência não recebe aviso.

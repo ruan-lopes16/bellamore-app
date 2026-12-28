@@ -424,6 +424,19 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
   .bm-rail-marca, .bm-dobra { transition: none; }
   .sk { animation: none; }
 }
+/* O mesmo pedido, feito em Configurações > Aparência e só neste aparelho. */
+html.calmo { --bm-move: 0; }
+html.calmo :not(.animate-spin),
+html.calmo ::before,
+html.calmo ::after,
+html.calmo ::backdrop {
+  scroll-behavior: auto !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+}
 
 /* ── Escala tipográfica responsiva ─────────────────────────── */
 /* Tablet ≥ 768px */

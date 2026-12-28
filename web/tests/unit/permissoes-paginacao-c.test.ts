@@ -38,7 +38,7 @@ describe('cursor do histórico da Equipe', () => {
 
 describe('varredura: paginação e rascunho de permissões', () => {
   it('agenda web, insumos web e app paginam com desempate por id', () => {
-    for (const p of ['web/app/(app)/agenda/page.tsx', 'web/app/(app)/servicos/page.tsx', 'mobile/components/servicos/servicos-gravacao.ts']) {
+    for (const p of ['web/app/(app)/agenda/page.tsx', 'web/app/(app)/servicos/ServicoGaveta.tsx', 'mobile/components/servicos/servicos-gravacao.ts']) {
       const s = ler(p);
       expect(s, p).toContain('buscarTodasPaginas');
       expect(s, p).toContain(".order('id').range(");

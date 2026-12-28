@@ -60,13 +60,13 @@ describe('Financeiro — skeleton único compartilhado', () => {
 
 describe('Relatórios — skeleton único compartilhado', () => {
   const comp = read('app/(app)/relatorios/RelatoriosSkeleton.tsx');
-  it('exporta KpiCardSkeleton, reutilizado pelo KpiCard do page.tsx', () => {
-    expect(comp).toContain('export function KpiCardSkeleton');
-    expect(read('app/(app)/relatorios/page.tsx')).toContain('if (loading) return <KpiCardSkeleton />;');
+  it('exporta o esqueleto dos números, reutilizado pela faixa de números das abas', () => {
+    expect(comp).toContain('export function NumerosRelatorioSkeleton');
+    expect(read('app/(app)/relatorios/pecas.tsx')).toContain('if (carregando) return <NumerosRelatorioSkeleton');
   });
-  it('a grade de KPIs do skeleton é a real (md:grid-cols-4, não md:grid-cols-3)', () => {
-    expect(comp).toContain('grid grid-cols-2 md:grid-cols-4');
-    expect(comp).not.toContain('md:grid-cols-3');
+  it('a faixa de números do skeleton é a real (mesmas classes)', () => {
+    expect(comp).toContain('pc-numeros rel-numeros');
+    expect(read('app/(app)/relatorios/pecas.tsx')).toContain('pc-numeros rel-numeros');
   });
   it('loading.tsx delega para o mesmo componente', () => {
     expect(read('app/(app)/relatorios/loading.tsx')).toContain("from './RelatoriosSkeleton'");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { telaConfiguracoes } from './fixtures/telas';
 import {
   MSG_CONCLUIDO_COM_COMANDA, MSG_HORARIO_PASSADO, MSG_REABRIR, msgConflito,
 } from '@shared/agenda';
@@ -140,8 +141,7 @@ describe('paridade da agenda: textos exatos', () => {
   });
 
   it('"Minha agenda abre em" com "Minha agenda" e "Todas as profissionais" nas duas Configurações', () => {
-    for (const f of ['web/app/(app)/configuracoes/page.tsx', 'mobile/app/(empresa)/configuracoes.tsx']) {
-      const cod = ler(f);
+    for (const [f, cod] of [['web', telaConfiguracoes()], ['app', ler('mobile/app/(empresa)/configuracoes.tsx')]]) {
       expect(cod, f).toContain('Minha agenda abre em');
       expect(cod, f).toContain("'Minha agenda'");
       expect(cod, f).toContain("'Todas as profissionais'");

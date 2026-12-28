@@ -1,6 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Mail } from 'lucide-react';
+import { BotaoEnviar, Quadro, Recado } from '@/components/entrada/Quadro';
+import { mensagemErroEntrada } from '@/lib/auth/erros-entrada';
 import { createClient } from '@/lib/supabase/client';
 
 const supabase = createClient();
@@ -11,71 +15,43 @@ export default function EsqueciSenhaPage() {
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function enviar(e: React.FormEvent) {
+  async function enviar(e: FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setErro('');
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha`,
     });
     setLoading(false);
-
-    if (error) {
-      setErro(error.message);
-      return;
-    }
+    if (error) { setErro(mensagemErroEntrada(error, 'enviar o link')); return; }
     setEnviado(true);
   }
 
   return (
-    <div className="entrada min-h-screen flex items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-sm">
-
-        <div className="text-center mb-8">
-          <img
-            src="/icon.png" alt="Bellamore" width={80} height={80}
-            className="w-20 h-20 mx-auto mb-4 rounded-[22%]"
-            style={{ filter: 'drop-shadow(0 4px 16px rgba(44,23,80,0.3))' }}
-          />
-          <h1 className="font-serif text-3xl text-text leading-tight">Esqueceu sua senha?</h1>
-          <p className="text-text-3 text-sm mt-1">Informe seu e-mail e enviaremos um link de redefinição</p>
-        </div>
-
-        <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm">
-          {enviado ? (
-            <div className="text-center py-2">
-              <p className="text-text-2 text-sm mb-5">
-                Se <strong>{email}</strong> estiver cadastrado, você vai receber um e-mail com o
-                link para redefinir sua senha em instantes.
-              </p>
-              <a href="/login" className="text-accent font-semibold text-sm hover:underline">Voltar para o login</a>
-            </div>
-          ) : (
-            <form onSubmit={enviar} className="flex flex-col gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">E-mail</label>
-                <input
-                  type="email" value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="seu@email.com" required
-                  className="w-full h-11 px-3.5 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-                />
-              </div>
-
-              {erro && <p className="text-red text-sm text-center">{erro}</p>}
-
-              <button
-                type="submit" disabled={loading}
-                className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
-              >
-                {loading ? 'Enviando...' : 'Enviar link de redefinição'}
-              </button>
-
-              <a href="/login" className="text-center text-text-3 text-sm hover:underline">Voltar para o login</a>
-            </form>
-          )}
-        </div>
-
-      </div>
-    </div>
+    <Quadro frase="Acontece. A gente resolve em um minuto." etapa={String(enviado)}>
+      {enviado ? (
+        <Recado icone={Mail} titulo="Veja sua caixa de entrada">
+          <p className="en-apoio" role="status">
+            Se <strong>{email}</strong> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.
+          </p>
+          <Link href="/login" className="cmd-botao cheio en-botao">Voltar para o login</Link>
+          <button type="button" className="cmd-botao en-botao" onClick={() => setEnviado(false)}>Usar outro e-mail</button>
+        </Recado>
+      ) : (
+        <>
+          <h1>Vamos recuperar seu acesso</h1>
+          <p className="en-apoio">Informe seu e-mail e enviaremos um link de redefinição</p>
+          <form onSubmit={enviar}>
+            <label className="pc-campo"><span>E-mail</span>
+              <input className="pc-entrada" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" required/>
+            </label>
+            {erro && <p role="alert" className="en-erro">{erro}</p>}
+            <BotaoEnviar espera={loading} texto="Enviar link de redefinição" esperando="Enviando..."/>
+          </form>
+          <p className="en-rodape"><Link className="en-link" href="/login"><ArrowLeft size={16} aria-hidden/> Voltar para o login</Link></p>
+        </>
+      )}
+    </Quadro>
   );
 }

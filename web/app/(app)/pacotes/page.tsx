@@ -5,8 +5,8 @@
  * Módulo de Pacotes — catálogo, vendidos e relatório de utilização (Paridade Serviços e Pacotes).
  *
  * ## Abas
- * - Catálogo  : cadastro (PacoteForm) e venda (VenderPacoteModal) dos pacotes
- * - Vendidos  : pacotes das clientes; filtros Todos, Ativos, Concluídos, Expirados e "A cobrar"
+ * - Catálogo  : cartões (Catalogo), cadastro (PacoteForm) e venda (VenderPacoteModal) dos pacotes
+ * - Vendidos  : pacotes das clientes (Vendidos), com as ações na gaveta (VendidoGaveta)
  * - Relatório : utilização e receita (RelatorioPacotes), carregado só ao abrir a aba
  *
  * ## Regras (as mesmas do app)
@@ -18,82 +18,68 @@
  *   `pacotes.vender` ou `agenda.gerenciar_outras` (a RLS da 093 confere cada escrita)
  */
 
-import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Trash2, Check, AlertCircle, ChevronDown, Power } from 'lucide-react';
-import { Secret } from '@/components/privacy';
-import { format, parseISO } from 'date-fns';
-import { createClient } from '@/lib/supabase/client';
-import { usePermissoes } from '@/components/PermissoesProvider';
-import { useModelosObs } from '@/components/observacoes/useObservacoes';
-import { ExportButton } from '@/components/ExportButton';
-import { Sk } from '@/components/Skeleton';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, Gift, SearchX } from 'lucide-react';
+import { AvisoTela, type AvisoDeTela } from '@/components/AvisoTela';
+import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { CampoBusca } from '@/components/CampoBusca';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
+import { ExportButton } from '@/components/ExportButton';
+import { usePermissoes } from '@/components/PermissoesProvider';
+import { Secret } from '@/components/privacy';
+import { SeletorMes } from '@/components/SeletorMes';
+import { Sk } from '@/components/Skeleton';
 import { SmoothTabs } from '@/components/SmoothTabs';
-import { BarraBusca } from '@/components/BarraBusca';
-import { filtrarPorBusca } from '@shared/busca';
+import { Vazio } from '@/components/Vazio';
+import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { PacoteForm } from '@/components/pacotes/PacoteForm';
+import { RelatorioPacotes, type SituacaoVendidos } from '@/components/pacotes/RelatorioPacotes';
 import { VenderPacoteModal } from '@/components/pacotes/VenderPacoteModal';
-import { GerenciarSessoes, type PacoteParaSessoes } from '@/components/pacotes/GerenciarSessoes';
-import { RelatorioPacotes } from '@/components/pacotes/RelatorioPacotes';
+import { percorrerItens } from '@/lib/atalhosTeclado';
+import { createClient } from '@/lib/supabase/client';
+import { useAtalhos } from '@/lib/useAtalhos';
+import { filtrarPorBusca } from '@shared/busca';
+import { mensagemErroBanco } from '@shared/erros';
 import { definicaoPacotesCatalogo, definicaoPacotesVendidos, definicaoPacotesUtilizacao } from '@shared/exportacao/pacotes';
-import { formatarMoeda as fmtBRL } from '@shared/moeda';
+import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
+import { formatarMoeda } from '@shared/moeda';
 import {
   carregarCatalogoPacotes, carregarPacotesVendidos, carregarRelatorioUtilizacao, marcarComboUtilizado, pacotesDaMesmaVenda,
   tem096 as detectar096, type PacoteCatalogo, type PacoteVendido, type RelatorioUtilizacao,
 } from '@shared/pacotes-consultas';
-import { excluirPacoteCliente, excluirVendaPacotes, MSG_VENDA_VARIOS_PACOTES, ErroPacote, SemMigration096, MSG_VENDIDO_A_COBRAR } from '@shared/pacotes-venda';
+import { excluirPacoteCliente, excluirVendaPacotes, MSG_VENDA_VARIOS_PACOTES, ErroPacote, SemMigration096 } from '@shared/pacotes-venda';
 import {
-  rotuloValidade, saldoSessoes, podeExcluirPacoteVendido, resumoSaldoPacote, statusPacoteCliente, totalSessoes, filtrarVendidos, rotuloStatusVendido, estaACobrar,
-  textoExcluirVendido, MSG_SESSOES_USADAS, MSG_EXCLUSAO_SEM_096, TITULO_EXCLUIR_VENDIDO, type FiltroVendidos, type StatusPacoteCliente,
+  podeExcluirPacoteVendido, filtrarVendidos, rotuloStatusVendido, estaACobrar,
+  textoExcluirVendido, MSG_SESSOES_USADAS, MSG_EXCLUSAO_SEM_096, TITULO_EXCLUIR_VENDIDO, type FiltroVendidos,
   textoVendidosVazio,
 } from '@shared/pacotes';
-import { acoesPacoteVendido } from '@shared/permissoes';
-import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
-import { mensagemErroBanco } from '@shared/erros';
 import { hojeBRT, somarMeses, somarDias, rotuloMesAno } from '@shared/periodos';
-import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
-import { useRouter } from 'next/navigation';
-import { SeletorMes } from '@/components/SeletorMes';
-import { formatarMoeda } from '@shared/moeda';
+import { acoesPacoteVendido } from '@shared/permissoes';
+import { Catalogo } from './Catalogo';
+import { PacotesSkeleton } from './PacotesSkeleton';
+import { Vendidos } from './Vendidos';
+import { VendidoGaveta } from './VendidoGaveta';
+import { enriquecer, type Servico, type Vendido } from './tipos';
 
 const supabase = createClient();
 
-// ── Tipos ─────────────────────────────────────────────────────
+type TipoCatalogo = 'todos' | 'pacote' | 'combo' | 'inativo';
 
-type Servico = { id: string; nome: string; preco: number };
+const FILTROS_VENDIDOS: { key: FiltroVendidos; label: string }[] = [
+  { key: 'todos', label: 'Todos' },
+  { key: 'ativo', label: 'Ativos' },
+  { key: 'concluido', label: 'Concluídos' },
+  { key: 'expirado', label: 'Expirados' },
+  { key: 'a_cobrar', label: 'A cobrar' },
+];
 
-/** Pacote vendido com o status exibido e o saldo calculados pela regra única. */
-type Vendido = PacoteVendido & {
-  statusExibido: StatusPacoteCliente;
-  /** null = ilimitado; combo não usa. */
-  total: number | null;
-  usadas: number;
-};
+const doTipo = (p: PacoteCatalogo, t: TipoCatalogo) =>
+  t === 'todos' || (t === 'inativo' ? !p.ativo : t === 'combo' ? !p.controla_sessoes : p.controla_sessoes);
 
-const STATUS_CFG: Record<StatusPacoteCliente, { label: string; cor: string }> = {
-  ativo:     { label: 'Ativo',     cor: 'var(--color-green)' },
-  concluido: { label: 'Concluído', cor: 'var(--color-ink3)'  },
-  expirado:  { label: 'Expirado',  cor: 'var(--color-rose)'  },
-  cancelado: { label: 'Cancelado', cor: 'var(--color-ink4)'  },
-};
-
-const PAINEL = 'rounded-[10px] border border-border bg-surface';
-
-const fmtData = (d: string | null) => (d ? format(parseISO(d), 'dd/MM/yyyy') : 'Sem validade');
 const msgErro = (e: unknown, acao: string) =>
   e instanceof ErroPacote ? e.message : mensagemErroBanco(e as { code?: string; message?: string }, acao);
-
-function enriquecer(v: PacoteVendido, hoje: string): Vendido {
-  const combo = !v.pacote.controla_sessoes;
-  const saldo = saldoSessoes(v.pacote.servicos, v.usos, combo);
-  return {
-    ...v,
-    statusExibido: statusPacoteCliente({ data_validade: v.data_validade, status: v.status, combo }, saldo, v.usos.length, hoje),
-    total: combo ? null : totalSessoes(v.pacote.servicos),
-    usadas: v.usos.length,
-  };
-}
 
 // ── Página principal ──────────────────────────────────────────
 
@@ -132,15 +118,15 @@ export default function PacotesPage() {
   const [relVersao, setRelVersao] = useState(0);
 
   const [filtroStatus, setFiltroStatus] = useState<FiltroVendidos>('todos');
-  // Celular: linha aberta (pacote do catálogo ou vendido) com as ações.
-  const [abertoId, setAbertoId] = useState<string | null>(null);
-  // Catálogo: Todos, só pacotes (controlam sessões) ou só combos.
-  const [tipoCat, setTipoCat] = useState<'todos' | 'pacote' | 'combo'>('todos');
+  // Catálogo: Todos, só pacotes (controlam sessões), só combos ou os que saíram da venda.
+  const [tipoCat, setTipoCat] = useState<TipoCatalogo>('todos');
+  /** Pacote vendido aberto na gaveta. */
+  const [aberto, setAberto] = useState<Vendido | null>(null);
+  const campoBusca = useRef<HTMLInputElement>(null);
 
   // Modais
   const [modalPacote,  setModalPacote]  = useState<PacoteCatalogo | 'novo' | null>(null);
   const [modalVender,  setModalVender]  = useState<PacoteCatalogo | null>(null);
-  const [modalSessao,  setModalSessao]  = useState<PacoteParaSessoes | null>(null);
   const [confirmExcluir, setConfirmExcluir] = useState<PacoteCatalogo | null>(null);
   const [confirmExcluirVenda, setConfirmExcluirVenda] = useState<Vendido | null>(null);
   // Erro da exclusão da venda inteira: fica no modal (não fecha) para a pessoa ler.
@@ -148,11 +134,9 @@ export default function PacotesPage() {
   const [excluindo,      setExcluindo]      = useState(false);
   const [marcando,       setMarcando]       = useState<string | null>(null);
 
-  const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'rose' } | null>(null);
-  function showToast(msg: string, tone: 'green' | 'rose' = 'green') {
-    setToast({ msg, tone });
-    setTimeout(() => setToast(null), 4000);
-  }
+  const [aviso, setAviso] = useState<AvisoDeTela | null>(null);
+  const contaAvisos = useRef(0);
+  const avisar = (texto: string, extra?: Partial<AvisoDeTela>) => setAviso({ chave: ++contaAvisos.current, texto, ...extra });
 
   // ── Empresa
   useEffect(() => {
@@ -167,9 +151,9 @@ export default function PacotesPage() {
   }, []);
 
   // ── Cargas (contador de requisição: resposta antiga nunca sobrescreve a nova)
-  const carregar = useCallback(async (empId: string) => {
+  const carregar = useCallback(async (empId: string, manterLista = false) => {
     const req = ++reqRef.current;
-    setLoading(true);
+    if (!manterLista) setLoading(true);
     const [rPac, rVend, rServ] = await Promise.allSettled([
       carregarCatalogoPacotes(supabase, empId),
       carregarPacotesVendidos(supabase, empId),
@@ -201,7 +185,8 @@ export default function PacotesPage() {
     return () => { vivo = false; };
   }, [aba, empresaId, relVersao]);
 
-  const recarregar = () => { if (empresaId) carregar(empresaId); };
+  /** Depois de uma mudança: atualiza por baixo, sem trocar a lista por esqueletos. */
+  const recarregar = () => { if (empresaId) carregar(empresaId, true); };
 
   // ── Vendidos com status/saldo da regra única
   const vendidos = useMemo<Vendido[] | null>(() => {
@@ -216,8 +201,6 @@ export default function PacotesPage() {
     () => filtrarPorBusca(filtrarVendidos(listaVendidos, filtroStatus), buscaPac, v => [v.cliente.nome, v.pacote.nome]),
     [listaVendidos, filtroStatus, buscaPac],
   );
-  const doTipo = (p: PacoteCatalogo, t: 'todos' | 'pacote' | 'combo') =>
-    t === 'todos' || (t === 'combo' ? !p.controla_sessoes : p.controla_sessoes);
   const pacotesVisiveis = useMemo(
     () => (pacotes ? filtrarPorBusca(pacotes.filter(p => doTipo(p, tipoCat)), buscaPac, p => [p.nome, ...p.servicos.map(s => s.nome)]) : []),
     [pacotes, buscaPac, tipoCat],
@@ -245,20 +228,22 @@ export default function PacotesPage() {
     : null;
 
   // ── Catálogo
-  async function toggleAtivo(p: PacoteCatalogo) {
+  async function toggleAtivo(p: PacoteCatalogo, desfazendo = false) {
     if (!empresaId) return;
     const { data: alterados, error } = await supabase.from('pacotes').update({ ativo: !p.ativo })
       .eq('id', p.id).eq('empresa_id', empresaId).select('id');
     if (error || !alterados || alterados.length === 0) {
-      showToast(mensagemErroBanco(error ?? { code: '42501' }, 'alterar o pacote'), 'rose');
+      avisar(mensagemErroBanco(error ?? { code: '42501' }, 'alterar o pacote'), { erro: true });
       return;
     }
+    if (desfazendo) setAviso(null);
+    else avisar(`Pacote "${p.nome}" ${p.ativo ? 'desativado' : 'de volta à venda'}.`, { desfazer: () => void toggleAtivo({ ...p, ativo: !p.ativo }, true) });
     recarregar();
   }
 
   function pedirExclusao(p: PacoteCatalogo) {
-    if (!vendidos) { showToast('Não foi possível conferir se o pacote já foi vendido. Recarregue a tela.', 'rose'); return; }
-    if (vendidos.some(v => v.pacote.id === p.id)) { showToast('Pacote já foi vendido — desative em vez de excluir.', 'rose'); return; }
+    if (!vendidos) { avisar('Não foi possível conferir se o pacote já foi vendido. Recarregue a tela.', { erro: true }); return; }
+    if (vendidos.some(v => v.pacote.id === p.id)) { avisar('Pacote já foi vendido — desative em vez de excluir.', { erro: true }); return; }
     setConfirmExcluir(p);
   }
   async function excluirPacote() {
@@ -268,15 +253,15 @@ export default function PacotesPage() {
       .delete().eq('id', confirmExcluir.id).eq('empresa_id', empresaId).select('id');
     setExcluindo(false);
     setConfirmExcluir(null);
-    if (error || !apagados || apagados.length === 0) { showToast(mensagemErroBanco(error ?? { code: '42501' }, 'excluir o pacote'), 'rose'); return; }
-    showToast('Pacote excluído.');
+    if (error || !apagados || apagados.length === 0) { avisar(mensagemErroBanco(error ?? { code: '42501' }, 'excluir o pacote'), { erro: true }); return; }
+    avisar('Pacote excluído.');
     recarregar();
   }
 
   // ── Excluir pacote vendido: pela função (096), que acerta a venda ligada; sem ela, o caminho antigo.
   function pedirExclusaoVenda(v: Vendido) {
-    if (v.usadas > 0) { showToast(MSG_SESSOES_USADAS, 'rose'); return; }
-    if (tem096 === false) { showToast(MSG_EXCLUSAO_SEM_096, 'rose'); return; }
+    if (v.usadas > 0) { avisar(MSG_SESSOES_USADAS, { erro: true }); return; }
+    if (tem096 === false) { avisar(MSG_EXCLUSAO_SEM_096, { erro: true }); return; }
     setErroExcluirVenda('');
     setConfirmExcluirVenda(v);
   }
@@ -291,8 +276,9 @@ export default function PacotesPage() {
     setErroExcluirVenda('');
     try {
       await excluirVendaPacotes(supabase, empresaId, confirmExcluirVenda.venda_id);
-      showToast('Venda excluída.');
+      avisar('Venda excluída.');
       setConfirmExcluirVenda(null);
+      setAberto(null);
       recarregar();
     } catch (e) {
       setErroExcluirVenda(msgErro(e, 'excluir a venda de pacotes'));
@@ -313,10 +299,11 @@ export default function PacotesPage() {
         if (e instanceof SemMigration096) throw new ErroPacote(MSG_EXCLUSAO_SEM_096);
         throw e;
       }
-      showToast('Pacote vendido excluído.');
+      avisar('Pacote vendido excluído.');
+      setAberto(null);
       recarregar();
     } catch (e) {
-      showToast(msgErro(e, 'excluir o pacote vendido'), 'rose');
+      avisar(msgErro(e, 'excluir o pacote vendido'), { erro: true });
     } finally {
       setExcluindo(false);
       setConfirmExcluirVenda(null);
@@ -329,80 +316,42 @@ export default function PacotesPage() {
     setMarcando(id);
     const falha = await marcarComboUtilizado(supabase, empresaId, id);
     setMarcando(null);
-    if (falha) { showToast(falha, 'rose'); return; }
+    if (falha) { avisar(falha, { erro: true }); return; }
+    avisar('Combo marcado como utilizado.');
     recarregar();
   }
 
-  const abrirSessoes = (v: Vendido) => setModalSessao({
-    id: v.id, cliente: v.cliente, total: v.total,
-    pacote: { nome: v.pacote.nome, servicos: v.pacote.servicos.map(s => ({ servico_id: s.servico_id, nome: s.nome })) },
+  /** A gaveta acompanha a lista depois de cada recarga. */
+  const vendidoAberto = aberto && (listaVendidos.find(v => v.id === aberto.id) ?? aberto);
+  const vendasPorPacote = useMemo(() => {
+    if (!vendidos) return null;
+    const m = new Map<string, number>();
+    for (const v of vendidos) m.set(v.pacote.id, (m.get(v.pacote.id) ?? 0) + 1);
+    return m;
+  }, [vendidos]);
+  const situacao: SituacaoVendidos[] | null = vendidos && ([
+    { filtro: 'ativo', label: 'Ativos', tom: 'verde' },
+    { filtro: 'concluido', label: 'Concluídos', tom: 'marca' },
+    { filtro: 'expirado', label: 'Expirados', tom: 'rosa' },
+  ] as const).map(f => ({ ...f, n: filtrarVendidos(vendidos, f.filtro).length }));
+
+  const termo = buscaPac.trim();
+  const filtrosCatalogo: { key: TipoCatalogo; label: string }[] = [
+    { key: 'todos', label: 'Todos' }, { key: 'pacote', label: 'Pacotes' }, { key: 'combo', label: 'Combos' },
+    ...(pacotes?.some(p => !p.ativo) || tipoCat === 'inativo' ? [{ key: 'inativo' as const, label: 'Inativos' }] : []),
+  ];
+
+  useAtalhos({
+    '/': aba !== 'relatorio' && (() => campoBusca.current?.focus()),
+    n: podeGerenciarCatalogo && !!empresaId && (() => setModalPacote('novo')),
   });
 
   // ── Render
-  const chip = (key: FiltroVendidos, label: string) => {
-    const on = filtroStatus === key;
-    return (
-      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroStatus(key)}
-        className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-          on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
-        }`}
-        style={on ? { background: 'var(--color-primary)' } : undefined}>
-        {label}
-        <span className={`tabular-nums text-[12px] ${on ? 'text-on-solid/75' : 'text-text-4'}`}>{conta(key)}</span>
-      </button>
-    );
-  };
-  const chipTipo = (key: 'todos' | 'pacote' | 'combo', label: string) => {
-    const on = tipoCat === key;
-    return (
-      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => { setTipoCat(key); setAbertoId(null); }}
-        className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-          on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
-        }`}
-        style={on ? { background: 'var(--color-primary)' } : undefined}>
-        {label}
-        <span className={`tabular-nums text-[12px] ${on ? 'text-on-solid/75' : 'text-text-4'}`}>{pacotes ? pacotes.filter(p => doTipo(p, key)).length : '—'}</span>
-      </button>
-    );
-  };
-  /** Sessões do pacote vendido em texto curto: "3/10", "2/∞" ou "Combo". */
-  const sessoesTexto = (v: Vendido) => (!v.pacote.controla_sessoes ? 'Combo' : `${v.usadas}/${v.total === null ? '∞' : v.total}`);
-  const acoesDoVendido = (v: Vendido, compacto: boolean) => (
-    <>
-      {v.statusExibido === 'ativo' && !v.pacote.controla_sessoes && acoesVendido.marcarCombo && (
-        <button onClick={() => marcarCombo(v.id)} disabled={marcando === v.id}
-          className={`${compacto ? 'h-8 px-2.5' : 'h-10 flex-1'} rounded-lg border border-border bg-surface text-[12.5px] font-medium whitespace-nowrap hover:bg-bg transition disabled:opacity-50`}
-          style={{ color: 'var(--color-green)' }}>
-          {marcando === v.id ? 'Salvando...' : 'Marcar como utilizado'}
-        </button>
-      )}
-      {v.pacote.controla_sessoes && acoesVendido.gerenciarSessoes && (
-        <button onClick={() => abrirSessoes(v)} title="Sessões são registradas automaticamente ao concluir agendamentos."
-          className={`${compacto ? 'h-8 px-2.5' : 'h-10 flex-1'} rounded-lg border border-border bg-surface text-[12.5px] font-medium whitespace-nowrap text-text-2 hover:bg-bg transition`}>
-          Gerenciar sessões
-        </button>
-      )}
-      {acoesVendido.excluir && (
-        <button onClick={() => pedirExclusaoVenda(v)} title="Excluir pacote vendido" aria-label={`Excluir o pacote vendido de ${v.cliente.nome}`}
-          className={`${compacto ? 'w-8 h-8' : 'w-10 h-10'} rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:text-[var(--color-rose)] transition flex-shrink-0`}>
-          <Trash2 size={13}/>
-        </button>
-      )}
-    </>
-  );
-
   return (
-    <div className="bm-page">
-      {toast && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-on-solid px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
-          style={{ background: toast.tone === 'green' ? 'var(--color-green)' : 'var(--color-rose)' }}>
-          {toast.tone === 'green' ? <Check size={16} strokeWidth={2.5}/> : <AlertCircle size={16} strokeWidth={2.5}/>} {toast.msg}
-        </div>
-      )}
-
-      {/* Header (redesign Fichário, 2026-12): Exportar no canto; busca e "Novo pacote" na linha 2. */}
+    <div className="bm-page" onKeyDown={e => percorrerItens(e)}>
+      {/* Exportar no canto; busca e "Novo pacote" na linha 2 (padrão do dono, 2026-12). */}
       <CabecalhoTela titulo="Serviços e pacotes"
-        apoio={loading || erroCarga ? undefined : `${stat(totalAtivos)} no catálogo · ${stat(emAndamento)} em andamento`}
+        apoio={loading || erroCarga ? undefined : `${stat(totalAtivos)} ${totalAtivos === 1 ? 'pacote' : 'pacotes'} à venda, ${stat(emAndamento)} em andamento`}
         acoesTopo={<>
           {aba === 'catalogo' && pacotes && (
             <ExportButton
@@ -430,9 +379,9 @@ export default function PacotesPage() {
           )}
         </>}
         abas={
-          // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" volta para /servicos.
+          // Serviços e pacotes numa tela só: "Serviços" e "Observações" voltam para /servicos.
           <SmoothTabs
-            variant="underline"
+            variant="underline" aria-label="Serviços e pacotes"
             tabs={[
               { key: 'servicos',  label: 'Serviços' },
               { key: 'catalogo',  label: 'Pacotes' },
@@ -449,297 +398,83 @@ export default function PacotesPage() {
           />
         }>
         {aba !== 'relatorio' && (
-          <div className="relative flex-1 min-w-[200px] sm:max-w-md">
-            <BarraBusca valor={buscaPac} onChange={setBuscaPac}
-              placeholder={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}/>
-          </div>
+          <CampoBusca valor={buscaPac} onChange={setBuscaPac} campoRef={campoBusca}
+            rotulo={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}
+            dica={aba === 'catalogo' ? 'Buscar pacote ou serviço' : 'Buscar por cliente ou pacote'}
+            aoEnter={() => { if (termo && aba === 'vendidos' && vendidosFiltrados[0]) setAberto(vendidosFiltrados[0]); }}/>
         )}
         {podeGerenciarCatalogo && <div className="ml-auto"><BotaoCriar rotulo="Novo pacote" onClick={() => setModalPacote('novo')}/></div>}
       </CabecalhoTela>
 
       {erroCarga && (
-        <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
-          <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
-          <button onClick={recarregar} className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>Tentar de novo</button>
+        <div role="alert" className="cmd-aviso erro">
+          <AlertCircle size={18}/><p>{erroCarga}</p>
+          <button type="button" className="cmd-botao" onClick={() => { if (empresaId) carregar(empresaId); }}>Tentar de novo</button>
         </div>
       )}
 
-      {/* Vendas do mês numa linha (os cartões de números saíram) */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+      {/* Vendas do mês numa linha (padrão do dono, 2026-12) */}
+      <div className="pac-mes">
         <SeletorMes rotulo={rotuloMesAno(mesPac)} onAnterior={() => setMesPac(m => somarMeses(m, -1))} onSeguinte={() => setMesPac(m => somarMeses(m, 1))}/>
         {loading ? <Sk className="h-4 w-56"/> : (
-          <p className="text-[13px] text-text-3">
+          <p>
             Vendas realizadas no mês:{' '}
-            <span className="font-semibold text-text tabular-nums">{stat(vendasDoMes ? vendasDoMes.length : null)}</span>
-            {' · '}
-            <span className="font-semibold text-text tabular-nums"><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></span>
-            {vencem15 != null && vencem15 > 0 && (
-              <span style={{ color: 'var(--color-rose)' }}>{` · ${vencem15} ${vencem15 === 1 ? 'vence' : 'vencem'} em 15 dias`}</span>
-            )}
+            <b>{stat(vendasDoMes ? vendasDoMes.length : null)}</b>{' · '}
+            <b><Secret>{valorVendasMes == null ? '—' : formatarMoeda(valorVendasMes)}</Secret></b>
+            {vencem15 != null && vencem15 > 0 && <em>{` · ${vencem15} ${vencem15 === 1 ? 'vence' : 'vencem'} em 15 dias`}</em>}
           </p>
         )}
       </div>
 
-
       {/* ══════════ TAB: CATÁLOGO ══════════ */}
       {aba === 'catalogo' && (
         loading ? (
-          <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="flex items-center gap-4 px-4 py-3.5"><Sk className="h-4 w-44"/><Sk className="h-3.5 w-24 ml-auto"/></div>
+          <PacotesSkeleton/>
+        ) : !pacotes ? null : pacotes.length === 0 ? (
+          <section className="pc-painel">
+            <Vazio icone={Gift} titulo="Nenhum pacote criado ainda" acao={podeGerenciarCatalogo && (
+              <button type="button" className="cmd-botao cheio" onClick={() => setModalPacote('novo')}>Criar primeiro pacote</button>
+            )}>Junte sessões ou serviços num preço só para a cliente voltar.</Vazio>
+          </section>
+        ) : (<>
+          <div className="pc-filtros cat-filtros" role="group" aria-label="Tipo de pacote">
+            {filtrosCatalogo.map(f => (
+              <button key={f.key} type="button" aria-pressed={tipoCat === f.key} onClick={() => setTipoCat(f.key)}>{f.label}<small>{pacotes.filter(p => doTipo(p, f.key)).length}</small></button>
             ))}
           </div>
-        ) : !pacotes ? null : pacotes.length === 0 ? (
-          <div className={`${PAINEL} text-center py-14`}>
-            <p className="text-text-3 text-[13.5px]">Nenhum pacote criado ainda.</p>
-            {podeGerenciarCatalogo && (
-              <button onClick={() => setModalPacote('novo')}
-                className="mt-3 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
-                + Criar primeiro pacote
-              </button>
-            )}
-          </div>
-        ) : (<>
-          <div role="tablist" aria-label="Tipo" className="flex gap-1.5 mb-3 overflow-x-auto">
-            {([['todos', 'Todos'], ['pacote', 'Pacotes'], ['combo', 'Combos']] as const).map(([k, l]) => chipTipo(k, l))}
-          </div>
           {pacotesVisiveis.length === 0 ? (
-            <p className="text-center py-12 text-[13.5px] text-text-3">
-              {buscaPac.trim() ? `Nenhum pacote encontrado para “${buscaPac.trim()}”.` : tipoCat === 'combo' ? 'Nenhum combo cadastrado.' : 'Nenhum pacote com sessões cadastrado.'}
-            </p>
-          ) : (<>
-          {/* Celular/PWA: uma linha por pacote; tocar abre as ações */}
-          <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
-            {pacotesVisiveis.map(p => {
-              const total = totalSessoes(p.servicos);
-              const aberto = abertoId === p.id;
-              return (
-                <div key={p.id}>
-                  <button type="button" onClick={() => setAbertoId(aberto ? null : p.id)} aria-expanded={aberto}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-left ${!p.ativo ? 'opacity-60' : ''}`}>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}{!p.ativo ? ' · Inativo' : ''}</span>
-                      <span className="block text-[12px] text-text-3 break-words">
-                        {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : `${total} sessões`} · {rotuloValidade(p.validade_dias)}
-                      </span>
-                    </span>
-                    <span className="text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(p.preco)}</span>
-                    <ChevronDown size={15} className="text-text-4 flex-shrink-0 transition-transform" style={{ transform: aberto ? 'rotate(180deg)' : undefined }}/>
-                  </button>
-                  {aberto && (
-                    <div className="px-4 pb-3 flex flex-col gap-2">
-                      {p.servicos.length > 0 && (
-                        <p className="text-[12px] text-text-3">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
-                      )}
-                      <div className="grid grid-cols-2 gap-2">
-                        {podeVender && (
-                          <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
-                            className="h-10 rounded-lg text-on-solid text-[13px] font-medium disabled:opacity-40 col-span-2" style={{ background: 'var(--color-primary)' }}>
-                            {p.servicos.length === 0 ? 'Sem serviços' : 'Vender'}
-                          </button>
-                        )}
-                        {podeGerenciarCatalogo && (<>
-                          <button onClick={() => setModalPacote(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2">Editar</button>
-                          <button onClick={() => toggleAtivo(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2">{p.ativo ? 'Desativar' : 'Reativar'}</button>
-                          <button onClick={() => pedirExclusao(p)} className="h-10 rounded-lg border border-border bg-surface text-[13px] font-medium col-span-2" style={{ color: 'var(--color-rose)' }}>Excluir</button>
-                        </>)}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
-                  <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Serviços</th>
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
-                  <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Validade</th>
-                  <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Preço</th>
-                  <th className="px-4 py-2.5"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border-soft)]">
-                {pacotesVisiveis.map(p => {
-                  const total = totalSessoes(p.servicos);
-                  return (
-                    <tr key={p.id} onClick={podeGerenciarCatalogo ? () => setModalPacote(p) : undefined}
-                      title={podeGerenciarCatalogo ? 'Editar pacote' : undefined}
-                      className={`${podeGerenciarCatalogo ? 'cursor-pointer hover:bg-[var(--color-bg)]' : ''} transition-colors ${!p.ativo ? 'opacity-60' : ''}`}>
-                      <td className="px-4 py-3">
-                        <div className="max-w-[220px]">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {podeGerenciarCatalogo ? <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar pacote ${p.nome}`}>{p.nome}</button> : <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>}
-                          {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
-                        </div>
-                        {p.servicos.length > 0 && (
-                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}</p>
-                        )}
-                        </div>
-                      </td>
-                      <td className="hidden xl:table-cell px-4 py-3 text-[13px] text-text-2"><p className="max-w-[200px] break-words">
-                        {p.servicos.length === 0 ? <span className="text-text-4">Nenhum serviço vinculado</span>
-                          : p.servicos.map(s => `${s.nome} ${s.quantidade ?? '∞'}×`).join(' · ')}
-                      </p></td>
-                      <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">
-                        {!p.controla_sessoes ? 'Combo' : total == null ? 'Sessões ilimitadas' : total}
-                      </td>
-                      <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{rotuloValidade(p.validade_dias)}</td>
-                      <td className="px-4 py-3 text-right text-[13.5px] font-semibold text-text tabular-nums whitespace-nowrap">{fmtBRL(p.preco)}</td>
-                      <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          {podeVender && (
-                            <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
-                              title={p.servicos.length === 0 ? 'Adicione serviços antes de vender' : ''}
-                              className="h-8 px-3 rounded-lg text-on-solid text-[12.5px] font-medium hover:opacity-90 transition disabled:opacity-40"
-                              style={{ background: 'var(--color-primary)' }}>
-                              Vender
-                            </button>
-                          )}
-                          {podeGerenciarCatalogo && (<>
-                            <button onClick={() => toggleAtivo(p)} title={p.ativo ? 'Desativar' : 'Reativar'} aria-label={`${p.ativo ? 'Desativar' : 'Reativar'} ${p.nome}`}
-                              className="w-8 h-8 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:bg-bg hover:text-text-2 transition">
-                              <Power size={13}/>
-                            </button>
-                            <button onClick={() => pedirExclusao(p)} title="Excluir pacote" aria-label={`Excluir ${p.nome}`}
-                              className="w-8 h-8 rounded-lg border border-border bg-surface flex items-center justify-center text-text-3 hover:text-[var(--color-rose)] transition">
-                              <Trash2 size={13}/>
-                            </button>
-                          </>)}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>)}
+            <section className="pc-painel">
+              <Vazio icone={termo ? SearchX : Gift} titulo={termo ? `Nenhum pacote encontrado para “${termo}”` : tipoCat === 'combo' ? 'Nenhum combo cadastrado' : tipoCat === 'inativo' ? 'Nenhum pacote inativo' : 'Nenhum pacote com sessões cadastrado'}
+                acao={termo && tipoCat !== 'todos' && <button type="button" className="cmd-botao" onClick={() => setTipoCat('todos')}>Buscar em todos</button>}/>
+            </section>
+          ) : (
+            <Catalogo pacotes={pacotesVisiveis} servicos={servicos} vendas={vendasPorPacote} podeGerenciar={podeGerenciarCatalogo} podeVender={podeVender}
+              onEditar={setModalPacote} onVender={setModalVender} onAlternar={p => void toggleAtivo(p)} onExcluir={pedirExclusao}
+              onCriar={podeGerenciarCatalogo && !termo && tipoCat === 'todos' ? () => setModalPacote('novo') : undefined}/>
+          )}
         </>)
       )}
 
       {/* ══════════ TAB: VENDIDOS ══════════ */}
-      {aba === 'vendidos' && (
-        <div>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-4" role="tablist" aria-label="Filtrar pacotes vendidos">
-            {([
-              { key: 'todos', label: 'Todos' },
-              { key: 'ativo', label: 'Ativos' },
-              { key: 'concluido', label: 'Concluídos' },
-              { key: 'expirado', label: 'Expirados' },
-              { key: 'a_cobrar', label: 'A cobrar' },
-            ] as { key: FiltroVendidos; label: string }[]).map(f => chip(f.key, f.label))}
-          </div>
-
-          {loading ? (
-            <div className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="flex items-center gap-4 px-4 py-3.5"><Sk className="h-4 w-40"/><Sk className="h-3.5 w-28"/><Sk className="h-4 w-12 ml-auto"/></div>
-              ))}
-            </div>
-          ) : !vendidos ? null : vendidosFiltrados.length === 0 ? (
-            <div className={`${PAINEL} text-center py-14`}>
-              <p className="text-[13.5px] text-text-3">
-                {buscaPac.trim() ? `Nenhum pacote vendido encontrado para “${buscaPac.trim()}”.` : textoVendidosVazio(filtroStatus)}
-              </p>
-            </div>
-          ) : (<>
-            {/* Celular/PWA */}
-            <div className={`lg:hidden ${PAINEL} overflow-hidden divide-y divide-[var(--color-border-soft)]`}>
-              {vendidosFiltrados.map(v => {
-                const st = STATUS_CFG[v.statusExibido];
-                const aCobrar = estaACobrar(v);
-                const aberto = abertoId === v.id;
-                return (
-                  <div key={v.id}>
-                    <button type="button" onClick={() => setAbertoId(aberto ? null : v.id)} aria-expanded={aberto}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left">
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</span>
-                        <span className="block text-[12px] text-text-3 break-words">{v.pacote.nome} · até {fmtData(v.data_validade)}</span>
-                      </span>
-                      <span className="text-right flex-shrink-0">
-                        <span className="block text-[13.5px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>
-                        <span className="block text-[11.5px] font-medium" style={{ color: aCobrar ? 'var(--color-rose)' : st.cor }}>
-                          {aCobrar ? 'A cobrar' : st.label}
-                        </span>
-                      </span>
-                      <ChevronDown size={15} className="text-text-4 flex-shrink-0 transition-transform" style={{ transform: aberto ? 'rotate(180deg)' : undefined }}/>
-                    </button>
-                    {aberto && (
-                      <div className="px-4 pb-3 flex flex-col gap-2">
-                        <p className="text-[12px] text-text-3">
-                          {aCobrar ? 'Valor a cobrar' : 'Valor pago'}: <span className="font-semibold text-text">{v.valor_pago != null ? fmtBRL(v.valor_pago) : '—'}</span>
-                          {v.pacote.controla_sessoes && ` · ${resumoSaldoPacote(v.pacote.servicos, v.usadas).texto}`}
-                        </p>
-                        {v.observacao && <p className="text-[12px] text-text-4 italic">&quot;{v.observacao}&quot;</p>}
-                        <div className="flex gap-2">{acoesDoVendido(v, false)}</div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className={`hidden lg:block ${PAINEL} overflow-y-hidden overflow-x-auto`}>
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Cliente</th>
-                    <th className="hidden xl:table-cell px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Pacote</th>
-                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Sessões</th>
-                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Válido até</th>
-                    <th className="px-4 py-2.5 text-right text-[12px] font-medium text-text-3 whitespace-nowrap">Valor</th>
-                    <th className="px-4 py-2.5 text-left text-[12px] font-medium text-text-3 whitespace-nowrap">Situação</th>
-                    <th className="px-4 py-2.5"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-border-soft)]">
-                  {vendidosFiltrados.map(v => {
-                    const st = STATUS_CFG[v.statusExibido];
-                    const aCobrar = estaACobrar(v);
-                    const pct = v.total != null && v.total > 0 ? Math.min(100, (v.usadas / v.total) * 100) : 0;
-                    return (
-                      <tr key={v.id}>
-                        <td className="px-4 py-3 max-w-[200px]">
-                          <p className="text-[13.5px] font-semibold text-text break-words">{v.cliente.nome}</p>
-                          <p className="xl:hidden text-[12px] text-text-3 break-words mt-0.5">{v.pacote.nome}</p>
-                        </td>
-                        <td className="hidden xl:table-cell px-4 py-3 max-w-[180px]">
-                          <p className="text-[13px] text-text-2 break-words">{v.pacote.nome}</p>
-                          {v.observacao && <p className="text-[12px] text-text-4 italic break-words">&quot;{v.observacao}&quot;</p>}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="text-[13px] font-semibold text-text tabular-nums">{sessoesTexto(v)}</span>
-                          {v.total != null && v.total > 0 && (
-                            <span className="block mt-1 h-1 w-20 rounded-full overflow-hidden" style={{ background: 'var(--color-bg2)' }}>
-                              <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--color-primary)' }}/>
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-[13px] text-text-2 whitespace-nowrap">{fmtData(v.data_validade)}</td>
-                        <td className="px-4 py-3 text-right text-[13px] text-text-2 tabular-nums whitespace-nowrap">{v.valor_pago != null ? fmtBRL(v.valor_pago) : '—'}</td>
-                        <td className="px-4 py-3 text-[13px] whitespace-nowrap">
-                          {aCobrar && (
-                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] mr-1.5" title={MSG_VENDIDO_A_COBRAR}
-                              style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>A cobrar</span>
-                          )}
-                          <span style={{ color: st.cor }}>{st.label}</span>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="flex items-center justify-end gap-1.5">{acoesDoVendido(v, true)}</div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>)}
+      {aba === 'vendidos' && (<>
+        <div className="pc-filtros cat-filtros" role="group" aria-label="Filtrar pacotes vendidos">
+          {FILTROS_VENDIDOS.map(f => (
+            <button key={f.key} type="button" aria-pressed={filtroStatus === f.key} onClick={() => setFiltroStatus(f.key)}>{f.label}<small>{conta(f.key)}</small></button>
+          ))}
         </div>
-      )}
+        {loading ? (
+          <div className="pc-painel" role="status" aria-label="Carregando os pacotes vendidos">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="pc-linha"><Sk className="h-10 w-10 rounded-full"/><Sk className="h-4 w-40"/><Sk className="h-3.5 w-28"/><Sk className="h-4 w-12 ml-auto"/></div>
+            ))}
+          </div>
+        ) : !vendidos ? null : vendidosFiltrados.length === 0 ? (
+          <section className="pc-painel">
+            <Vazio icone={termo ? SearchX : Gift} titulo={termo ? `Nenhum pacote vendido encontrado para “${termo}”` : textoVendidosVazio(filtroStatus)}
+              acao={filtroStatus !== 'todos' && <button type="button" className="cmd-botao" onClick={() => setFiltroStatus('todos')}>Ver todos</button>}/>
+          </section>
+        ) : <Vendidos vendidos={vendidosFiltrados} onAbrir={setAberto}/>}
+      </>)}
 
       {/* ══════════ TAB: RELATÓRIO ══════════ */}
       {aba === 'relatorio' && (
@@ -748,11 +483,13 @@ export default function PacotesPage() {
           loading={relLoading}
           erro={relErro}
           sessoesRestantes={sessoesRestantes}
+          situacao={situacao}
+          onVer={f => { setBuscaPac(''); setFiltroStatus(f); setAba('vendidos'); }}
           onTentarDeNovo={() => setRelVersao(v => v + 1)}
         />
       )}
 
-      {/* ── Modais ── */}
+      {/* ── Gavetas e confirmações ── */}
       {modalPacote !== null && empresaId && (
         <PacoteForm
           pacote={modalPacote === 'novo' ? null : modalPacote}
@@ -761,7 +498,7 @@ export default function PacotesPage() {
           servicos={servicos}
           empresaId={empresaId}
           onClose={() => setModalPacote(null)}
-          onSalvo={() => { setModalPacote(null); recarregar(); }}
+          onSalvo={() => { avisar(modalPacote === 'novo' ? 'Pacote criado.' : 'Pacote atualizado.'); setModalPacote(null); recarregar(); }}
         />
       )}
 
@@ -778,20 +515,14 @@ export default function PacotesPage() {
             recarregar();
             setAba('vendidos');
             if (r.cobranca === 'comanda') setFiltroStatus('a_cobrar');
-            if (r.aviso) showToast(r.aviso, 'rose');
+            if (r.aviso) avisar(r.aviso, { erro: true });
           }}
         />
       )}
 
-      {modalSessao && empresaId && (
-        <GerenciarSessoes
-          pc={modalSessao}
-          empresaId={empresaId}
-          podeLancarAvulsa={acoesVendido.lancarAvulsa}
-          vincularDeOutras={acoesVendido.vincularDeOutras}
-          onChanged={recarregar}
-          onClose={() => setModalSessao(null)}
-        />
+      {vendidoAberto && empresaId && (
+        <VendidoGaveta key={vendidoAberto.id} v={vendidoAberto} empresaId={empresaId} acoes={acoesVendido} marcando={marcando === vendidoAberto.id}
+          onMarcarCombo={() => marcarCombo(vendidoAberto.id)} onExcluir={() => pedirExclusaoVenda(vendidoAberto)} onMudou={recarregar} onClose={() => setAberto(null)}/>
       )}
 
       <ConfirmDialog
@@ -820,6 +551,8 @@ export default function PacotesPage() {
         onConfirm={excluirVenda}
         onCancel={() => setConfirmExcluirVenda(null)}
       />
+
+      <AvisoTela aviso={aviso} sair={() => setAviso(null)}/>
     </div>
   );
 }

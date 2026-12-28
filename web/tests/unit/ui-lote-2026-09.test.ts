@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const read = (f: string) => readFileSync(resolve(__dirname, '../..', f), 'utf8');
 
@@ -90,8 +91,8 @@ describe('B1 — skeleton de Financeiro espelha o layout real', () => {
   // não poderem divergir.
   const sk = read('app/(app)/financeiro/FinanceiroSkeleton.tsx');
   it('usa a mesma grade da aba Resumo (demonstrativo + coluna direita)', () => {
-    expect(sk).toContain('lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]');
-    expect(read('app/(app)/financeiro/page.tsx')).toContain('lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]');
+    expect(sk).toContain('className="fin-duas"');
+    expect(read('app/(app)/financeiro/ResumoFinanceiro.tsx')).toContain('className="fin-duas fin-resumo"');
   });
   it('loading.tsx e page.tsx consomem a mesma definição', () => {
     expect(read('app/(app)/financeiro/loading.tsx')).toContain("from './FinanceiroSkeleton'");
@@ -100,9 +101,9 @@ describe('B1 — skeleton de Financeiro espelha o layout real', () => {
 });
 
 describe('B2 — grid único de KPIs no Financeiro', () => {
-  const src = read('app/(app)/financeiro/page.tsx');
-  it('há um único array de KPIs (kpisFinanceiro)', () => {
-    expect(src).toContain('const kpisFinanceiro = [');
+  it('Resumo e Geral montam o demonstrativo pela mesma lista (linhasDemonstrativo)', () => {
+    expect(read('app/(app)/financeiro/page.tsx')).toContain('linhasDemonstrativo(kpis');
+    expect(read('components/financeiro/VisaoGeralFinanceiro.tsx')).toContain('linhasDemonstrativo(kpis');
   });
 });
 
@@ -120,18 +121,16 @@ describe('Financeiro do app — demonstrativo igual ao web (redesign 2026-12)', 
 
 // ── C. Relatórios ────────────────────────────────────────────
 
-describe('C1 — ChartBar com altura resolvível', () => {
-  const src = read('app/(app)/relatorios/page.tsx');
-  it('ChartBar raiz estica na altura do container (self-stretch)', () => {
-    expect(src).toMatch(/function ChartBar[\s\S]{0,260}self-stretch/);
-  });
-  it('container das barras usa items-stretch, não items-end', () => {
-    expect(src).toContain('flex items-stretch gap-2');
+describe('C1 — barras do gráfico com altura resolvível', () => {
+  const css = read('app/relatorios.css').replace(/\r\n/g, '\n');
+  it('o gráfico tem altura fixa e cada barra é uma coluna que ocupa essa altura', () => {
+    expect(css).toMatch(/\.rel-barras \{[^}]*display: grid;[^}]*height: \d+px;/);
+    expect(css).toMatch(/\.rel-barras button \{[^}]*grid-template-rows: minmax\(0, 1fr\) var\(--pe\);/);
   });
 });
 
 describe('C2/C3 — comissão neutra + sem Funil', () => {
-  const src = read('app/(app)/relatorios/page.tsx');
+  const src = ['page', 'AbaGeral', 'AbaEquipe', 'AbaComissoes'].map(f => read(`app/(app)/relatorios/${f}.tsx`)).join('\n');
   it('comissão do profissional não usa mais text-pink-500', () => {
     expect(src).not.toContain('text-pink-500');
   });
@@ -213,11 +212,12 @@ describe('E5 — alertas de agendamento colapsados', () => {
 });
 
 describe('E-push — ativação do push vive em Configurações, não flutuante nem em Notificações', () => {
-  it('configuracoes/page.tsx tem a ativação dentro do card único de Notificações', () => {
-    const c = read('app/(app)/configuracoes/page.tsx');
+  it('Configurações tem a ativação dentro do assunto único de Notificações', () => {
+    const c = telaConfiguracoes();
     expect(c).toContain('function StatusPushDispositivo');
-    // Um card só com status + preferências (antes eram 2 cards com o mesmo assunto).
-    expect(c).toMatch(/<SectionCard title="Notificações" icon=\{Bell\} color="accent">\s*<StatusPushDispositivo frase=\{frase\} \/>/);
+    // Um assunto só com status + preferências (antes eram 2 cards com o mesmo assunto).
+    expect(c.match(/label: 'Notificações'/g)).toHaveLength(1);
+    expect(c).toMatch(/export function SecaoAvisos\([\s\S]*<StatusPushDispositivo frase=\{frase\} ?\/>[\s\S]*Resumo do dia/);
     expect(c).not.toContain('Preferências de notificação"');
   });
   it('notificacoes/page.tsx não tem mais o card (mudou para Configurações)', () => {

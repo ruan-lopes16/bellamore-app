@@ -37,6 +37,7 @@ import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Suspense, useState, useEffect, useEffectEvent, useCallback, useMemo, useRef } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { useAgora } from '@/lib/useAgora';
+import { movimentoReduzido } from '@/lib/aparelho';
 import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
 import {
@@ -2073,7 +2074,7 @@ function TimelineView({
     if (agoraTop === null) return;
     scrollRef.current?.scrollTo({
       top: Math.max(0, agoraTop - 143),
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      behavior: movimentoReduzido() ? 'instant' : 'smooth',
     });
   });
   useEffect(() => { if (sinalAgora) irParaAgora(); }, [sinalAgora]);
@@ -2987,6 +2988,9 @@ export default function AgendaPage() {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || Number.isNaN(dataDoDia(dia).getTime())) return;
             setView('timeline'); selecionarDia(dataDoDia(dia));
           }} />
+        {/* "Agenda" na Equipe: só a agenda daquela pessoa. */}
+        <ParametroDeEntrada parametro="profissional" pronto={!!empresaId && !!meuUserId && !!filtroProfissional && profissionaisEmpresa.length > 0}
+          abrir={id => { if (profissionaisEmpresa.some(p => p.id === id)) mudarSelecao([id]); }} />
         {/* Toque no aviso do horário: vai ao dia e abre o atendimento, com a observação da cliente. */}
         <ParametroDeEntrada parametro="atendimento" pronto={!!empresaId && !!meuUserId && !!filtroProfissional}
           abrir={async id => {

@@ -20,16 +20,19 @@ const modaisAutonomos: [string, string[]][] = [
   ['app/(app)/agenda/page.tsx',        ['NovoAgModal', 'NovoBloqueioModal', 'AvaliacaoModal']],
   ['app/(app)/clientes/page.tsx',      ['NovoClienteModal']],
   ['app/(app)/clientes/[id]/page.tsx', ['NovoAgModal']],
-  ['app/(app)/equipe/page.tsx',        ['NovoProfModal', 'EditInfoModal', 'PainelProf']],
+  ['app/(app)/equipe/ConvidarGaveta.tsx', ['ConvidarGaveta']],
+  ['app/(app)/equipe/PessoaGaveta.tsx',   ['PessoaGaveta']],
   ['app/(app)/estoque/ProdutoModal.tsx',   ['ProdutoModal']],
   ['app/(app)/estoque/MovimentoModal.tsx', ['MovimentoModal']],
   ['app/(app)/estoque/CompraModal.tsx',    ['CompraModal']],
   ['app/(app)/estoque/UnidadesModal.tsx',  ['UnidadesModal']],
-  ['app/(app)/financeiro/page.tsx',    ['NovaDespesaModal', 'MarcarPagoModal', 'EditarDespesaModal', 'ConfirmarPagamentoTaxaModal']],
+  ['app/(app)/financeiro/DespesaGaveta.tsx',  ['LancarGaveta', 'EditarDespesaGaveta']],
+  ['app/(app)/financeiro/RetiradaGaveta.tsx', ['RetiradaGaveta']],
   ['components/pacotes/PacoteForm.tsx',        ['PacoteForm']],
   ['components/pacotes/VenderPacoteModal.tsx', ['VenderPacoteModal']],
-  ['components/pacotes/GerenciarSessoes.tsx',  ['GerenciarSessoes']],
-  ['app/(app)/servicos/page.tsx',      ['ServicoModal', 'CategoriasModal']],
+  ['app/(app)/pacotes/VendidoGaveta.tsx',      ['VendidoGaveta']],
+  ['app/(app)/servicos/ServicoGaveta.tsx',     ['ServicoGaveta']],
+  ['app/(app)/servicos/CategoriasGaveta.tsx',  ['CategoriasGaveta']],
 ];
 
 describe('trava de scroll nos modais autonomos', () => {
@@ -69,16 +72,19 @@ describe('trava de scroll nos modais embutidos', () => {
       'app/(app)/clientes/page.tsx':                 1,
       'app/(app)/clientes/[id]/page.tsx':            2, // remover cliente virou ConfirmDialog, que tem a própria trava
       'app/(app)/comissoes/ComissoesGestorView.tsx': 1,
-      'app/(app)/equipe/page.tsx':                   3, // + painel da profissional (redesign 2026-12)
+      'app/(app)/equipe/ConvidarGaveta.tsx':         1, // etapa 5: editar os dados acontece dentro da gaveta da pessoa
+      'app/(app)/equipe/PessoaGaveta.tsx':           1,
       'app/(app)/estoque/ProdutoModal.tsx':          1, // etapa 3 do protótipo: cada gaveta no próprio arquivo
       'app/(app)/estoque/MovimentoModal.tsx':        1,
       'app/(app)/estoque/CompraModal.tsx':           1,
       'app/(app)/estoque/UnidadesModal.tsx':         1,
-      'app/(app)/financeiro/page.tsx':               8,
+      'app/(app)/financeiro/DespesaGaveta.tsx':      2, // etapa 4 do protótipo: Lançar e Editar despesa; confirmações no ConfirmDialog
+      'app/(app)/financeiro/RetiradaGaveta.tsx':     1,
       'components/pacotes/PacoteForm.tsx':           1, // pacotes: modais extraídos da página (Task 5)
       'components/pacotes/VenderPacoteModal.tsx':    1,
-      'components/pacotes/GerenciarSessoes.tsx':     1,
-      'app/(app)/servicos/page.tsx':                 2, // + lista de categorias (redesign 2026-12)
+      'app/(app)/pacotes/VendidoGaveta.tsx':         1, // etapa 5: as sessões ficam dentro da gaveta do vendido
+      'app/(app)/servicos/ServicoGaveta.tsx':        1,
+      'app/(app)/servicos/CategoriasGaveta.tsx':     1,
       'components/ConfirmDialog.tsx':                1,
       'components/Sidebar.tsx':                      1,
     };

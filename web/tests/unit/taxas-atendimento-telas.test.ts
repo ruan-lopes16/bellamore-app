@@ -58,7 +58,8 @@ describe('app', () => {
 describe('web', () => {
   const agenda = ler('web/app/(app)/agenda/page.tsx');
   const perfil = ler('web/app/(app)/clientes/[id]/page.tsx');
-  const fin = ler('web/app/(app)/financeiro/page.tsx');
+  // Etapa 4 do protótipo: a lista das taxas saiu para o próprio arquivo; o que grava continua na página.
+  const fin = ler('web/app/(app)/financeiro/page.tsx') + ler('web/app/(app)/financeiro/TaxasFinanceiro.tsx');
   const modal = ler('web/components/PerguntaTaxaCancelamentoModal.tsx');
 
   it('as 2 telas de criar têm o switch da reserva, ligado por padrão, que desliga a taxa', () => {
@@ -118,7 +119,10 @@ describe('web', () => {
     expect(fin).toMatch(/t\.status === 'pendente' && podeMarcarTaxas && temColunaCobrar &&/);
     const i = fin.indexOf('async function dispensarTaxaCancelamento');
     const corpo = fin.slice(i, fin.indexOf('\n  }\n', i));
-    expect(corpo).toContain('confirm(`Dispensar a taxa de cancelamento de ${fmtBRL(');
+    // A confirmação é a janela do app (ConfirmDialog): só ela chama a função que grava.
+    expect(fin).toContain('titulo: `Dispensar a taxa de cancelamento de ${fmtBRL(');
+    expect(fin).toContain('agir: () => dispensarTaxaCancelamento(taxa)');
+    expect(fin).toContain('onDispensar={pedirDispensa}');
     expect(corpo).toContain("mensagemErroBanco(error, 'dispensar a taxa')");
     expect(corpo).not.toContain('error.message');
   });

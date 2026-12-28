@@ -5,19 +5,23 @@
  * demonstrativo somado e o mês a mês. Mesma conta do app (`visaoGeralFinanceira`, shared).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CalendarDays, ChevronRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Secret } from '@/components/privacy';
 import { Sk } from '@/components/Skeleton';
+import { CampoData } from '@/components/CampoData';
+import { Vazio } from '@/components/Vazio';
+import { getFechamentoForMonth } from '@shared/fechamentos-mensais';
 import { formatarMoeda } from '@shared/moeda';
-import { atalhosVisaoGeral, hojeBRT, limitesDias } from '@shared/periodos';
+import { atalhosVisaoGeral, hojeBRT, limitesDias, rotuloDataBR, rotuloMesAno } from '@shared/periodos';
 import { DADOS_VAZIOS, visaoGeralFinanceira, type DadosFinanceiros } from '@shared/kpis-financeiros';
 import { carregarDadosFinanceiros, carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
+import { Cascata } from './Cascata';
+import { linhasDemonstrativo } from './demonstrativo';
 
 const supabase = createClient();
-const CAMPO = 'h-10 text-[13.5px] text-text-2 bg-surface border border-border rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-primary/20';
-const ddmmaaaa = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
+export function VisaoGeralFinanceiro({ empresaId, onAbrirMes }: { empresaId: string; onAbrirMes: (chave: string) => void }) {
   const hoje = hojeBRT();
   const [inicio, setInicio] = useState('');      // primeiro registro (padrão do "Desde o início")
   const [ini, setIni] = useState('');
@@ -25,6 +29,7 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
   const [dados, setDados] = useState<DadosFinanceiros>(DADOS_VAZIOS);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
+  const [tentativa, setTentativa] = useState(0);
   const req = useRef(0);
 
   useEffect(() => {
@@ -36,7 +41,8 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
   }, [empresaId]);
 
   const atalhos = atalhosVisaoGeral(hoje, inicio || null);
-
+  // Dois atalhos podem dar as mesmas datas (estúdio novo): marca só o primeiro.
+  const escolhido = atalhos.find(a => a.ini === ini && a.fim === fim)?.key;
   const limites = useMemo(() => (ini ? limitesDias(ini, fim) : null), [ini, fim]);
 
   useEffect(() => {
@@ -47,107 +53,82 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
       .then(d => { if (n === req.current) setDados(d); })
       .catch(e => { if (n === req.current) { setDados(DADOS_VAZIOS); setErro((e as Error).message || 'erro desconhecido'); } })
       .finally(() => { if (n === req.current) setLoading(false); });
-  }, [empresaId, limites]);
+  }, [empresaId, limites, tentativa]);
 
   const { kpis, meses } = useMemo(
     () => (limites ? visaoGeralFinanceira(dados, limites) : { kpis: null, meses: [] }),
     [dados, limites],
   );
-
-  const linhas = kpis ? [
-    { rotulo: 'Faturamento bruto',  valor: kpis.bruto,            tipo: 'linha' },
-    { rotulo: 'Taxas de cartão',    valor: -kpis.taxasCartao,     tipo: 'linha' },
-    { rotulo: 'Líquido após taxas', valor: kpis.liquidoAposTaxas, tipo: 'subtotal' },
-    { rotulo: 'Comissões',          valor: -kpis.comissoes,       tipo: 'linha' },
-    { rotulo: 'Despesas pagas',     valor: -kpis.despesas,        tipo: 'linha' },
-    { rotulo: 'Lucro do período',   valor: kpis.lucro,            tipo: 'total' },
-  ] as const : [];
+  const importado = kpis?.mesesComFechamento.reduce((s, m) => s + (getFechamentoForMonth(dados.fechamentos, m)?.receitaBruta ?? 0), 0) ?? 0;
+  const maior = Math.max(...meses.map(m => m.bruto), 1);
+  const margem = kpis && kpis.bruto > 0 ? Math.round((kpis.lucro / kpis.bruto) * 100) : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Filtros prontos (Desde o início, Este ano, Ano anterior…) e, abaixo, as datas livres. */}
-      <div className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface overflow-x-auto no-scrollbar max-w-full self-start" role="group" aria-label="Filtros prontos">
-        {atalhos.map(a => {
-          const on = a.ini === ini && a.fim === fim;
-          return (
-            <button key={a.key} type="button" aria-pressed={on} onClick={() => { setIni(a.ini); setFim(a.fim); }}
-              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${on ? 'text-on-solid' : 'text-text-3 hover:text-text'}`}
-              style={on ? { background: 'var(--color-primary)' } : undefined}>
-              {a.rotulo}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex items-center gap-1.5 flex-wrap -mt-1">
-        <input type="date" value={ini} max={fim} aria-label="Data inicial"
-          onChange={e => { const v = e.target.value; if (!v) return; setIni(v); if (v > fim) setFim(v); }} className={CAMPO}/>
-        <span className="text-text-4 text-[12.5px]">até</span>
-        <input type="date" value={fim} min={ini} max={hoje} aria-label="Data final"
-          onChange={e => { const v = e.target.value; if (!v) return; setFim(v > hoje ? hoje : v); }} className={CAMPO}/>
-      </div>
-      {inicio && (
-        <p className="text-[12.5px] text-text-3 -mt-2">Primeiro registro do estúdio em {ddmmaaaa(inicio)}.</p>
-      )}
-
-      {erro && (
-        <div role="alert" className="px-4 py-3 rounded-xl border border-red/30 bg-red/5 text-sm text-red">
-          Não foi possível carregar a visão geral: {erro}
+    <div className="fin-pilha">
+      <div className="fin-ferramentas">
+        <div className="pc-filtros" role="group" aria-label="Filtros prontos">
+          {atalhos.map(a => (
+            <button key={a.key} type="button" aria-pressed={a.key === escolhido} onClick={() => { setIni(a.ini); setFim(a.fim); }}>{a.rotulo}</button>
+          ))}
         </div>
-      )}
+        <div className="fin-datas">
+          <CampoData rotulo="Data inicial" valor={ini} max={fim} onChange={v => { setIni(v); if (v > fim) setFim(v > hoje ? hoje : v); }}/>
+          <span>até</span>
+          <CampoData rotulo="Data final" valor={fim} min={ini} max={hoje} onChange={v => { setFim(v > hoje ? hoje : v); if (v < ini) setIni(v); }}/>
+        </div>
+        {inicio && <p className="fin-apoio">Primeiro registro do estúdio em {rotuloDataBR(inicio)}.</p>}
+      </div>
 
-      {!erro && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
-          {/* Demonstrativo do período */}
-          <section className="rounded-[10px] border border-border bg-surface overflow-hidden" aria-label="Demonstrativo do período">
-            <p className="px-4 pt-4 pb-2 text-[15px] font-semibold text-text">Total do período</p>
-            {loading || !kpis ? (
-              <div className="px-4 pb-4 flex flex-col gap-3">{[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-            ) : (
-              <div className="divide-y divide-[var(--color-border-soft)]">
-                {linhas.map(l => (
-                  <div key={l.rotulo} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <span className={`text-[13.5px] ${l.tipo === 'linha' ? 'text-text-2' : 'text-text font-semibold'}`}>{l.rotulo}</span>
-                    <span className={`tabular-nums whitespace-nowrap ${l.tipo === 'total' ? 'text-[16px] font-bold' : 'text-[13.5px] font-semibold'}`}
-                      style={{ color: l.tipo === 'total' && l.valor < 0 ? 'var(--color-rose)' : 'var(--color-ink)' }}>
-                      <Secret>{formatarMoeda(l.valor)}</Secret>
-                    </span>
-                  </div>
-                ))}
-                <div className="px-4 py-2.5 text-[12.5px] text-text-3">
-                  {kpis.atendimentos} atendimentos concluídos · ticket médio <Secret>{formatarMoeda(kpis.ticketMedio)}</Secret>
-                </div>
-              </div>
-            )}
+      {erro ? (
+        <div role="alert" className="cmd-aviso erro">
+          <AlertCircle size={18}/><span>Não foi possível carregar a visão geral: {erro}</span>
+          <button type="button" className="cmd-botao pequeno" onClick={() => setTentativa(t => t + 1)}>Tentar de novo</button>
+        </div>
+      ) : loading || !kpis ? (
+        <>
+          <div className="pc-numeros" style={{ '--n': 4 } as React.CSSProperties}>
+            {[1, 2, 3, 4].map(i => <div key={i}><Sk className="h-3.5 w-20"/><Sk className="mt-2 h-6 w-28"/></div>)}
+          </div>
+          <div className="pc-painel"><div className="pc-corpo flex flex-col gap-4 pt-5">{[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} className="h-5 w-full"/>)}</div></div>
+        </>
+      ) : (
+        <div className="fin-pilha bm-stagger" key={`${ini}-${fim}`}>
+          <div className="pc-numeros" style={{ '--n': 4 } as React.CSSProperties}>
+            <div><span>Faturamento</span><b><Secret>{formatarMoeda(kpis.bruto)}</Secret></b><small>{meses.length} {meses.length === 1 ? 'mês' : 'meses'}</small></div>
+            <div className={kpis.lucro < 0 ? 'rosa' : 'verde'}><span>Lucro</span><b><Secret>{formatarMoeda(kpis.lucro)}</Secret></b>{margem !== null && <small><Secret>{margem}%</Secret> do que entrou</small>}</div>
+            <div><span>Atendimentos</span><b>{kpis.atendimentos}</b><small>concluídos</small></div>
+            <div><span>Ticket médio</span><b><Secret>{formatarMoeda(kpis.ticketMedio)}</Secret></b><small>por atendimento</small></div>
+          </div>
+
+          <section className="pc-painel" aria-label="Demonstrativo do período">
+            <div className="pc-topo"><h2>Total do período</h2></div>
+            <div className="pc-corpo"><Cascata linhas={linhasDemonstrativo(kpis, { importado, resultado: 'Lucro do período' })}/></div>
           </section>
 
-          {/* Mês a mês, mais recente primeiro */}
-          <section className="rounded-[10px] border border-border bg-surface overflow-hidden" aria-label="Mês a mês">
-            <p className="px-4 pt-4 pb-2 text-[15px] font-semibold text-text">Mês a mês</p>
-            <div className="grid grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,1fr))] sm:grid-cols-[72px_repeat(4,minmax(0,1fr))] gap-3 px-4 h-9 items-center border-y border-border text-[12px] font-medium text-text-3">
-              <span>Mês</span>
-              <span className="text-right">Faturamento</span>
-              <span className="hidden sm:block text-right">Comissões</span>
-              <span className="hidden sm:block text-right">Despesas</span>
-              <span className="text-right">Lucro</span>
-            </div>
-            {loading ? (
-              <div className="p-4 flex flex-col gap-3">{[1, 2, 3, 4].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-            ) : meses.length === 0 ? (
-              <p className="px-4 py-6 text-[13.5px] text-text-3 text-center">Nenhum registro no período.</p>
+          <section className="pc-painel" aria-label="Mês a mês">
+            <div className="pc-topo"><h2>Mês a mês</h2>{meses.length > 0 && <span className="fin-apoio">Toque para abrir o mês</span>}</div>
+            {meses.length === 0 ? (
+              <Vazio icone={CalendarDays} titulo="Nenhum registro no período">Escolha outras datas.</Vazio>
             ) : (
-              <div className="divide-y divide-[var(--color-border-soft)] max-h-[520px] overflow-y-auto">
-                {meses.map(m => (
-                  <div key={m.chave} className="grid grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,1fr))] sm:grid-cols-[72px_repeat(4,minmax(0,1fr))] gap-3 px-4 py-2.5 items-center text-[13px] tabular-nums">
-                    <span className="font-semibold text-text capitalize">{m.rotuloAno}</span>
-                    <span className="text-right text-text"><Secret>{formatarMoeda(m.bruto)}</Secret></span>
-                    <span className="hidden sm:block text-right text-text-2"><Secret>{formatarMoeda(m.comissoes)}</Secret></span>
-                    <span className="hidden sm:block text-right text-text-2"><Secret>{formatarMoeda(m.despesas)}</Secret></span>
-                    <span className="text-right font-semibold" style={{ color: m.lucro < 0 ? 'var(--color-rose)' : 'var(--color-ink)' }}>
-                      <Secret>{formatarMoeda(m.lucro)}</Secret>
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <table className="fin-tabela">
+                <thead>
+                  <tr><th scope="col">Mês</th><th scope="col">Faturamento</th><th scope="col" className="larga">Taxas de cartão</th><th scope="col" className="larga">Comissões</th><th scope="col" className="larga">Despesas</th><th scope="col">Lucro</th></tr>
+                </thead>
+                <tbody>
+                  {meses.map(m => (
+                    <tr key={m.chave}>
+                      <th scope="row">
+                        <button type="button" data-item onClick={() => onAbrirMes(m.chave)} aria-label={`Abrir ${rotuloMesAno(m.chave)}`}>{m.rotuloAno}<ChevronRight size={15} aria-hidden/></button>
+                      </th>
+                      <td><Secret>{formatarMoeda(m.bruto)}</Secret><span className="fin-barra" aria-hidden><i style={{ width: `${(Math.max(0, m.bruto) / maior) * 100}%` }}/></span></td>
+                      <td className="larga"><Secret>{formatarMoeda(m.taxasCartao)}</Secret></td>
+                      <td className="larga"><Secret>{formatarMoeda(m.comissoes)}</Secret></td>
+                      <td className="larga"><Secret>{formatarMoeda(m.despesas)}</Secret></td>
+                      <td className={m.lucro < 0 ? 'fin-menos' : ''}><b><Secret>{formatarMoeda(m.lucro)}</Secret></b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
         </div>

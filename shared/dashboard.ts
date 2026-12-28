@@ -170,7 +170,7 @@ export function cartoesKpiDashboard(
     { id: 'comissoes', rotulo: 'Comissões', valor: fmt(k.comissoes),
       sub: k.comissoesPendentes > 0 ? `${fmt(k.comissoesPendentes)} de ${fmt(k.comissoes)} pendente` : 'Em dia',
       subDestaque: k.comissoesPendentes > 0, delta: null, tom: 'alerta' },
-    { id: 'cancelamento', rotulo: '% Cancelamento', valor: `${k.pctCancelamento.toFixed(1)}%`,
+    { id: 'cancelamento', rotulo: '% Cancelamento', valor: `${k.pctCancelamento.toFixed(1).replace('.', ',')}%`,
       sub: k.perdidos > 0 ? `${k.perdidos} perdido(s)` : null, subDestaque: false, delta: null, tom: 'negativo' },
   ];
   if (o.isOwner && o.emprestimosAbertos > 0) {

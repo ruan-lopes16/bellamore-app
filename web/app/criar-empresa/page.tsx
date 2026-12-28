@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { CloudOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { carregarVinculosAtivos } from '@/lib/auth/empresa-ativa';
+import { Quadro, Recado } from '@/components/entrada/Quadro';
 import ConvitesRecebidosBanner from '@/components/ConvitesRecebidosBanner';
 import CriarEmpresaForm from './CriarEmpresaForm';
 
@@ -27,21 +29,12 @@ export default async function CriarEmpresaPage() {
 
   if (erroVinculos) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-6" style={{ background: 'var(--color-bg)' }}>
-        <div role="alert" className="w-full max-w-sm rounded-2xl p-6 text-center"
-          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: 700, color: 'var(--color-ink)', marginBottom: 6 }}>
-            Não foi possível conferir suas empresas.
-          </p>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink3)', marginBottom: 16 }}>
-            Confira a conexão e tente de novo.
-          </p>
-          <Link href="/criar-empresa" prefetch={false} className="press inline-flex items-center justify-center h-10 px-5 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--color-primary)', color: 'var(--color-on-solid)' }}>
-            Tentar de novo
-          </Link>
-        </div>
-      </main>
+      <Quadro frase="Seu estúdio começa aqui.">
+        <Recado icone={CloudOff} tom="rosa" titulo="Não foi possível conferir suas empresas.">
+          <p className="en-apoio" role="alert">Confira a conexão e tente de novo.</p>
+          <Link href="/criar-empresa" prefetch={false} className="cmd-botao cheio en-botao">Tentar de novo</Link>
+        </Recado>
+      </Quadro>
     );
   }
 

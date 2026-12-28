@@ -1,0 +1,341 @@
+/* Equipe (eq-). Peças comuns em pecas.css. Referência: protótipo aprovado em 2026-12-27. */
+
+/* ── Linha da pessoa ── */
+.eq-linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 190px minmax(118px, auto) auto;
+  gap: 16px;
+  padding: 14px 20px;
+}
+.eq-linha .pc-meio b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+}
+.eq-linha .eq-mes {
+  grid-column: 4;
+}
+.eq-linha .eq-seta {
+  grid-column: 5;
+}
+.eq-linha.desativada > :is(.retrato, .eq-mes) {
+  opacity: 0.6;
+}
+.eq-pagar {
+  color: var(--color-amber) !important;
+  font-weight: 600;
+}
+.eq-hoje {
+  display: grid;
+  gap: 7px;
+}
+.eq-hoje > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.eq-hoje small,
+.eq-mes small {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.eq-hoje b {
+  font-size: 13px;
+  font-weight: 640;
+}
+.eq-hoje > i {
+  display: block;
+  overflow: hidden;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--color-bg2);
+}
+.dark .eq-hoje > i {
+  background: var(--color-border);
+}
+.eq-hoje > i > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: eq-enche 520ms var(--bm-curva-chegada) backwards;
+}
+@keyframes eq-enche {
+  from {
+    transform: scaleX(calc(1 - var(--bm-move)));
+  }
+}
+.eq-mes {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  text-align: right;
+}
+.eq-mes b {
+  font-size: 15px;
+  font-weight: 660;
+  white-space: nowrap;
+}
+.eq-seta {
+  color: var(--color-ink3);
+}
+
+/* ── Convites, mudanças e acessos ── */
+.eq-embaixo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 16px;
+}
+.eq-embaixo > div {
+  display: grid;
+  flex: 1.75 1 380px;
+  gap: 16px;
+  min-width: 0;
+}
+.eq-embaixo > section {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.eq-mudanca {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Gaveta da pessoa ── */
+.eq-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--color-surface2);
+}
+.eq-pessoa > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-ink2);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.eq-pessoa a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.eq-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eq-atalhos > * {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+.eq-numeros > div {
+  padding: 12px 14px 11px;
+}
+.eq-numeros b {
+  font-size: 17px;
+}
+.eq-legenda {
+  margin-top: 7px;
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.eq-pagamento {
+  align-items: center;
+}
+.eq-pagamento > span {
+  flex: 1;
+}
+.eq-pagamento > .cmd-botao {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.eq-em-dia {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-green);
+  font-size: 14px;
+  font-weight: 600;
+}
+.eq-dados {
+  display: grid;
+  gap: 15px;
+  animation: eq-abre var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
+}
+@keyframes eq-abre {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-6px * var(--bm-move)));
+  }
+}
+.eq-comissao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.eq-pct {
+  position: relative;
+  width: 92px;
+}
+.eq-pct > .pc-entrada {
+  padding-right: 30px;
+  font-weight: 660;
+  text-align: right;
+}
+.eq-pct > span {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  color: var(--color-ink3);
+  transform: translateY(-50%);
+}
+.eq-acoes {
+  display: grid;
+  margin-top: 4px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.eq-acoes > * {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 4px;
+  color: var(--color-ink);
+  text-align: left;
+}
+.eq-acoes > * + * {
+  border-top: 1px solid var(--color-border-soft);
+}
+.eq-acoes svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.eq-acoes span {
+  display: grid;
+}
+.eq-acoes b {
+  font-size: 14.5px;
+  font-weight: 620;
+}
+.eq-acoes small {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.eq-acoes .perigo,
+.eq-acoes .perigo svg {
+  color: var(--color-rose);
+}
+
+/* ── Convidar ── */
+.eq-senha {
+  position: relative;
+  display: block;
+}
+.eq-senha > .pc-entrada {
+  padding-right: 46px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.eq-senha > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  color: var(--color-ink3);
+}
+.eq-criada {
+  display: grid;
+  place-items: center;
+  padding: 10px 0 2px;
+}
+.eq-credenciais {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-surface2);
+}
+.eq-credenciais dt {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.eq-credenciais dd {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (hover: hover) {
+  .eq-acoes > *:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (max-width: 900px) {
+  .eq-linha {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 13px;
+    padding: 13px 16px;
+  }
+  .eq-linha .eq-hoje {
+    display: none;
+  }
+  .eq-linha .eq-mes {
+    grid-column: 3;
+  }
+  .eq-linha .eq-seta {
+    grid-column: 4;
+  }
+}
+@media (max-width: 560px) {
+  .eq-contrato {
+    display: none;
+  }
+  .pc-numeros.eq-numeros {
+    grid-template-columns: repeat(3, auto);
+  }
+  .eq-numeros > div,
+  .eq-numeros > div:nth-child(n) {
+    padding: 11px 10px 10px;
+    border-top: 0;
+  }
+  .eq-numeros > div:last-child {
+    grid-column: auto;
+    border-left: 1px solid var(--color-border-soft);
+  }
+  .eq-numeros b {
+    font-size: 15px;
+  }
+  .eq-atalhos {
+    gap: 6px;
+  }
+  .eq-atalhos > * {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 13.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-hoje > i > i,
+  .eq-dados {
+    animation: none;
+  }
+}

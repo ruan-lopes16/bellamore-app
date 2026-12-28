@@ -3,13 +3,17 @@
  * Configurações → Cartões: maquininhas (tabela padrão de taxas + exceções por bandeira) e bandeiras.
  * Edição exige a permissão `config.taxas`; sem ela, ou antes da migration 086 (`legado`), é só leitura.
  */
-import { ModalTeclado } from '@/components/ModalTeclado';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, CreditCard, Loader2, Pencil, Plus, Star, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CreditCard, Loader2, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
+import { Interruptor } from '@/components/Campos';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Gaveta } from '@/components/Gaveta';
+import { ErroDeCarga } from '@/app/(app)/estoque/pecas';
+import { avancarComEnter } from '@/lib/formNav';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { mensagemErroBanco } from '@shared/erros';
 import {
@@ -20,40 +24,26 @@ import {
 import { carregarConfigCartoes, definirPadrao, excluirBandeira, salvarBandeira, salvarMaquininha } from '@shared/taxas-cartao-consultas';
 
 const supabase = createClient();
-const inputCls = 'w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition disabled:opacity-60';
-const labelCls = 'block text-[12.5px] font-medium text-text-2 mb-1.5';
-const btnSec = 'h-9 px-3 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition disabled:opacity-50 inline-flex items-center gap-1.5';
-
-/** Linha do resumo: nome da bandeira (ou "Demais bandeiras") e suas três taxas. */
-function LinhaResumo({ nome, taxas, destaque }: { nome: string; taxas: ResumoTaxas; destaque?: boolean }) {
-  return (
-    <div className={`grid grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-2 items-center px-3 py-2 text-xs ${destaque ? 'bg-primary-soft/40' : ''}`}>
-      <span className="font-semibold text-text truncate">{nome}</span>
-      <span className="text-text-2 tabular-nums">{taxas.debito}</span>
-      <span className="text-text-2 tabular-nums">{taxas.creditoAvista}</span>
-      <span className="text-text-2 tabular-nums">{taxas.creditoParcelado}</span>
-    </div>
-  );
-}
 
 /** Resumo das taxas da maquininha: a tabela padrão e o que cada bandeira com taxa própria cobra. */
 function ResumoTaxasMaquininha({ m, bandeiras }: { m: Maquininha; bandeiras: BandeiraCartao[] }) {
   const r = resumoMaquininha(m, bandeiras);
+  const linhas: { id: string; nome: string; taxas: ResumoTaxas }[] = [
+    { id: 'padrao', nome: r.excecoes.length ? 'Padrão (demais)' : 'Padrão (todas)', taxas: r.padrao },
+    ...r.excecoes.map(e => ({ id: e.bandeira.id, nome: e.bandeira.nome, taxas: e.taxas })),
+  ];
   return (
-    <div className="rounded-xl border border-border-soft overflow-hidden">
-      <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-2 px-3 py-2 bg-bg text-[12px] font-medium text-text-3">
-        <span>Bandeira</span><span>Débito</span><span>Crédito 1x</span><span>{r.faixaParcelado ?? 'Parcelado'}</span>
-      </div>
-      <div className="divide-y divide-border-soft">
-        <LinhaResumo nome={r.excecoes.length ? 'Padrão (demais)' : 'Padrão (todas)'} taxas={r.padrao} destaque/>
-        {r.excecoes.map(e => <LinhaResumo key={e.bandeira.id} nome={e.bandeira.nome} taxas={e.taxas}/>)}
-      </div>
-      {r.usamPadrao.length > 0 && (
-        <p className="px-3 py-2 text-[11px] text-text-3 border-t border-border-soft">
-          Usam a tabela padrão: {r.usamPadrao.map(b => b.nome).join(', ')}
-        </p>
-      )}
-    </div>
+    <>
+      <table className="cf-taxas">
+        <thead><tr><th scope="col">Bandeira</th><th scope="col">Débito</th><th scope="col">Crédito 1x</th><th scope="col">{r.faixaParcelado ?? 'Parcelado'}</th></tr></thead>
+        <tbody>
+          {linhas.map(l => (
+            <tr key={l.id}><th scope="row">{l.nome}</th><td>{l.taxas.debito}</td><td>{l.taxas.creditoAvista}</td><td>{l.taxas.creditoParcelado}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {r.usamPadrao.length > 0 && <p className="cf-apoio">Usam a tabela padrão: {r.usamPadrao.map(b => b.nome).join(', ')}</p>}
+    </>
   );
 }
 
@@ -71,14 +61,13 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
   rotulo: string; valor: string; onChange: (v: string) => void; desabilitado: boolean; placeholder?: string;
 }) {
   return (
-    <div>
-      <label className="block text-[11px] font-semibold text-text-3 mb-1">{rotulo}</label>
-      <div className="relative">
-        <input value={valor} onChange={e => onChange(mascararPercentual(e.target.value))} inputMode="decimal"
-          placeholder={placeholder ?? '0,00'} disabled={desabilitado} className={`${inputCls} pr-8`}/>
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-3 text-xs font-bold">%</span>
-      </div>
-    </div>
+    <label className="pc-campo"><span>{rotulo}</span>
+      <span className="cf-pct">
+        <input className="pc-entrada" value={valor} onChange={e => onChange(mascararPercentual(e.target.value))} inputMode="decimal"
+          placeholder={placeholder ?? '0,00'} disabled={desabilitado} autoComplete="off"/>
+        <span aria-hidden>%</span>
+      </span>
+    </label>
   );
 }
 
@@ -86,18 +75,17 @@ function CampoTaxa({ rotulo, valor, onChange, desabilitado, placeholder }: {
 function GradeEditor({ grade, max, onChange, desabilitado, vazioOk }: {
   grade: GradeTaxas; max: number; onChange: (g: GradeTaxas) => void; desabilitado: boolean; vazioOk?: boolean;
 }) {
-  const ph = vazioOk ? 'usa a padrão' : '0,00';
-  const tituloBloco = 'text-[11px] font-bold uppercase tracking-[0.06em] text-text-3 mb-2';
+  const ph = vazioOk ? 'padrão' : '0,00';
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-3">
-      <div className="rounded-xl border border-border-soft bg-bg/50 p-3">
-        <p className={tituloBloco}>Débito</p>
-        <CampoTaxa rotulo="À vista" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
-          onChange={v => onChange({ ...grade, debito: v })}/>
-      </div>
-      <div className="rounded-xl border border-border-soft bg-bg/50 p-3">
-        <p className={tituloBloco}>Crédito <span className="normal-case tracking-normal font-medium text-text-4">· até {max}x</span></p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    <div className="cf-grade">
+      <fieldset>
+        <legend>Débito</legend>
+        <div><CampoTaxa rotulo="À vista" valor={grade.debito} desabilitado={desabilitado} placeholder={ph}
+          onChange={v => onChange({ ...grade, debito: v })}/></div>
+      </fieldset>
+      <fieldset>
+        <legend>Crédito <small>até {max}x</small></legend>
+        <div>
           {Array.from({ length: max }, (_, i) => (
             <CampoTaxa key={i} rotulo={i === 0 ? '1x (à vista)' : `${i + 1}x`} valor={grade.credito[i] ?? ''} desabilitado={desabilitado} placeholder={ph}
               onChange={v => {
@@ -107,7 +95,7 @@ function GradeEditor({ grade, max, onChange, desabilitado, vazioOk }: {
               }}/>
           ))}
         </div>
-      </div>
+      </fieldset>
     </div>
   );
 }
@@ -178,8 +166,8 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
 
   if (!config) {
     return erroCarga
-      ? <p className="text-sm text-red">{erroCarga}</p>
-      : <div className="flex flex-col gap-3"><Sk className="h-24 rounded-[10px]"/><Sk className="h-40 rounded-[10px]"/></div>;
+      ? <ErroDeCarga tentar={() => void recarregar()}>{erroCarga}</ErroDeCarga>
+      : <div className="flex flex-col gap-3"><Sk className="h-24 rounded-xl"/><Sk className="h-40 rounded-xl"/></div>;
   }
 
   const cfg: ConfigCartoes = config;
@@ -334,174 +322,84 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
   const bandeirasSemExcecao = editor ? bandeirasAtivas(cfg).filter(b => !editor.excecoes[b.id]) : [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-xs text-text-3 -mt-1">
+    <>
+      <p className="cf-apoio">
         Cadastre suas maquininhas, as bandeiras aceitas e a taxa de cada parcela. Valem para os próximos pagamentos; os já registrados mantêm a taxa de quando foram feitos.
       </p>
-      {cfg.legado && <p className="text-xs font-semibold text-text-3">Disponível após a atualização do sistema</p>}
-      {!cfg.legado && !podeEditar && <p className="text-xs font-semibold text-text-3">Você pode consultar, mas não editar as taxas.</p>}
-      {erro && <p className="text-sm text-red" role="alert">{erro}</p>}
-      {aviso && <p className="text-sm text-text-2" role="status">{aviso}</p>}
+      {cfg.legado && <p className="pc-nota">Disponível após a atualização do sistema</p>}
+      {!cfg.legado && !podeEditar && <p className="pc-nota">Você pode consultar, mas não editar as taxas.</p>}
+      {erro && <p className="pc-nota rosa" role="alert">{erro}</p>}
+      {aviso && <p className="pc-nota marca" role="status">{aviso}</p>}
 
-      {/* Maquininhas */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-text">Maquininhas</h3>
+      <section className="cf-bloco" aria-labelledby="cf-maquininhas">
+        <div className="cf-bloco-topo">
+          <h3 id="cf-maquininhas">Maquininhas</h3>
           {!somenteLeitura && (
-            <button type="button" onClick={abrirNova} disabled={ocupado} className={btnSec}><Plus size={14}/> Adicionar maquininha</button>
+            <button type="button" onClick={abrirNova} disabled={ocupado} className="cmd-botao pequeno"><Plus size={15} aria-hidden/> Adicionar maquininha</button>
           )}
         </div>
         {ativas.map(m => (
-          <div key={m.id} className="rounded-[10px] border border-border p-3.5 flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-              <CreditCard size={16} className="text-text-3 flex-shrink-0"/>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-text break-words">{m.nome}</p>
-                <p className="text-xs text-text-3">até {m.maxParcelas}x</p>
-              </div>
-              {m.padrao && <span className="px-2 h-6 rounded-full bg-primary-soft text-primary text-[11px] font-bold inline-flex items-center gap-1 flex-shrink-0"><Star size={11}/> Padrão</span>}
-            </div>
+          <article key={m.id} className="cf-maquininha" aria-label={m.nome}>
+            <header>
+              <span className="pc-icone marca" aria-hidden><CreditCard size={19}/></span>
+              <div><b>{m.nome}</b><small>até {m.maxParcelas}x</small></div>
+              {m.padrao && <span className="pc-selo marca">Padrão</span>}
+              {!somenteLeitura && (
+                <span className="cf-maquininha-acoes">
+                  {!m.padrao && <button type="button" onClick={() => tornarPadrao(m)} disabled={ocupado} className="cmd-botao pequeno">Tornar padrão</button>}
+                  <button type="button" onClick={() => abrirEdicao(m)} disabled={ocupado} className="cmd-botao pequeno" aria-label={`Editar ${m.nome}`}><Pencil size={14} aria-hidden/> Editar</button>
+                  <button type="button" onClick={() => remover(m)} disabled={ocupado} aria-label={`Remover ${m.nome}`} title="Remover" className="cmd-icone tirar"><Trash2 size={17}/></button>
+                </span>
+              )}
+            </header>
             <ResumoTaxasMaquininha m={m} bandeiras={cfg.bandeiras}/>
-            {!somenteLeitura && (
-              <div className="flex items-center gap-2 flex-wrap">
-                {!m.padrao && <button type="button" onClick={() => tornarPadrao(m)} disabled={ocupado} className={btnSec}>Tornar padrão</button>}
-                <button type="button" onClick={() => abrirEdicao(m)} disabled={ocupado} className={btnSec}><Pencil size={13}/> Editar</button>
-                <button type="button" onClick={() => remover(m)} disabled={ocupado} aria-label={`Remover ${m.nome}`}
-                  className="w-9 h-9 rounded-xl border border-border text-text-4 hover:text-red flex items-center justify-center disabled:opacity-50"><Trash2 size={14}/></button>
-              </div>
-            )}
-          </div>
+          </article>
         ))}
         {removidas.length > 0 && (
           <div>
-            <button type="button" onClick={() => setRemovidasAbertas(v => !v)}
-              className="text-xs font-semibold text-text-3 inline-flex items-center gap-1">
-              {removidasAbertas ? <ChevronDown size={14}/> : <ChevronRight size={14}/>} Removidas ({removidas.length})
+            <button type="button" className="pc-link cf-removidas" onClick={() => setRemovidasAbertas(v => !v)} aria-expanded={removidasAbertas}>
+              {removidasAbertas ? <ChevronDown size={16} aria-hidden/> : <ChevronRight size={16} aria-hidden/>} Removidas ({removidas.length})
             </button>
-            {removidasAbertas && (
-              <div className="flex flex-col gap-2 mt-2">
-                {removidas.map(m => (
-                  <div key={m.id} className="rounded-[10px] border border-dashed border-border p-3 flex items-center gap-3 opacity-80">
-                    <p className="flex-1 text-sm text-text-2 truncate">{m.nome}</p>
-                    {!somenteLeitura && (
-                      <button type="button" onClick={() => restaurar(m)} disabled={ocupado} className={btnSec}><Undo2 size={13}/> Restaurar</button>
-                    )}
-                  </div>
-                ))}
+            {removidasAbertas && removidas.map(m => (
+              <div key={m.id} className="cf-bandeira removida">
+                <span>{m.nome}</span>
+                {!somenteLeitura && (
+                  <button type="button" onClick={() => restaurar(m)} disabled={ocupado} className="cmd-botao pequeno" aria-label={`Restaurar ${m.nome}`}><Undo2 size={14} aria-hidden/> Restaurar</button>
+                )}
               </div>
-            )}
+            ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Bandeiras */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-bold text-text">Bandeiras</h3>
+      <section className="cf-bloco" aria-labelledby="cf-bandeiras">
+        <h3 id="cf-bandeiras">Bandeiras</h3>
         {bandeiras.map(b => (
-          <div key={b.id} className={`flex items-center gap-2 ${b.ativa ? '' : 'opacity-60'}`}>
-            <input value={nomesBandeira[b.id] ?? b.nome} disabled={somenteLeitura || ocupado} className={inputCls}
+          <div key={b.id} className={b.ativa ? 'cf-bandeira' : 'cf-bandeira inativa'}>
+            <input value={nomesBandeira[b.id] ?? b.nome} disabled={somenteLeitura || ocupado} className="pc-entrada" aria-label={`Nome da bandeira ${b.nome}`}
               onChange={e => setNomesBandeira(s => ({ ...s, [b.id]: e.target.value }))}
               onBlur={() => renomearBandeira(b.id)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}/>
+            <Interruptor ligado={b.ativa} onChange={() => alternarBandeira(b.id)} disabled={somenteLeitura || ocupado}
+              rotulo={`Aceitar ${b.nome}`} dica={b.ativa ? 'Desativar' : 'Ativar'}/>
             {!somenteLeitura && (
-              <button type="button" onClick={() => alternarBandeira(b.id)} disabled={ocupado} className={`${btnSec} flex-shrink-0`}>
-                {b.ativa ? 'Desativar' : 'Ativar'}
-              </button>
-            )}
-            {!somenteLeitura && (
-              <button type="button" onClick={() => excluirBandeiraAcao(b.id)} disabled={ocupado} aria-label={`Excluir ${b.nome}`}
-                className="w-10 h-10 rounded-xl border border-border text-text-4 hover:text-red flex items-center justify-center flex-shrink-0 disabled:opacity-50"><Trash2 size={14}/></button>
+              <button type="button" onClick={() => excluirBandeiraAcao(b.id)} disabled={ocupado} aria-label={`Excluir ${b.nome}`} title="Excluir" className="cmd-icone tirar"><Trash2 size={17}/></button>
             )}
           </div>
         ))}
         {!somenteLeitura && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <input value={novaBandeira} onChange={e => setNovaBandeira(e.target.value)} placeholder="Nome da nova bandeira"
-              disabled={ocupado} className={inputCls}
+          <div className="cf-bandeira nova">
+            <input value={novaBandeira} onChange={e => setNovaBandeira(e.target.value)} placeholder="Nome da nova bandeira" aria-label="Nome da nova bandeira"
+              disabled={ocupado} className="pc-entrada"
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); adicionarBandeira(); } }}/>
-            <button type="button" onClick={adicionarBandeira} disabled={ocupado} className={`${btnSec} flex-shrink-0`}><Plus size={14}/> Adicionar bandeira</button>
+            <button type="button" onClick={adicionarBandeira} disabled={ocupado} className="cmd-botao"><Plus size={16} aria-hidden/> Adicionar bandeira</button>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Editor de maquininha */}
       {editor && createPortal(
-        <ModalTeclado aria-label="Maquininha" aoFechar={fecharEditor} onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}
-          className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={fecharEditor}/>
-          <div className="relative bg-surface rounded-[10px] shadow-xl w-full max-w-2xl max-h-[90dvh] flex flex-col">
-            <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-              <h2 className="text-[17px] font-semibold text-text">{editor.id ? 'Editar maquininha' : 'Nova maquininha'}</h2>
-              <button type="button" onClick={fecharEditor} aria-label="Fechar" className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3"><X size={16}/></button>
-            </div>
-            <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-5">
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_160px] gap-3">
-                <div>
-                  <label className={labelCls}>Nome *</label>
-                  <input value={editor.nome} onChange={e => setEditor({ ...editor, nome: e.target.value })} placeholder="Ex: InfinitePay" className={inputCls}/>
-                </div>
-                <div>
-                  <label className={labelCls}>Máx. de parcelas</label>
-                  <input value={editor.max} inputMode="numeric" className={inputCls}
-                    onChange={e => setEditor({ ...editor, max: e.target.value.replace(/\D/g, '').slice(0, 2) })}/>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <h4 className="text-sm font-bold text-text">Tabela padrão</h4>
-                <GradeEditor grade={editor.padraoGrade} max={maxEditor} desabilitado={ocupado}
-                  onChange={g => setEditor({ ...editor, padraoGrade: g })}/>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <h4 className="text-sm font-bold text-text">Exceções por bandeira</h4>
-                <p className="text-xs text-text-3 -mt-1">Preencha só o que muda; o que ficar vazio usa a tabela padrão.</p>
-                {Object.entries(editor.excecoes).map(([bid, g]) => {
-                  const b = cfg.bandeiras.find(x => x.id === bid);
-                  return (
-                    <div key={bid} className="rounded-xl border border-border p-3 flex flex-col gap-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-text">{b?.nome ?? 'Bandeira'}</span>
-                        <button type="button" disabled={ocupado} className={btnSec}
-                          onClick={() => { const { [bid]: _, ...resto } = editor.excecoes; setEditor({ ...editor, excecoes: resto }); }}>
-                          <Trash2 size={13}/> Remover exceção
-                        </button>
-                      </div>
-                      <GradeEditor grade={g} max={maxEditor} desabilitado={ocupado} vazioOk
-                        onChange={ng => setEditor({ ...editor, excecoes: { ...editor.excecoes, [bid]: ng } })}/>
-                    </div>
-                  );
-                })}
-                {bandeirasSemExcecao.length > 0 && (
-                  <div className="flex items-stretch gap-2">
-                    <select value={excecaoNova} onChange={e => setExcecaoNova(e.target.value)} className={`${inputCls} cursor-pointer`}>
-                      <option value="">Escolha uma bandeira…</option>
-                      {bandeirasSemExcecao.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
-                    </select>
-                    <button type="button" disabled={!excecaoNova || ocupado} className={`${btnSec} !h-10 flex-shrink-0`}
-                      onClick={() => {
-                        setEditor({ ...editor, excecoes: { ...editor.excecoes, [excecaoNova]: {
-                          debito: editor.padraoGrade.debito,
-                          credito: Array.from({ length: maxEditor }, (_, i) => editor.padraoGrade.credito[i] ?? ''),
-                        } } });
-                        setExcecaoNova('');
-                      }}>
-                      <Plus size={14}/> Adicionar exceção
-                    </button>
-                  </div>
-                )}
-              </div>
-              {erroEditor && <p className="text-sm text-red" role="alert">{erroEditor}</p>}
-            </div>
-            <div className="p-5 border-t border-border flex justify-end gap-2 flex-shrink-0">
-              <button type="button" onClick={fecharEditor} disabled={ocupado} className={btnSec}>Cancelar</button>
-              <button type="button" onClick={salvarEditor} disabled={ocupado}
-                className="h-9 px-4 rounded-xl bg-primary text-on-solid text-sm font-bold disabled:opacity-50 inline-flex items-center gap-2">
-                {ocupado && <Loader2 size={14} className="animate-spin"/>} Salvar
-              </button>
-            </div>
-          </div>
-        </ModalTeclado>,
+        <EditorMaquininha editor={editor} mudar={setEditor} max={maxEditor} bandeiras={cfg.bandeiras} semExcecao={bandeirasSemExcecao}
+          excecaoNova={excecaoNova} escolherExcecao={setExcecaoNova} ocupado={ocupado} erro={erroEditor} fechar={fecharEditor} salvar={() => void salvarEditor()}/>,
         document.body)}
 
       {confirmacao && createPortal(
@@ -510,6 +408,91 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
           onCancel={() => setConfirmacao(null)}
           onConfirm={() => { const a = confirmacao.acao; setConfirmacao(null); a(); }}/>,
         document.body)}
-    </div>
+    </>
+  );
+}
+
+/** Gaveta da maquininha: nome, parcelas, tabela padrão e o que muda por bandeira. */
+function EditorMaquininha({ editor, mudar, max, bandeiras, semExcecao, excecaoNova, escolherExcecao, ocupado, erro, fechar, salvar }: {
+  editor: Editor;
+  mudar: (e: Editor) => void;
+  max: number;
+  bandeiras: BandeiraCartao[];
+  semExcecao: BandeiraCartao[];
+  excecaoNova: string;
+  escolherExcecao: (id: string) => void;
+  ocupado: boolean;
+  erro: string;
+  fechar: () => void;
+  salvar: () => void;
+}) {
+  useScrollLock();
+  function tirarExcecao(id: string) {
+    const resto = { ...editor.excecoes };
+    delete resto[id];
+    mudar({ ...editor, excecoes: resto });
+  }
+  function novaExcecao() {
+    mudar({ ...editor, excecoes: { ...editor.excecoes, [excecaoNova]: {
+      debito: editor.padraoGrade.debito,
+      credito: Array.from({ length: max }, (_, i) => editor.padraoGrade.credito[i] ?? ''),
+    } } });
+    escolherExcecao('');
+  }
+  return (
+    <Gaveta titulo={editor.id ? 'Editar maquininha' : 'Nova maquininha'} aoFechar={fechar} className="larga">
+      <form className="gaveta-form" noValidate onKeyDown={avancarComEnter} onSubmit={e => { e.preventDefault(); salvar(); }}>
+        <div className="gaveta-corpo">
+          <div className="cf-nome-max">
+            <label className="pc-campo"><span>Nome</span>
+              <input value={editor.nome} onChange={e => mudar({ ...editor, nome: e.target.value })} placeholder="Ex: InfinitePay" autoComplete="off" aria-required/>
+            </label>
+            <label className="pc-campo"><span>Máx. de parcelas</span>
+              <input value={editor.max} inputMode="numeric" autoComplete="off"
+                onChange={e => mudar({ ...editor, max: e.target.value.replace(/\D/g, '').slice(0, 2) })}/>
+            </label>
+          </div>
+          <section className="cf-bloco">
+            <h3>Tabela padrão</h3>
+            <GradeEditor grade={editor.padraoGrade} max={max} desabilitado={ocupado} onChange={g => mudar({ ...editor, padraoGrade: g })}/>
+          </section>
+          <section className="cf-bloco">
+            <h3>Exceções por bandeira</h3>
+            <p className="cf-apoio">Preencha só o que muda; o que ficar vazio usa a tabela padrão.</p>
+            {Object.entries(editor.excecoes).map(([bid, g]) => {
+              const nome = bandeiras.find(x => x.id === bid)?.nome ?? 'Bandeira';
+              return (
+                <div key={bid} className="cf-excecao">
+                  <div className="cf-bloco-topo">
+                    <b>{nome}</b>
+                    <button type="button" disabled={ocupado} className="cmd-botao pequeno" aria-label={`Remover exceção de ${nome}`} onClick={() => tirarExcecao(bid)}>
+                      <Trash2 size={14} aria-hidden/> Remover exceção
+                    </button>
+                  </div>
+                  <GradeEditor grade={g} max={max} desabilitado={ocupado} vazioOk
+                    onChange={ng => mudar({ ...editor, excecoes: { ...editor.excecoes, [bid]: ng } })}/>
+                </div>
+              );
+            })}
+            {semExcecao.length > 0 && (
+              <div className="cf-bandeira nova">
+                <select value={excecaoNova} onChange={e => escolherExcecao(e.target.value)} className="pc-entrada" aria-label="Bandeira da exceção">
+                  <option value="">Escolha uma bandeira…</option>
+                  {semExcecao.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
+                </select>
+                <button type="button" disabled={!excecaoNova || ocupado} className="cmd-botao" onClick={novaExcecao}><Plus size={16} aria-hidden/> Adicionar exceção</button>
+              </div>
+            )}
+          </section>
+          {erro && <p className="pc-nota rosa" role="alert">{erro}</p>}
+        </div>
+        <div className="gaveta-pe">
+          <button type="button" onClick={fechar} disabled={ocupado} className="cmd-botao">Cancelar</button>
+          <button type="submit" disabled={ocupado} className="cmd-botao cheio">
+            {ocupado && <Loader2 size={16} className="animate-spin" aria-hidden/>}{ocupado ? 'Salvando…' : 'Salvar'}
+          </button>
+        </div>
+      </form>
+    </Gaveta>
   );
 }

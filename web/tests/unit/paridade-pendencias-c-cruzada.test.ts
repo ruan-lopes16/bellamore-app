@@ -25,7 +25,7 @@ describe('C9: saldo do pacote pelo texto único (sem "ilimitado" fixo)', () => {
     expect(s).toContain('p.saldoTexto');
     expect(s).not.toContain("p.restantes == null ? 'ilimitado'");
   });
-  it.each(['web/app/(app)/pacotes/page.tsx', 'mobile/app/(empresa)/pacotes.tsx'])('%s', (f) => {
+  it.each(['web/app/(app)/pacotes/VendidoGaveta.tsx', 'mobile/app/(empresa)/pacotes.tsx'])('%s', (f) => {
     expect(ler(f)).toContain('resumoSaldoPacote(');
   });
 });

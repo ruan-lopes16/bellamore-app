@@ -40,6 +40,12 @@ describe('abas e rankings', () => {
     expect(r.custoTotal).toBe(31.5);
     expect(r.custoMedioPorAtendimento).toBe(10.5);
     expect(resumoInsumos(movs, 0).custoMedioPorAtendimento).toBeNull();
+    // Por custo (web): gramas e unidades se comparam em reais; sem custo cadastrado, volta à quantidade.
+    const porCusto = resumoInsumos(movs, 3, 10, 'custo').ranking;
+    expect(porCusto.map(i => i.custo)).toEqual([...porCusto.map(i => i.custo)].sort((a, b) => b - a));
+    expect(porCusto[0].pct).toBe(100);
+    const semCusto = movs.map(m => ({ ...m, produto: null }));
+    expect(resumoInsumos(semCusto, 3, 10, 'custo').ranking).toEqual(resumoInsumos(semCusto, 3, 10).ranking);
   });
   it('avaliações', () => {
     const avs: AvaliacaoRow[] = [
@@ -61,7 +67,7 @@ describe('cartões e resumo financeiro (mesma lista web e app)', () => {
     expect(c.map(x => x.id)).toEqual(['bruto', 'cartao', 'liquido', 'lucro', 'atendimentos', 'ticket', 'comparecimento', 'cancelamento', 'taxas', 'comissoes']);
     expect(c[0]).toMatchObject({ valor: 'R$560', sub: 'inc. R$130 em vendas', delta: 2140, rotuloDelta: 'vs mês anterior' });
     expect(c.find(x => x.id === 'atendimentos')).toMatchObject({ valor: '3', delta: null });
-    expect(c.find(x => x.id === 'cancelamento')).toMatchObject({ valor: '33.3%', sub: '2 perdido(s)', negativo: true });
+    expect(c.find(x => x.id === 'cancelamento')).toMatchObject({ valor: '33,3%', sub: '2 perdido(s)', negativo: true });
     expect(c.find(x => x.id === 'comissoes')?.sub).toBe('R$80 pendentes');
     const dona = cartoesKpiRelatorio(k, kAnt, { periodo: 'mes', isOwner: true, retiradasPeriodo: 17, fmt });
     expect(dona.map(x => x.id).slice(3, 5)).toEqual(['lucro', 'aposRetiradas']);

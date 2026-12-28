@@ -73,7 +73,7 @@ describe('senha mínima de shared em todo cadastro de senha', () => {
 
   const ARQUIVOS = [
     'web/app/cadastro/page.tsx',
-    'web/app/(app)/equipe/page.tsx',
+    'web/app/(app)/equipe/ConvidarGaveta.tsx',
     'web/app/api/profissionais/route.ts',
     'mobile/app/(auth)/register.tsx',
     'mobile/app/(empresa)/convidar-profissional.tsx',
@@ -90,7 +90,7 @@ describe('senha mínima de shared em todo cadastro de senha', () => {
   });
 
   it('o gerador de senha da Equipe gera senha que passa na regra', () => {
-    for (const arq of ['web/app/(app)/equipe/page.tsx', 'mobile/app/(empresa)/convidar-profissional.tsx']) {
+    for (const arq of ['web/app/(app)/equipe/ConvidarGaveta.tsx', 'mobile/app/(empresa)/convidar-profissional.tsx']) {
       const m = ler(arq).match(/for \(let i = 0; i < (\d+); i\+\+\) s \+=/);
       expect(m, arq).not.toBeNull();
       expect(Number(m![1])).toBeGreaterThanOrEqual(SENHA_MINIMA);

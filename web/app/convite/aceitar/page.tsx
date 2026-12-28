@@ -1,11 +1,14 @@
 'use client';
 
-import Image from 'next/image';
-
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { CalendarDays, Check, MailOpen, MailX, Percent, Receipt } from 'lucide-react';
+import { FormNovaSenha } from '@/components/entrada/FormNovaSenha';
+import { Quadro, Recado } from '@/components/entrada/Quadro';
+import { mensagemErroEntrada } from '@/lib/auth/erros-entrada';
+import { SENHA_MINIMA, validarNovaSenha } from '@/lib/senha';
 import { createClient } from '@/lib/supabase/client';
-import { validarNovaSenha, SENHA_MINIMA } from '@/lib/senha';
 import { rotaInicial } from '@/lib/permissions';
 import { trocarEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import type { PerfilRole } from '@/types';
@@ -24,8 +27,6 @@ export default function AceitarConvitePage() {
   const [empresaConviteId, setEmpresaConviteId] = useState<string | null>(null);
   const [role, setRole] = useState<PerfilRole | 'owner'>('profissional');
 
-  const [senha, setSenha] = useState('');
-  const [confirmar, setConfirmar] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -59,8 +60,7 @@ export default function AceitarConvitePage() {
     })();
   }, [supabase]);
 
-  async function confirmarSenha(e: React.FormEvent) {
-    e.preventDefault();
+  async function confirmarSenha(senha: string, confirmar: string) {
     setErro('');
 
     const erroSenha = validarNovaSenha(senha, confirmar);
@@ -74,7 +74,7 @@ export default function AceitarConvitePage() {
     setSalvando(false);
 
     if (error) {
-      setErro(error.message);
+      setErro(mensagemErroEntrada(error, 'ativar a conta'));
       return;
     }
 
@@ -84,82 +84,34 @@ export default function AceitarConvitePage() {
   }
 
   return (
-    <div className="entrada min-h-screen flex items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4">
-            <Image unoptimized src="/icon.png" width={56} height={56} alt="Bellamore" />
-          </div>
-          <h1 className="font-serif text-3xl text-text leading-tight">
-            {estado === 'sucesso' ? 'Tudo certo!' : 'Bem-vinda ao time'}
-          </h1>
-          {empresaNome && estado !== 'erro' && (
-            <p className="text-text-3 text-sm mt-1">Convite de {empresaNome}</p>
+    <Quadro frase="Sua agenda, suas comandas e sua comissão." etapa={estado}>
+      {estado === 'carregando' && <Recado icone={MailOpen} titulo="Um instante"><p className="en-apoio" role="status">Validando seu convite...</p></Recado>}
+      {estado === 'erro' && (
+        <Recado icone={MailX} tom="rosa" titulo="Não deu para abrir o convite">
+          <p className="en-apoio" role="alert">{erro}</p>
+          <Link href="/login" className="cmd-botao cheio en-botao">Ir para o login</Link>
+        </Recado>
+      )}
+      {estado === 'formulario' && (
+        <>
+          <h1>{empresaNome ? `Entre para a equipe ${empresaNome}` : 'Entre para a equipe'}</h1>
+          <p className="en-apoio">{nome ? `Oi, ${nome}! ` : ''}Crie uma senha de {SENHA_MINIMA} caracteres ou mais para acessar sua conta.</p>
+          {role === 'profissional' && empresaNome && (
+            <ul className="en-lista">
+              <li><CalendarDays size={20} aria-hidden/> Sua agenda do dia, da semana e do mês</li>
+              <li><Receipt size={20} aria-hidden/> As comandas de quem você atende</li>
+              <li><Percent size={20} aria-hidden/> Quanto já ganhou e o que falta receber</li>
+            </ul>
           )}
-        </div>
-
-        <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm">
-          {estado === 'carregando' && (
-            <p className="text-center text-text-3 text-sm py-6">Validando seu convite...</p>
-          )}
-
-          {estado === 'erro' && (
-            <div className="text-center py-4">
-              <p className="text-red text-sm mb-4">{erro}</p>
-              <a href="/login" className="text-accent font-semibold text-sm hover:underline">Ir para o login</a>
-            </div>
-          )}
-
-          {estado === 'formulario' && (
-            <form onSubmit={confirmarSenha} className="flex flex-col gap-4">
-              <p className="text-text-2 text-sm">
-                {nome ? `Oi, ${nome}! ` : ''}Crie uma senha para acessar sua conta.
-              </p>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Senha</label>
-                <input
-                  type="password" value={senha} onChange={e => setSenha(e.target.value)}
-                  placeholder={`mínimo ${SENHA_MINIMA} caracteres`} required minLength={SENHA_MINIMA}
-                  className="w-full h-11 px-3.5 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Confirmar senha</label>
-                <input
-                  type="password" value={confirmar} onChange={e => setConfirmar(e.target.value)}
-                  placeholder="repita a senha" required minLength={SENHA_MINIMA}
-                  className="w-full h-11 px-3.5 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-                />
-              </div>
-
-              {erro && <p className="text-red text-sm text-center">{erro}</p>}
-
-              <button
-                type="submit" disabled={salvando}
-                className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
-              >
-                {salvando ? 'Ativando conta...' : 'Ativar minha conta'}
-              </button>
-            </form>
-          )}
-
-          {estado === 'sucesso' && (
-            <div className="text-center py-2">
-              <p className="text-text-2 text-sm mb-5">
-                Sua conta foi ativada{empresaNome ? ` e você já faz parte da equipe de ${empresaNome}` : ''}.
-              </p>
-              <button
-                onClick={() => router.push(rotaInicial(role))}
-                className="w-full h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition"
-              >
-                Continuar
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+          <FormNovaSenha rotulo="Senha" enviar={confirmarSenha} erro={erro} salvando={salvando} texto="Ativar minha conta" esperando="Ativando conta..."/>
+        </>
+      )}
+      {estado === 'sucesso' && (
+        <Recado icone={Check} tom="verde" titulo="Tudo certo!">
+          <p className="en-apoio" role="status">Sua conta foi ativada{empresaNome ? ` e você já faz parte da equipe de ${empresaNome}` : ''}.</p>
+          <button type="button" onClick={() => router.push(rotaInicial(role))} className="cmd-botao cheio en-botao">Continuar</button>
+        </Recado>
+      )}
+    </Quadro>
   );
 }

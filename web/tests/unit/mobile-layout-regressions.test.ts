@@ -37,9 +37,10 @@ describe('mobile layout regressions', () => {
     expect(agenda).toContain('<CabecalhoTela');
     expect(agenda).toContain('acoesTopo=');
     // Comissões: números empilhados e "Pagar R$ X" largo, abaixo do nome (nada espremido na linha).
-    const com = read('app/(app)/comissoes/ComissoesGestorView.tsx');
-    expect(com).toContain('p-4 flex flex-col gap-3');
-    expect(com).toContain('h-11 w-full');
+    expect(read('app/(app)/comissoes/CartaoComissao.tsx')).toContain('className="cms-pe"');
+    const com = read('app/comissoes.css');
+    const celular = com.slice(com.indexOf('@media (max-width: 767px)'));
+    expect(celular).toMatch(/\.cms-pe \{[^}]*flex-direction: column-reverse;[^}]*align-items: stretch;/);
   });
 
   it('provides reusable mobile header and stock action layout hooks', () => {

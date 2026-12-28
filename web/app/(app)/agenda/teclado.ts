@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useLayoutEffect, type KeyboardEvent } from 'react';
 import { addDays, addMonths, isSameDay } from 'date-fns';
 import { horariosDoDia, type Janela } from '@shared/agenda';
+import { atalhosLigados } from '@/lib/aparelho';
 import { camadaAberta } from '@/lib/atalhosTeclado';
 import { TL_HOUR_H, horaDoClique } from './visoes';
 
@@ -119,7 +120,7 @@ export type AtalhosAgenda = {
 export function useAtalhosAgenda(acoes: AtalhosAgenda) {
   const aoTeclar = useEffectEvent((e: globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if ((e.target as Element | null)?.closest?.(CAMPOS) || camadaAberta()) return;
+    if ((e.target as Element | null)?.closest?.(CAMPOS) || !atalhosLigados() || camadaAberta()) return;
     const feito = {
       d: () => acoes.visao('timeline'), s: () => acoes.visao('semana'), m: () => acoes.visao('mes'),
       '[': () => acoes.periodo(-1), ']': () => acoes.periodo(1), h: () => acoes.hoje(), '/': () => acoes.buscar(),

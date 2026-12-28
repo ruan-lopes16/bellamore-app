@@ -7,7 +7,7 @@
 import {
   arredondar, num, valorAtendimentoReceita, valorServicoExtra, variacaoPercentual as variacaoPercentualBase, type DadosFinanceiros, type KpisFinanceiros, type Valor,
 } from './kpis-financeiros';
-import { ROTULO_COMPARACAO, chaveMesBRT, instanteMs, type PeriodoRelatorio } from './periodos';
+import { ROTULO_COMPARACAO, chaveDiaBRT, chaveMesBRT, diaDaSemana, horaBRT, instanteMs, type PeriodoRelatorio } from './periodos';
 
 export type AbaRelatorio = 'financeiro' | 'servicos' | 'equipe' | 'clientes' | 'estoque' | 'comissoes' | 'avaliacoes';
 
@@ -69,8 +69,11 @@ export type MovEstoqueRow = { produto_id: string; quantidade: Valor; produto: { 
 export type ItemInsumo = { produtoId: string; nome: string; qtd: number; custo: number; pct: number };
 export type ResumoInsumos = { ranking: ItemInsumo[]; custoTotal: number; custoMedioPorAtendimento: number | null };
 
-/** Insumos consumidos: ranking por quantidade (top `limite`); custo total sobre TODAS as saídas. */
-export function resumoInsumos(movs: MovEstoqueRow[], atendimentos: number, limite = 10): ResumoInsumos {
+/**
+ * Insumos consumidos: ranking (top `limite`) por quantidade ou por custo; custo total sobre TODAS as saídas.
+ * Por custo dá para comparar gramas com unidades; sem nenhum custo cadastrado, volta à quantidade.
+ */
+export function resumoInsumos(movs: MovEstoqueRow[], atendimentos: number, limite = 10, ordem: 'qtd' | 'custo' = 'qtd'): ResumoInsumos {
   const mapa = new Map<string, { nome: string; qtd: number; custo: number }>();
   for (const m of movs) {
     const item = mapa.get(m.produto_id) ?? { nome: m.produto?.nome || 'Produto', qtd: 0, custo: 0 };
@@ -79,13 +82,14 @@ export function resumoInsumos(movs: MovEstoqueRow[], atendimentos: number, limit
     item.custo += qtd * num(m.produto?.preco_custo);
     mapa.set(m.produto_id, item);
   }
+  const medida = ordem === 'custo' && [...mapa.values()].some(i => i.custo > 0) ? 'custo' : 'qtd';
   const todos = [...mapa.entries()].map(([produtoId, v]) => ({ produtoId, ...v }))
-    .sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, 'pt-BR'));
+    .sort((a, b) => b[medida] - a[medida] || b.qtd - a.qtd || a.nome.localeCompare(b.nome, 'pt-BR'));
   const top = todos.slice(0, limite);
-  const maxQ = top[0]?.qtd ?? 0;
+  const maior = top[0]?.[medida] ?? 0;
   const custoTotal = arredondar(todos.reduce((s, i) => s + i.custo, 0));
   return {
-    ranking: top.map(i => ({ ...i, custo: arredondar(i.custo), pct: maxQ > 0 ? (i.qtd / maxQ) * 100 : 0 })),
+    ranking: top.map(i => ({ ...i, custo: arredondar(i.custo), pct: maior > 0 ? (i[medida] / maior) * 100 : 0 })),
     custoTotal,
     custoMedioPorAtendimento: atendimentos > 0 ? arredondar(custoTotal / atendimentos) : null,
   };
@@ -147,6 +151,9 @@ function subBruto(k: KpisFinanceiros, fmt: (v: number) => string): string | null
   return partes.length > 0 ? `inc. ${partes.join(' + ')}` : null;
 }
 
+/** 97.6 vira '97,6%'. */
+export const pct1 = (n: number): string => `${n.toFixed(1).replace('.', ',')}%`;
+
 /** Grade de KPIs dos Relatórios — a MESMA lista no web e no app. */
 export function cartoesKpiRelatorio(
   k: KpisFinanceiros, kAnt: KpisFinanceiros,
@@ -175,9 +182,9 @@ export function cartoesKpiRelatorio(
     delta: variacaoPercentual(k.atendimentos, kAnt.atendimentos), rotuloDelta: rd });
   lista.push({ ...base, id: 'ticket', rotulo: 'Ticket médio', valor: fmt(k.ticketMedio),
     delta: variacaoPercentual(k.ticketMedio, kAnt.ticketMedio), rotuloDelta: rd });
-  lista.push({ ...base, id: 'comparecimento', rotulo: 'Taxa comparecimento', valor: `${k.pctComparecimento.toFixed(1)}%` });
+  lista.push({ ...base, id: 'comparecimento', rotulo: 'Taxa comparecimento', valor: pct1(k.pctComparecimento) });
   lista.push({ ...base, id: 'cancelamento', rotulo: 'Taxa de cancelamento',
-    valor: k.totalAgendamentos > 0 ? `${k.pctCancelamento.toFixed(1)}%` : '—',
+    valor: k.totalAgendamentos > 0 ? pct1(k.pctCancelamento) : '—',
     sub: k.perdidos > 0 ? `${k.perdidos} perdido(s)` : null, negativo: true });
   const av = k.avulsasForaDoFechamento;
   const taxas = arredondar(av.taxasCancelamento + av.taxasReserva);
@@ -254,4 +261,103 @@ export function linhasAtendimentosRelatorio(
     valor: arredondar(valorServicoExtra(x)), status: STATUS_SERVICO_EXTRA,
   }));
   return [...ags, ...extras].sort((a, b) => instanteMs(a.inicio) - instanteMs(b.inicio));
+}
+
+// ── Horários do período ─────────────────────────────────────────────
+
+/** Atendimento reduzido ao que o mapa de horários e as horas por profissional precisam. */
+export type HorarioRow = { profissional_id: string | null; status: string; data_hora_inicio: string; data_hora_fim: string | null };
+
+export type MapaHorarios = {
+  /** 'diaDaSemana-hora' (domingo = 0) → atendimentos que ocuparam aquela hora, no período inteiro. */
+  celulas: Record<string, number>;
+  /** Maior valor das células (0 = nenhum atendimento). */
+  maior: number;
+  pico: { dia: number; hora: number; atendimentos: number } | null;
+  /** Colunas: das 8h às 19h, ou mais quando há atendimento fora disso. */
+  horas: number[];
+  /** Linhas: segunda a sábado; domingo só entra se teve atendimento. */
+  dias: number[];
+};
+
+const PRIMEIRA_HORA = 8;
+const ULTIMA_HORA = 19;
+
+/**
+ * Quando o estúdio enche: em cada hora da semana, quantos atendimentos estavam acontecendo
+ * (Brasília). Quem vai das 9h às 11h conta às 9h e às 10h. Cancelado e falta não contam.
+ */
+export function mapaDeHorarios(ags: HorarioRow[]): MapaHorarios {
+  const celulas: Record<string, number> = {};
+  for (const a of ags) {
+    if (a.status === 'cancelado' || a.status === 'faltou') continue;
+    const dia = diaDaSemana(chaveDiaBRT(a.data_hora_inicio));
+    const [h, m] = horaBRT(a.data_hora_inicio).split(':').map(Number);
+    const inicio = h * 60 + m;
+    const duracao = a.data_hora_fim ? (instanteMs(a.data_hora_fim) - instanteMs(a.data_hora_inicio)) / 60000 : 0;
+    // O que passa da meia-noite fica no dia em que começou.
+    const fim = Math.min(Math.max(inicio + duracao, inicio + 1), 24 * 60);
+    for (let hora = Math.floor(inicio / 60); hora * 60 < fim; hora++) {
+      const chave = `${dia}-${hora}`;
+      celulas[chave] = (celulas[chave] ?? 0) + 1;
+    }
+  }
+  let pico: MapaHorarios['pico'] = null;
+  let primeira = PRIMEIRA_HORA;
+  let ultima = ULTIMA_HORA;
+  let domingo = false;
+  for (const [chave, n] of Object.entries(celulas)) {
+    const [dia, hora] = chave.split('-').map(Number);
+    primeira = Math.min(primeira, hora);
+    ultima = Math.max(ultima, hora);
+    if (dia === 0) domingo = true;
+    if (!pico || n > pico.atendimentos || (n === pico.atendimentos && (dia < pico.dia || (dia === pico.dia && hora < pico.hora)))) {
+      pico = { dia, hora, atendimentos: n };
+    }
+  }
+  return {
+    celulas, pico, maior: pico?.atendimentos ?? 0,
+    horas: Array.from({ length: ultima - primeira + 1 }, (_, i) => primeira + i),
+    dias: domingo ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6],
+  };
+}
+
+/** Horas atendendo por dia trabalhado, por profissional (só concluídos; uma casa decimal). */
+export function horasPorDiaTrabalhado(ags: HorarioRow[]): Record<string, number> {
+  const mapa: Record<string, { minutos: number; dias: Set<string> }> = {};
+  for (const a of ags) {
+    if (a.status !== 'concluido' || !a.profissional_id || !a.data_hora_fim) continue;
+    const p = (mapa[a.profissional_id] ??= { minutos: 0, dias: new Set() });
+    p.minutos += Math.max(0, (instanteMs(a.data_hora_fim) - instanteMs(a.data_hora_inicio)) / 60000);
+    p.dias.add(chaveDiaBRT(a.data_hora_inicio));
+  }
+  return Object.fromEntries(Object.entries(mapa).map(([id, p]) => [id, Math.round((p.minutos / 60 / p.dias.size) * 10) / 10]));
+}
+
+// ── Produtos vendidos ───────────────────────────────────────────────
+
+/** Venda com seus itens (avulsa ou da comanda). `desconto` é da venda inteira. */
+export type VendaComItensRow = {
+  desconto: Valor;
+  itens: { produto_id: string | null; quantidade: Valor; preco_unitario: Valor; produto: { nome: string | null } | null }[];
+};
+export type ProdutoVendido = { produtoId: string; nome: string; qtd: number; valor: number };
+
+/** Produtos mais vendidos, do maior valor para o menor. O desconto da venda é dividido entre os itens. */
+export function produtosMaisVendidos(vendas: VendaComItensRow[]): { ranking: ProdutoVendido[]; total: number } {
+  const mapa = new Map<string, { nome: string; qtd: number; valor: number }>();
+  for (const v of vendas) {
+    const cheio = v.itens.reduce((s, i) => s + num(i.quantidade) * num(i.preco_unitario), 0);
+    const parte = cheio > 0 ? Math.max(0, cheio - num(v.desconto)) / cheio : 1;
+    for (const i of v.itens) {
+      const id = i.produto_id ?? '__sem__';
+      const item = mapa.get(id) ?? { nome: i.produto?.nome || 'Produto', qtd: 0, valor: 0 };
+      item.qtd += num(i.quantidade);
+      item.valor += num(i.quantidade) * num(i.preco_unitario) * parte;
+      mapa.set(id, item);
+    }
+  }
+  const ranking = [...mapa.entries()].map(([produtoId, v]) => ({ produtoId, ...v, valor: arredondar(v.valor) }))
+    .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return { ranking, total: arredondar([...mapa.values()].reduce((s, v) => s + v.valor, 0)) };
 }

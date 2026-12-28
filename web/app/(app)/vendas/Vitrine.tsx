@@ -1,6 +1,7 @@
 import type { ProdutoComIcone } from '@shared/icone-produto';
 import { IconeProduto } from '@/components/IconeProduto';
 import { Sk } from '@/components/Skeleton';
+import { movimentoReduzido } from '@/lib/aparelho';
 
 /** Miniatura do cartão do produto; `.embalagem` cuida do tamanho e do voo até o carrinho. */
 export function Embalagem({ produto }: { produto: ProdutoComIcone }) {
@@ -16,12 +17,10 @@ export function CarregandoProdutos() {
   );
 }
 
-const prefereMenosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** O carrinho já recebeu a unidade quando o próximo quadro mede o botão móvel ou o título lateral. */
 export function indicarCarrinho(botao: HTMLElement) {
   const imagem = botao.querySelector<HTMLElement>('.embalagem');
-  if (!imagem || !imagem.animate || prefereMenosMovimento()) return;
+  if (!imagem || !imagem.animate || movimentoReduzido()) return;
   const origem = imagem.getBoundingClientRect();
   requestAnimationFrame(() => {
     if (!imagem.isConnected) return;
