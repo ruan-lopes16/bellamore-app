@@ -1,5 +1,43 @@
 # App de Estética — Documentação do Projeto
 
+### Interface integrada da Bellamore • 26/12/2026
+
+A versão do produto está em [web](web/), incluindo o PWA, e [mobile](mobile/), com Expo. A interface mantém a navegação por setores e o roxo da marca. Usa a sessão, a empresa ativa e as permissões do Supabase. Os retratos vêm do cadastro quando disponíveis. Nos demais casos aparecem as iniciais.
+
+- **Busca geral** — abra a lupa ou use **Ctrl+K** ou **⌘K** na web. Pesquise uma tela, serviço ou cliente pelo nome, telefone ou e-mail. Use as setas e Enter para abrir e Esc para fechar. A consulta é feita ao digitar e o catálogo é descartado ao fechar. A área profissional do Expo oferece apenas os destinos do próprio perfil.
+- **Início e Agenda** — consulte a evolução por dia no gráfico, filtre a fila e abra o próximo horário. Os detalhes dão acesso à ficha e à comanda conforme o perfil. A ação **Agendar** abre o formulário e **Agora** leva à hora atual na grade.
+- **Comanda e Vendas** — ao concluir, o recibo permanece disponível no celular. O avanço para a próxima cliente em cinco segundos só ocorre se a pessoa ativar essa opção. O carrinho é atualizado imediatamente, inclusive com movimento reduzido.
+- **Privacidade e movimento** — o olho controla os valores sensíveis. No web, eles ficam ocultos até que a preferência seja lida. A interface respeita a redução de movimento do sistema nas novas interações.
+
+Para executar, configure as variáveis públicas do Supabase no ambiente local. No web, use `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` e execute `npm run dev` em `web/`. No Expo, use as variáveis de [mobile/.env.example](mobile/.env.example) e execute `npm start` em `mobile/`. Essa integração de interface não exige uma nova migração.
+
+As capturas do [painel](prototipo/previas/app-painel.png), da [agenda](prototipo/previas/app-agenda.png), do [atendimento](prototipo/previas/app-atendimento.png), do [recibo](prototipo/previas/app-recibo.png) e das vendas [no celular](prototipo/previas/app-vendas.png) e [no computador](prototipo/previas/app-carrinho.png) mostram o build web com dados fictícios de teste. A galeria abaixo registra a proposta anterior. O seletor de perfis simulados e a comparação visual são exclusivos da demonstração.
+
+### Atendimento por teclado no web e no PWA
+
+Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barra do computador para consultar o [guia de atalhos](prototipo/previas/app-atalhos.png). O primeiro **Tab** oferece **Pular para o conteúdo**. Use **Enter** para pular o menu, **Tab** para avançar e **Shift+Tab** para voltar. Nas abas, use **←** e **→**. Em seletores, digite parte do nome e escolha com **↑**, **↓** e **Enter**. **Esc** fecha primeiro a lista e depois a janela.
+
+| Ação | Teclas |
+|---|---|
+| Buscar uma tela, serviço ou cliente | **Ctrl+K** ou **⌘K**, digite e pressione **Enter** |
+| Criar um agendamento | **Alt+Shift+A** ou **Ctrl+K** seguido de **Enter** com a busca vazia |
+| Abrir a Comanda | **Alt+Shift+C** |
+| Buscar na fila da Comanda | **Alt+Shift+B**, digite o nome, escolha o atendimento com as setas e pressione **Enter** |
+| Escolher a forma de pagamento | **Alt+Shift+P**, depois as setas e **Enter** |
+| Revisar o total | **Alt+Shift+R** |
+
+Na **Agenda**, as setas do calendário mudam o dia ou a semana. Na [grade diária](prototipo/previas/app-grade-teclado.png), **↑** e **↓** percorrem intervalos de 15 minutos e **←** e **→** mudam a profissional. **Page Up** e **Page Down** movem o horário em uma hora. Pressione **Enter** para abrir o horário. Confira os dados e ative **Agendar**. Um horário passado exige uma segunda confirmação.
+
+Na **Comanda**, confira a cliente e o valor antes de fechar. O atalho de revisão leva ao [resumo do pagamento](prototipo/previas/app-revisar-comanda.png). Quando o fechamento está liberado, pressione **Enter** no botão **Fechar comanda** para confirmar. **Esc** sai do recibo. Os atalhos respeitam as permissões da sessão.
+
+### Protótipo interativo da Bellamore • 21/12/2026
+
+**[Explorar as 23 telas](prototipo/Galeria.html)** · [Abrir o app offline](prototipo/Bellamore.html) · [Ver o atendimento e a venda em vídeo](prototipo/previas/Interacoes.mp4) · [Guia de avaliação e referências](prototipo/DESIGN.md)
+
+Abra a galeria no navegador e alterne entre **Janela** e **Celular**. Em **Início**, clique em **Próximo horário** para acompanhar o atendimento da Marina até o fechamento da comanda. Use **Ctrl+K** para buscar uma cliente, serviço ou tela. Pela foto do perfil, alterne entre proprietária, gestor e profissional ou escolha **Comparar com o original**.
+
+Os dados são fictícios e voltam ao estado inicial ao recarregar. A simulação usa os componentes do app web e funciona sem servidor. Para levar a galeria a outro computador, mantenha os dois arquivos HTML na mesma pasta. O arquivo `Bellamore.html` também funciona sozinho.
+
 > Sistema de gestão para salões e estúdios de estética.  
 > Stack: **Next.js 14 (App Router)** + **Supabase** + **Tailwind CSS**
 
@@ -36,7 +74,7 @@ O sistema é uma plataforma multi-tenant para gestão de estúdios de estética.
 | Financeiro   | ✅ Pronto  | Faturamento, comissões, despesas, evolução        |
 | Serviços     | ✅ Pronto  | Catálogo com categorias + receita de insumos      |
 | Equipe       | ✅ Pronto  | Profissionais + comissão + ativar/desativar       |
-| Estoque      | ✅ Pronto  | Produtos + alertas + movimentações                |
+| Estoque      | ✅ Pronto  | Hoje, produtos, dinheiro e movimentações          |
 | Pacotes      | 🔜 Pendente | Pacotes de serviços para clientes                |
 | Relatórios   | ✅ Completo | KPIs, rankings, gráfico de evolução, 5 abas      |
 | Vendas       | 🔜 Pendente | Venda de produtos/bebidas avulsos                |
@@ -166,6 +204,11 @@ Central do sistema. Conecta cliente + profissional + serviço + horário.
 Controle de estoque com movimentações rastreadas.
 - Campo `qtd_por_unidade`: usado quando `unidade = 'pct'` ou `'cx'` para saber quantas unidades há dentro do pacote/caixa.
 - **Trigger:** `trg_atualizar_estoque` — atualiza `estoque_atual` automaticamente ao inserir uma movimentação.
+- **Trigger:** `trg_estoque_movimento_custo` — grava em `valor_custo` o custo de cada saída no preço da hora (112).
+- `motivo_tipo`: motivo da saída manual, escolhido em lista (`shared/estoque-motivos.ts`).
+
+#### `estoque_compras`
+Uma linha por compra de estoque (112). Liga as entradas (`estoque_movimentos.compra_id`) às despesas (`despesas.compra_estoque_id`).
 
 #### `servico_produtos`
 Receita de insumos de cada serviço. Usada para pré-preencher o consumo ao concluir um agendamento.
@@ -298,7 +341,7 @@ Navegação lateral fixa. Define os links de navegação em um array `NAV` — p
 
 **Tela atual:** cor cheia (`--color-rail-on`, definida nos dois temas) com o menu aberto; recolhido, a mesma peça vira um quadrado aceso atrás do ícone.
 
-**Recolher:** no computador, "Recolher menu" deixa só os ícones (64 px), com o nome ao passar o mouse. O estado fica em `<html data-menu="icones">` e no navegador (`lib/menu-lateral.ts`). Menu, topo e conteúdo leem a mesma largura, `--bm-rail`: tela nova que dependa do menu deve usar essa variável, nunca `15rem` fixo.
+**Recolher:** no computador, o botão no topo do menu, ao lado do nome do estúdio, deixa só os ícones (64 px), com o nome ao passar o mouse. O estado fica em `<html data-menu="icones">` e no navegador (`lib/menu-lateral.ts`). Menu, topo e conteúdo leem a mesma largura, `--bm-rail`: tela nova que dependa do menu deve usar essa variável, nunca `15rem` fixo.
 
 ---
 
@@ -364,7 +407,13 @@ function abrirHistorico() {
 ```
 
 ### Fluxo de Saída de Estoque
-Ao marcar um agendamento como "Concluído", abre-se um modal com os insumos pré-definidos na receita do serviço (`servico_produtos`). O usuário ajusta as quantidades reais e confirma — o sistema insere em `estoque_movimentos` e o trigger `trg_atualizar_estoque` debita automaticamente de `produtos.estoque_atual`.
+- **Venda** (tela Vendas ou produto na comanda): baixa o estoque sozinha e entra no faturamento.
+- **Uso, perda e outros** (Estoque → "Usei", "Perdi ou venceu" ou "Saída" na linha do produto): pede o motivo e grava pela função `registrar_saida_estoque`.
+
+Os insumos da receita do serviço (`servico_produtos`) ainda não são baixados ao concluir o atendimento.
+
+### Fluxo de Compra de Estoque
+Estoque → "Comprei" chama `registrar_compra_estoque`, tudo ou nada: cadastra produto novo, dá entrada, recalcula o custo médio e lança a despesa em "Produtos / Insumos" (paga, a pagar ou uma por parcela). "Já lancei no Financeiro" não cria despesa. O id da compra nasce na tela: repetir o envio não duplica.
 
 ---
 
@@ -410,6 +459,9 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `007_produtos_qtd_por_unidade.sql` | Coluna `qtd_por_unidade` em produtos (para pct e cx)   |
 | `008_servico_produtos.sql`         | Tabela de receita de insumos por serviço               |
 | `109_saldo_troco_repasse_taxa.sql` | Repasse da taxa da maquininha, troco guardado como saldo e tipos de item que o saldo paga (aplicar depois da 108) |
+| `112_estoque_compras_e_motivos.sql` | Compras de estoque com despesa e custo médio, motivo e custo de cada saída (aplicar depois da 111) |
+| `113_trava_acesso_e_ultimos_logins.sql` | Registro de logins, permissão "Ver últimos acessos" e travas de vínculo e permissão no banco (aplicar depois da 112) |
+| `114_icone_produto.sql` | Ícone e cor do produto no PDV: `produtos.icone` e `icone_cor` (aplicar depois da 113) |
 
 ---
 
@@ -457,11 +509,22 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Configurações → Saldo de cliente: tipos de item que o saldo paga (serviços, extras, produtos, pacotes), troco como saldo, repasse permitido e marcado por padrão
 - ✅ Web e app com as mesmas regras (`shared/saldo-cliente.ts`); sem a 109 as telas escondem as opções e seguem a regra da 108
 
+### Ícones do PDV (114)
+
+- ✅ Estoque → produto "Para venda (PDV)": escolha de desenho e cor, no web e no app. "Automático" volta para o desenho pelo nome. Desenhos e cores ficam em `shared/icone-produto.ts`, e as telas usam `IconeProduto`.
+
+### Acesso e segurança (113)
+- ✅ Trava de sessão no web e no app (`shared/trava-sessao.ts`): confere login, vínculo e permissões ao abrir, ao voltar para a tela e a cada minuto. Sem login ou desativada, os dados saem da tela; sem internet, só avisa
+- ✅ Equipe → Últimos acessos: os 5 logins mais recentes (`acessos_login`, gravada por trigger em `auth.users`, lida só por `listar_ultimos_acessos`). A dona sempre vê; a gestora, com a permissão extra `equipe.ver_acessos`
+- ✅ Banco: logo só pela dona, venda só com permissão de vender, fechamentos mensais só com Financeiro, taxa de reserva só no próprio atendimento, e quem foi desativada não lê mais agenda nem comissões
+
 ### Estoque
 - ✅ Catálogo de produtos com categorias e alertas de reposição
 - ✅ Suporte a pct/cx com campo "unidades por pacote/caixa"
-- ✅ Movimentações de entrada e saída
-- ✅ Receita de insumos por serviço (para débito automático via agenda)
+- ✅ Hoje: Comprei, Usei, Vendi, Perdi ou venceu, lista de compras e últimas movimentações
+- ✅ Movimentações de entrada e saída, com motivo obrigatório na saída
+- ✅ Dinheiro: parado em produtos, compras pagas, a pagar, ganho com revenda e gasto por motivo
+- ✅ Receita de insumos por serviço (cadastro; a baixa automática ainda não existe)
 - ✅ Banner de alerta para produtos abaixo do mínimo
 
 ---

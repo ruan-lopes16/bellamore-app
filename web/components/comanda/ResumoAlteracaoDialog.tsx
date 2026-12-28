@@ -1,5 +1,6 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { AlertTriangle, X } from 'lucide-react';
 import { useScrollLock } from '@/lib/useScrollLock';
 import {
@@ -18,7 +19,7 @@ export function ResumoAlteracaoDialog({ resumo, gravando, onConfirmar, onVoltar 
   const linhas = linhasResumoAlteracao(resumo, new Date().toISOString());
   const voltar = () => { if (!gravando) onVoltar(); };
   return (
-    <div className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <ModalTeclado aria-label={TITULO_RESUMO_ALTERACAO} aoFechar={voltar} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={voltar} />
       <div className="relative rounded-2xl shadow-xl w-full max-w-md"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
@@ -54,6 +55,6 @@ export function ResumoAlteracaoDialog({ resumo, gravando, onConfirmar, onVoltar 
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

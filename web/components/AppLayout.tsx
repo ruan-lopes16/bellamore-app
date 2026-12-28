@@ -1,9 +1,12 @@
 import { getAppContext, ErroVinculosError, type AppContext } from '@/lib/auth/server-context';
 import Sidebar from '@/components/Sidebar';
+import { obterPerfil } from '@/lib/auth/perfil';
+import { AreaEstudio } from '@/components/BarraEstudio';
 import { PermissoesProvider } from '@/components/PermissoesProvider';
 import ConvitesRecebidosBanner from '@/components/ConvitesRecebidosBanner';
 import { PrivacyProvider } from '@/components/privacy';
 import ErroPermissoes from '@/components/ErroPermissoes';
+import TravaSessao from '@/components/TravaSessao';
 import ErroVinculos from '@/components/ErroVinculos';
 import { EmpresaAtivaProvider } from '@/components/EmpresaAtivaProvider';
 import type { PermissoesUsuario } from '@shared/permissoes';
@@ -27,13 +30,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     throw err;
   }
   const { empresa, empresaId, permissoes, role, isOwner, vinculos } = ctx;
+  const perfil = permissoes ? { id: ctx.user.id, ...await obterPerfil(ctx.supabase, ctx.user.id) } : null;
 
   return (
-    <div className="flex min-h-screen" style={{ background: 'var(--color-bg)' }}>
+    <TravaSessao userId={ctx.user.id} empresaId={empresaId} permissoes={permissoes}>
+    <div className="bm-estudio min-h-screen" style={{ background: 'var(--color-bg)' }}>
       {/* Barra de status ameixa no celular/PWA: o iOS 26 ignora theme-color e tinge a barra pela cor
           do elemento fixo no topo; sem isto ela ficava com um véu branco sobre a faixa roxa. */}
       <div aria-hidden className="bm-barra-status lg:hidden" />
+      <a className="bm-pular" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar
+        perfil={perfil}
         empresaId={empresaId}
         empresaNome={empresa.nome}
         empresaLogo={empresa.logo_url ?? null}
@@ -52,16 +59,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o fixed (o modal passa a se mover/voltar com o toque, "elástico", em vez
           de ficar preso à tela). Sem efeito visual: este <main> nunca precisou
           rolar por conta própria, a altura sempre acompanha o conteúdo. */}
-      <main className="bm-conteudo flex-1 lg:ml-[var(--bm-rail)] pt-[var(--bm-mobile-content-top)] lg:pt-8 pb-[var(--bm-mobile-content-bottom)] lg:pb-10 px-4 lg:px-8 bm-page overflow-x-hidden overflow-y-visible min-w-0">
+      <main id="conteudo-principal" tabIndex={-1} className="bm-conteudo lg:ml-[var(--bm-rail)] pt-[var(--bm-mobile-content-top)] lg:pt-6 pb-[var(--bm-mobile-content-bottom)] lg:pb-10 px-4 lg:px-8 overflow-x-hidden overflow-y-visible min-w-0">
         {/* Empresa ativa resolvida no servidor: as telas client leem daqui (useEmpresaAtiva). */}
         <EmpresaAtivaProvider value={{ empresaId, role, isOwner }}>
           <PermissoesProvider value={permissoes}>
             <ConvitesRecebidosBanner />
             {/* RPC de permissões falhou: erro com "Tentar de novo" no lugar da página, nada liberado. */}
-            {permissoes ? <PrivacyProvider>{children}</PrivacyProvider> : <ErroPermissoes />}
+            <AreaEstudio>
+              {permissoes ? <PrivacyProvider>{children}</PrivacyProvider> : <ErroPermissoes />}
+            </AreaEstudio>
           </PermissoesProvider>
         </EmpresaAtivaProvider>
       </main>
     </div>
+    </TravaSessao>
   );
 }

@@ -5,7 +5,6 @@ import { CHAVES_FINANCEIRO } from '@shared/invalidacao-financeira';
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 const hook = ler('mobile/hooks/useDashboard.ts');
 const tela = ler('mobile/app/(empresa)/dashboard.tsx');
-const spark = ler('mobile/components/SparkLinha.tsx');
 
 describe('app Dashboard = web Dashboard', () => {
   it('hook com as mesmas consultas e regras', () => {
@@ -30,8 +29,7 @@ describe('app Dashboard = web Dashboard', () => {
     // meta depois da fileira de KPIs mini
     expect(tela.indexOf('Meta do mês ──')).toBeGreaterThan(tela.indexOf('KPIs mini'));
   });
-  it('sparkline com a geometria única; despesas vencendo invalidadas ao mexer em dinheiro', () => {
-    expect(spark).toContain('geometriaSparkline(');
+  it('despesas vencendo invalidadas ao mexer em dinheiro', () => {
     expect(CHAVES_FINANCEIRO).toContain('despesas-vencendo');
   });
 });

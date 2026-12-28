@@ -49,6 +49,14 @@ describe('menu lateral recolhido', () => {
     expect(menu).toContain('aria-expanded={!recolhido}');
   });
 
+  it('o nome do estúdio aparece inteiro e o botão de recolher fica no topo', () => {
+    const menu = ler('components/Sidebar.tsx');
+    const topo = menu.slice(menu.indexOf('bm-rail-topo'), menu.indexOf('aria-label="Menu principal"'));
+    expect(topo).toContain('{empresaNome}</p>');
+    expect(topo).not.toContain('truncate');
+    expect(topo).toContain('alternarMenu()');
+  });
+
   it('a tela atual usa a cor do menu, definida no tema claro e no escuro', () => {
     const css = ler('app/globals.css');
     expect(css.match(/--color-rail-on:/g)).toHaveLength(2);

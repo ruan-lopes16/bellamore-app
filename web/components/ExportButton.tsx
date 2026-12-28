@@ -11,7 +11,7 @@
  * <ExportButton definicao={definicaoClientes()} getLinhas={() => linhas} />
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import type { DefinicaoExportacao } from '@shared/exportacao/tipos';
@@ -39,21 +39,26 @@ export function ExportButton<T>({
 }: ExportButtonProps<T>) {
   const [open,      setOpen]      = useState(false);
   const [loading,   setLoading]   = useState<'xlsx' | 'pdf' | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const ultima = useRef(false);
   const menuRef      = useRef<HTMLDivElement>(null);
   // Posição do menu na tela (fixed): o menu vai para um portal no <body>, em camada própria,
   // para nunca ficar atrás de textos ou cards da página (padrão do dono, 2026-12).
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
-
-  function medir() {
-    const r = containerRef.current?.getBoundingClientRect();
-    return r ? { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : null;
-  }
-
-  // Menu aberto acompanha rolagem e redimensionamento (posição fixed).
-  useEffect(() => {
-    if (!open) return;
-    const posicionar = () => setPos(medir());
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    const gatilho = botao.current;
+    if (!open || !menu || !gatilho) return;
+    // Com zoom ou perto da borda, abre acima e mantém ambas as opções visíveis.
+    const posicionar = () => {
+      const r = gatilho.getBoundingClientRect();
+      const maxY = window.innerHeight - menu.offsetHeight - 8;
+      const y = r.bottom + 6 <= maxY ? r.bottom + 6 : r.top - menu.offsetHeight - 6;
+      menu.style.top = Math.max(8, Math.min(y, maxY)) + 'px';
+      menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    };
+    posicionar();
+    const itens = menu.querySelectorAll('button');
+    itens[ultima.current ? itens.length - 1 : 0]?.focus();
     window.addEventListener('resize', posicionar);
     window.addEventListener('scroll', posicionar, true);
     return () => {
@@ -62,21 +67,34 @@ export function ExportButton<T>({
     };
   }, [open]);
 
-  // Fecha ao clicar fora (do botão e do menu) ou com Esc
+  // O menu vive no portal. Ao sair com Tab, a ordem continua junto ao botão.
   useEffect(() => {
+    if (!open) return;
     function handleClick(e: MouseEvent) {
       const alvo = e.target as Node;
-      if (containerRef.current?.contains(alvo) || menuRef.current?.contains(alvo)) return;
+      if (botao.current?.contains(alvo) || menuRef.current?.contains(alvo)) return;
       setOpen(false);
     }
-    function handleKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false); }
     document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, []);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  function navegar(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      botao.current?.focus({ preventScroll: true });
+      setOpen(false);
+      return;
+    }
+    if (!['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const itens = [...e.currentTarget.querySelectorAll('button')];
+    const i = itens.findIndex(item => item === document.activeElement);
+    const passo = e.key === 'ArrowDown' ? 1 : -1;
+    const proximo = e.key === 'Home' ? 0 : e.key === 'End' ? itens.length - 1 : (i + passo + itens.length) % itens.length;
+    itens[proximo]?.focus();
+  }
 
   async function handleExport(tipo: 'xlsx' | 'pdf') {
     setLoading(tipo);
@@ -93,6 +111,9 @@ export function ExportButton<T>({
       alert(`Não foi possível exportar: ${e instanceof Error ? e.message : 'erro desconhecido'}`);
     } finally {
       setLoading(null);
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) botao.current?.focus({ preventScroll: true });
+      });
     }
   }
 
@@ -105,10 +126,17 @@ export function ExportButton<T>({
   const iconSize = 15;
 
   return (
-    <div ref={containerRef} className={`relative ${className ?? ''}`}>
+    <div className={`relative ${className ?? ''}`}>
       <button
+        ref={botao}
         type="button"
-        onClick={() => { if (!open) setPos(medir()); setOpen(v => !v); }}
+        onClick={() => { ultima.current = false; setOpen(v => !v); }}
+        onKeyDown={e => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault();
+          ultima.current = e.key === 'ArrowUp';
+          setOpen(true);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Exportar"
@@ -128,11 +156,11 @@ export function ExportButton<T>({
         )}
       </button>
 
-      {open && pos && createPortal(
-        <div ref={menuRef} role="menu"
-          className="fixed w-48 bg-surface border border-border rounded-xl overflow-hidden"
-          style={{ top: pos.top, right: pos.right, zIndex: 1000, boxShadow: '0 12px 32px rgba(44,23,80,0.18)' }}>
-          <button
+      {open && createPortal(
+        <div ref={menuRef} role="menu" aria-label="Formato da exportação" onKeyDown={navegar}
+          className="fixed w-48 max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] bg-surface border border-border rounded-xl overflow-auto"
+          style={{ zIndex: 1000, boxShadow: '0 12px 32px rgba(44,23,80,0.18)' }}>
+          <button type="button" role="menuitem" tabIndex={-1}
             onClick={() => handleExport('xlsx')}
             className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-text-2 hover:bg-bg hover:text-text transition text-left"
           >
@@ -140,7 +168,7 @@ export function ExportButton<T>({
             Excel (.xlsx)
           </button>
           <div className="h-px bg-border mx-3"/>
-          <button
+          <button type="button" role="menuitem" tabIndex={-1}
             onClick={() => handleExport('pdf')}
             className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-text-2 hover:bg-bg hover:text-text transition text-left"
           >

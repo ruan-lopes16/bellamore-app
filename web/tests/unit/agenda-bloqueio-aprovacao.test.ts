@@ -85,9 +85,13 @@ describe('agenda: TimelineView desenha bloqueio pendente + trava do remover', ()
   });
 
   it('clique em horário bloqueado avisa e não abre o modal (guarda bloqueioNoInstante)', () => {
-    // A coluna do profissional checa o instante clicado contra os bloqueios
-    // antes de chamar onNovo; batendo, chama onAvisoBloqueio e retorna.
-    expect(src).toMatch(/const bl = bloqueioNoInstante\(bloqueios, prof\.id, instante\.toISOString\(\)\);\s*if \(bl\) \{\s*onAvisoBloqueio\([\s\S]*?\);\s*return;\s*\}/);
+    // Clique e teclado passam por `abrirHorario`, que checa o instante contra os bloqueios antes de
+    // chamar onNovo; batendo, chama onAvisoBloqueio e retorna.
+    expect(src).toMatch(/function abrirHorario\(horaStr: string, profissionalId: string\) \{[\s\S]{0,200}?const bl = bloqueioNoInstante\(bloqueios, profissionalId, instante\.toISOString\(\)\);\s*if \(bl\) \{\s*onAvisoBloqueio\([^;]*\);\s*return;\s*\}\s*onNovo\(/);
+    // Nenhum caminho da Timeline abre o agendamento sem passar por ela.
+    const timeline = src.slice(src.indexOf('function TimelineView('), src.indexOf('function DetalheDaSemana('));
+    expect(timeline.match(/\bonNovo\(/g)).toHaveLength(1);
+    expect(timeline.match(/\babrirHorario\([^)]*prof\.id\)/g)).toHaveLength(2);
     // O corpo do bloco não borbulha o clique para a coluna.
     expect(src).toMatch(/<div key=\{bl\.id\}\s*onClick=\{e => e\.stopPropagation\(\)\}/);
   });

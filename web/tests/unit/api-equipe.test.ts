@@ -8,7 +8,7 @@ import { join } from 'path';
 import { traduzirErroEmailAuth } from '@/lib/auth/quem-chama';
 
 const root = join(__dirname, '..', '..', '..');
-const ler = (p: string) => readFileSync(join(root, p), 'utf8');
+const ler = (p: string) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
 
 const prof = ler('web/app/api/profissionais/route.ts');
 const conv = ler('web/app/api/convites/route.ts');

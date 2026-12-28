@@ -20,6 +20,7 @@ export function SecretText({
     <Text
       {...rest}
       selectable={!hidden}
+      accessibilityLabel={hidden ? 'Valor oculto' : undefined}
       style={[
         style,
         hidden && {

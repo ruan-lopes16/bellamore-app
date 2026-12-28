@@ -1,9 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   Alert, RefreshControl, Modal, Pressable,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Pencil, ChevronRight, X } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -147,6 +147,19 @@ function Servicos() {
   const [busca, setBusca] = useState('');
   const [filtroCat, setFiltroCat] = useState('todos');
   const podeGerenciar = pode('servicos.gerenciar');
+  const { servico } = useLocalSearchParams<{ servico?: string }>();
+  // O destino recebe só o ID. O nome vem do catálogo da empresa ativa.
+  useEffect(() => {
+    if (!servico || !data) return;
+    const encontrado = data.servicos.find(s => s.id === servico);
+    if (encontrado) {
+      setFiltroCat('todos');
+      setBusca(encontrado.nome);
+    } else {
+      Alert.alert('Serviço indisponível', 'Atualize o catálogo e tente novamente.');
+    }
+    router.setParams({ servico: '' });
+  }, [servico, data]);
 
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,

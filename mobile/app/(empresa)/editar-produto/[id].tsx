@@ -32,6 +32,8 @@ import {
   unidadePedeQtdPorUnidade, montarProduto, margemVenda, formatarQuantidadeBR,
   type TipoProduto, type OriginalProduto,
 } from '@shared/estoque';
+import { camposIcone, erroIconeSemColuna, type EscolhaIcone } from '@shared/icone-produto';
+import { SeletorIconeProduto } from '@/components/IconeProduto';
 import { useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
 import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
@@ -197,6 +199,8 @@ function EditarProdutoScreen() {
   const [precoVenda, setPrecoVenda] = useState('');
   /** Valores do produto como vieram do banco (a edição nunca perde saldo, decimais ou categoria legada). */
   const [original,   setOriginal]   = useState<OriginalProduto | null>(null);
+  const [icone, setIcone] = useState<EscolhaIcone>({ icone: null, icone_cor: null });
+  const [iconeOriginal, setIconeOriginal] = useState<EscolhaIcone | null>(null);
   const [erroCarga,  setErroCarga]  = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [salvando,   setSalvando]   = useState(false);
@@ -251,6 +255,9 @@ function EditarProdutoScreen() {
           setEstMin(formatarQuantidadeBR(minimo));
           setCusto(custoDb > 0 ? custoDb.toFixed(2).replace('.', ',') : '');
           setPrecoVenda(venda > 0 ? venda.toFixed(2).replace('.', ',') : '');
+          const salvo = { icone: data.icone ?? null, icone_cor: data.icone_cor ?? null };
+          setIcone(salvo);
+          setIconeOriginal(salvo);
           setOriginal({ estoque_atual: atual, estoque_minimo: minimo, qtd_por_unidade: qtd, categoria: data.categoria ?? '', preco_venda: venda });
         }
         setCarregando(false);
@@ -289,9 +296,9 @@ function EditarProdutoScreen() {
     setSalvando(true);
     try {
       const { data, error } = await supabase.from('produtos')
-        .update(r.payload).eq('id', id).eq('empresa_id', empresaAtiva.id).select('id');
+        .update({ ...r.payload, ...(tipo === 'venda' ? camposIcone(icone, iconeOriginal) : {}) }).eq('id', id).eq('empresa_id', empresaAtiva.id).select('id');
       if (error) {
-        Alert.alert('Não foi possível salvar', mensagemErroBanco(error, 'salvar este produto'));
+        Alert.alert('Não foi possível salvar', erroIconeSemColuna(error) ?? mensagemErroBanco(error, 'salvar este produto'));
         return;
       }
       // Zero linhas = o banco recusou em silêncio (sem permissão de estoque).
@@ -444,6 +451,8 @@ function EditarProdutoScreen() {
               dica={margem !== null ? `Margem: ${margem}%` : 'Aparece no PDV'}
             />
           )}
+
+          {tipo === 'venda' && <SeletorIconeProduto nome={nome} valor={icone} onChange={setIcone} />}
 
         </MotiView>
       </ScrollView>

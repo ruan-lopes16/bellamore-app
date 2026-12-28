@@ -11,6 +11,7 @@
  * shared/kpis-financeiros.ts. Datas do mês em Brasília (@shared/periodos).
  */
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
@@ -30,7 +31,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { avancarComEnter } from '@/lib/formNav';
 import { KpisFinanceiroSkeleton, GraficosDespesasSkeleton } from './FinanceiroSkeleton';
-import { format, addMonths, subMonths, isSameMonth } from 'date-fns';
+import { format, addMonths, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { buildDespesaPagamentoUpdate, formatValorMonetarioInput, parseValorMonetario, diasParaVencimento, progressoVencimento, calcularRecorrenciaAtePorParcelas, clampParcelaAtual, calcularParcelaDerivada, dividirValorCompra, recorrentesParaLancarNoMes, planejarExclusaoRecorrencia, fimDoMesAnterior, chaveDespesa, montarLancamentosRecorrentes, textoRecorrentesPendentes, textoLancamentoRecorrentes, type DespesaRecorrenteTemplate } from '@shared/despesas';
 import { carregarHistoricoRecorrentesMensais, lancarRecorrentesMensais, carregarChavesPuladas, pularMesRecorrente, encerrarSerieRecorrente, carregarSerieRecorrente, excluirRecorrencia } from '@shared/despesas-consultas';
@@ -183,12 +184,12 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
     : null;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Nova despesa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">Nova despesa</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -227,12 +228,13 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
           </div>
           <div className="border-t border-border pt-4">
             <label className="flex items-center gap-3 cursor-pointer">
-              <div onClick={() => setRecorrente(v => !v)}
-                className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+              <input type="checkbox" className="sr-only peer" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
+              <span aria-hidden="true"
+                className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
                 {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
-              </div>
+              </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
                 Despesa recorrente
@@ -316,7 +318,7 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -382,12 +384,12 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
 
   const chipBase = 'flex-1 px-3 py-2 rounded-xl text-xs font-bold border transition';
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Lançamento de retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">{editando ? 'Editar lançamento' : 'Registrar retirada'}</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -489,7 +491,7 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -524,7 +526,7 @@ function DevolucaoModal({ retirada, saldo, empresaId, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Registrar devolução" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Registrar devolução</p>
@@ -563,7 +565,7 @@ function DevolucaoModal({ retirada, saldo, empresaId, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -587,7 +589,7 @@ function ConverterModal({ retirada, saldo, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Converter em retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Converter em retirada</p>
@@ -604,7 +606,7 @@ function ConverterModal({ retirada, saldo, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -626,7 +628,7 @@ function ExcluirRetiradaModal({ retirada, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Excluir retirada" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Excluir lançamento</p>
@@ -642,7 +644,7 @@ function ExcluirRetiradaModal({ retirada, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -674,7 +676,7 @@ function MarcarPagoModal({ despesa, onClose, onSalvo }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Marcar despesa como paga" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">Confirmar pagamento</p>
@@ -704,7 +706,7 @@ function MarcarPagoModal({ despesa, onClose, onSalvo }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -727,7 +729,7 @@ function ConfirmarPagamentoTaxaModal({ titulo, clienteNome, valor, onClose, onCo
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Confirmar pagamento de taxa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-xs p-6 max-h-[90dvh] overflow-y-auto">
         <p className="text-xs text-text-4 uppercase tracking-wide font-semibold mb-1">{titulo}</p>
@@ -759,7 +761,7 @@ function ConfirmarPagamentoTaxaModal({ titulo, clienteNome, valor, onClose, onCo
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -893,12 +895,12 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
     : null;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Editar despesa" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="font-serif text-xl text-text">Editar despesa</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div>
@@ -937,12 +939,13 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
           </div>
           <div className="border-t border-border pt-4">
             <label className="flex items-center gap-3 cursor-pointer">
-              <div onClick={() => setRecorrente(v => !v)}
-                className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+              <input type="checkbox" className="sr-only peer" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
+              <span aria-hidden="true"
+                className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
                 {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
-              </div>
+              </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
                 Despesa recorrente
@@ -1058,7 +1061,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -1152,112 +1155,118 @@ export default function FinanceiroPage() {
   const [lancandoRec,           setLancandoRec]           = useState(false);
   const [editarDespesa,         setEditarDespesa]         = useState<Despesa | null>(null);
 
-  const isHoje = isSameMonth(mesRef, new Date());
-
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId };
-      if (membro) {
-        setEmpresaId(membro.empresa_id);
-      }
+      if (ativo && user) setEmpresaId(empresaAtiva.empresaId);
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
+
+  // Uma gravação atualiza o mês que continua visível, inclusive se a pessoa já mudou de mês.
+  const [revisao, setRevisao] = useState(0);
+  function recarregar() {
+    setLoading(true);
+    setErroCarga(null);
+    setRevisao(n => n + 1);
+  }
+
+  function trocarMes(passo: number) {
+    setLoading(true);
+    setErroCarga(null);
+    setMesRef(m => addMonths(m, passo));
+  }
 
   useEffect(() => {
     if (!empresaId) return;
-    carregar(empresaId, mesRef);
-  }, [empresaId, mesRef, isOwner]);
-
-  async function carregar(empId: string, mes: Date) {
     const req = ++reqRef.current;
-    setLoading(true);
-    const chave   = chaveDoMesExibido(mes);
-    const periodo = limitesMes(chave);
-    const chaves6 = Array.from({ length: 6 }, (_, i) => somarMeses(chave, i - 5));
-    const ini = periodo.startIso;
-    const fim = periodo.endIso;
-    setErroCarga(null);
+    async function carregar(empId: string, mes: Date) {
+      const chave   = chaveDoMesExibido(mes);
+      const periodo = limitesMes(chave);
+      const chaves6 = Array.from({ length: 6 }, (_, i) => somarMeses(chave, i - 5));
+      const ini = periodo.startIso;
+      const fim = periodo.endIso;
 
-    try {
-      const [dados, despLista, recMesAnt, taxasLista, reservaLista, retiradasDados, chavesPuladas] = await Promise.all([
-        // KPIs do mês, do mês anterior e dos 6 meses do gráfico — uma busca só.
-        carregarDadosFinanceiros(supabase, empId, uniaoLimites(limitesMes(chaves6[0]), periodo)),
-        // Lista de despesas do mês (pendentes + pagas)
-        supabase.from('despesas').select('*')
-          .eq('empresa_id', empId)
-          .or(filtroDespesasDoMes(periodo))
-          .order('status').order('data_vencimento'),
-        // Histórico das recorrentes mensais (paginado, regra única de shared)
-        carregarHistoricoRecorrentesMensais(supabase, empId, periodo.startDate),
-        // Lista de taxas de cancelamento do mês (pendentes + pagas)
-        supabase.from('taxas_cancelamento')
-          .select('*, cliente:clientes(nome)')
-          .eq('empresa_id', empId)
-          .neq('status', 'cancelada')
-          .gte('created_at', ini).lte('created_at', fim)
-          .order('status').order('created_at'),
-        // Lista de taxas de reserva do mês. 'cancelada' fica de fora: é o estado
-        // terminal das taxas encerradas pelo trigger quando o atendimento acontece
-        // (migration 061) — não é cobrança nem dívida.
-        supabase.from('taxas_reserva')
-          .select('*, cliente:clientes(nome)')
-          .eq('empresa_id', empId)
-          .neq('status', 'cancelada')
-          .gte('created_at', ini).lte('created_at', fim)
-          .order('status').order('created_at'),
-        // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
-        isOwner
-          ? carregarRetiradas(supabase, empId)
-          : Promise.resolve({ rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
-        // Séries marcadas "pular" neste mês (erro de carga aborta: sem isso o banner sugeriria de novo).
-        carregarChavesPuladas(supabase, empId, periodo.startDate),
-      ]);
+      try {
+        const [dados, despLista, recMesAnt, taxasLista, reservaLista, retiradasDados, chavesPuladas] = await Promise.all([
+          // KPIs do mês, do mês anterior e dos 6 meses do gráfico — uma busca só.
+          carregarDadosFinanceiros(supabase, empId, uniaoLimites(limitesMes(chaves6[0]), periodo)),
+          // Lista de despesas do mês (pendentes + pagas)
+          supabase.from('despesas').select('*')
+            .eq('empresa_id', empId)
+            .or(filtroDespesasDoMes(periodo))
+            .order('status').order('data_vencimento'),
+          // Histórico das recorrentes mensais (paginado, regra única de shared)
+          carregarHistoricoRecorrentesMensais(supabase, empId, periodo.startDate),
+          // Lista de taxas de cancelamento do mês (pendentes + pagas)
+          supabase.from('taxas_cancelamento')
+            .select('*, cliente:clientes(nome)')
+            .eq('empresa_id', empId)
+            .neq('status', 'cancelada')
+            .gte('created_at', ini).lte('created_at', fim)
+            .order('status').order('created_at'),
+          // Lista de taxas de reserva do mês. 'cancelada' fica de fora: é o estado
+          // terminal das taxas encerradas pelo trigger quando o atendimento acontece
+          // (migration 061) — não é cobrança nem dívida.
+          supabase.from('taxas_reserva')
+            .select('*, cliente:clientes(nome)')
+            .eq('empresa_id', empId)
+            .neq('status', 'cancelada')
+            .gte('created_at', ini).lte('created_at', fim)
+            .order('status').order('created_at'),
+          // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
+          isOwner
+            ? carregarRetiradas(supabase, empId)
+            : Promise.resolve({ rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
+          // Séries marcadas "pular" neste mês (erro de carga aborta: sem isso o banner sugeriria de novo).
+          carregarChavesPuladas(supabase, empId, periodo.startDate),
+        ]);
 
-      if (req !== reqRef.current) return;   // resposta velha: outra carga já começou
+        if (req !== reqRef.current) return;   // resposta velha: outra carga já começou
 
-      // Erro em qualquer consulta direta aborta a carga: sem isso, despesas do mês
-      // viram [] e o auto-lançamento proporia duplicar todas as recorrentes.
-      for (const r of [despLista, taxasLista, reservaLista]) {
-        if (r.error) throw r.error;
+        // Erro em qualquer consulta direta aborta a carga: sem isso, despesas do mês
+        // viram [] e o auto-lançamento proporia duplicar todas as recorrentes.
+        for (const r of [despLista, taxasLista, reservaLista]) {
+          if (r.error) throw r.error;
+        }
+
+        const doMes = recortarDados(dados, periodo);
+        setKpis(calcularKpisFinanceiros(dados, periodo));
+        setKpisAnt(calcularKpisFinanceiros(dados, limitesMes(somarMeses(chave, -1))));
+        setTopServicos(rankingAtendimentos(doMes.agendamentos, 'servico', doMes.servicosExtras).slice(0, 5)
+          .map(s => ({ nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual) })));
+        setMetodos(resumoMetodosPagamento(doMes.pagamentos));
+        setEvolucao(evolucaoMensal(dados, chaves6)
+          .map(p => ({ mes: p.rotulo, receita: p.bruto, comissoes: p.comissoes, gastos: p.despesas })));
+        setTaxasCancelamento((taxasLista.data ?? []) as TaxaCancelamento[]);
+        setTaxasReserva((reservaLista.data ?? []) as TaxaReserva[]);
+        setDespesas((despLista.data ?? []) as Despesa[]);
+
+        // Auto-lançamento: regra única (shared/despesas). Só chega aqui se a lista
+        // de despesas do mês veio sem erro — com erro, nada é proposto.
+        const todasMensais = recMesAnt;
+        setRecorrentesParaLancar(recorrentesParaLancarNoMes(todasMensais, (despLista.data ?? []) as Despesa[], periodo.startDate, chavesPuladas));
+        setHistoricoMensal(todasMensais);
+
+        setRetiradasTodas(retiradasDados.rows as RetiradaSocia[]);
+        setRetiradasDevs(retiradasDados.devs as RetiradaSociaDevolucao[]);
+      } catch (e) {
+        if (req !== reqRef.current) return;
+        // Não deixa números do mês anterior na tela: zera tudo que depende do mês.
+        setKpis(KPIS_ZERADOS); setKpisAnt(KPIS_ZERADOS);
+        setTopServicos([]); setMetodos([]); setEvolucao([]);
+        setDespesas([]); setTaxasCancelamento([]); setTaxasReserva([]);
+        setRecorrentesParaLancar([]); setHistoricoMensal([]);
+        setRetiradasTodas([]); setRetiradasDevs([]);
+        setErroCarga((e as Error).message || 'erro desconhecido');
       }
-
-      const doMes = recortarDados(dados, periodo);
-      setKpis(calcularKpisFinanceiros(dados, periodo));
-      setKpisAnt(calcularKpisFinanceiros(dados, limitesMes(somarMeses(chave, -1))));
-      setTopServicos(rankingAtendimentos(doMes.agendamentos, 'servico', doMes.servicosExtras).slice(0, 5)
-        .map(s => ({ nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual) })));
-      setMetodos(resumoMetodosPagamento(doMes.pagamentos));
-      setEvolucao(evolucaoMensal(dados, chaves6)
-        .map(p => ({ mes: p.rotulo, receita: p.bruto, comissoes: p.comissoes, gastos: p.despesas })));
-      setTaxasCancelamento((taxasLista.data ?? []) as TaxaCancelamento[]);
-      setTaxasReserva((reservaLista.data ?? []) as TaxaReserva[]);
-      setDespesas((despLista.data ?? []) as Despesa[]);
-
-      // Auto-lançamento: regra única (shared/despesas). Só chega aqui se a lista
-      // de despesas do mês veio sem erro — com erro, nada é proposto.
-      const todasMensais = recMesAnt;
-      setRecorrentesParaLancar(recorrentesParaLancarNoMes(todasMensais, (despLista.data ?? []) as Despesa[], periodo.startDate, chavesPuladas));
-      setHistoricoMensal(todasMensais);
-
-      setRetiradasTodas(retiradasDados.rows as RetiradaSocia[]);
-      setRetiradasDevs(retiradasDados.devs as RetiradaSociaDevolucao[]);
-    } catch (e) {
-      if (req !== reqRef.current) return;
-      // Não deixa números do mês anterior na tela: zera tudo que depende do mês.
-      setKpis(KPIS_ZERADOS); setKpisAnt(KPIS_ZERADOS);
-      setTopServicos([]); setMetodos([]); setEvolucao([]);
-      setDespesas([]); setTaxasCancelamento([]); setTaxasReserva([]);
-      setRecorrentesParaLancar([]); setHistoricoMensal([]);
-      setRetiradasTodas([]); setRetiradasDevs([]);
-      setErroCarga((e as Error).message || 'erro desconhecido');
+      if (req === reqRef.current) setLoading(false);
     }
-    if (req === reqRef.current) setLoading(false);
-  }
 
-  function recarregar() { if (empresaId) carregar(empresaId, mesRef); }
+    void carregar(empresaId, mesRef);
+    return () => { reqRef.current += 1; };
+  }, [empresaId, mesRef, isOwner, revisao]);
 
   /**
    * "Pagar" direto (padrão do dono, 2026-12): marca a despesa como paga hoje (Brasília) com o valor
@@ -1347,7 +1356,7 @@ export default function FinanceiroPage() {
       return;
     }
     setConfirmarTaxaCanc(null);
-    if (empresaId) await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   /**
@@ -1368,7 +1377,7 @@ export default function FinanceiroPage() {
       alert('Você não tem permissão para dispensar esta taxa. Peça a um gestor.');
       return;
     }
-    await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   async function marcarReservaPaga(taxa: TaxaReserva, metodo: string | null) {
@@ -1386,7 +1395,7 @@ export default function FinanceiroPage() {
       return;
     }
     setConfirmarTaxaReserva(null);
-    if (empresaId) await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   // Números do mês — todos de calcularKpisFinanceiros (mesmos do mobile/Dashboard/Relatórios).
@@ -1434,8 +1443,8 @@ export default function FinanceiroPage() {
         isOpen={calendarioAberto}
         isNextDisabled={false}
         onToggle={() => setCalendarioAberto(open => !open)}
-        onPreviousMonth={() => setMesRef(m => subMonths(m, 1))}
-        onNextMonth={() => setMesRef(m => addMonths(m, 1))}
+        onPreviousMonth={() => trocarMes(-1)}
+        onNextMonth={() => trocarMes(1)}
         acoes={
           <ExportButton
             disabled={loading || !!erroCarga}
@@ -1881,8 +1890,8 @@ export default function FinanceiroPage() {
             {taxasCancelamento.map((t, i) => (
               <div key={t.id}
                 className={`flex items-center gap-2 px-4 py-3 ${i < taxasCancelamento.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                <button type="button" disabled={t.status !== 'pendente' || !podeMarcarTaxas}
+                  className={`flex text-left items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
                   onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaCanc(t)}>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${t.status === 'pago' ? 'bg-green-soft' : 'bg-amber-soft'}`}>
                     {t.status === 'pago'
@@ -1907,7 +1916,7 @@ export default function FinanceiroPage() {
                       {t.status === 'pago' ? 'Paga' : 'Pendente'}
                     </span>
                   </div>
-                </div>
+                </button>
                 {t.status === 'pendente' && podeMarcarTaxas && temColunaCobrar && (
                   <button type="button" onClick={() => dispensarTaxaCancelamento(t)}
                     className="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-border bg-bg text-text-2 hover:border-primary/40 transition">
@@ -1929,8 +1938,8 @@ export default function FinanceiroPage() {
             {taxasReserva.map((t, i) => (
               <div key={t.id}
                 className={`flex items-center gap-2 px-4 py-3 ${i < taxasReserva.length - 1 ? 'border-b border-border' : ''}`}>
-                <div
-                  className={`flex items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
+                <button type="button" disabled={t.status !== 'pendente' || !podeMarcarTaxas}
+                  className={`flex text-left items-center gap-3 flex-1 min-w-0 rounded-lg ${t.status === 'pendente' && podeMarcarTaxas ? 'cursor-pointer hover:bg-bg transition' : ''}`}
                   onClick={() => t.status === 'pendente' && podeMarcarTaxas && setConfirmarTaxaReserva(t)}>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
                     t.status === 'pago' ? 'bg-green-soft' : t.status === 'retida' ? 'bg-border' : 'bg-amber-soft'
@@ -1959,7 +1968,7 @@ export default function FinanceiroPage() {
                       {t.status === 'pago' ? 'Paga' : t.status === 'retida' ? 'Retida' : 'Pendente'}
                     </span>
                   </div>
-                </div>
+                </button>
               </div>
             ))}
           </div>

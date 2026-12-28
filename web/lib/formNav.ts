@@ -1,38 +1,43 @@
 import type React from 'react';
 
+/** Desconsidera inclusive os campos de etapas ocultas ou bloqueadas pelo contêiner. */
+function disponivel(el: HTMLElement): boolean {
+  if (el.tabIndex < 0 || el.matches(':disabled, input[type="hidden"]')) return false;
+  if (el.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return false;
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true });
+  if (getComputedStyle(el).visibility === 'hidden') return false;
+  for (let pai: HTMLElement | null = el; pai; pai = pai.parentElement) {
+    if (getComputedStyle(pai).display === 'none') return false;
+  }
+  return true;
+}
+
 /**
- * Handler de `onKeyDown` para <form> de modal: Enter move o foco para o
- * próximo campo focável (input/select/textarea habilitado e não escondido
- * via `hidden`) em vez de enviar o formulário. No último campo, foca o
- * botão `type="submit"` — não envia; exige um Enter/clique explícito nele.
- * Tab continua nativo. Enter em <textarea> e em <button> mantém o
- * comportamento padrão (quebra de linha / clique).
- *
- * Uso: <form onKeyDown={avancarComEnter}>
+ * Enter avança pelos campos do formulário até o botão de envio, sem salvar
+ * implicitamente. O SearchSelect recebe o foco fechado e trata seu próprio Enter.
+ * Tab, botões, atalhos e quebras de linha em textarea mantêm o comportamento nativo.
  */
 export function avancarComEnter(e: React.KeyboardEvent<HTMLFormElement>): void {
-  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-  // Enter que confirma composição de IME (acentuação, etc.) não é navegação.
-  if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+  if (e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+
   const alvo = e.target as HTMLElement;
-  if (alvo.tagName === 'TEXTAREA' || alvo.tagName === 'BUTTON') return;
+  if (!alvo.matches('input, select') || alvo.matches('[role="combobox"], input:is([type="submit"], [type="button"], [type="reset"])')) return;
   e.preventDefault();
+  if (e.repeat) return;
 
-  const campos = Array.from(
-    e.currentTarget.querySelectorAll<HTMLElement>('input, select, textarea'),
-  ).filter((el) => {
-    if (el.hasAttribute('disabled') || el.tabIndex < 0) return false;
-    if ((el as HTMLElement).hidden || el.closest('[hidden]')) return false;
-    return true;
-  });
-
+  const campos = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(
+    'input:not([type="button"], [type="submit"], [type="reset"]), select, textarea',
+  ));
   const i = campos.indexOf(alvo);
   if (i < 0) return;
-  const prox = campos[i + 1];
+  const prox = campos.slice(i + 1).find(disponivel);
   if (prox) {
     prox.focus();
-    (prox as HTMLInputElement).select?.();
+    if (prox.getAttribute('role') !== 'combobox') (prox as HTMLInputElement).select?.();
   } else {
-    e.currentTarget.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+    Array.from(e.currentTarget.querySelectorAll<HTMLElement>(
+      'button[type="submit"], input[type="submit"]',
+    )).find(disponivel)?.focus();
   }
 }

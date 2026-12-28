@@ -41,6 +41,11 @@ import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import SuccessCheck from '@/components/SuccessCheck';
+import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { ArcoCarrinho, useVitrine } from '@/components/Vitrine';
+import { IconeProduto } from '@/components/IconeProduto';
+import { casaBusca } from '@shared/busca';
+import { dataDoDia } from '@shared/agenda-grade';
 import { statusEstoque, formatarQuantidadeBR } from '@shared/estoque';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
@@ -60,14 +65,14 @@ import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda } from '@shared/moeda';
-import { limitesDias, chaveDiaExibido, horaBRT, rotuloDiaExtenso } from '@shared/periodos';
+import { limitesDias, chaveDiaExibido, horaBRT, hojeBRT, rotuloDiaExtenso } from '@shared/periodos';
 import { useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
 import { Sk, SkTela, SkLista } from '@/components/Esqueleto';
 
 
 // ── Tipos ─────────────────────────────────────────────────────
 
-type Produto = ProdutoVenda & { categoria: string | null; estoque_minimo: number | null };
+type Produto = ProdutoVenda & { categoria: string | null; estoque_minimo: number | null; icone?: string | null; icone_cor?: string | null };
 type Cliente = { id: string; nome: string; telefone: string | null };
 
 type VendaHistorico = {
@@ -127,6 +132,10 @@ function VendasScreen() {
   // Maquininhas, bandeiras e taxas por parcela (migration 086; sem ela, a configuração legada da 084).
   const [config, setConfig] = useState<ConfigCartoes>(() => configIndisponivel());
 
+  const vitrine = useVitrine();
+  const rolagem = useRef<ScrollView>(null);
+  const topoCarrinho = useRef(0);
+
   // Catálogo
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -158,7 +167,7 @@ function VendasScreen() {
   const [sucesso, setSucesso] = useState<Sucesso | null>(null);
 
   // Histórico
-  const [dia, setDia] = useState<Date>(() => new Date());
+  const [dia, setDia] = useState<Date>(() => dataDoDia(hojeBRT()));
   const [vendas, setVendas] = useState<VendaHistorico[]>([]);
   const [loadingVendas, setLoadingVendas] = useState(false);
   const [erroVendas, setErroVendas] = useState<string | null>(null);
@@ -179,7 +188,8 @@ function VendasScreen() {
     const req = ++reqCarregarRef.current;
     const [rProdutos, rClientes, rCartoes] = await Promise.all([
       supabase.from('produtos')
-        .select('id, nome, categoria, preco_venda, estoque_atual, estoque_minimo, unidade')
+        // `*`: icone e icone_cor só existem com a 114, e pedir coluna que não existe derruba a consulta.
+        .select('*')
         .eq('empresa_id', empresaId).eq('ativo', true).eq('tipo', 'venda').order('nome'),
       // Paginada: acima de 1000 clientes o PostgREST cortaria a lista em silêncio.
       buscarTodasOuLancar<Cliente>((de, ate) => supabase.from('clientes')
@@ -249,16 +259,15 @@ function VendasScreen() {
 
   // ── Filtros locais
   const produtosFiltrados = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    if (!q) return produtos;
-    return produtos.filter(p => p.nome.toLowerCase().includes(q) || (p.categoria ?? '').toLowerCase().includes(q));
+    if (!busca.trim()) return produtos;
+    return produtos.filter(p => casaBusca(busca, p.nome, p.categoria));
   }, [produtos, busca]);
   const clienteSel = clientes.find(c => c.id === clienteId) ?? null;
   const clientesFiltrados = useMemo(() => {
     const q = buscaCliente.trim().toLowerCase();
     if (!q) return [];
     const digitos = q.replace(/\D/g, '');
-    return clientes.filter(c => c.nome.toLowerCase().includes(q) || (!!digitos && (c.telefone ?? '').replace(/\D/g, '').includes(digitos))).slice(0, 6);
+    return clientes.filter(c => casaBusca(q, c.nome) || (!!digitos && (c.telefone ?? '').replace(/\D/g, '').includes(digitos))).slice(0, 6);
   }, [clientes, buscaCliente]);
 
   // ── Totais (mesma regra da comanda e do web)
@@ -399,10 +408,13 @@ function VendasScreen() {
       <View style={{ flex: 1, backgroundColor: C.surface, paddingTop: insets.top }}>
         <BarraDeStatus />
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 24, paddingBottom: insets.bottom + 32 }}>
+          <View style={{ alignSelf: 'flex-end' }}>
+            <PrivacyToggle color={C.text2} bg={C.bg} borderColor={C.border} size={44} redondo />
+          </View>
           <SuccessCheck size={84} />
           <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(200)}>
             <Text style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 16 }}>Venda finalizada</Text>
-            <Text style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>{formatarMoeda(s.total)}</Text>
+            <SecretText style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>{formatarMoeda(s.total)}</SecretText>
             <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 2 }}>
               {s.cliente ? s.cliente.nome : 'Venda avulsa'}
             </Text>
@@ -413,13 +425,13 @@ function VendasScreen() {
             {s.itens.map((i, idx) => (
               <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text, flex: 1 }}>{i.descricao} × {i.quantidade}</Text>
-                <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{formatarMoeda(i.valor * i.quantidade)}</Text>
+                <SecretText style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{formatarMoeda(i.valor * i.quantidade)}</SecretText>
               </View>
             ))}
             {s.desconto > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.greenTexto }}>Desconto</Text>
-                <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.greenTexto }}>− {formatarMoeda(s.desconto)}</Text>
+                <SecretText style={{ fontFamily: fonte('600'), fontSize: 13, color: C.greenTexto }}>− {formatarMoeda(s.desconto)}</SecretText>
               </View>
             )}
             <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.text3, marginTop: 8 }}>Pagamento</Text>
@@ -428,7 +440,7 @@ function VendasScreen() {
               return (
                 <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: m.bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, gap: 8 }}>
                   <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: m.cor, flex: 1 }}>{rotuloPagamento(config, sp)}</Text>
-                  <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: m.cor }}>{formatarMoeda(parseValorBR(sp.valor))}</Text>
+                  <SecretText style={{ fontFamily: fonte('500'), fontSize: 12, color: m.cor }}>{formatarMoeda(parseValorBR(sp.valor))}</SecretText>
                 </View>
               );
             })}
@@ -473,11 +485,11 @@ function VendasScreen() {
   const chaveDia = chaveDiaExibido(dia);
   const qtdItens = cart.reduce((acc, i) => acc + i.quantidade, 0);
   const rotuloItens = `${qtdItens} ${qtdItens === 1 ? 'item' : 'itens'}`;
-  const ehHoje = chaveDia === chaveDiaExibido(new Date());
+  const ehHoje = chaveDia === hojeBRT();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <View ref={vitrine.tela} collapsable={false} style={{ flex: 1, backgroundColor: C.bg }}>
         <BarraDeStatus />
         {/* Header padrão na faixa roxa (com voltar, pois Vendas abre por cima do menu) */}
         <FaixaTopo marginBottom={10}>
@@ -505,7 +517,7 @@ function VendasScreen() {
         {aba === 'nova' ? (
           <>
             {/* Folga só do tamanho do rodapé fixo (Finalizar + aviso), sem rolagem à toa. */}
-            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120, gap: 16 }} keyboardShouldPersistTaps="handled">
+            <ScrollView ref={rolagem} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120, gap: 16 }} keyboardShouldPersistTaps="handled">
               {erroCarga && (
                 <TouchableOpacity onPress={carregar} style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
                   <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto }}>{erroCarga} — toque para tentar de novo.</Text>
@@ -537,19 +549,25 @@ function VendasScreen() {
                       const semEstoque = p.estoque_atual <= 0;
                       const acabando = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0) !== 'ok';
                       return (
-                        <TouchableOpacity key={p.id} onPress={() => setCart(prev => adicionarAoCarrinho(prev, p))}
-                          disabled={semEstoque || travada} activeOpacity={0.7}
+                        <TouchableOpacity key={p.id} onPress={e => {
+                          setCart(prev => adicionarAoCarrinho(prev, p));
+                          vitrine.enviar(e, p);
+                        }}
+                          accessibilityRole="button"
+                          accessibilityLabel={p.nome + (semEstoque ? ', sem estoque' : (noCart ? ', ' + noCart.quantidade + ' no carrinho' : ', adicionar ao carrinho'))}
+                          disabled={semEstoque || travada || (noCart?.quantidade ?? 0) >= p.estoque_atual} activeOpacity={0.7}
                           style={{
                             flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11,
                             borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg, opacity: semEstoque ? 0.5 : 1,
                           }}>
+                          <IconeProduto produto={p} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{p.nome}</Text>
                             <Text style={{ fontFamily: fonte(acabando ? '500' : '400'), fontSize: 12, color: acabando ? C.rose : C.text3 }}>
                               {semEstoque ? 'Sem estoque' : `${formatarQuantidadeBR(p.estoque_atual)} em estoque`}
                             </Text>
                           </View>
-                          <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{formatarMoeda(p.preco_venda)}</Text>
+                          <SecretText style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{formatarMoeda(p.preco_venda)}</SecretText>
                           <View style={{
                             width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
                             backgroundColor: noCart ? C.primary : C.surface, borderWidth: noCart ? 0 : 1, borderColor: C.border,
@@ -566,7 +584,7 @@ function VendasScreen() {
               </View>
 
               {/* ── Carrinho ── */}
-              <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14 }}>
+              <View onLayout={e => { topoCarrinho.current = e.nativeEvent.layout.y; }} style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                   <Text style={{ fontFamily: fonte('600'), fontSize: 14.5, color: C.text }}>
                     Carrinho<Text style={{ fontFamily: fonte('400'), fontSize: 12.5, color: C.text3 }}>  {rotuloItens}</Text>
@@ -585,7 +603,7 @@ function VendasScreen() {
                   <View key={item.produtoId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{item.nome}</Text>
-                      <Text style={{ fontFamily: fonte('400'), fontSize: 11, color: C.text3 }}>{formatarMoeda(item.precoUnitario)} / {item.unidade}</Text>
+                      <SecretText style={{ fontFamily: fonte('400'), fontSize: 11, color: C.text3 }}>{formatarMoeda(item.precoUnitario)} / {item.unidade}</SecretText>
                     </View>
                     <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
                       disabled={travada}
@@ -598,9 +616,9 @@ function VendasScreen() {
                       style={{ width: 30, height: 30, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: travada || item.quantidade >= item.estoqueAtual ? 0.3 : 1 }}>
                       <Plus size={12} color={C.text2} />
                     </TouchableOpacity>
-                    <Text style={{ width: 76, textAlign: 'right', fontFamily: fonte('700'), fontSize: 13, color: C.text }} numberOfLines={1} adjustsFontSizeToFit>
+                    <SecretText style={{ width: 76, textAlign: 'right', fontFamily: fonte('700'), fontSize: 13, color: C.text }} numberOfLines={1} adjustsFontSizeToFit>
                       {formatarMoeda(item.precoUnitario * item.quantidade)}
-                    </Text>
+                    </SecretText>
                     <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))} disabled={travada}
                       style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', opacity: travada ? 0.3 : 1 }}>
                       <X size={13} color={C.text4} />
@@ -685,13 +703,13 @@ function VendasScreen() {
                   <>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
                       <Text style={{ fontFamily: fonte('400'), fontSize: 14, color: C.text2 }}>Subtotal</Text>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(subtotal)}</Text>
+                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(subtotal)}</SecretText>
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 }}>
                       <Text style={{ fontFamily: fonte('400'), fontSize: 14, color: C.text2 }}>
                         Desconto{descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}
                       </Text>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 14, color: C.redTexto }}>− {formatarMoeda(descontoN)}</Text>
+                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.redTexto }}>− {formatarMoeda(descontoN)}</SecretText>
                     </View>
                   </>
                 )}
@@ -749,9 +767,13 @@ function VendasScreen() {
                 </Text>
               )}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ minWidth: 0, flexShrink: 1 }}>
-                  <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3 }}>Total · {rotuloItens}</Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonte('600'), fontSize: 20, color: C.text, letterSpacing: -0.3 }}>{formatarMoeda(total)}</Text>
+                <View ref={vitrine.destino} collapsable={false} style={{ minWidth: 0, flexShrink: 1 }}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Ver carrinho, ' + rotuloItens}
+                    onPress={() => rolagem.current?.scrollTo({ y: Math.max(0, topoCarrinho.current - 12), animated: !vitrine.reduzir })}
+                    style={{ minHeight: 44, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.primaryTexto }}>Carrinho · {rotuloItens}</Text>
+                    <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonte('600'), fontSize: 20, color: C.text, letterSpacing: -0.3 }}>{formatarMoeda(total)}</SecretText>
+                  </TouchableOpacity>
                 </View>
                 <TouchableOpacity onPress={finalizar} disabled={botaoDesabilitado} activeOpacity={0.8}
                   style={{ flex: 1, height: 48, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, opacity: botaoDesabilitado ? 0.45 : 1 }}>
@@ -764,6 +786,7 @@ function VendasScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+            {vitrine.trajeto && <ArcoCarrinho key={vitrine.trajeto.id} trajeto={vitrine.trajeto} />}
           </>
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 10 }}>
@@ -784,7 +807,7 @@ function VendasScreen() {
             {!loadingVendas && !erroVendas && vendas.length > 0 && (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
                 <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.text3, textAlign: 'right' }}>
-                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · {formatarMoeda(vendas.reduce((s, v) => s + Math.round(Number(v.valor_final) * 100), 0) / 100)}
+                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · <SecretText>{formatarMoeda(vendas.reduce((s, v) => s + Math.round(Number(v.valor_final) * 100), 0) / 100)}</SecretText>
                 </Text>
                 {/* Mesma exportação do web (shared/exportacao/vendas.ts), com as vendas do dia */}
                 <BotaoExportar
@@ -823,13 +846,13 @@ function VendasScreen() {
                         {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(' · ')}
                       </Text>
                       <Text style={{ fontFamily: fonte('400'), fontSize: 11.5, color: C.text3, marginTop: 2 }}>
-                        {v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${formatarMoeda(p.valor)}`).join(' · ')}
+                        <SecretText>{v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${formatarMoeda(p.valor)}`).join(' · ')}</SecretText>
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(v.valor_final)}</Text>
+                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(v.valor_final)}</SecretText>
                       {Number(v.desconto) > 0 && (
-                        <Text style={{ fontFamily: fonte('400'), fontSize: 11.5, color: C.text4, textDecorationLine: 'line-through' }}>{formatarMoeda(v.valor_total)}</Text>
+                        <SecretText style={{ fontFamily: fonte('400'), fontSize: 11.5, color: C.text4, textDecorationLine: 'line-through' }}>{formatarMoeda(v.valor_total)}</SecretText>
                       )}
                     </View>
                   </View>

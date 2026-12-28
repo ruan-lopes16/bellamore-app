@@ -28,7 +28,9 @@
 
 import { SkGradeAgenda } from './loading';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Suspense, useState, useEffect, useEffectEvent, useCallback, useMemo, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
+import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
 import {
   format, addDays, addMonths, subMonths,
@@ -49,6 +51,8 @@ import { useScrollLock } from '@/lib/useScrollLock';
 import { Sk } from '@/components/Skeleton';
 import { SearchSelect } from '@/components/SearchSelect';
 import { SemanaView } from './SemanaView';
+import { useDatasAgenda, useHorariosAgenda } from './teclado';
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { SeletorProfissionais } from './SeletorProfissionais';
 import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
@@ -110,6 +114,9 @@ const supabase = createClient();
 
 // ── Tipos ─────────────────────────────────────────────────────
 
+/** Contrato das projeções paginadas da Agenda antes de chamar a rotina de paginação. */
+type Pagina<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
 type AgServicoRef = { id: string; nome: string; categoria: CategoriaServico | null; categoria_id?: string | null };
 type AgServico = { servico_id: string; servico: AgServicoRef | null; valor: number; duracao_minutos: number; ordem: number };
 type Ag = {
@@ -153,6 +160,14 @@ function corDoAg(ag: Ag, customs: CategoriaCustom[]): string {
 function suave(cor: string, pct: number): string {
   return `color-mix(in srgb, ${cor} ${pct}%, transparent)`;
 }
+type ReservaEmpresa = {
+  taxa_reserva_ativa: boolean; taxa_reserva_modo: 'percentual' | 'fixo'; taxa_reserva_valor: number;
+  saldo_expira_ativo: boolean; saldo_validade_dias: number | null;
+};
+type NomeRelacionado = { nome: string } | { nome: string }[] | null;
+type ConflitoConsulta = {
+  data_hora_inicio: string; data_hora_fim: string; cliente: NomeRelacionado; servico: NomeRelacionado;
+};
 type PacoteCatalogoOpt = { id: string; nome: string; preco: number; validade_dias: number | null; servicos: { servico_id: string }[] };
 type ClienteOpt = { id: string; nome: string; telefone?: string };
 type Servico    = { id: string; nome: string; preco: number; duracao_minutos: number };
@@ -198,9 +213,19 @@ const STATUS: Record<string, { label: string; bg: string; text: string; bdr: str
 };
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-function iniciais(nome?: string | null) {
-  return (nome ?? '?').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
+/** As relações singulares podem vir como objeto ou lista, conforme o cliente PostgREST. */
+function relacionado<T>(valor: T | T[] | null | undefined): T | null {
+  return Array.isArray(valor) ? valor[0] ?? null : valor ?? null;
 }
+
+type PessoaAgenda = { id: string; nome: string; foto_url?: string | null };
+function pessoasDaAgenda(membros: { user: PessoaAgenda | PessoaAgenda[] | null }[]): PessoaAgenda[] {
+  return membros.flatMap(m => {
+    const pessoa = relacionado(m.user);
+    return pessoa?.id && pessoa.nome ? [pessoa] : [];
+  });
+}
+
 /** Data curta de uma sessão de pacote; nunca lança em data inválida. */
 function fmtSessaoData(iso: string | null): string {
   if (!iso) return '—';
@@ -224,11 +249,10 @@ const STATUS_COR: Record<StatusAg, string> = {
   agendado: 'text-text-2', confirmado: 'text-primary', concluido: 'text-green', cancelado: 'text-red', faltou: 'text-red',
 };
 
-function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, statusInline = false, somenteLeitura = false, cor }: {
+function AgCard({ ag, onStatus, onEditar: onEditarProp, onDetalhes, statusInline = false, somenteLeitura = false, cor }: {
   ag: Ag;
   /** Cor da categoria do serviço (barra à esquerda). */
   cor?: string;
-  empresaId: string;
   onStatus: (id: string, s: string) => void;
   onEditar?: (ag: Ag) => void;
   /** Abre o detalhe (contatos, comanda e pagamentos). Ausente dentro do próprio detalhe. */
@@ -243,6 +267,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
 }) {
   const onEditar = somenteLeitura ? undefined : onEditarProp;
   const [menuAberto, setMenuAberto] = useState(false);
+  const botaoStatus = useRef<HTMLButtonElement>(null);
   const inicio = horaBRT(ag.data_hora_inicio);
   const fim    = horaBRT(ag.data_hora_fim);
   const st     = STATUS[ag.status] ?? { label: ag.status, bg: 'bg-bg', text: 'text-text-3' };
@@ -252,6 +277,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
 
   function selecionarStatus(s: string) {
     setMenuAberto(false);
+    botaoStatus.current?.focus();
     if (s === ag.status) return;
     onStatus(ag.id, s);
   }
@@ -269,7 +295,7 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
             <p className="font-semibold text-text text-[14px] truncate">{ag.cliente?.nome ?? '—'}</p>
             <div className="flex items-center gap-1 flex-shrink-0">
               {onEditar && (
-                <button onClick={() => onEditar(ag)}
+                <button type="button" aria-label={'Editar agendamento de ' + (ag.cliente?.nome ?? 'cliente')} onClick={() => onEditar(ag)}
                   className="w-6 h-6 rounded-lg flex items-center justify-center text-text-4 hover:text-accent hover:bg-accent/10 transition">
                   <Pencil size={11} strokeWidth={2.5}/>
                 </button>
@@ -281,8 +307,17 @@ function AgCard({ ag, empresaId, onStatus, onEditar: onEditarProp, onDetalhes, s
                   {st.label}
                 </span>
               ) : (
-                <div className="relative">
-                  <button
+                <div className="relative"
+                  onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMenuAberto(false); }}
+                  onKeyDown={e => {
+                    if (menuAberto && e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setMenuAberto(false);
+                      botaoStatus.current?.focus();
+                    }
+                  }}>
+                  <button ref={botaoStatus} type="button" aria-expanded={menuAberto} aria-label={'Alterar status, ' + st.label}
                     onClick={() => setMenuAberto(v => !v)}
                     className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-[5px] transition hover:opacity-80 ${st.bg} ${st.text}`}>
                     {st.label} ▾
@@ -361,7 +396,7 @@ function NovoAgModal({
   data, empresaId, onClose, onSalvo, agEditar, horaInicial, profIdInicial, meuUserId, onExcluido,
 }: {
   data: Date; empresaId: string;
-  onClose: () => void; onSalvo: () => void;
+  onClose: () => void; onSalvo: (dia: Date) => void;
   agEditar?: Ag;
   horaInicial?: string;
   profIdInicial?: string;
@@ -434,26 +469,24 @@ function NovoAgModal({
   // (a chave geral da empresa é o padrão) e, desligado, nenhuma linha de `taxas_reserva` é criada.
   const [taxaReservaCfg, setTaxaReservaCfg] = useState<{ ativa: boolean; modo: 'percentual' | 'fixo'; valor: number }>({ ativa: false, modo: 'percentual', valor: 0 });
   const [aplicarTaxaReserva, setAplicarTaxaReserva] = useState(true);
-  const [taxaReserva,        setTaxaReserva]        = useState('0');
-  const [taxaEditadaManual, setTaxaEditadaManual] = useState(false);
+  const [taxaEditadaManual, setTaxaEditadaManual] = useState<string | null>(null);
   const [taxaReservaCobrada, setTaxaReservaCobrada] = useState(false);
   const [taxaReservaMetodo,  setTaxaReservaMetodo]  = useState<MetodoPagTaxa | null>(null);
 
   // "Cliente pagou adiantado?": valor livre que nasce com o total (tudo pago) e acompanha o total
   // até a pessoa digitar. Grava como taxa de reserva já paga (regra em @shared/taxa-reserva).
   const [pagouAdiantado,   setPagouAdiantado]   = useState(false);
-  const [valorAdiantado,   setValorAdiantado]   = useState('');
-  const [adiantadoEditado, setAdiantadoEditado] = useState(false);
+  const [adiantadoEditado, setAdiantadoEditado] = useState<string | null>(null);
   const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
   // Validade do crédito do adiantado (dias; null = não expira): nasce da configuração da empresa.
   const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(null);
   // Padrão da empresa (undefined = configuração ainda não chegou) e se a pessoa já mexeu na validade.
   const [diasPadraoSaldo, setDiasPadraoSaldo] = useState<number | null | undefined>(undefined);
   const validadeEditadaRef = useRef(false);
-  const [saldoCliente,      setSaldoCliente]      = useState(0);
+  const [saldoLido, setSaldoLido] = useState<{ cliente: string; valor: number }>();
+  const saldoCliente = saldoLido?.cliente === clienteId ? saldoLido.valor : 0;
 
   // Pacote do cliente a consumir neste agendamento (opcional)
-  const [pacotesCliente,  setPacotesCliente]  = useState<PacoteClienteOpt[]>([]);
   const [pacoteClienteId, setPacoteClienteId] = useState(() => agEditar?.pacote_cliente_id ?? '');
 
   // Vender um pacote novo do catálogo pelo VenderPacoteModal (venda única, padrão "Cobrar na
@@ -463,10 +496,7 @@ function NovoAgModal({
   const [vendendoPacoteId, setVendendoPacoteId] = useState<string | null>(null);
   // Pacote vendido agora: fica vinculado mesmo fora da lista de elegíveis (ex.: combo).
   const [pacoteVendido, setPacoteVendido] = useState<{ id: string; nome: string; clienteId: string } | null>(null);
-  const pacoteVendidoIdRef = useRef<{ id: string; clienteId: string } | null>(null);
-  const pacoteClienteIdRef = useRef('');
   const [avisoPacote, setAvisoPacote] = useState('');
-  const [erroPacotes, setErroPacotes] = useState('');
   const [recargaPacotes, setRecargaPacotes] = useState(0);
 
   // Cadastro rápido de cliente novo, sem sair do modal de agendamento
@@ -522,23 +552,15 @@ function NovoAgModal({
     linhas: linhas.filter(l => l.servico_id).map(l => ({
       servico_id: l.servico_id, profissional_id: profId, valor: l.valor, duracao_min: l.duracao || 0, preco: precoDe(l.servico_id),
     })),
-    inicioIso: new Date().toISOString(),
+    inicioIso: inicioDe(hora)?.toISOString() ?? instanteBRT(chaveDiaExibido(dataSel), '00:00'),
   });
   const valorTotal = montado.valorTotal;
   const totalValor = valorTotal;
   const valoresOk = linhas.filter(l => l.servico_id).every(l => valorDigitadoValido(l.valor));
 
-  // Taxa de reserva sugerida sobre o total; recalcula quando o total muda, até a pessoa digitar a taxa.
-  useEffect(() => {
-    if (!taxaReservaCfg.ativa || taxaEditadaManual) return;
-    setTaxaReserva(String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ','));
-  }, [taxaReservaCfg, taxaEditadaManual, valorTotal]);
-
-  // Pagamento adiantado: padrão = total do atendimento (tudo pago), até a pessoa mudar o valor.
-  useEffect(() => {
-    if (!pagouAdiantado || adiantadoEditado) return;
-    setValorAdiantado(valorCampo(valorTotal));
-  }, [pagouAdiantado, adiantadoEditado, valorTotal]);
+  // Null indica sugestão automática. Inclusive uma edição para vazio ou zero prevalece sobre o total.
+  const taxaReserva = taxaEditadaManual ?? String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ',');
+  const valorAdiantado = adiantadoEditado ?? valorCampo(valorTotal);
 
   useEffect(() => {
     Promise.all([
@@ -554,12 +576,12 @@ function NovoAgModal({
         .select('id, nome, preco, validade_dias, servicos:pacote_servicos(servico_id)')
         .eq('empresa_id', empresaId).eq('ativo', true).order('nome'),
     ]).then(([c, p, s, pac]) => {
-      setClientes((c.data ?? []) as ClienteOpt[]);
-      setProfissionais((p.data ?? []).map((m: any) => ({ id: m.user.id, nome: m.user.nome })));
-      setServicos((s.data ?? []) as Servico[]);
-      setPacotesCatalogo(((pac.data ?? []) as any[]).map(p => ({
+      setClientes(c.data ?? []);
+      setProfissionais(pessoasDaAgenda(p.data ?? []));
+      setServicos(s.data ?? []);
+      setPacotesCatalogo((pac.data ?? []).map((p: PacoteCatalogoOpt) => ({
         id: p.id, nome: p.nome, preco: p.preco, validade_dias: p.validade_dias,
-        servicos: (p.servicos ?? []).map((x: any) => ({ servico_id: x.servico_id })),
+        servicos: p.servicos ?? [],
       })));
     });
   }, [empresaId]);
@@ -567,15 +589,17 @@ function NovoAgModal({
   // Recarrega ao trocar a data dentro do modal (o campo de data é editável).
   useEffect(() => {
     const dia = limitesDias(chaveDiaExibido(dataSel), chaveDiaExibido(dataSel));
+    let ativo = true;
     supabase
       .from('agenda_bloqueios')
-      .select('id, escopo, profissional_id, situacao, motivo, titulo, data_inicio, data_fim')
+      .select('id, escopo, profissional_id, situacao, motivo, titulo, data_inicio, data_fim, criado_por')
       .eq('empresa_id', empresaId)
       .lt('data_inicio', dia.endIso)
       .gt('data_fim', dia.startIso)
-      .then(({ data }: { data: any[] | null }) => {
-        setBloqueiosDia((data ?? []) as Bloqueio[]);
+      .then(({ data }: { data: Bloqueio[] | null }) => {
+        if (ativo) setBloqueiosDia(data ?? []);
       });
+    return () => { ativo = false; };
   }, [empresaId, dataSel]);
 
   // Configuração de taxa de reserva da empresa
@@ -583,11 +607,11 @@ function NovoAgModal({
     supabase.from('empresas')
       .select('taxa_reserva_ativa, taxa_reserva_modo, taxa_reserva_valor, saldo_expira_ativo, saldo_validade_dias')
       .eq('id', empresaId).single()
-      .then(({ data }: { data: any }) => {
+      .then(({ data }: { data: ReservaEmpresa | null }) => {
         if (data) {
           setTaxaReservaCfg({
             ativa: data.taxa_reserva_ativa,
-            modo: data.taxa_reserva_modo as 'percentual' | 'fixo',
+            modo: data.taxa_reserva_modo,
             valor: Number(data.taxa_reserva_valor),
           });
           const padrao = validadePadrao({ saldo_expira_ativo: !!data.saldo_expira_ativo, saldo_validade_dias: data.saldo_validade_dias ?? null });
@@ -598,57 +622,67 @@ function NovoAgModal({
   }, [empresaId]);
 
   // Saldo que a cliente já tem (aparece junto do "Cliente pagou adiantado?"). Erro → 0, sem quebrar.
-  const reqSaldoRef = useRef(0);
   useEffect(() => {
-    const req = ++reqSaldoRef.current;
-    if (!clienteId) { setSaldoCliente(0); return; }
+    if (!clienteId) return;
+    let ativo = true;
     carregarSaldoDisponivel(supabase, clienteId)
-      .then(v => { if (req === reqSaldoRef.current) setSaldoCliente(v); })
-      .catch(() => { if (req === reqSaldoRef.current) setSaldoCliente(0); });
+      .catch(() => 0)
+      .then(valor => { if (ativo) setSaldoLido({ cliente: clienteId, valor }); });
+    return () => { ativo = false; };
   }, [clienteId]);
 
-  // Dia do agendamento (AAAA-MM-DD): a validade do pacote vale nesse dia, não "hoje"
+  // A lista sempre pertence à cliente e ao dia consultados. Enquanto a consulta muda,
+  // a tela não oferece os pacotes nem o erro do período anterior.
   const diaForm = chaveDiaExibido(dataSel);
+  const consultaPacotes = useMemo(() => ({ empresaId, clienteId, diaForm, recargaPacotes }),
+    [empresaId, clienteId, diaForm, recargaPacotes]);
+  const [cargaPacotes, setCargaPacotes] = useState<{
+    consulta: typeof consultaPacotes; opcoes: PacoteClienteOpt[]; erro: string;
+  }>();
+  const respostaPacotes = cargaPacotes?.consulta === consultaPacotes ? cargaPacotes : undefined;
+  const pacotesCliente = respostaPacotes?.opcoes ?? [];
+  const erroPacotes = respostaPacotes?.erro ?? '';
 
-  pacoteClienteIdRef.current = pacoteClienteId;
+  // Usa as escolhas atuais, inclusive se a pessoa editou os serviços durante a consulta.
+  const conferirVinculo = useEffectEvent((opts: PacoteClienteOpt[]) => {
+    const vendido = pacoteVendido?.clienteId === clienteId ? pacoteVendido.id : null;
+    const mantido = pacoteClienteId === agEditar?.pacote_cliente_id || pacoteClienteId === vendido;
+    if (pacoteClienteId && !mantido && !opts.some(o => o.id === pacoteClienteId)) {
+      setAvisoPacote(AVISO_PACOTE_FORA_DA_DATA);
+    } else {
+      conferirCobertura(linhas, opts);
+    }
+    // A edição e a venda nova preservam o vínculo mesmo fora da lista (ex.: combo).
+    setPacoteClienteId(prev => opts.some(o => o.id === prev) || prev === agEditar?.pacote_cliente_id || prev === vendido ? prev : '');
+  });
 
-  // Pacotes ativos do cliente selecionado (para vincular ao agendamento)
   useEffect(() => {
-    setAvisoPacote(a => (a === AVISO_PACOTE_FORA_DA_DATA ? '' : a));
-    if (!clienteId) { setPacotesCliente([]); setErroPacotes(''); return; }
-    // Nunca mostra a lista do dia anterior enquanto a nova carrega.
-    setPacotesCliente([]);
-    // Carga única (paginada, inclui os "a cobrar") e regra única de elegibilidade (validade pelo
-    // último dia em Brasília, combo fora, saldo de sessões) — a mesma da Comanda e do app.
+    const { empresaId, clienteId, diaForm } = consultaPacotes;
+    if (!clienteId) return;
     let vivo = true;
     carregarCandidatosVinculo(supabase, empresaId, clienteId)
       .then(rows => {
         if (!vivo) return;
         const opts = calcularPacotesAtivosCliente(rows, diaForm);
-        setPacotesCliente(opts);
-        setErroPacotes('');
-        // Na edição, o pacote já vinculado ao atendimento (vencido, sem saldo ou de outra lista) nunca
-        // é desvinculado em silêncio — gravaria pacote_cliente_id nulo e o atendimento viraria cobrado
-        // (igual ao app). O pacote vendido agora também fica (combo não entra na lista de elegíveis).
-        const atual = pacoteClienteIdRef.current;
-        const mantido = !!atual && (atual === agEditar?.pacote_cliente_id || (pacoteVendidoIdRef.current?.clienteId === clienteId && atual === pacoteVendidoIdRef.current.id));
-        // Pacote escolhido agora que não vale na data escolhida: sai da seleção, mas avisa (nunca em
-        // silêncio). O original da edição e o vendido agora ficam selecionados (decisão do dono, 04/11).
-        if (atual && !mantido && !opts.some(o => o.id === atual)) setAvisoPacote(AVISO_PACOTE_FORA_DA_DATA);
-        setPacoteClienteId(prev => opts.some(o => o.id === prev) || (!!prev && (prev === agEditar?.pacote_cliente_id || (pacoteVendidoIdRef.current?.clienteId === clienteId && prev === pacoteVendidoIdRef.current.id))) ? prev : '');
+        setCargaPacotes({ consulta: consultaPacotes, opcoes: opts, erro: '' });
+        conferirVinculo(opts);
       })
       .catch(e => {
         if (!vivo) return;
-        // Erro de carga: mantém o vínculo escolhido (nunca desvincula em silêncio) e avisa.
-        setErroPacotes(mensagemErroBanco(e as { code?: string; message?: string }, 'carregar os pacotes da cliente'));
+        // Falha de carga não apaga o vínculo escolhido.
+        setCargaPacotes({ consulta: consultaPacotes, opcoes: [], erro: mensagemErroBanco(e, 'carregar os pacotes da cliente') });
       });
     return () => { vivo = false; };
-  }, [empresaId, clienteId, recargaPacotes, diaForm]);
+  }, [consultaPacotes]);
 
-  // Escolheu outro pacote: o aviso de "não vale nesta data" já foi atendido.
-  useEffect(() => {
-    if (pacoteClienteId) setAvisoPacote(a => (a === AVISO_PACOTE_FORA_DA_DATA ? '' : a));
-  }, [pacoteClienteId]);
+  function limparAvisoData() {
+    setAvisoPacote(a => a === AVISO_PACOTE_FORA_DA_DATA ? '' : a);
+  }
+
+  function escolherCliente(id: string) {
+    if (clienteId !== id) limparAvisoData();
+    setClienteId(id);
+  }
 
   // A7: o pacote só vale se cobrir TODOS os serviços escolhidos. Sem serviço escolhido ainda, todos
   // aparecem (escolher o pacote preenche os serviços). O pacote já vinculado na edição (e o vendido
@@ -672,30 +706,29 @@ function NovoAgModal({
     ? AVISO_PACOTE_PARCIAL
     : avisoPacote || (pacotesOpcoes.length === 0 && pacoteTemParcial ? AVISO_PACOTE_PARCIAL : '');
 
-  // Mudou os serviços e o pacote escolhido (não fixo) deixou de cobrir: desliga o pacote e avisa.
-  // Quando volta a cobrir (ou a pessoa escolhe outro pacote), o aviso de pacote parcial some.
-  useEffect(() => {
-    const limpaAviso = () => setAvisoPacote(a => (a === AVISO_PACOTE_PARCIAL ? '' : a));
-    if (servicoIdsForm.length === 0) { limpaAviso(); return; }
-    if (pacoteClienteId && !pacoteFixoId(pacoteClienteId)) {
-      const p = pacotesCliente.find(x => x.id === pacoteClienteId);
-      if (p && !pacotesDoAtendimento([p], servicoIdsForm).elegiveis.length) {
-        setPacoteClienteId('');
-        setAvisoPacote(AVISO_PACOTE_PARCIAL);
-        return;
-      }
+  /** Revê apenas vínculos avulsos ao trocar um serviço, removê-lo ou receber a lista de pacotes. */
+  function conferirCobertura(novasLinhas: ServicoLinha[], opcoes: PacoteClienteOpt[]) {
+    const ids = novasLinhas.map(l => l.servico_id).filter(Boolean);
+    const escolhido = opcoes.find(p => p.id === pacoteClienteId);
+    const tirar = escolhido && !pacoteFixoId(escolhido.id) && ids.length > 0 && !pacoteCobreAtendimento(escolhido, ids);
+    const temOpcao = ids.length === 0 || pacotesDoAtendimento(opcoes, ids).elegiveis.length > 0;
+    if (tirar) {
+      setPacoteClienteId('');
+      setAvisoPacote(temOpcao ? '' : AVISO_PACOTE_PARCIAL);
+    } else if (pacoteClienteId || temOpcao) {
+      setAvisoPacote(a => a === AVISO_PACOTE_PARCIAL ? '' : a);
     }
-    if (pacoteClienteId || pacotesDoAtendimento(pacotesCliente, servicoIdsForm).elegiveis.length > 0) limpaAviso();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linhas, pacotesCliente, pacoteClienteId]);
+  }
 
   function onServicoChange(uid: string, id: string) {
     const s = servicos.find(x => x.id === id);
-    setLinhas(prev => prev.map(l =>
+    const novas = linhas.map(l =>
       l.uid === uid
         ? { ...l, servico_id: id, duracao: s?.duracao_minutos ?? 60, valor: s ? valorCampo(s.preco) : '' }
         : l
-    ));
+    );
+    setLinhas(novas);
+    conferirCobertura(novas, pacotesCliente);
   }
 
   /** Preenche as linhas de serviço com os serviços inclusos num pacote (sem duplicar já adicionados) */
@@ -717,6 +750,7 @@ function NovoAgModal({
   function onPacoteClienteChange(id: string) {
     setPacoteClienteId(id);
     if (id) {
+      setAvisoPacote(a => a === AVISO_PACOTE_FORA_DA_DATA || a === AVISO_PACOTE_PARCIAL ? '' : a);
       const pac = pacotesCliente.find(p => p.id === id);
       if (pac) preencherServicosDoPacote(pac.servicos);
     }
@@ -738,7 +772,6 @@ function NovoAgModal({
     setVendendoPacoteId(null);
     const pac = pacotesCatalogo.find(p => p.id === r.pacoteId);
     if (r.pacoteClienteId) {
-      pacoteVendidoIdRef.current = { id: r.pacoteClienteId, clienteId: r.clienteId };
       setPacoteVendido({ id: r.pacoteClienteId, nome: pac?.nome ?? 'Pacote', clienteId: r.clienteId });
       setPacoteClienteId(r.pacoteClienteId);
       if (pac) preencherServicosDoPacote(pac.servicos);
@@ -763,7 +796,7 @@ function NovoAgModal({
     setSalvandoCliente(false);
     if (error || !data) { setErroCliente(mensagemErroBanco(error, 'cadastrar cliente')); return; }
     setClientes(prev => [...prev, data as ClienteOpt].sort((a, b) => a.nome.localeCompare(b.nome)));
-    setClienteId(data.id);
+    escolherCliente(data.id);
     setCriandoCliente(false);
     setNovoClienteNome('');
     setNovoClienteTelefone('');
@@ -771,12 +804,25 @@ function NovoAgModal({
     setTimeout(() => setClienteCriadoFlash(''), 2000);
   }
 
+  const listaServicos = useRef<HTMLDivElement>(null);
+  function focarServico(indice: number) {
+    requestAnimationFrame(() => {
+      listaServicos.current?.querySelectorAll<HTMLInputElement>('[role="combobox"]')[indice]?.focus();
+    });
+  }
+
   function addLinha() {
     setLinhas(prev => [...prev, { uid: crypto.randomUUID(), servico_id: '', duracao: 60, valor: '' }]);
+    focarServico(linhas.length);
   }
 
   function removeLinha(uid: string) {
-    setLinhas(prev => prev.length > 1 ? prev.filter(l => l.uid !== uid) : prev);
+    const pos = linhas.findIndex(l => l.uid === uid);
+    if (linhas.length < 2) return;
+    const novas = linhas.filter(l => l.uid !== uid);
+    setLinhas(novas);
+    conferirCobertura(novas, pacotesCliente);
+    focarServico(Math.min(pos, linhas.length - 2));
   }
 
   async function executarSalvar(inicio: Date, fim: Date) {
@@ -906,14 +952,25 @@ function NovoAgModal({
     });
   }
 
+  // Uma atualização da agenda durante o aviso não deve reiniciar a contagem nem usar o dia antigo.
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(onSalvo, avisoTaxaReserva ? 2600 : 1300);
+    const t = setTimeout(() => concluir(dataDoDia(chaveDiaBRT(sucesso.inicio))), avisoTaxaReserva ? 2600 : 1300);
     return () => clearTimeout(t);
-  }, [sucesso]);
+  }, [sucesso, avisoTaxaReserva]);
+
+  const horarioInput = useRef<HTMLInputElement>(null);
+  const confirmando = conflitos.length > 0 || !!perguntaPassado;
+  function voltarAoHorario() {
+    setConflitos([]);
+    setPerguntaPassado(null);
+    requestAnimationFrame(() => horarioInput.current?.focus());
+  }
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    if (salvando || confirmando || criandoCliente || !(e.nativeEvent as SubmitEvent).submitter) return;
     setErro('');
     setConflitos([]);
     setPerguntaPassado(null);
@@ -952,18 +1009,21 @@ function NovoAgModal({
       .lt('data_hora_inicio', fim.toISOString())
       .gt('data_hora_fim', inicio.toISOString());
     if (agEditar) confQuery = confQuery.neq('id', agEditar.id);
+    // O botão fica indisponível também durante a consulta, antes da gravação.
+    setSalvando(true);
     const { data: conf, error: errConf } = await confQuery;
+    setSalvando(false);
     if (errConf) { setErro(mensagemErroBanco(errConf, 'conferir a agenda')); return; }
 
     if (conf && conf.length > 0) {
       setPendInicio(inicio);
       setPendFim(fim);
       setMsgConflitoAtual(msgConflito(profissionais.find(p => p.id === profId)?.nome ?? 'Profissional', horaBRT(conf[0].data_hora_inicio)));
-      setConflitos(conf.map((c: any) => ({
+      setConflitos(conf.map((c: ConflitoConsulta) => ({
         inicio:  horaBRT(c.data_hora_inicio),
         fim:     horaBRT(c.data_hora_fim),
-        cliente: c.cliente?.nome ?? '—',
-        servico: c.servico?.nome  ?? '—',
+        cliente: relacionado(c.cliente)?.nome ?? '—',
+        servico: relacionado(c.servico)?.nome ?? '—',
       })));
       return;
     }
@@ -1014,7 +1074,7 @@ function NovoAgModal({
 
   if (sucesso) {
     return createPortal(
-      <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+      <ModalTeclado aria-label={agEditar ? 'Agendamento atualizado' : 'Agendamento criado'} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"/>
         <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
@@ -1028,13 +1088,13 @@ function NovoAgModal({
             <p className="text-xs text-amber mt-1">{avisoTaxaReserva}</p>
           )}
         </div>
-      </div>,
+      </ModalTeclado>,
       document.body,
     );
   }
 
   return createPortal(
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label={agEditar ? 'Editar agendamento' : 'Novo agendamento'} aoFechar={confirmando ? voltarAoHorario : onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
@@ -1045,7 +1105,7 @@ function NovoAgModal({
               {format(dataSel, "EEEE, dd 'de' MMMM", { locale: ptBR })}
             </p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button type="button" aria-label="Fechar agendamento" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16} />
           </button>
         </div>
@@ -1055,7 +1115,7 @@ function NovoAgModal({
 
         {/* Aviso de horário bloqueado — trava dura, sem opção de forçar */}
         {bloqueioConflitante && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--color-rose)', background: 'var(--color-rose-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--color-rose)', background: 'var(--color-rose-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-1">
               <AlertTriangle size={15} strokeWidth={2.5} style={{ color: 'var(--color-rose)' }}/>
               <p className="text-sm font-bold" style={{ color: 'var(--color-rose)' }}>Horário bloqueado</p>
@@ -1070,7 +1130,7 @@ function NovoAgModal({
 
         {/* Aviso de conflito de horário */}
         {conflitos.length > 0 && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
               <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
               <p className="text-sm font-bold text-amber">Conflito de horário</p>
@@ -1082,7 +1142,7 @@ function NovoAgModal({
               ))}
             </div>
             <div className="flex gap-2 px-4 pb-4">
-              <button type="button" onClick={() => setConflitos([])}
+              <button autoFocus type="button" onClick={voltarAoHorario}
                 className="flex-1 h-9 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition bg-surface">
                 Cancelar
               </button>
@@ -1098,13 +1158,13 @@ function NovoAgModal({
 
         {/* Horário passado: confirma antes de gravar */}
         {perguntaPassado && (
-          <div className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
+          <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
               <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
               <p className="text-sm font-bold text-amber">{MSG_HORARIO_PASSADO}</p>
             </div>
             <div className="flex gap-2 px-4 pb-4">
-              <button type="button" onClick={() => setPerguntaPassado(null)}
+              <button autoFocus type="button" onClick={voltarAoHorario}
                 className="flex-1 h-9 rounded-xl border border-border text-xs font-semibold text-text-2 hover:bg-bg transition bg-surface">
                 Voltar
               </button>
@@ -1131,7 +1191,17 @@ function NovoAgModal({
         )}
 
         {/* Form */}
-        <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-4 min-w-0">
+        <form onSubmit={salvar} inert={confirmando} aria-busy={salvando}
+          onKeyDown={e => {
+            if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA' &&
+              (e.repeat || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              return;
+            }
+            avancarComEnter(e);
+          }}
+          className="p-5 flex flex-col gap-4 min-w-0">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-[13px] font-medium text-text-2">Cliente</label>
@@ -1151,18 +1221,20 @@ function NovoAgModal({
             </div>
 
             {!criandoCliente ? (
-              <SearchSelect options={clienteOpts} value={clienteId} onChange={setClienteId} placeholder="Buscar cliente..." required />
+              <div data-foco-inicial>
+                <SearchSelect aria-label="Cliente" options={clienteOpts} value={clienteId} onChange={escolherCliente} placeholder="Buscar cliente..." required />
+              </div>
             ) : (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 flex flex-col gap-2.5">
                 <input
                   autoFocus
-                  value={novoClienteNome}
+                  aria-label="Nome completo" value={novoClienteNome}
                   onChange={e => setNovoClienteNome(e.target.value)}
                   placeholder="Nome completo *"
                   className="w-full h-9 px-3 rounded-lg border border-border bg-surface text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
                 />
                 <input
-                  value={novoClienteTelefone}
+                  aria-label="Telefone ou WhatsApp" value={novoClienteTelefone}
                   onChange={e => setNovoClienteTelefone(maskPhone(e.target.value))}
                   placeholder="Telefone / WhatsApp *"
                   type="tel"
@@ -1195,6 +1267,7 @@ function NovoAgModal({
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                   <SearchSelect
+                    aria-label="Pacote do cliente"
                     options={pacotesOpcoes.map(p => ({ value: p.id, label: p.nome, sub: p.saldoTexto }))}
                     value={pacoteClienteId}
                     onChange={onPacoteClienteChange}
@@ -1252,6 +1325,7 @@ function NovoAgModal({
               <div className="flex items-center gap-2">
                 <div className={`flex-1 min-w-0 ${formTravado ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={formTravado}>
                   <SearchSelect
+                    aria-label="Vender pacote novo" disabled={formTravado}
                     options={pacotesCatalogo.map(p => ({ value: p.id, label: p.nome, sub: fmtBRL(p.preco) }))}
                     value={vendendoPacoteId ?? ''}
                     onChange={onPacoteVenderChange}
@@ -1296,20 +1370,20 @@ function NovoAgModal({
           {/* Lista de serviços (multi) */}
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Serviços</label>
-            <div className="flex flex-col gap-2">
+            <div ref={listaServicos} className="flex flex-col gap-2">
               {linhas.map((l) => (
                 <div key={l.uid} className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'var(--color-bg)' }}>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
                       <SearchSelect
-                        options={servicoOpts}
+                        aria-label="Serviço" options={servicoOpts}
                         value={l.servico_id}
                         onChange={id => onServicoChange(l.uid, id)}
                         placeholder="Buscar serviço..."
                       />
                     </div>
                     {linhas.length > 1 && (
-                      <button type="button" onClick={() => removeLinha(l.uid)}
+                      <button type="button" aria-label="Remover serviço" onClick={() => removeLinha(l.uid)}
                         className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
                         <X size={13} strokeWidth={2.5}/>
                       </button>
@@ -1319,13 +1393,13 @@ function NovoAgModal({
                     <div className="grid grid-cols-2 gap-2 min-w-0">
                       <div className="min-w-0">
                         <p className="text-[12px] font-medium text-text-3 mb-1">Duração (min)</p>
-                        <input type="number" value={l.duracao} min={5} step={5}
+                        <input type="number" aria-label="Duração em minutos" value={l.duracao} min={5} step={5}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, duracao: Number(e.target.value) } : x))}
                           className={inputClass} />
                       </div>
                       <div className="min-w-0">
                         <p className="text-[12px] font-medium text-text-3 mb-1">Valor (R$)</p>
-                        <input type="text" inputMode="decimal" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
+                        <input type="text" inputMode="decimal" aria-label="Valor do serviço" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
                           onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, valor: e.target.value } : x))}
                           aria-invalid={!valorDigitadoValido(l.valor)}
                           className={`${inputClass} ${valorDigitadoValido(l.valor) ? '' : 'border-red'}`} />
@@ -1351,22 +1425,24 @@ function NovoAgModal({
 
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Profissional</label>
-            <SearchSelect options={profOpts} value={profId} onChange={setProfId} placeholder="Selecionar profissional..." required />
+            <SearchSelect aria-label="Profissional" options={profOpts} value={profId} onChange={setProfId} placeholder="Selecionar profissional..." required />
           </div>
 
-          {agEditar && (
-            <div>
-              <label className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
-              <input type="date" value={format(dataSel, 'yyyy-MM-dd')}
-                onChange={e => { if (e.target.value) setDataSel(new Date(e.target.value + 'T00:00:00')); }}
-                className={inputClass} />
-            </div>
-          )}
+          <div>
+            <label htmlFor="data-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
+            <input id="data-agendamento" type="date" required defaultValue={format(dataSel, 'yyyy-MM-dd')}
+              onChange={e => {
+                if (!e.target.value) return;
+                limparAvisoData();
+                setDataSel(dataDoDia(e.target.value));
+              }}
+              className={inputClass} />
+          </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Horário de início</label>
+            <label htmlFor="hora-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Horário de início</label>
             {/* Sugestões de 15 em 15 min (horariosDoDia, igual ao app) e digitação livre de qualquer horário. */}
-            <input type="time" list="horarios-agendamento" value={hora} onChange={e => setHora(e.target.value)} required className={inputClass} />
+            <input ref={horarioInput} id="hora-agendamento" type="time" list="horarios-agendamento" value={hora} onChange={e => setHora(e.target.value)} required className={inputClass} />
             <datalist id="horarios-agendamento">
               {horariosDoDia(janelaDoDia([])).map(h => <option key={h} value={h} />)}
             </datalist>
@@ -1380,9 +1456,9 @@ function NovoAgModal({
           {!agEditar && clienteId && (
             <PagamentoAdiantadoCampo
               ligado={pagouAdiantado}
-              onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(false); setMetodoAdiantado(null); } }}
+              onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(null); setMetodoAdiantado(null); } }}
               valor={valorAdiantado}
-              onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
+              onValor={setAdiantadoEditado}
               metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
               total={valorTotal} inputClass={inputClass}
               validadeDias={validadeAdiantado} onValidadeDias={d => { validadeEditadaRef.current = true; setValidadeAdiantado(d); }}
@@ -1407,8 +1483,8 @@ function NovoAgModal({
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
                     <input
-                      value={taxaReserva}
-                      onChange={e => { setTaxaReserva(e.target.value); setTaxaEditadaManual(true); }}
+                      aria-label="Valor da taxa de reserva" value={taxaReserva}
+                      onChange={e => setTaxaEditadaManual(e.target.value)}
                       inputMode="decimal" placeholder="0,00"
                       className={`${inputClass} pl-9`}
                     />
@@ -1427,7 +1503,7 @@ function NovoAgModal({
                       {taxaReservaCobrada && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
                           {METODOS_TAXA.map(m => (
-                            <button key={m.key} type="button"
+                            <button key={m.key} type="button" aria-pressed={taxaReservaMetodo === m.key}
                               onClick={() => setTaxaReservaMetodo(prev => prev === m.key ? null : m.key)}
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
                                 taxaReservaMetodo === m.key
@@ -1448,14 +1524,14 @@ function NovoAgModal({
 
           <div>
             <label className="block text-[13px] font-medium text-text-2 mb-1.5">Observação <span className="text-text-4 normal-case font-normal">(opcional)</span></label>
-            <textarea value={obs} onChange={e => setObs(e.target.value)} rows={2} placeholder="Notas sobre o atendimento..."
+            <textarea aria-label="Observação" value={obs} onChange={e => setObs(e.target.value)} rows={2} placeholder="Notas sobre o atendimento..."
               className="w-full px-3 py-2.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none" />
           </div>
 
           {pacoteFixoParcial && !idCriado && erro !== MOTIVO_SALVAR_PACOTE_PARCIAL && (
             <p className="text-red text-xs text-center">{MOTIVO_SALVAR_PACOTE_PARCIAL}</p>
           )}
-          {erro && <p className="text-red text-sm text-center">{erro}</p>}
+          {erro && <p role="alert" className="text-red text-sm text-center">{erro}</p>}
 
           <div className="flex items-center gap-3 mt-1">
             {agEditar && podeExcluir && (
@@ -1468,7 +1544,7 @@ function NovoAgModal({
               <span className="text-xs text-text-4" title={motivoBloqueioExcluir}>Não pode excluir</span>
             )}
             <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-            <button type="submit" disabled={salvando || (!!bloqueioConflitante && !idCriado) || edicaoTravada || !valoresOk || (pacoteFixoParcial && !idCriado)} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60">
+            <button type="submit" disabled={salvando || criandoCliente || (!!bloqueioConflitante && !idCriado) || edicaoTravada || !valoresOk || (pacoteFixoParcial && !idCriado)} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60">
               {salvando ? 'Salvando...' : idCriado ? 'Salvar serviços' : agEditar ? 'Salvar alterações' : 'Agendar'}
             </button>
           </div>
@@ -1488,7 +1564,7 @@ function NovoAgModal({
           onCancel={() => setConfirmarExcluir(false)}
         />
       )}
-    </div>,
+    </ModalTeclado>,
     document.body,
   );
 }
@@ -1557,7 +1633,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   const inicial = bloqueio ? formDoBloqueio(bloqueio) : null;
   const [escopo,   setEscopo]   = useState<EscopoBloqueio>(inicial?.escopo ?? 'profissional');
   const [profId,   setProfId]   = useState(inicial?.profissionalId ?? '');
-  const [motivo,   setMotivo]   = useState<string>(inicial?.motivo ?? 'folga');
+  const [motivo,   setMotivo]   = useState<FormBloqueio['motivo']>(inicial?.motivo ?? 'folga');
   const [titulo,   setTitulo]   = useState(inicial?.titulo ?? '');
   const [horaIni,  setHoraIni]  = useState(inicial?.horaInicio ?? '08:00');
   const [horaFim,  setHoraFim]  = useState(inicial?.horaFim ?? '09:00');
@@ -1569,27 +1645,32 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   const [erro,     setErro]     = useState('');
 
   const form: FormBloqueio = {
-    escopo, profissionalId: profId, motivo: motivo as FormBloqueio['motivo'], titulo,
+    escopo, profissionalId: profId, motivo, titulo,
     dataInicio: dataBl, dataFim: variosDias ? dataFimBl : dataBl, horaInicio: horaIni, horaFim,
   };
 
   // Atendimentos já marcados no horário: só avisa (o bloqueio impede novos, não desmarca ninguém).
-  const [noHorario, setNoHorario] = useState<AtendimentoNoPeriodo[]>([]);
-  const [erroConferencia, setErroConferencia] = useState(false);
   const periodoAtual = periodoDoFormBloqueio(form, ehGestao);
   const [iniConf, fimConf] = 'erro' in periodoAtual ? ['', ''] : [periodoAtual.inicio, periodoAtual.fim];
   const profConf = !ehGestao ? meuUserId : escopo === 'geral' ? null : profId;
+  const consultaHorario = useMemo(() => ({ empresaId, inicioIso: iniConf, fimIso: fimConf, profissionalId: profConf }),
+    [empresaId, iniConf, fimConf, profConf]);
+  const [conferencia, setConferencia] = useState<{
+    consulta: typeof consultaHorario; itens: AtendimentoNoPeriodo[]; erro: boolean;
+  }>();
+  const atual = conferencia?.consulta === consultaHorario ? conferencia : undefined;
+  const noHorario = atual?.itens ?? [];
+  const erroConferencia = atual?.erro ?? false;
   useEffect(() => {
-    setNoHorario([]); setErroConferencia(false);
-    if (!iniConf) return;
+    if (!consultaHorario.inicioIso) return;
     let vale = true;
     const t = setTimeout(() => {
-      carregarAtendimentosNoPeriodo(supabase, { empresaId, inicioIso: iniConf, fimIso: fimConf, profissionalId: profConf })
-        .then(r => { if (vale) setNoHorario(r); })
-        .catch(() => { if (vale) setErroConferencia(true); });
+      carregarAtendimentosNoPeriodo(supabase, consultaHorario)
+        .then(itens => { if (vale) setConferencia({ consulta: consultaHorario, itens, erro: false }); })
+        .catch(() => { if (vale) setConferencia({ consulta: consultaHorario, itens: [], erro: true }); });
     }, 300);
     return () => { vale = false; clearTimeout(t); };
-  }, [empresaId, iniConf, fimConf, profConf]);
+  }, [consultaHorario]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -1621,7 +1702,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
       empresaId,
       escopo,
       profissionalId: profId || null,
-      motivo: motivo as any,
+      motivo,
       titulo,
       dataInicio: periodo.inicio,
       dataFim: periodo.fim,
@@ -1642,9 +1723,9 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   const labelCls = "block text-[13px] font-medium text-text-2 mb-1";
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label={editando ? 'Editar bloqueio' : 'Bloquear horário'} aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -1657,7 +1738,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
             {!ehGestao && !editando && <p className="text-xs text-text-4 mt-1">Vai para aprovação da dona ou gestora.</p>}
             {editando && bloqueio.situacao === 'pendente' && <p className="text-xs text-text-3 mt-1">Continua aguardando aprovação.</p>}
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button type="button" aria-label="Fechar bloqueio" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -1668,11 +1749,11 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
               <div>
                 <label className={labelCls}>Tipo de bloqueio</label>
                 <div className="flex rounded-xl border border-border overflow-hidden">
-                  <button type="button" onClick={() => setEscopo('profissional')}
+                  <button type="button" aria-pressed={escopo === 'profissional'} onClick={() => setEscopo('profissional')}
                     className={`flex-1 h-10 text-sm font-semibold transition ${escopo === 'profissional' ? 'bg-primary text-white' : 'text-text-2 hover:bg-bg'}`}>
                     Um profissional
                   </button>
-                  <button type="button" onClick={() => setEscopo('geral')}
+                  <button type="button" aria-pressed={escopo === 'geral'} onClick={() => setEscopo('geral')}
                     className={`flex-1 h-10 text-sm font-semibold transition ${escopo === 'geral' ? 'bg-primary text-white' : 'text-text-2 hover:bg-bg'}`}>
                     Toda a agenda
                   </button>
@@ -1681,7 +1762,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
               {escopo === 'profissional' && (
                 <div>
                   <label className={labelCls}>Profissional</label>
-                  <select value={profId} onChange={e => setProfId(e.target.value)} className={inputCls}>
+                  <select aria-label="Profissional do bloqueio" value={profId} onChange={e => setProfId(e.target.value)} className={inputCls}>
                     <option value="">Selecione...</option>
                     {membros.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                   </select>
@@ -1692,36 +1773,36 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
 
           <div>
             <label className={labelCls}>Motivo</label>
-            <select value={motivo} onChange={e => setMotivo(e.target.value)} className={inputCls} required>
+            <select aria-label="Motivo" value={motivo} onChange={e => setMotivo(MOTIVOS_BLOQUEIO.find(m => m.key === e.target.value)?.key ?? 'outro')} className={inputCls} required>
               {MOTIVOS_BLOQUEIO.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </div>
 
           <div>
             <label className={labelCls}>Detalhe <span className="normal-case font-normal text-text-4">(opcional)</span></label>
-            <input value={titulo} onChange={e => setTitulo(e.target.value)}
+            <input aria-label="Detalhe do bloqueio" value={titulo} onChange={e => setTitulo(e.target.value)}
               placeholder="Ex: Dentista, Viagem..." className={inputCls}/>
           </div>
 
           <div>
             <label className={labelCls}>{variosDias ? 'Primeiro dia' : 'Data'}</label>
-            <input type="date" value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
+            <input type="date" aria-label={variosDias ? 'Primeiro dia' : 'Data do bloqueio'} value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
           </div>
           {variosDias && (
             <div>
               <label className={labelCls}>Último dia</label>
-              <input type="date" value={dataFimBl} onChange={e => setDataFimBl(e.target.value)} className={inputCls}/>
+              <input type="date" aria-label="Último dia" value={dataFimBl} onChange={e => setDataFimBl(e.target.value)} className={inputCls}/>
             </div>
           )}
 
           <div className="flex gap-3 min-w-0">
             <div className="w-28 min-w-0">
               <label className={labelCls}>Início</label>
-              <input type="time" value={horaIni} onChange={e => setHoraIni(e.target.value)} className={inputCls}/>
+              <input type="time" aria-label="Início do bloqueio" value={horaIni} onChange={e => setHoraIni(e.target.value)} className={inputCls}/>
             </div>
             <div className="w-28 min-w-0">
               <label className={labelCls}>Fim</label>
-              <input type="time" value={horaFim} onChange={e => setHoraFim(e.target.value)} className={inputCls}/>
+              <input type="time" aria-label="Fim do bloqueio" value={horaFim} onChange={e => setHoraFim(e.target.value)} className={inputCls}/>
             </div>
           </div>
 
@@ -1758,7 +1839,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
           )}
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -1788,14 +1869,14 @@ function PendentesBloqueioBtn({ pendentes, onAprovar, onRecusar }: {
       </button>
 
       {aberto && (
-        <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+        <ModalTeclado aria-label="Bloqueios pendentes" aoFechar={() => setAberto(false)} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setAberto(false)}/>
           <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[85dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--color-ink)' }}>
                 Bloqueios pendentes
               </h2>
-              <button onClick={() => setAberto(false)} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Fechar bloqueios pendentes" onClick={() => setAberto(false)} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <X size={16}/>
               </button>
             </div>
@@ -1837,7 +1918,7 @@ function PendentesBloqueioBtn({ pendentes, onAprovar, onRecusar }: {
               ))}
             </div>
           </div>
-        </div>
+        </ModalTeclado>
       )}
     </>
   );
@@ -1852,12 +1933,12 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
   apenasMobile?: boolean; onClose: () => void; children: React.ReactNode;
 }) {
   return (
-    <div className={`${apenasMobile ? 'lg:hidden bm-modal-mobile' : 'bm-modal'} fixed inset-0 z-50 flex items-center justify-center p-4`}>
+    <ModalTeclado aria-label="Detalhes do atendimento" aoFechar={onClose} className={`${apenasMobile ? 'lg:hidden bm-modal-mobile' : 'bm-modal'} fixed inset-0 z-50 flex items-center justify-center p-4`}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface rounded-xl shadow-xl w-full max-w-sm max-h-[88dvh] flex flex-col">
         <div className="flex items-center justify-between px-4 h-12 border-b border-border flex-shrink-0">
           <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
-          <button onClick={onClose}
+          <button type="button" aria-label="Fechar detalhes" onClick={onClose}
             className="w-7 h-7 rounded-lg hover:bg-bg flex items-center justify-center text-text-4 transition">
             <X size={14} />
           </button>
@@ -1866,7 +1947,7 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
           {children}
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -1882,7 +1963,7 @@ function ModalDetalhe({ apenasMobile = false, onClose, children }: {
 function TimelineView({
   ags, vespera = [], bloqueios, profissionaisEmpresa, filtro, loading, empresaId, categoriasCustom, onStatus, dataSel, onEditar, onNovo, onEditarBloqueio, onPedirRemoverBloqueio, onAvisoBloqueio, meuUserId, podeAlterar,
 }: {
-  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string }[];
+  ags: Ag[]; bloqueios: Bloqueio[]; profissionaisEmpresa: { id: string; nome: string; foto_url?: string | null }[];
   /** Atendimentos da véspera que passam da meia-noite: bloco recortado a partir de 00:00, fora do resumo. */
   vespera?: Ag[];
   /** Profissional escolhida ou "todas" (já validado contra `agenda.ver_equipe`). */
@@ -1903,7 +1984,28 @@ function TimelineView({
 }) {
   const { pode } = usePermissoes();
   const podeAprovarBloqueios = pode('agenda.aprovar_bloqueios');
-  const [agSel,     setAgSel]     = useState<Ag | null>(null);
+  const [cartao, setAgSel] = useState<Ag | null>(null);
+  // A lista atual reflete mudanças otimistas de status. A véspera tem uma consulta própria.
+  const agSel = cartao && (ags.find(a => a.id === cartao.id) ?? vespera.find(a => a.id === cartao.id) ?? cartao);
+  const voltarAoCartao = useRef<HTMLButtonElement | null>(null);
+  const fecharPainel = useRef<HTMLButtonElement>(null);
+
+  // A versão desktop usa painel lateral. Ao abrir pelo teclado, evita atravessar todos os cartões.
+  function verCartao(e: React.MouseEvent<HTMLButtonElement>, ag: Ag | null) {
+    e.stopPropagation();
+    voltarAoCartao.current = e.detail === 0 ? e.currentTarget : null;
+    setAgSel(ag);
+  }
+  useEffect(() => {
+    if (agSel?.id && voltarAoCartao.current && fecharPainel.current?.getClientRects().length) {
+      fecharPainel.current.focus();
+    }
+  }, [agSel?.id]);
+  function fecharDetalhes() {
+    setAgSel(null);
+    voltarAoCartao.current?.focus();
+    voltarAoCartao.current = null;
+  }
   // Uma busca só para o modal (mobile) e o painel (desktop), que ficam montados juntos.
   const comandaSel = useDetalheComanda(agSel);
   // O painel Detalhes so vira modal no mobile/tablet (lg:hidden). No desktop ele e um
@@ -1921,20 +2023,14 @@ function TimelineView({
 
   // Rola até o horário atual (ou o começo da janela) quando a grade aparece — ao montar ela
   // ainda é o esqueleto de carregamento, por isso depende de `loading`.
+  const posicionarGrade = useEffectEvent(() => {
+    if (!scrollRef.current) return;
+    const top = topoAgora(new Date().toISOString(), chaveDia, janela) ?? 0;
+    scrollRef.current.scrollTop = Math.max(0, top - 143);
+  });
   useEffect(() => {
-    if (loading || !scrollRef.current) return;
-    const agoraIso = new Date().toISOString();
-    const top = topoAgora(agoraIso, chaveDiaBRT(agoraIso), janela) ?? 0;
-    scrollRef.current.scrollTop = Math.max(0, top - 100);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
-
-  // Sincroniza agSel quando o ag sofre atualização de status (optimistic)
-  useEffect(() => {
-    if (!agSel) return;
-    const atualizado = ags.find(a => a.id === agSel.id);
-    if (atualizado) setAgSel(atualizado);
-  }, [ags]);
+    if (!loading) posicionarGrade();
+  }, [loading, chaveDia]);
 
   // Colunas da timeline: a profissional escolhida, ou todas em "Todas" (sempre, mesmo sem
   // agendamento) + qualquer profissional que apareça só nos agendamentos do dia
@@ -1952,12 +2048,34 @@ function TimelineView({
     return Array.from(set);
   }, [ags, categoriasCustom]);
 
-  // Linha de "agora"
-  const agoraTop = topoAgora(new Date().toISOString(), chaveDia, janela);
+  // Atualiza linha e atalho sem refazer a consulta nem mover a grade durante a leitura.
+  const [agora, setAgora] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const atualizar = () => { if (!document.hidden) setAgora(new Date().toISOString()); };
+    const timer = window.setInterval(atualizar, 30_000);
+    document.addEventListener('visibilitychange', atualizar);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', atualizar);
+    };
+  }, []);
+  const agoraTop = topoAgora(agora, chaveDia, janela);
+  const cursor = useHorariosAgenda(chaveDia, janela, colunas.length, agoraTop);
+
+  /** Clique e teclado passam pelo mesmo bloqueio e pela mesma verificação de permissões. */
+  function abrirHorario(horaStr: string, profissionalId: string) {
+    const instante = new Date(instanteBRT(chaveDia, horaStr));
+    const bl = bloqueioNoInstante(bloqueios, profissionalId, instante.toISOString());
+    if (bl) {
+      onAvisoBloqueio(msgBloqueio(bl.motivo));
+      return;
+    }
+    onNovo({ hora: horaStr, profId: profissionalId });
+  }
+  const fotos = useMemo(() => new Map(profissionaisEmpresa.map(p => [p.id, p.foto_url])), [profissionaisEmpresa]);
 
   if (loading) {
-    // Só a grade: o cabeçalho e a faixa da semana reais já estão acima (a tela inteira de
-    // skeleton aqui duplicava a faixa roxa e a semana).
+    // Mesmo skeleton da navegação (cabeçalho real + semana + grade do dia).
     return <SkGradeAgenda />;
   }
 
@@ -1972,8 +2090,17 @@ function TimelineView({
   return (
     <div className="flex flex-col gap-2 min-w-0">
       {/* Legenda: cor de cada categoria de serviço presente no dia */}
-      {categoriasPresentes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      {(categoriasPresentes.length > 0 || agoraTop !== null) && (
+        <div className="legenda-dia flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          {agoraTop !== null && (
+            <button type="button" className="ir-agora" title="Voltar ao horário atual"
+              onClick={() => scrollRef.current?.scrollTo({
+                top: Math.max(0, agoraTop - 143),
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+              })}>
+              Agora · {horaBRT(agora)}
+            </button>
+          )}
           {categoriasPresentes.map(c => {
             const info = infoCategoria(c, categoriasCustom);
             return (
@@ -1991,7 +2118,11 @@ function TimelineView({
 
         {/* Área scrollável (nos dois sentidos). Cabeçalho e colunas ficam no mesmo container: em
             "Todas", a rolagem horizontal move os nomes junto com as colunas. */}
-        <div ref={scrollRef} className="overflow-auto" style={{ maxHeight: '62dvh' }}>
+        <p id="agenda-atalhos-grade" className="sr-only">
+          Setas para cima e para baixo mudam 15 minutos. Esquerda e direita trocam profissional.
+          Page Up e Page Down mudam uma hora. Enter abre o formulário sem confirmar.
+        </p>
+        <div ref={scrollRef} role="group" aria-label="Horários do dia" className="overflow-auto" style={{ maxHeight: '62dvh' }}>
           <div style={{ minWidth: 'max-content' }}>
 
         {/* Cabeçalho com nomes dos profissionais — sticky top-0 na rolagem vertical */}
@@ -2001,8 +2132,9 @@ function TimelineView({
             const qtd = itens.filter(a => a.status !== 'cancelado').length;
             return (
               <div key={prof.id}
-                className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
+                className="bm-cabecalho-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 px-3 h-11 flex items-center gap-2"
                 title={prof.nome}>
+                <Retrato nome={prof.nome} src={fotos.get(prof.id)} tam={26} equipe />
                 <p className="text-[13.5px] font-semibold text-text whitespace-nowrap leading-none truncate">{prof.nome}</p>
                 <span className="ml-auto text-[12px] text-text-3 whitespace-nowrap tabular-nums">{qtd} atend.</span>
               </div>
@@ -2028,7 +2160,7 @@ function TimelineView({
             </div>
 
             {/* Colunas por profissional */}
-            {colunas.map(({ profissional: prof, itens: colAgs }) => {
+            {colunas.map(({ profissional: prof, itens: colAgs }, coluna) => {
               // Continuações da véspera entram nas faixas: um atendimento que começa logo depois da
               // meia-noite divide a coluna com elas em vez de ficar por cima.
               const vesperaCol = vespera.filter(v => v.status !== 'faltou' && v.status !== 'cancelado' && (v.profissional?.id ?? v.profissional_id) === prof.id);
@@ -2036,19 +2168,12 @@ function TimelineView({
 
               return (
                 <div key={prof.id}
-                  className="flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
+                  className="bm-coluna-prof flex-1 min-w-[150px] border-r border-border-soft last:border-r-0 relative cursor-cell"
                   style={{ height: alturaTotal }}
                   onClick={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const horaStr = horaDoClique(e.clientY - rect.top, janela);
-                    // Instante do clique em Brasília (mesmo fuso da grade).
-                    const instante = new Date(`${chaveDia}T${horaStr}:00-03:00`);
-                    const bl = bloqueioNoInstante(bloqueios, prof.id, instante.toISOString());
-                    if (bl) {
-                      onAvisoBloqueio(msgBloqueio(bl.motivo));
-                      return;
-                    }
-                    onNovo({ hora: horaStr, profId: prof.id });
+                    abrirHorario(horaStr, prof.id);
                   }}
                   onMouseMove={e => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -2056,6 +2181,14 @@ function TimelineView({
                     setHoverInfo({ profId: prof.id, y, horaStr: horaDoClique(y, janela) });
                   }}
                   onMouseLeave={() => setHoverInfo(null)}>
+
+                  <button type="button" {...cursor.botao(coluna)}
+                    aria-label={`Agendar às ${cursor.hora} com ${prof.nome}`} aria-describedby="agenda-atalhos-grade"
+                    onClick={e => { e.stopPropagation(); abrirHorario(cursor.hora, prof.id); }}
+                    className="pointer-events-none absolute inset-x-1 z-30 flex items-center justify-center gap-2 rounded bg-primary text-white text-[12px] font-semibold tabular-nums opacity-0 focus:opacity-100">
+                    <span>{cursor.hora}</span>
+                    <span aria-hidden>↕ 15 min · Enter</span>
+                  </button>
 
                   {/* Linhas de hora */}
                   {horas.map(h => (
@@ -2112,6 +2245,7 @@ function TimelineView({
                           <div className="flex items-center justify-between px-2 py-1 gap-1">
                             {podeEditarBloqueio(bl, podeAprovarBloqueios, meuUserId) ? (
                               <button type="button" onClick={() => onEditarBloqueio(bl)} title="Editar bloqueio"
+                                aria-label={`Editar bloqueio de ${prof.nome} às ${horaBRT(bl.data_inicio)}`}
                                 className="flex-1 min-w-0 flex items-center gap-1 text-left text-[11.5px] font-semibold text-text-2 hover:underline before:absolute before:inset-0">
                                 <span className="truncate">{bl.titulo || 'Bloqueio'}</span>
                                 <Pencil size={10} strokeWidth={2.25} className="flex-shrink-0" aria-hidden/>
@@ -2125,7 +2259,7 @@ function TimelineView({
                               <button
                                 onClick={e => { e.stopPropagation(); onPedirRemoverBloqueio(bl); }}
                                 className="relative flex-shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-surface transition"
-                                title="Remover bloqueio">
+                                title="Remover bloqueio" aria-label={`Remover bloqueio de ${prof.nome} às ${horaBRT(bl.data_inicio)}`}>
                                 <X size={11} strokeWidth={2.5} style={{ color: 'var(--color-ink3)' }}/>
                               </button>
                             )}
@@ -2149,7 +2283,8 @@ function TimelineView({
                       return (
                         <button
                           key={`vespera-${v.id}`}
-                          onClick={e => { e.stopPropagation(); setAgSel(selV ? null : v); }}
+                          type="button" aria-expanded={selV}
+                          onClick={e => verCartao(e, selV ? null : v)}
                           style={{
                             top: topV + 2, height: hV - 4,
                             ['--lane' as string]: laneV, ['--lanes' as string]: totalV, zIndex: selV ? 15 : laneV + 1,
@@ -2195,7 +2330,8 @@ function TimelineView({
                     return (
                       <button
                         key={ag.id}
-                        onClick={e => { e.stopPropagation(); setAgSel(selecionado ? null : ag); }}
+                        type="button" aria-expanded={selecionado}
+                        onClick={e => verCartao(e, selecionado ? null : ag)}
                         onDoubleClick={e => { e.stopPropagation(); if (podeAlterar(ag)) onEditar?.(ag); }}
                         style={{
                           top:         top + 2,
@@ -2255,24 +2391,30 @@ function TimelineView({
         <>
           {/* Mobile: modal centralizado — mesmo padrão dos modais de despesa */}
           <ModalDetalhe apenasMobile onClose={() => setAgSel(null)}>
-            <AgCard ag={agSel} empresaId={empresaId} statusInline cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
+            <AgCard ag={agSel} statusInline cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
               onStatus={(id, s) => { setAgSel(null); onStatus(id, s); }}
               onEditar={onEditar ? ag => { setAgSel(null); onEditar(ag); } : undefined}/>
             <DetalheAtendimento ag={agSel} comanda={comandaSel} empresaId={empresaId} podeAlterar={podeAlterar(agSel)}/>
           </ModalDetalhe>
 
           {/* Desktop: painel lateral */}
-          <div className="hidden lg:block w-80 flex-shrink-0">
+          <div className="hidden lg:block w-80 flex-shrink-0" role="region" aria-label="Detalhes do atendimento"
+            onKeyDown={e => {
+              if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                fecharDetalhes();
+              }
+            }}>
             <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[10px] border border-border bg-surface">
               <div className="flex items-center justify-between px-4 h-12 border-b border-border-soft">
                 <p className="text-[14.5px] font-semibold text-text">Detalhes do atendimento</p>
-                <button onClick={() => setAgSel(null)} aria-label="Fechar detalhes"
+                <button ref={fecharPainel} type="button" onClick={fecharDetalhes} aria-label="Fechar detalhes"
                   className="w-7 h-7 rounded-md hover:bg-bg flex items-center justify-center text-text-3 transition">
                   <X size={14} />
                 </button>
               </div>
               <div className="p-3">
-              <AgCard ag={agSel} empresaId={empresaId} cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
+              <AgCard ag={agSel} cor={corDoAg(agSel, categoriasCustom)} somenteLeitura={!podeAlterar(agSel)}
                 onStatus={(id, s) => { setAgSel(null); onStatus(id, s); }}
                 onEditar={onEditar ? ag => { setAgSel(null); onEditar(ag); } : undefined}/>
               <DetalheAtendimento ag={agSel} comanda={comandaSel} empresaId={empresaId} podeAlterar={podeAlterar(agSel)}/>
@@ -2315,7 +2457,7 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
     <div>
       {agDet && (
         <ModalDetalhe onClose={() => setAgDetId(null)}>
-          <AgCard ag={agDet} empresaId={empresaId} statusInline cor={corDoAg(agDet, categoriasCustom)} somenteLeitura={!podeAlterar(agDet)}
+          <AgCard ag={agDet} statusInline cor={corDoAg(agDet, categoriasCustom)} somenteLeitura={!podeAlterar(agDet)}
             onStatus={(id, st) => { setAgDetId(null); onStatus(id, st); }}
             onEditar={onEditar ? ag => { setAgDetId(null); onEditar(ag); } : undefined}/>
           <DetalheAtendimento ag={agDet} comanda={comandaDet} empresaId={empresaId} podeAlterar={podeAlterar(agDet)}/>
@@ -2359,7 +2501,7 @@ function ListaDia({ ags, bloqueios, loading, dataSel, empresaId, onNovo, onStatu
         {ags.length > 0 ? (
         <div className="flex flex-col gap-2">
           {ags.map(ag => (
-            <AgCard key={ag.id} ag={ag} empresaId={empresaId} cor={corDoAg(ag, categoriasCustom)} onStatus={onStatus} onEditar={onEditar} onDetalhes={a => setAgDetId(a.id)} somenteLeitura={!podeAlterar(ag)}/>
+            <AgCard key={ag.id} ag={ag} cor={corDoAg(ag, categoriasCustom)} onStatus={onStatus} onEditar={onEditar} onDetalhes={a => setAgDetId(a.id)} somenteLeitura={!podeAlterar(ag)}/>
           ))}
           {/* Slot livre */}
           <button onClick={onNovo}
@@ -2391,7 +2533,7 @@ function DetalheDaSemana({ ag, empresaId, cor, podeAlterar, onStatus, onEditar, 
   useScrollLock();
   return (
     <ModalDetalhe onClose={onClose}>
-      <AgCard ag={ag} empresaId={empresaId} statusInline cor={cor} somenteLeitura={!podeAlterar}
+      <AgCard ag={ag} statusInline cor={cor} somenteLeitura={!podeAlterar}
         onStatus={(id, st) => { onClose(); onStatus(id, st); }}
         onEditar={a => { onClose(); onEditar(a); }}/>
       <DetalheAtendimento ag={ag} comanda={comanda} empresaId={empresaId} podeAlterar={podeAlterar}/>
@@ -2415,7 +2557,9 @@ export default function AgendaPage() {
   const [agsMes,     setAgsMes]    = useState<Map<string, number>>(new Map());
   /** Bloqueios da grade do mês (42 dias), para marcar os dias na visão Mês. */
   const [bloqueiosMes, setBloqueiosMes] = useState<Bloqueio[]>([]);
-  const [loading,    setLoading]   = useState(true);
+  const [recargaDia, setRecargaDia] = useState(0);
+  const [recargaMes, setRecargaMes] = useState(0);
+  const [recargaPendentes, setRecargaPendentes] = useState(0);
   const [empresaId,  setEmpresaId] = useState<string | null>(null);
   const [meuUserId, setMeuUserId] = useState<string>('');
   // Agenda exibida: id de uma profissional ou "todas" (TODAS). Começa na própria
@@ -2438,7 +2582,7 @@ export default function AgendaPage() {
   // Profissionais da empresa — base das colunas da timeline (independe de haver
   // agendamento no dia; sem isso a timeline e os bloqueios só apareciam em dias
   // com atendimento). Mesma fonte de dados que membrosAtivos, só que ordenada.
-  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string }[]>([]);
+  const [profissionaisEmpresa, setProfissionaisEmpresa] = useState<{ id: string; nome: string; foto_url?: string | null }[]>([]);
   const [membrosAtivos,      setMembrosAtivos]      = useState<{ id: string; nome: string }[]>([]);
   const [bloqueiosPendentes, setBloqueiosPendentes] = useState<BloqueioPendente[]>([]);
   const [bloqueioParaRemover, setBloqueioParaRemover] = useState<Bloqueio | null>(null);
@@ -2486,18 +2630,28 @@ export default function AgendaPage() {
 
   // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
   // filtro de profissional da tela. Recarrega quando a lista do dia muda (novo, status, exclusão).
-  const [agendadas, setAgendadas] = useState<{ resumo: ResumoAgendadas | null; carregando: boolean; erro: boolean }>(
-    { resumo: null, carregando: true, erro: false },
-  );
-  const reqAgendadas = useRef(0);
+  const consultaResumo = useMemo(() => ({
+    empresaId, dia: chaveDiaExibido(dataSel), profissionais: algumas ?? (filtro === TODAS ? null : filtro), ags,
+  }), [empresaId, dataSel, filtro, algumas, ags]);
+  const [ultimoResumo, setUltimoResumo] = useState<{
+    consulta: typeof consultaResumo; resumo: ResumoAgendadas | null; erro: boolean;
+  }>();
+  // Conserva o resumo anterior durante a atualização, exceto ao mudar de empresa.
+  const mesmoEstudio = ultimoResumo?.consulta.empresaId === empresaId;
+  const agendadas = {
+    resumo: mesmoEstudio ? ultimoResumo?.resumo ?? null : null,
+    carregando: !mesmoEstudio || (!ultimoResumo?.resumo && ultimoResumo?.consulta !== consultaResumo),
+    erro: mesmoEstudio && !!ultimoResumo?.erro,
+  };
   useEffect(() => {
+    const { empresaId, dia, profissionais } = consultaResumo;
     if (!empresaId) return;
-    const id = ++reqAgendadas.current;
-    setAgendadas(s => ({ ...s, carregando: s.resumo === null }));
-    carregarResumoAgendadas(supabase, empresaId, chaveDiaExibido(dataSel), algumas ?? (filtro === TODAS ? null : filtro))
-      .then(resumo => { if (id === reqAgendadas.current) setAgendadas({ resumo, carregando: false, erro: false }); })
-      .catch(() => { if (id === reqAgendadas.current) setAgendadas({ resumo: null, carregando: false, erro: true }); });
-  }, [empresaId, dataSel, filtro, algumas, ags]);
+    let ativo = true;
+    carregarResumoAgendadas(supabase, empresaId, dia, profissionais)
+      .then(resumo => { if (ativo) setUltimoResumo({ consulta: consultaResumo, resumo, erro: false }); })
+      .catch(() => { if (ativo) setUltimoResumo({ consulta: consultaResumo, resumo: null, erro: true }); });
+    return () => { ativo = false; };
+  }, [consultaResumo]);
   const semanaAgendadas = limitesSemanaDe(chaveDiaExibido(dataSel));
 
   // Busca na lista do dia/mês: cliente, serviço ou profissional (ignora acentos e maiúsculas).
@@ -2513,9 +2667,10 @@ export default function AgendaPage() {
   }
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
       const membro = { empresa_id: empresaAtiva.empresaId };
       setEmpresaId(membro?.empresa_id ?? null);
@@ -2528,6 +2683,7 @@ export default function AgendaPage() {
       if (membro?.empresa_id) {
         try { preferencia = await carregarPreferenciaAgenda(supabase, membro.empresa_id, user.id); } catch { /* própria */ }
       }
+      if (!ativo) return;
       setFiltroProfissional(filtroInicialAgenda(preferencia ?? 'propria', ehGestao, user.id));
       if (membro?.empresa_id) {
         const souGestao = ehGestao;
@@ -2535,134 +2691,148 @@ export default function AgendaPage() {
           supabase.from('categorias_servico').select('*')
             .eq('empresa_id', membro.empresa_id).order('nome'),
           souGestao
-            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            ? supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id)
                 .in('role', ['owner', 'gestor', 'profissional']).eq('ativo', true)
-            : supabase.from('empresa_membros').select('user_id, user:users(id, nome)')
+            : supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id).eq('user_id', user.id),
         ]);
+        if (!ativo) return;
         setCategoriasCustom((cats ?? []) as CategoriaCustom[]);
-        const membrosMapeados = ((profs ?? []) as any[])
-          .map((m) => ({ id: m.user?.id, nome: m.user?.nome }))
-          .filter((m: { id?: string; nome?: string }) => m.id && m.nome);
+        const membrosMapeados = pessoasDaAgenda(profs ?? []);
         setMembrosAtivos(membrosMapeados);
         setProfissionaisEmpresa(
           [...membrosMapeados].sort((a, b) => a.nome.localeCompare(b.nome)),
         );
       }
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [ehGestao, empresaAtiva.empresaId]);
 
-  // Contadores de requisição: troca rápida de dia/filtro nunca mostra a resposta antiga.
-  const reqDia = useRef(0);
-  const reqMes = useRef(0);
+  // A seleção e as recargas manuais identificam a consulta. Ao trocar o período, a própria
+  // renderização mostra o skeleton, sem expor os cartões da seleção anterior durante um quadro.
+  const consultaDia = useMemo(() => ({ empresaId, chaveCarga, filtro, algumas, porSemana, recargaDia }),
+    [empresaId, chaveCarga, filtro, algumas, porSemana, recargaDia]);
+  const [diaCarregado, setDiaCarregado] = useState<typeof consultaDia>();
+  const loading = diaCarregado !== consultaDia;
+  function recarregarDia() { setRecargaDia(n => n + 1); }
 
   // Busca agendamentos + bloqueios do dia (ou da semana, na visão Semana) selecionado (Brasília). Em "Todas", de todas as
   // profissionais — paginado, porque o PostgREST corta em 1000 linhas sem avisar.
   const fetchDia = useCallback(async (data: Date, empId: string) => {
-    if (!filtro) return;
-    const req = ++reqDia.current;
-    setLoading(true);
     const { startIso: iniDia, endIso: fimDia } = porSemana
       ? limitesSemanaDe(chaveDiaExibido(data))
       : limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
 
-    try {
-      const [rows, blRows, vesperaRows] = await Promise.all([
-        buscarPaginas((de, ate) => {
-          let q = supabase
-            .from('agendamentos')
-            // `*` traz comanda_id, pacote_cliente_id e desconto_rateado (este só com a 090, sem quebrar antes
-            // dela) — o resumo do dia usa o valor cobrado, igual ao app.
-            .select(`*,
-              cliente:clientes!agendamentos_cliente_id_fkey(id,nome,telefone),
-              profissional:users!agendamentos_profissional_id_fkey(id,nome),
-              servico:servicos(id,nome,duracao_minutos,categoria,categoria_id),
-              agendamento_servicos(servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome,categoria,categoria_id))`)
-            .eq('empresa_id', empId)
-            .gte('data_hora_inicio', iniDia)
-            .lte('data_hora_inicio', fimDia)
-            .neq('status', 'cancelado');
-          if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
-          else if (algumas) q = q.in('profissional_id', algumas);
-          return q.order('data_hora_inicio').order('id').range(de, ate);
-        }),
-        buscarPaginas((de, ate) => supabase
-          .from('agenda_bloqueios')
-          .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
-          .eq('empresa_id', empId)
-          .lte('data_inicio', fimDia)
-          .gte('data_fim',    iniDia)
-          .order('data_inicio').order('id')
-          .range(de, ate)),
-        // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
-        porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
-          empresaId: empId,
-          dia: chaveDiaExibido(data),
-          profissionalId: filtro === TODAS ? null : filtro,
-          select: `*,
+    return Promise.all([
+      buscarPaginas((de, ate): Pagina<Ag> => {
+        let q = supabase
+          .from('agendamentos')
+          // `*` traz comanda_id, pacote_cliente_id e desconto_rateado (este só com a 090, sem quebrar antes
+          // dela) — o resumo do dia usa o valor cobrado, igual ao app.
+          .select(`*,
             cliente:clientes!agendamentos_cliente_id_fkey(id,nome,telefone),
             profissional:users!agendamentos_profissional_id_fkey(id,nome),
             servico:servicos(id,nome,duracao_minutos,categoria,categoria_id),
-            agendamento_servicos(servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome,categoria,categoria_id))`,
-        }).catch(() => [] as Ag[]),
-      ]);
-      if (req !== reqDia.current) return;
-      setErroDia('');
-      setAgs(rows as unknown as Ag[]);
-      setVespera(daSelecao(vesperaRows, algumas, v => v.profissional?.id));
-      setBloqueios(blRows as Bloqueio[]);
-    } catch (e) {
-      if (req !== reqDia.current) return;
-      // Mantém o que já estava na tela: lista vazia aqui pareceria "dia sem atendimentos".
-      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
-    }
-    setLoading(false);
+            agendamento_servicos(servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome,categoria,categoria_id))`)
+          .eq('empresa_id', empId)
+          .gte('data_hora_inicio', iniDia)
+          .lte('data_hora_inicio', fimDia)
+          .neq('status', 'cancelado');
+        if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+        else if (algumas) q = q.in('profissional_id', algumas);
+        return q.order('data_hora_inicio').order('id').range(de, ate);
+      }),
+      buscarPaginas((de, ate): Pagina<Bloqueio> => supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+        .eq('empresa_id', empId)
+        .lte('data_inicio', fimDia)
+        .gte('data_fim',    iniDia)
+        .order('data_inicio').order('id')
+        .range(de, ate)),
+      // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
+      porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
+        empresaId: empId,
+        dia: chaveDiaExibido(data),
+        profissionalId: filtro === TODAS ? null : filtro,
+        select: `*,
+          cliente:clientes!agendamentos_cliente_id_fkey(id,nome,telefone),
+          profissional:users!agendamentos_profissional_id_fkey(id,nome),
+          servico:servicos(id,nome,duracao_minutos,categoria,categoria_id),
+          agendamento_servicos(servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome,categoria,categoria_id))`,
+      }).catch(() => [] as Ag[]),
+    ]);
   }, [filtro, algumas, porSemana]);
 
+  useEffect(() => {
+    const { empresaId, filtro, chaveCarga } = consultaDia;
+    if (!empresaId || !filtro) return;
+    let ativo = true;
+    (async () => {
+      try {
+        const [rows, blRows, vesperaRows] = await fetchDia(dataDoDia(chaveCarga), empresaId);
+        if (!ativo) return;
+        setErroDia('');
+        setAgs(rows);
+        setVespera(daSelecao(vesperaRows, consultaDia.algumas, v => v.profissional?.id));
+        setBloqueios(blRows);
+      } catch (e) {
+        if (!ativo) return;
+        // Mantém a lista anterior: uma falha não pode se passar por um dia vazio.
+        setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, consultaDia.porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
+      }
+      setDiaCarregado(consultaDia);
+    })();
+    return () => { ativo = false; };
+  }, [consultaDia, fetchDia]);
+
   // Contagem por dia e bloqueios da grade da visão Mês (42 dias, domingo primeiro).
-  const fetchMes = useCallback(async (mes: Date, empId: string) => {
-    if (!filtro) return;
-    const req = ++reqMes.current;
+  const fetchMes = useCallback((mes: Date, empId: string) => {
     const grade = gradeDoMes(mes);
     const { startIso, endIso } = limitesDias(chaveDiaExibido(grade[0]), chaveDiaExibido(grade[grade.length - 1]));
-    try {
-      const [rows, blRows] = await Promise.all([
-        buscarPaginas((de, ate) => {
-          let q = supabase
-            .from('agendamentos')
-            .select('id, data_hora_inicio')
-            .eq('empresa_id', empId)
-            .neq('status', 'cancelado')
-            .gte('data_hora_inicio', startIso)
-            .lte('data_hora_inicio', endIso);
-          if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
-          else if (algumas) q = q.in('profissional_id', algumas);
-          return q.order('data_hora_inicio').order('id').range(de, ate);
-        }),
-        buscarPaginas((de, ate) => supabase
-          .from('agenda_bloqueios')
-          .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+    return Promise.all([
+      buscarPaginas((de, ate): Pagina<Pick<Ag, 'id' | 'data_hora_inicio'>> => {
+        let q = supabase
+          .from('agendamentos')
+          .select('id, data_hora_inicio')
           .eq('empresa_id', empId)
-          .lte('data_inicio', endIso)
-          .gte('data_fim',    startIso)
-          .order('data_inicio').order('id')
-          .range(de, ate)),
-      ]);
-      if (req !== reqMes.current) return;
+          .neq('status', 'cancelado')
+          .gte('data_hora_inicio', startIso)
+          .lte('data_hora_inicio', endIso);
+        if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+        else if (algumas) q = q.in('profissional_id', algumas);
+        return q.order('data_hora_inicio').order('id').range(de, ate);
+      }),
+      buscarPaginas((de, ate): Pagina<Bloqueio> => supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+        .eq('empresa_id', empId)
+        .lte('data_inicio', endIso)
+        .gte('data_fim',    startIso)
+        .order('data_inicio').order('id')
+        .range(de, ate)),
+    ]);
+  }, [filtro, algumas]);
+
+  useEffect(() => {
+    if (!empresaId || !filtro || view !== 'mes') return;
+    let ativo = true;
+    fetchMes(dataSel, empresaId).then(([rows, blRows]) => {
+      if (!ativo) return;
       const map = new Map<string, number>();
-      (rows as { data_hora_inicio: string }[]).forEach(r => {
-        const k = chaveDiaBRT(r.data_hora_inicio);
-        map.set(k, (map.get(k) ?? 0) + 1);
-      });
+      for (const row of rows) {
+        const dia = chaveDiaBRT(row.data_hora_inicio);
+        map.set(dia, (map.get(dia) ?? 0) + 1);
+      }
       setErroMes('');
       setAgsMes(map);
-      setBloqueiosMes(blRows as Bloqueio[]);
-    } catch (e) {
-      if (req !== reqMes.current) return;
-      setErroMes(mensagemErroBanco(e as { message?: string; code?: string }, 'carregar o calendário do mês'));
-    }
-  }, [filtro, algumas]);
+      setBloqueiosMes(blRows);
+    }).catch(e => {
+      if (ativo) setErroMes(mensagemErroBanco(e, 'carregar o calendário do mês'));
+    });
+    return () => { ativo = false; };
+  }, [empresaId, filtro, view, dataSel, fetchMes, recargaMes]);
 
   // Bloqueios visíveis (mesmo filtro em Timeline, Semana e Mês).
   const bloqueiosDaTela = useMemo(
@@ -2684,50 +2854,40 @@ export default function AgendaPage() {
   );
 
   // Bloqueios pendentes de aprovação (só a gestão enxerga / faz polling)
-  const recarregarPendentes = useCallback(async () => {
-    if (!empresaId) return;
-    const { data, error } = await supabase
-      .from('agenda_bloqueios')
-      .select('id, profissional_id, criado_por, titulo, motivo, data_inicio, data_fim, autor:users!agenda_bloqueios_criado_por_fkey(nome)')
-      .eq('empresa_id', empresaId)
-      .eq('situacao', 'pendente')
-      .order('data_inicio');
-    if (error) {
-      // Não zera a lista atual — só avisa que a atualização falhou.
-      showErro('Erro ao carregar bloqueios pendentes.');
-      return;
-    }
-    setBloqueiosPendentes(
-      ((data ?? []) as any[]).map((b) => ({
-        id: b.id,
-        profissional_id: b.profissional_id,
-        criado_por: b.criado_por,
-        autorNome: b.autor?.nome ?? 'Profissional',
-        titulo: b.titulo,
-        motivo: b.motivo,
-        data_inicio: b.data_inicio,
-        data_fim: b.data_fim,
-      })),
-    );
-  }, [empresaId]);
-
   useEffect(() => {
     if (!empresaId || !podeAprovarBloqueios) return;
-    recarregarPendentes();
-    const tick = () => { if (document.visibilityState === 'visible') recarregarPendentes(); };
+    let sequencia = 0;
+    async function buscarPendentes() {
+      const pedido = ++sequencia;
+      const { data, error } = await supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, criado_por, titulo, motivo, data_inicio, data_fim, autor:users!agenda_bloqueios_criado_por_fkey(nome)')
+        .eq('empresa_id', empresaId)
+        .eq('situacao', 'pendente')
+        .order('data_inicio');
+      if (pedido !== sequencia) return;
+      if (error) {
+        // Preserva a lista anterior até a próxima atualização.
+        showErro('Erro ao carregar bloqueios pendentes.');
+        return;
+      }
+      type Pendente = Omit<BloqueioPendente, 'autorNome'> & { autor: NomeRelacionado };
+      setBloqueiosPendentes((data ?? []).map(({ autor, ...b }: Pendente) => ({
+        ...b, autorNome: relacionado(autor)?.nome ?? 'Profissional',
+      })));
+    }
+    void buscarPendentes();
+    const tick = () => { if (document.visibilityState === 'visible') void buscarPendentes(); };
     const iv = setInterval(tick, 30_000);
     window.addEventListener('focus', tick);
-    return () => { clearInterval(iv); window.removeEventListener('focus', tick); };
-  }, [empresaId, podeAprovarBloqueios, recarregarPendentes]);
+    return () => {
+      sequencia++;
+      clearInterval(iv);
+      window.removeEventListener('focus', tick);
+    };
+  }, [empresaId, podeAprovarBloqueios, recargaPendentes]);
 
-  useEffect(() => {
-    if (!empresaId) return;
-    fetchDia(dataDoDia(chaveCarga), empresaId);
-  }, [chaveCarga, empresaId, fetchDia]);
-
-  useEffect(() => {
-    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
-  }, [dataSel, empresaId, view, fetchMes]);
+  const botaoData = useDatasAgenda(dataSel, selecionarDia);
 
   /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
   function navDia(dir: number) {
@@ -2741,7 +2901,7 @@ export default function AgendaPage() {
   function navSemana(dir: number) { selecionarDia(addDays(dataSel, 7 * dir)); }
 
   function navMes(dir: number) {
-    setDataSel(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
+    selecionarDia(dir > 0 ? addMonths(dataSel, 1) : subMonths(dataSel, 1));
   }
 
   function selecionarDia(d: Date) {
@@ -2835,7 +2995,15 @@ export default function AgendaPage() {
 
   /** Recarrega as marcas de bloqueio do calendário (só na visão Mês) depois de mexer num bloqueio. */
   function recarregarMes() {
-    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
+    if (empresaId && view === 'mes') setRecargaMes(n => n + 1);
+  }
+
+  function descricaoRemocao(b: Bloqueio) {
+    const alvo = b.escopo === 'geral' ? 'Toda a agenda'
+      : (profissionaisEmpresa.find(p => p.id === b.profissional_id)?.nome ?? 'Profissional');
+    const intervalo = `${rotuloDataHoraBRT(b.data_inicio)}–${horaBRT(b.data_fim)}`;
+    const pend = b.situacao === 'pendente' ? ' Este pedido ainda aguarda aprovação.' : '';
+    return `${alvo} · ${motivoBloqueioLabel(b.motivo)} · ${intervalo}.${pend}`;
   }
 
   /** Remove um bloqueio. `.select('id')` + guarda de zero linhas transforma um bloqueio de RLS em mensagem visível, restaurando a lista otimista. */
@@ -2865,7 +3033,7 @@ export default function AgendaPage() {
       return;
     }
     setBloqueiosPendentes(prev => prev.filter(b => b.id !== id));
-    if (empresaId) fetchDia(dataSel, empresaId);
+    if (empresaId) recarregarDia();
     recarregarMes();
   }
 
@@ -2881,15 +3049,23 @@ export default function AgendaPage() {
       return;
     }
     setBloqueiosPendentes(prev => prev.filter(b => b.id !== id));
-    if (empresaId) fetchDia(dataSel, empresaId);
+    if (empresaId) recarregarDia();
     recarregarMes();
   }
 
   return (
     <div className="bm-page">
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="novo" pronto={!!empresaId && !!meuUserId && !!filtroProfissional}
+          abrir={valor => {
+            if (valor !== '1' || modal || agEditar) return;
+            setModalParams({});
+            setModal(true);
+          }} />
+      </Suspense>
       {/* Toast de erro */}
       {toastErro && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div role="alert" className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -2985,12 +3161,12 @@ export default function AgendaPage() {
             className="w-7 sm:w-9 h-14 rounded-md flex items-center justify-center text-text-3 hover:bg-bg transition flex-shrink-0">
             <ChevronLeft size={17}/>
           </button>
-          <div className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">
+          <div role="group" aria-label="Dias da semana. Use as setas para mudar de data." className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">
             {semana.map(d => {
               const sel = isSameDay(d, dataSel);
               const hj  = chaveDiaExibido(d) === hojeBRT();
               return (
-                <button key={d.toISOString()} onClick={() => selecionarDia(d)} aria-pressed={sel}
+                <button type="button" key={d.toISOString()} {...botaoData(d)} onClick={() => selecionarDia(d)} aria-pressed={sel} aria-current={hj ? 'date' : undefined}
                   aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
                   className="press flex-1 min-w-0 h-14 rounded-md flex flex-col items-center justify-center transition-colors"
                   style={{ background: sel ? 'var(--color-primary)' : undefined }}>
@@ -3076,13 +3252,13 @@ export default function AgendaPage() {
           <div className="flex justify-center mb-6">
           <div className="bg-surface border border-border rounded-[10px] p-4 sm:p-5 w-full max-w-md">
             <div className="flex items-center justify-center gap-3 mb-4">
-              <button onClick={() => navMes(-1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Mês anterior" onClick={() => navMes(-1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <ChevronLeft size={16}/>
               </button>
               <span className="text-sm font-semibold text-text-2 capitalize w-36 text-center">
                 {format(dataSel, 'MMMM yyyy', { locale: ptBR })}
               </span>
-              <button onClick={() => navMes(1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+              <button type="button" aria-label="Próximo mês" onClick={() => navMes(1)} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
                 <ChevronRight size={16}/>
               </button>
             </div>
@@ -3107,19 +3283,25 @@ export default function AgendaPage() {
           profIdInicial={modalParams.profId}
           meuUserId={meuUserId}
           onClose={() => { setModal(false); setAgEditar(null); setModalParams({}); }}
-          onSalvo={() => {
+          onSalvo={dia => {
             setModal(false);
             setAgEditar(null);
             setModalParams({});
-            fetchDia(dataSel, empresaId);
-            if (view === 'mes') fetchMes(dataSel, empresaId);
+            if (!isSameDay(dia, dataSel)) {
+              selecionarDia(dia);
+              // A mesma semana não troca a chave da consulta. Nos demais casos o efeito recarrega.
+              if (porSemana && semana.some(d => isSameDay(d, dia))) recarregarDia();
+            } else {
+              recarregarDia();
+              recarregarMes();
+            }
           }}
           onExcluido={() => {
             setModal(false);
             setAgEditar(null);
             setModalParams({});
-            fetchDia(dataSel, empresaId);
-            if (view === 'mes') fetchMes(dataSel, empresaId);
+            recarregarDia();
+            recarregarMes();
           }}
           agEditar={agEditar ?? undefined}
         />
@@ -3157,26 +3339,17 @@ export default function AgendaPage() {
       })()}
 
       {/* Confirmação ao remover bloqueio pela Timeline */}
-      {bloqueioParaRemover && (() => {
-        const b = bloqueioParaRemover;
-        const alvo = b.escopo === 'geral'
-          ? 'Toda a agenda'
-          : (profissionaisEmpresa.find(p => p.id === b.profissional_id)?.nome ?? 'Profissional');
-        const intervalo =
-          `${rotuloDataHoraBRT(b.data_inicio)}–${horaBRT(b.data_fim)}`;
-        const pend = b.situacao === 'pendente' ? ' Este pedido ainda aguarda aprovação.' : '';
-        return (
-          <ConfirmDialog
-            open
-            variant="danger"
-            title="Remover bloqueio?"
-            message={`${alvo} · ${motivoBloqueioLabel(b.motivo)} · ${intervalo}.${pend}`}
-            confirmLabel="Remover"
-            onConfirm={() => { deletarBloqueio(b.id); setBloqueioParaRemover(null); }}
-            onCancel={() => setBloqueioParaRemover(null)}
-          />
-        );
-      })()}
+      {bloqueioParaRemover && (
+        <ConfirmDialog
+          open
+          variant="danger"
+          title="Remover bloqueio?"
+          message={descricaoRemocao(bloqueioParaRemover)}
+          confirmLabel="Remover"
+          onConfirm={() => { deletarBloqueio(bloqueioParaRemover.id); setBloqueioParaRemover(null); }}
+          onCancel={() => setBloqueioParaRemover(null)}
+        />
+      )}
 
       {/* Modal de bloqueio */}
       {modalBloq && empresaId && (
@@ -3217,9 +3390,9 @@ export default function AgendaPage() {
             const antes = chaveDiaBRT(bloqueioEditar.data_inicio);
             const depois = chaveDiaBRT(b.data_inicio);
             if (depois !== antes) selecionarDia(dataDoDia(depois));
-            else fetchDia(dataSel, empresaId);
+            else recarregarDia();
             recarregarMes();
-            if (podeAprovarBloqueios) void recarregarPendentes();
+            if (podeAprovarBloqueios) setRecargaPendentes(n => n + 1);
           }}
         />
       )}
@@ -3240,7 +3413,7 @@ export default function AgendaPage() {
           onClose={() => setAvaliacaoAg(null)}
           onSalvar={async (nota, comentario) => {
             // O banco preenche a profissional a partir do atendimento; o erro volta para o modal.
-            await salvarAvaliacao(supabase as unknown as Parameters<typeof salvarAvaliacao>[0], {
+            await salvarAvaliacao(supabase, {
               empresaId, agendamentoId: avaliacaoAg.agId, clienteId: avaliacaoAg.clienteId, nota, comentario,
             });
             setAvaliacaoAg(null);
@@ -3280,12 +3453,12 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
   const estrelaAtiva = hover || nota;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+    <ModalTeclado aria-label="Avaliar atendimento" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
       <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm p-6 flex flex-col gap-5"
         style={{ animation: 'bm-pop var(--bm-dur-estado) var(--bm-curva-chegada) backwards' }}>
 
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3">
+        <button type="button" aria-label="Fechar avaliação" onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3">
           <X size={15}/>
         </button>
 
@@ -3300,7 +3473,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
 
         <div className="flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map(i => (
-            <button key={i} type="button"
+            <button key={i} type="button" aria-label={i + (i === 1 ? ' estrela' : ' estrelas')} aria-pressed={nota === i}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(0)}
               onClick={() => setNota(i)}
@@ -3318,6 +3491,7 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
         {nota > 0 && (
           <div>
             <textarea
+              aria-label="Comentário opcional"
               value={comentario}
               onChange={e => setComentario(e.target.value)}
               placeholder="Comentário opcional..."
@@ -3341,6 +3515,6 @@ function AvaliacaoModal({ clienteNome, onClose, onSalvar }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

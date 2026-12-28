@@ -32,6 +32,8 @@ import {
   unidadePedeQtdPorUnidade, montarProduto, margemVenda, formatarQuantidadeBR,
   type TipoProduto, type OriginalProduto,
 } from '@shared/estoque';
+import { camposIcone, erroIconeSemColuna, type EscolhaIcone } from '@shared/icone-produto';
+import { SeletorIconeProduto } from '@/components/IconeProduto';
 import { useTema, BarraDeStatus, comTemaDoUsuario } from '@/lib/tema';
 
 // ── Constantes ───────────────────────────────────────────────
@@ -199,6 +201,7 @@ function NovoProdutoScreen() {
   const [estMin, setEstMin] = useState('0');
   const [custo, setCusto] = useState('');
   const [precoVenda, setPrecoVenda] = useState('');
+  const [icone, setIcone] = useState<EscolhaIcone>({ icone: null, icone_cor: null });
   const [loading, setLoading] = useState(false);
   const margem = margemVenda(parseValorBR(custo), parseValorBR(precoVenda));
 
@@ -227,9 +230,9 @@ function NovoProdutoScreen() {
     salvandoRef.current = true;
     setLoading(true);
     try {
-      const { error } = await supabase.from('produtos').insert(r.payload);
+      const { error } = await supabase.from('produtos').insert({ ...r.payload, ...(tipo === 'venda' ? camposIcone(icone) : {}) });
       if (error) {
-        Alert.alert('Não foi possível cadastrar', mensagemErroBanco(error, 'cadastrar produto'));
+        Alert.alert('Não foi possível cadastrar', erroIconeSemColuna(error) ?? mensagemErroBanco(error, 'cadastrar produto'));
         return;
       }
       await invalidarEstoque(qc, empresaAtiva.id);
@@ -336,6 +339,8 @@ function NovoProdutoScreen() {
               dica={margem !== null ? `Margem: ${margem}%` : 'Aparece no PDV'}
             />
           )}
+
+          {tipo === 'venda' && <SeletorIconeProduto nome={nome} valor={icone} onChange={setIcone} />}
 
         </MotiView>
       </ScrollView>

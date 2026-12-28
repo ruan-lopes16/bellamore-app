@@ -19,7 +19,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Trash2, Check, AlertCircle, ChevronDown, Power } from 'lucide-react';
 import { Secret } from '@/components/privacy';
 import { format, parseISO } from 'date-fns';
@@ -52,7 +52,8 @@ import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { hojeBRT, somarMeses, somarDias, rotuloMesAno } from '@shared/periodos';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import PacotesLoading from './loading';
 import { SeletorMes } from '@/components/SeletorMes';
 import { formatarMoeda } from '@shared/moeda';
 
@@ -97,16 +98,19 @@ function enriquecer(v: PacoteVendido, hoje: string): Vendido {
 // ── Página principal ──────────────────────────────────────────
 
 export default function PacotesPage() {
+  return <Suspense fallback={<PacotesLoading />}><Pacotes /></Suspense>;
+}
+
+function Pacotes() {
   const empresaAtiva = useEmpresaAtiva();
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loading,   setLoading]   = useState(true);
-  const [aba,       setAba]       = useState<'catalogo' | 'vendidos' | 'relatorio'>('catalogo');
+  // A tela de Serviços pode abrir diretamente uma aba. Depois, vale a escolha local.
+  const pedida = useSearchParams().get('aba');
+  const [aba, setAba] = useState<'catalogo' | 'vendidos' | 'relatorio'>(
+    pedida === 'vendidos' || pedida === 'relatorio' ? pedida : 'catalogo',
+  );
   const router = useRouter();
-  // Aba pedida pela tela de Serviços (/pacotes?aba=vendidos|relatorio); lida uma vez, sem Suspense.
-  useEffect(() => {
-    const pedida = new URLSearchParams(window.location.search).get('aba');
-    if (pedida === 'vendidos' || pedida === 'relatorio') setAba(pedida);
-  }, []);
 
   const { pode, isOwner, papel } = usePermissoes();
   const podeGerenciarCatalogo = pode('pacotes.gerenciar');
@@ -125,9 +129,15 @@ export default function PacotesPage() {
 
   // Relatório (carregado só com a aba aberta)
   const [relatorio, setRelatorio] = useState<RelatorioUtilizacao | null>(null);
-  const [relLoading, setRelLoading] = useState(false);
   const [relErro, setRelErro] = useState<string | null>(null);
   const [relVersao, setRelVersao] = useState(0);
+  const relLoading = !relatorio && !relErro;
+
+  function atualizarRelatorio() {
+    setRelatorio(null);
+    setRelErro(null);
+    setRelVersao(v => v + 1);
+  }
 
   const [filtroStatus, setFiltroStatus] = useState<FiltroVendidos>('todos');
   // Celular: linha aberta (pacote do catálogo ou vendido) com as ações.
@@ -152,18 +162,6 @@ export default function PacotesPage() {
     setTimeout(() => setToast(null), 4000);
   }
 
-  // ── Empresa
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) setEmpresaId(data.empresa_id);
-    })();
-    detectar096(supabase).then(setTem096);
-  }, []);
-
   // ── Cargas (contador de requisição: resposta antiga nunca sobrescreve a nova)
   const carregar = useCallback(async (empId: string) => {
     const req = ++reqRef.current;
@@ -182,24 +180,36 @@ export default function PacotesPage() {
     setVendidosRaw(rVend.status === 'fulfilled' ? rVend.value : null);
     if (rServ.status === 'fulfilled') setServicos(rServ.value);
     setLoading(false);
-    setRelVersao(v => v + 1);
   }, []);
 
-  useEffect(() => { if (empresaId) carregar(empresaId); }, [empresaId, carregar]);
+  useEffect(() => {
+    let ativo = true;
+    async function iniciar() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!ativo || !user) return;
+      setEmpresaId(empresaAtiva.empresaId);
+      void carregar(empresaAtiva.empresaId);
+    }
+    void iniciar();
+    detectar096(supabase).then(resultado => { if (ativo) setTem096(resultado); });
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId, carregar]);
 
   // ── Relatório: só com a aba aberta (e recarrega depois de cada mudança)
   useEffect(() => {
     if (aba !== 'relatorio' || !empresaId) return;
     let vivo = true;
-    setRelLoading(true);
     carregarRelatorioUtilizacao(supabase, empresaId)
       .then(r => { if (vivo) { setRelatorio(r); setRelErro(null); } })
-      .catch(e => { if (vivo) { setRelatorio(null); setRelErro(mensagemErroBanco(e as { message?: string }, 'carregar o relatório')); } })
-      .finally(() => { if (vivo) setRelLoading(false); });
+      .catch(e => { if (vivo) { setRelatorio(null); setRelErro(mensagemErroBanco(e as { message?: string }, 'carregar o relatório')); } });
     return () => { vivo = false; };
   }, [aba, empresaId, relVersao]);
 
-  const recarregar = () => { if (empresaId) carregar(empresaId); };
+  function recarregar() {
+    if (!empresaId) return;
+    void carregar(empresaId);
+    atualizarRelatorio();
+  }
 
   // ── Vendidos com status/saldo da regra única
   const vendidos = useMemo<Vendido[] | null>(() => {
@@ -207,12 +217,11 @@ export default function PacotesPage() {
     const hoje = hojeBRT();
     return vendidosRaw.map(v => enriquecer(v, hoje));
   }, [vendidosRaw]);
-  const listaVendidos = vendidos ?? [];
   // Busca (Catálogo: pacote ou serviço · Vendidos: cliente ou pacote), sem acento/maiúscula.
   const [buscaPac, setBuscaPac] = useState('');
   const vendidosFiltrados = useMemo(
-    () => filtrarPorBusca(filtrarVendidos(listaVendidos, filtroStatus), buscaPac, v => [v.cliente.nome, v.pacote.nome]),
-    [listaVendidos, filtroStatus, buscaPac],
+    () => filtrarPorBusca(filtrarVendidos(vendidos ?? [], filtroStatus), buscaPac, v => [v.cliente.nome, v.pacote.nome]),
+    [vendidos, filtroStatus, buscaPac],
   );
   const doTipo = (p: PacoteCatalogo, t: 'todos' | 'pacote' | 'combo') =>
     t === 'todos' || (t === 'combo' ? !p.controla_sessoes : p.controla_sessoes);
@@ -225,7 +234,6 @@ export default function PacotesPage() {
   // ── Stats ("—" com erro)
   const stat = (v: number | null) => (v == null ? '—' : String(v));
   const totalAtivos   = pacotes ? pacotes.filter(p => p.ativo).length : null;
-  const totalVendidos = vendidos ? vendidos.length : null;
   const emAndamento   = vendidos ? vendidos.filter(v => v.statusExibido === 'ativo').length : null;
   // Mês dos números de venda (padrão do dono, 2026-12): vendas realizadas no mês + total vendido.
   // A venda conta no mês do início do pacote (data da venda). "Vencem em 15 dias": em andamento com
@@ -340,7 +348,7 @@ export default function PacotesPage() {
   const chip = (key: FiltroVendidos, label: string) => {
     const on = filtroStatus === key;
     return (
-      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroStatus(key)}
+      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroStatus(key)}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
           on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
@@ -353,7 +361,7 @@ export default function PacotesPage() {
   const chipTipo = (key: 'todos' | 'pacote' | 'combo', label: string) => {
     const on = tipoCat === key;
     return (
-      <button key={key} type="button" role="tab" aria-selected={on} onClick={() => { setTipoCat(key); setAbertoId(null); }}
+      <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => { setTipoCat(key); setAbertoId(null); }}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
           on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
@@ -438,7 +446,11 @@ export default function PacotesPage() {
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active={aba}
-            onChange={key => (key === 'servicos' ? router.push('/servicos') : setAba(key as typeof aba))}
+            onChange={key => {
+              if (key === 'servicos') return router.push('/servicos');
+              if (key === 'relatorio' && aba !== key) atualizarRelatorio();
+              if (key === 'catalogo' || key === 'vendidos' || key === 'relatorio') setAba(key);
+            }}
           />
         }>
         {aba !== 'relatorio' && (
@@ -565,7 +577,7 @@ export default function PacotesPage() {
                       <td className="px-4 py-3">
                         <div className="max-w-[220px]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                          {podeGerenciarCatalogo ? <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar pacote ${p.nome}`}>{p.nome}</button> : <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>}
                           {!p.ativo && <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-bg text-text-3">Inativo</span>}
                         </div>
                         {p.servicos.length > 0 && (
@@ -741,7 +753,7 @@ export default function PacotesPage() {
           loading={relLoading}
           erro={relErro}
           sessoesRestantes={sessoesRestantes}
-          onTentarDeNovo={() => setRelVersao(v => v + 1)}
+          onTentarDeNovo={atualizarRelatorio}
         />
       )}
 

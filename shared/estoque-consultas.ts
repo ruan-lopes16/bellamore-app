@@ -14,6 +14,8 @@ export type ProdutoEstoque = {
   id: string; empresa_id: string; nome: string; categoria: string; unidade: string; qtd_por_unidade: number;
   estoque_atual: number; estoque_minimo: number; preco_custo: number; preco_venda: number;
   tipo: 'material' | 'venda'; ativo: boolean;
+  /** Só com a migration 114; nulo = automático pelo nome. */
+  icone?: string | null; icone_cor?: string | null;
 };
 
 export type MovimentoEstoque = {

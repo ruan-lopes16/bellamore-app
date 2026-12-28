@@ -1,18 +1,20 @@
 import type { Metadata, Viewport } from 'next';
-import { Schibsted_Grotesk } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
+import './estudio.css';
 import './menu-lateral.css';
+import { Movimento } from '@/components/Movimento';
 import { Providers } from './providers';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';
 import { MENU_NOFLASH_SCRIPT } from '@/lib/menu-lateral';
 
 /** Fonte única do sistema (redesign Fichário, 2026-12-07): títulos, rótulos e números. */
-const ui = Schibsted_Grotesk({
+const ui = localFont({
+  src: './fonts/schibsted-grotesk.woff2',
   variable: '--font-ui',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400 900',
   display: 'swap',
 });
 
@@ -51,8 +53,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRIVACY_NOFLASH_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: MENU_NOFLASH_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('bellamore_dark_mode')==='true')document.documentElement.classList.add('dark')}catch{}" }} />
       </head>
       <body className="min-h-full">
+        <Movimento />
         <Providers>{children}</Providers>
         <Analytics />
         <SpeedInsights />

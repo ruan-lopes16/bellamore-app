@@ -31,11 +31,12 @@
  * A tabela exibe "3 pct (36 un)" quando qtd_por_unidade > 1.
  */
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Plus, Package2, DollarSign,
+  Package2, DollarSign,
   Search, Edit3, X, ArrowUp, ArrowDown, ChevronDown,
   CalendarDays, Check, Trash2, Ruler,
 } from 'lucide-react';
@@ -71,6 +72,8 @@ import { CompraModal } from './CompraModal';
 import { HojeEstoque } from './HojeEstoque';
 import { DinheiroEstoque } from './DinheiroEstoque';
 import { SucessoCheck } from '@/components/SucessoCheck';
+import { SeletorIconeProduto } from '@/components/IconeProduto';
+import { camposIcone, erroIconeSemColuna, type EscolhaIcone } from '@shared/icone-produto';
 
 const supabase = createClient();
 
@@ -141,6 +144,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
   const [estMin,     setEstMin]     = useState(ed ? formatarQuantidadeBR(ed.estoque_minimo) : '0');
   const [custo,      setCusto]      = useState(ed && ed.preco_custo > 0 ? String(ed.preco_custo) : '');
   const [precoVenda, setPrecoVenda] = useState(ed && ed.preco_venda > 0 ? String(ed.preco_venda) : '');
+  const [icone,      setIcone]      = useState<EscolhaIcone>({ icone: ed?.icone ?? null, icone_cor: ed?.icone_cor ?? null });
   const [salvando,   setSalvando]   = useState(false);
   const [erro,       setErro]       = useState('');
   const [confirmExcluir, setConfirmExcluir] = useState(false);
@@ -162,20 +166,20 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
       },
     );
     if ('erro' in r) { setErro(r.erro); setSalvando(false); return; }
-    const payload = r.payload;
+    const payload = { ...r.payload, ...(tipo === 'venda' ? camposIcone(icone, ed) : {}) };
 
     if (ed) {
       const { data, error } = await supabase.from('produtos')
         .update(payload).eq('id', ed.id).eq('empresa_id', empresaId).select().single();
       setSalvando(false);
       // PGRST116 = nenhuma linha voltou do UPDATE (RLS sem estoque.acessar).
-      if (error) { setErro(mensagemErroBanco(error.code === 'PGRST116' ? { code: '42501' } : error, 'salvar este produto')); return; }
+      if (error) { setErro(erroIconeSemColuna(error) ?? mensagemErroBanco(error.code === 'PGRST116' ? { code: '42501' } : error, 'salvar este produto')); return; }
       onSalvo(data as Produto);
     } else {
       const { data, error } = await supabase.from('produtos')
         .insert(payload).select().single();
       setSalvando(false);
-      if (error) { setErro(mensagemErroBanco(error, 'cadastrar produto')); return; }
+      if (error) { setErro(erroIconeSemColuna(error) ?? mensagemErroBanco(error, 'cadastrar produto')); return; }
       onSalvo(data as Produto);
     }
   }
@@ -205,7 +209,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Produto" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
@@ -370,7 +374,14 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
             </div>
           )}
 
-          {erro && <p className="text-red text-sm">{erro}</p>}
+          {tipo === 'venda' && (
+            <div>
+              <p className={labelClass}>Ícone no PDV</p>
+              <SeletorIconeProduto nome={nome} valor={icone} onChange={setIcone}/>
+            </div>
+          )}
+
+          {erro && <p role="alert" className="text-red text-sm">{erro}</p>}
         </div>
 
         {/* Footer */}
@@ -402,7 +413,7 @@ function ProdutoModal({ empresaId, state, visiveis, onClose, onSalvo, onExcluido
         onConfirm={excluir}
         onCancel={() => setConfirmExcluir(false)}
       />
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -502,17 +513,18 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
     }
   }
 
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso || !produto) return;
-    const t = setTimeout(() => onSalvo(produto, sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
+    const t = setTimeout(() => concluir(produto, sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
     return () => clearTimeout(t);
-  }, [sucesso]);
+  }, [sucesso, produto]);
 
   if (sucesso && produto) {
     const cor = sucesso.tipo === 'entrada' ? 'var(--color-green)' : 'var(--color-red)';
     const bg  = sucesso.tipo === 'entrada' ? 'var(--color-green-soft)' : 'var(--color-red-soft)';
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Movimentação registrada" className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-3 py-10 px-6">
           <SucessoCheck icone={28} cor={cor} fundo={bg} />
@@ -524,12 +536,12 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
             {sucesso.tipo === 'entrada' ? '+' : '−'}{formatarQuantidadeBR(sucesso.qtd)} {produto.unidade} · Novo estoque: {formatarQuantidadeBR(sucesso.novoEstoque)} {produto.unidade}
           </p>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Movimentação de estoque" aoFechar={fechar} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={fechar}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
 
@@ -629,7 +641,7 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
             <label className={labelClass}>Quantidade *</label>
             <div className="relative">
               <input value={qtd} onChange={e => setQtd(e.target.value)}
-                inputMode="decimal" placeholder="0" autoFocus className={inputClass}/>
+                inputMode="decimal" placeholder="0" data-foco-inicial className={inputClass}/>
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm">
                 {produto?.unidade}
               </span>
@@ -687,7 +699,7 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
           </div>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -742,35 +754,6 @@ export default function EstoquePage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 3000); }
 
-  // ── Carga inicial ─────────────────────────────────────────────
-  async function carregarInicial() {
-    setLoading(true); setErroCarga('');
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId };
-      if (!membro) return;
-      setEmpresaId(membro.empresa_id);
-      carregarMovimentos(membro.empresa_id, mesMov);
-      const [prods, un, comprasOk] = await Promise.all([
-        carregarProdutosEstoque(supabase, membro.empresa_id),
-        carregarUnidadesVisiveis(supabase, membro.empresa_id),
-        carregarComprasDisponiveis(supabase, membro.empresa_id),
-      ]);
-      setCompras(comprasOk);
-      setProdutos(prods);
-      setVisiveis(un.unidades);
-      setUnidadesDisponivel(un.disponivel);
-    } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { carregarInicial(); }, []);
-
   // ── Busca movimentações (a aba Hoje usa as do mês atual) ───────
   async function carregarMovimentos(empId: string, mes: string) {
     const req = ++reqMov.current;
@@ -788,6 +771,38 @@ export default function EstoquePage() {
       if (req === reqMov.current) setLoadingMov(false);
     }
   }
+
+  // A troca de mês atualiza apenas as movimentações, sem buscar o catálogo inteiro.
+  const [tentativa, setTentativa] = useState(0);
+  const iniciarMovimentos = useEffectEvent((id: string) => carregarMovimentos(id, mesMov));
+  useEffect(() => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function carregarInicial() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo || !user) return;
+        setEmpresaId(id);
+        void iniciarMovimentos(id);
+        const [prods, un, comprasOk] = await Promise.all([
+          carregarProdutosEstoque(supabase, id),
+          carregarUnidadesVisiveis(supabase, id),
+          carregarComprasDisponiveis(supabase, id),
+        ]);
+        if (!ativo) return;
+        setCompras(comprasOk);
+        setProdutos(prods);
+        setVisiveis(un.unidades);
+        setUnidadesDisponivel(un.disponivel);
+      } catch (e) {
+        if (ativo) setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
+      } finally {
+        if (ativo) setLoading(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; reqMov.current += 1; };
+  }, [empresaAtiva.empresaId, tentativa]);
 
   function abrirAbaMovimentacoes() {
     setAba('movimentacoes');
@@ -964,7 +979,7 @@ export default function EstoquePage() {
       {erroCarga && (
         <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
           <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
-          <button onClick={carregarInicial}
+          <button onClick={() => { setErroCarga(''); setLoading(true); setTentativa(n => n + 1); }}
             className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>
             Tentar de novo
           </button>
@@ -1017,7 +1032,7 @@ export default function EstoquePage() {
               const on = filtro === key;
               const alerta = key === 'alertas';
               return (
-                <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltro(key)}
+                <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltro(key)}
                   className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                     on ? 'text-white border-transparent' : 'bg-surface border-border hover:border-[var(--color-ink4)]'
                   }`}
@@ -1133,7 +1148,7 @@ export default function EstoquePage() {
                     <td className="px-4 py-3">
                       <div className="max-w-[240px] xl:max-w-[320px]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
+                        <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar produto ${p.nome}`}>{p.nome}</button>
                         {baixo && (
                           <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap"
                             style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
@@ -1210,7 +1225,7 @@ export default function EstoquePage() {
               ] as const).map(({ key, label }) => {
                 const on = filtroTipo === key;
                 return (
-                  <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFiltroTipo(key)}
+                  <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroTipo(key)}
                     className={`h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                       on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                     }`}

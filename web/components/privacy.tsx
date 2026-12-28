@@ -1,35 +1,35 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { readPrivacyPref, writePrivacyPref } from '@/lib/privacy';
 
 type PrivacyCtx = { hidden: boolean; toggle: () => void };
 const Ctx = createContext<PrivacyCtx>({ hidden: false, toggle: () => {} });
 
+const evento = 'bm:privacidade';
 
+/** Após o script inicial, a aba mantém sua decisão mesmo com o armazenamento bloqueado. */
+function lerPreferencia() {
+  const estado = document.documentElement.dataset.privacy;
+  return estado === undefined ? readPrivacyPref() : estado === 'on';
+}
+
+function assinar(atualizar: () => void) {
+  window.addEventListener(evento, atualizar);
+  return () => window.removeEventListener(evento, atualizar);
+}
+
+/** SSR e a primeira renderização do React ocultam valores e descrições acessíveis.
+ * A preferência indicada pelo script no <html> só assume o controle após hidratar. */
 export function PrivacyProvider({ children }: { children: React.ReactNode }) {
-  // Começa a partir do que o script inline já marcou no <html> (sem flash);
-  // no SSR não há document, então cai para false e o efeito abaixo ajusta.
-  const [hidden, setHidden] = useState<boolean>(() => {
-    if (typeof document !== 'undefined') return document.documentElement.dataset.privacy === 'on';
-    return false;
-  });
-
-  useEffect(() => {
-    setHidden(readPrivacyPref());
-  }, []);
+  const hidden = useSyncExternalStore(assinar, lerPreferencia, () => true);
 
   const toggle = useCallback(() => {
-    setHidden(prev => {
-      const next = !prev;
-      writePrivacyPref(next);
-      if (typeof document !== 'undefined') {
-        if (next) document.documentElement.dataset.privacy = 'on';
-        else delete document.documentElement.dataset.privacy;
-      }
-      return next;
-    });
+    const next = !lerPreferencia();
+    writePrivacyPref(next);
+    document.documentElement.dataset.privacy = next ? 'on' : 'off';
+    window.dispatchEvent(new Event(evento));
   }, []);
 
   return <Ctx.Provider value={{ hidden, toggle }}>{children}</Ctx.Provider>;

@@ -1,6 +1,6 @@
 /**
  * @file saldo-cliente.ts
- * Saldo da cliente (spec docs/specs/2026-12-11-saldo-cliente.md). Regras puras de web e app:
+ * Saldo da cliente. Regras puras de web e app:
  * crédito (pagamento adiantado), ajuste (correção/devolução, só gestora/dona) e quanto a comanda
  * usa. O uso em si é um pagamento com método 'saldo'; o banco grava o movimento (migration 108).
  */
@@ -9,7 +9,6 @@ export type MetodoCredito = 'dinheiro' | 'pix' | 'credito' | 'debito';
 
 export const MSG_CREDITO_INVALIDO = 'Informe o valor pago.';
 export const MSG_VALIDADE_INVALIDA = 'Informe a validade em dias.';
-export const MSG_SALDO_SEM_CLIENTE = 'Para usar saldo, escolha uma cliente cadastrada.';
 export const MSG_AJUSTE_ACIMA = 'O valor não pode passar do que resta deste crédito.';
 export const ROTULO_SALDO = 'Saldo da cliente';
 

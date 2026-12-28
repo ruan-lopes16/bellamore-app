@@ -4,7 +4,6 @@ import { join } from 'path';
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 const page = ler('web/app/(app)/dashboard/page.tsx');
 const sidebar = ler('web/components/Sidebar.tsx');
-const spark = ler('web/components/SparkBars.tsx');
 
 describe('web Dashboard com as regras únicas', () => {
   it('usa shared', () => {
@@ -22,8 +21,5 @@ describe('web Dashboard com as regras únicas', () => {
     // Os filtros (comandas não fechadas, despesas vencendo, dia de Brasília) vêm de carregarContagensSino.
     expect(sidebar).toContain('carregarContagensSino(');
     expect(sidebar).not.toMatch(/toISOString\(\)\.slice\(0,\s*10\)/);
-  });
-  it('SparkBars usa a geometria única', () => {
-    expect(spark).toContain('geometriaSparkline(');
   });
 });

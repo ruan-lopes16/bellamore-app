@@ -39,9 +39,12 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { Retrato } from '@/components/Retrato';
+import { AtalhoAtendimento, AvancoRecibo } from './FluxoAtendimento';
+import { useTecladoComanda } from './useTecladoComanda';
 import {
-  Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
+  User, Trash2, X, Check, ChevronRight, ChevronLeft,
   Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
   AlertCircle, Share2, Info, ArrowRight, Wallet,
 } from 'lucide-react';
@@ -72,6 +75,7 @@ import {
   linhasConferemComValor, descricaoLinhasAgrupadas, type ComandaSoExtras,
 } from '@shared/comanda';
 import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
+import type { ItemComandaCru, PagamentoCru } from '@shared/atendimento-detalhe';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
@@ -117,6 +121,12 @@ const supabase = createClient();
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 type AgServicoDia = { id: string; servico: { id: string; nome: string } | null; valor: number; duracao_minutos: number; ordem: number };
+type ExtraGravado = ItemComandaCru & {
+  servico_id: string | null; produto_id: string | null; pacote_id: string | null; profissional_id: string | null;
+};
+type PagamentoGravado = PagamentoCru & {
+  created_at: string | null; maquininha_id?: string | null; acrescimo_taxa?: number | null;
+};
 type AgDia = {
   id: string;
   data_hora_inicio: string;
@@ -217,9 +227,6 @@ const STATUS_COR: Record<string, string> = {
 // ── Helpers ───────────────────────────────────────────────────
 
 function fmtHora(iso: string) { return format(parseISO(iso), 'HH:mm'); }
-function iniciais(nome?: string | null) {
-  return (nome ?? '?').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
-}
 function uid() { return crypto.randomUUID(); }
 
 type SucessoRecibo = {
@@ -239,7 +246,12 @@ const AVISO_COMANDA_PARCIAL = 'A comanda foi criada mas não terminou de gravar 
 // ── Componente principal ──────────────────────────────────────
 
 export default function ComandaPage() {
-  const empresaAtiva = useEmpresaAtiva();
+  const { empresaId } = useEmpresaAtiva();
+  return <ComandasDaEmpresa key={empresaId} empresaAtivaId={empresaId} />;
+}
+
+/** A troca de empresa descarta o rascunho, a fila e as taxas do vínculo anterior. */
+function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
   const { pode } = usePermissoes();
   const podeFechar       = pode('comanda.fechar');
   const podeDesconto     = pode('comanda.desconto');
@@ -309,10 +321,10 @@ export default function ComandaPage() {
   const [backlog, setBacklog] = useState<{ id: string; data: Date; profissional_id?: string | null }[]>([]);
   // Filtro "Profissional" (só para quem vê todas): só filtra o que aparece, nada de cálculo/gravação
   const verTodas = podeFiltrarPorProfissional(pode('agenda.ver_equipe'), pode('agenda.gerenciar_outras'));
-  const [profFiltro, setProfFiltro] = useState('');
-  useEffect(() => {
-    try { setProfFiltro(localStorage.getItem('comanda.filtroProfissional') ?? ''); } catch { /* sem storage */ }
-  }, []);
+  const [profFiltro, setProfFiltro] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    try { return localStorage.getItem('comanda.filtroProfissional') ?? ''; } catch { return ''; }
+  });
   function escolherProfFiltro(v: string) {
     setProfFiltro(v);
     try { localStorage.setItem('comanda.filtroProfissional', v); } catch { /* sem storage */ }
@@ -327,7 +339,7 @@ export default function ComandaPage() {
 
   // Comanda em aberto
   const [clienteSel, setClienteSel] = useState<ClienteComanda | null>(null);
-  const [itens,      setItens]      = useState<ComandaItem[]>([]);
+  const [itensLancados, setItens] = useState<ComandaItem[]>([]);
   // Itens que a pessoa acabou de adicionar entram abrindo a linha; os removidos saem fechando.
   const uidsNovos = useRef<Set<string>>(new Set());
   const [saindoUids, setSaindoUids] = useState<string[]>([]);
@@ -341,7 +353,7 @@ export default function ComandaPage() {
   const [sucesso,    setSucesso]    = useState<SucessoRecibo | null>(null);
   const [erro,       setErro]       = useState('');
   // Próximo cliente da fila (comanda aberta + horário já passou) — para avançar sem precisar voltar
-  const [proximoCliente, setProximoCliente] = useState<ClienteComanda | null>(null);
+  const [chaveProximoCliente, setProximoCliente] = useState<string | null>(null);
   // Comandas só com extras que foram criadas mas falharam numa etapa seguinte (cliente → comanda_id):
   // bloqueiam um novo fechamento da mesma cliente nesta tela (ver falharAposCriar).
   const [comandasParciais, setComandasParciais] = useState<Record<string, string>>({});
@@ -369,57 +381,63 @@ export default function ComandaPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Avança automaticamente para a próxima comanda em aberto após fechar a atual
-  useEffect(() => {
-    if (!sucesso || !proximoCliente) return;
-    const t = setTimeout(() => {
-      abrirComanda(proximoCliente);
-      setSucesso(null);
-      setProximoCliente(null);
-    }, 1800);
-    return () => clearTimeout(t);
-  }, [sucesso, proximoCliente]);
+  /** Sair do recibo também cancela o avanço para a próxima cliente. */
+  function voltarParaLista() {
+    setSucesso(null);
+    setProximoCliente(null);
+  }
 
   // ── Carregar empresaId
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       setMeuUserId(user.id);
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) {
-        setEmpresaId(data.empresa_id);
-        try {
-          carregarRegrasSaldo(supabase, data.empresa_id).then(setRegrasSaldo);
-          setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
-        } catch (e) {
-          // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
-          // todo cartão fica "Taxa não cadastrada" e é gravado sem taxa (configIndisponivel).
-          setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
-          setConfig(configIndisponivel());
-        } finally {
-          setConfigPronta(true);
-        }
+      setEmpresaId(empresaAtivaId);
+      try {
+        carregarRegrasSaldo(supabase, empresaAtivaId).then(regras => {
+          if (ativo) setRegrasSaldo(regras);
+        });
+        const cartoes = await carregarConfigCartoes(supabase, empresaAtivaId);
+        if (ativo) setConfig(cartoes);
+      } catch (e) {
+        if (!ativo) return;
+        // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
+        // todo cartão fica "Taxa não cadastrada" e é gravado sem taxa (configIndisponivel).
+        setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
+        setConfig(configIndisponivel());
+      } finally {
+        if (ativo) setConfigPronta(true);
       }
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtivaId]);
 
   // Dia da comanda (AAAA-MM-DD): a validade do pacote vale no dia do atendimento, não "hoje"
   const diaComanda = chaveDiaExibido(dataComanda);
 
-  // Pacotes ativos do cliente selecionado — pra oferecer vínculo com sessão
-  useEffect(() => {
-    if (!clienteSel || clienteSel.id === '__sem__' || !empresaId) {
-      setPacotesClienteAtivos([]); setEstadoPacotes('ok'); return;
+  /** Limpa os vínculos disponíveis já na abertura da ficha ou na tentativa de recarga. */
+  function prepararPacotes(cliente: ClienteComanda) {
+    setPacotesClienteAtivos([]);
+    if (cliente.id === '__sem__') {
+      setEstadoPacotes('ok');
+      return;
     }
+    setEstadoPacotes('carregando');
+    setRecargaPacotes(n => n + 1);
+  }
+
+  // Pacotes ativos do cliente selecionado — pra oferecer vínculo com sessão
+  const clienteIdPacotes = clienteSel?.id;
+  useEffect(() => {
+    if (!clienteIdPacotes || clienteIdPacotes === '__sem__' || !empresaId) return;
     // Carga única (paginada, inclui os "a cobrar") e regra única de elegibilidade, no dia de Brasília.
     // Enquanto carrega (ou se falhou), atendimento com vínculo bloqueia o fechamento
     // (bloqueioCargaPacotes): não se sabe ainda se o pacote cobre o atendimento zerado.
     let vivo = true;
-    setPacotesClienteAtivos([]);
-    setEstadoPacotes('carregando');
-    carregarCandidatosVinculo(supabase, empresaId, clienteSel.id)
+    carregarCandidatosVinculo(supabase, empresaId, clienteIdPacotes)
       .then(rows => {
         if (!vivo) return;
         setPacotesClienteAtivos(calcularPacotesAtivosCliente(rows, diaComanda));
@@ -432,25 +450,32 @@ export default function ComandaPage() {
         setErro(mensagemErroBanco(e as { code?: string; message?: string }, 'carregar os pacotes da cliente'));
       });
     return () => { vivo = false; };
-  }, [clienteSel?.id, empresaId, recargaPacotes, diaComanda]);
+  }, [clienteIdPacotes, empresaId, recargaPacotes, diaComanda]);
 
   // ── Carregar dados do dia selecionado
-  useEffect(() => {
-    if (!empresaId) return;
-    // Só a resposta da carga mais recente pode alterar o estado (troca rápida de dia), igual ao
-    // `reqDiaRef` do app. Conferido depois de CADA await, antes de qualquer set*.
-    const req = ++reqDiaRef.current;
-    // Abertura de comanda fechada ainda em voo não pode reabrir a tela depois da troca de dia.
+  /** Invalida a leitura anterior no mesmo evento que muda a data exibida. */
+  function mudarDia(data: Date) {
+    if (data === dataComanda) return;
+    reqDiaRef.current++;
     aberturaRef.current++;
+    setDataComanda(data);
     // A lista do dia anterior some na hora: nunca aparece sob o rótulo do novo dia.
     setLoading(true);
     setClienteSel(null);
+    voltarParaLista();
     setComandaExistenteId(null);
     setAgDia([]);
     setSoExtrasDia([]);
     setTaxasReservaPagas([]);
     setErroTaxasReserva(null);
     setRecarregandoTaxas(false);
+  }
+
+  useEffect(() => {
+    if (!empresaId) return;
+    // Só a resposta da carga mais recente pode alterar o estado (troca rápida de dia), igual ao
+    // `reqDiaRef` do app. Conferido depois de CADA await, antes de qualquer set*.
+    const req = ++reqDiaRef.current;
     Promise.all([
       // Agendamentos do dia (exceto cancelados)
       consultarAgendamentosDoDia(empresaId, dataComanda),
@@ -502,13 +527,17 @@ export default function ComandaPage() {
       setAgDia(agsDoDia);
       setServicos((rServs.data ?? []) as { id: string; nome: string; preco: number }[]);
       setProdutos((rProds.data ?? []) as { id: string; nome: string; preco_venda: number }[]);
-      setMembros((rMembros.data ?? []).map((m: any) => ({
-        id: m.user_id, nome: m.users?.nome ?? 'Profissional',
-      })));
+      setMembros((rMembros.data ?? []).map((m: { user_id: string; users: { nome: string } | { nome: string }[] | null }) => {
+        const usuario = Array.isArray(m.users) ? m.users[0] : m.users;
+        return { id: m.user_id, nome: usuario?.nome ?? 'Profissional' };
+      }));
       setPacotesCat((rPacotes.data ?? []) as { id: string; nome: string; preco: number; validade_dias: number | null }[]);
       setTaxasReservaPagas((rTaxasReserva.data ?? []) as { agendamento_id: string; valor: number }[]);
       setLoading(false);
     });
+    return () => {
+      if (reqDiaRef.current === req) reqDiaRef.current = req + 1;
+    };
   }, [empresaId, dataComanda]);
 
   /** Agendamentos de um dia (exceto cancelados/faltas), com cliente, profissional e serviços. */
@@ -589,58 +618,59 @@ export default function ComandaPage() {
   // passada), sem comanda_id, que não foram cancelados/faltaram. Cobre tanto
   // quem esqueceu de fechar quanto o atalho "Marcar como concluído" do app
   // mobile, que muda o status sem nunca gerar a comanda.
-  const fetchBacklog = useCallback(async (empId: string) => {
-    try {
-      const agora = new Date().toISOString();
-      const rows = await carregarBacklogComandas(supabase, empId, agora);
-      // Profissional de cada atendimento do backlog (só para o filtro; falha não derruba o aviso)
-      const profs = await carregarProfissionaisDoBacklog(supabase, empId, agora).catch(() => new Map<string, string | null>());
-      setBacklog(rows.map(r => ({ id: r.id, data: parseISO(r.data_hora_inicio), profissional_id: profs.get(r.id) ?? null })));
-    } catch {
-      setBacklog([]);
-    }
-  }, []);
-
+  const [recargaBacklog, setRecargaBacklog] = useState(0);
+  function fetchBacklog() {
+    setRecargaBacklog(n => n + 1);
+  }
   useEffect(() => {
     if (!empresaId) return;
-    fetchBacklog(empresaId);
-  }, [empresaId, fetchBacklog]);
+    let ativo = true;
+    const agora = new Date().toISOString();
+    carregarBacklogComandas(supabase, empresaId, agora).then(async rows => {
+      if (!ativo) return;
+      // Profissional de cada atendimento do backlog (só para o filtro; falha não derruba o aviso)
+      const profs = await carregarProfissionaisDoBacklog(supabase, empresaId, agora).catch(() => new Map<string, string | null>());
+      if (ativo) setBacklog(rows.map(r => ({ id: r.id, data: parseISO(r.data_hora_inicio), profissional_id: profs.get(r.id) ?? null })));
+    }).catch(() => { if (ativo) setBacklog([]); });
+    return () => { ativo = false; };
+  }, [empresaId, recargaBacklog]);
 
   // Contagem por dia para a visão mensal
-  const fetchMes = useCallback(async (mes: Date, empId: string) => {
-    const { data: rows } = await supabase
-      .from('agendamentos')
-      .select('data_hora_inicio')
-      .eq('empresa_id', empId)
-      .not('status', 'in', '("cancelado","faltou")')
-      .gte('data_hora_inicio', startOfMonth(mes).toISOString())
-      .lte('data_hora_inicio', endOfMonth(mes).toISOString());
-    const map = new Map<string, number>();
-    ((rows ?? []) as { data_hora_inicio: string }[]).forEach(r => {
-      const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
-      map.set(k, (map.get(k) ?? 0) + 1);
-    });
-    setAgsMes(map);
-  }, []);
-
   useEffect(() => {
     if (!empresaId || view !== 'mes') return;
-    fetchMes(dataComanda, empresaId);
-  }, [view, dataComanda, empresaId, fetchMes]);
+    let ativo = true;
+    (async () => {
+      const { data: rows } = await supabase
+        .from('agendamentos')
+        .select('data_hora_inicio')
+        .eq('empresa_id', empresaId)
+        .not('status', 'in', '("cancelado","faltou")')
+        .gte('data_hora_inicio', startOfMonth(dataComanda).toISOString())
+        .lte('data_hora_inicio', endOfMonth(dataComanda).toISOString());
+      if (!ativo) return;
+      const map = new Map<string, number>();
+      for (const r of rows ?? []) {
+        const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
+        map.set(k, (map.get(k) ?? 0) + 1);
+      }
+      setAgsMes(map);
+    })();
+    return () => { ativo = false; };
+  }, [view, dataComanda, empresaId]);
 
   // ── Navegação
   /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
   function navDia(dir: number) {
     const novaData = addDays(dataComanda, dir);
-    setDataComanda(novaData);
+    mudarDia(novaData);
     if (!semana.some(s => isSameDay(s, novaData)))
       setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(novaData, { weekStartsOn: 0 }), i)));
   }
   function navMes(dir: number) {
-    setDataComanda(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
+    mudarDia(dir > 0 ? addMonths(dataComanda, 1) : subMonths(dataComanda, 1));
   }
   function selecionarDia(d: Date) {
-    setDataComanda(d);
+    mudarDia(d);
     setView('semana');
     if (!semana.some(s => isSameDay(s, d)))
       setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(d, { weekStartsOn: 0 }), i)));
@@ -689,13 +719,32 @@ export default function ComandaPage() {
     return c.agendamentos.some(a => !podeMexerNoAgendamento(a.profissional?.id, meuUserId, podeOutras));
   }
 
+  /** Todos os caminhos de abertura respeitam a mesma permissão, inclusive quando há vários serviços. */
+  function bloqueioCartao(c: ClienteComanda): string | undefined {
+    if (temAtendimentoDeOutra(c)) return 'Atendimento de outra profissional';
+    if (c.comandaId !== null && !podeEditarFechada) return 'Comanda fechada';
+    if (c.comandaId === null && !podeFechar) return 'Sem permissão para fechar comanda';
+  }
+
+  /** O painel envia só o ID. Abertura limitada aos cartões do dia da empresa ativa. */
+  function abrirAtendimento(id: string) {
+    if (clienteSel || fechando || sucesso) return;
+    const cartao = clientesDia.find(c => c.agendamentos.some(a => a.id === id));
+    if (!cartao || bloqueioCartao(cartao)) {
+      setToast('Este atendimento não está disponível na sua lista de comandas.');
+      return;
+    }
+    if (cartao.comandaId) void abrirComandaFechada(cartao);
+    else abrirComanda(cartao);
+  }
+
   /** Próximo cliente da fila: comanda ainda aberta, horário já passou e que a pessoa pode fechar */
   function proximoClienteAberto(excluirChave: string): ClienteComanda | null {
     const agora = new Date();
     return clientesDia.find(c =>
       c.comandaId === null &&
       c.chave !== excluirChave &&
-      !temAtendimentoDeOutra(c) &&
+      !bloqueioCartao(c) &&
       c.agendamentos.some(a => a.status !== 'concluido' || !a.comanda_id) &&
       c.agendamentos.some(a => parseISO(a.data_hora_inicio) <= agora)
     ) ?? null;
@@ -703,6 +752,8 @@ export default function ComandaPage() {
 
   // ── Abrir comanda para um cliente (nova)
   function abrirComanda(cliente: ClienteComanda) {
+    if (sucesso) voltarParaLista();
+    prepararPacotes(cliente);
     setClienteSel(cliente);
     setComandaExistenteId(null);
     const abertura = ++aberturaRef.current;
@@ -811,10 +862,12 @@ export default function ComandaPage() {
   }
 
   async function abrirComandaFechada(cliente: ClienteComanda) {
+    if (sucesso) voltarParaLista();
     const abertura = ++aberturaRef.current;
     const comandaId = cliente.comandaId;
     if (!comandaId) { abrirComanda(cliente); return; }
 
+    prepararPacotes(cliente);
     setClienteSel(cliente);
     setComandaExistenteId(comandaId);
     setErro(''); setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setItens([]); setItensOriginais([]); setCargaFalhou(false);
@@ -892,16 +945,16 @@ export default function ComandaPage() {
       return;
     }
     const cmd = rCmd.data as { desconto: number | null; desconto_reserva: number | null } | null;
-    const extraItems = rItens.data;
-    const pags = rPags.data;
+    const extraItems: ExtraGravado[] = rItens.data ?? [];
+    const pags: PagamentoGravado[] = rPags.data ?? [];
 
     // `comandas.desconto` guarda manual + taxa de reserva; reabre só a parte manual, em R$.
     const descontoManual = Math.max(Number(cmd?.desconto ?? 0) - Number(cmd?.desconto_reserva ?? 0), 0);
     setDescontoEntrada(descontoManual > 0 ? descontoManual.toFixed(2).replace('.', ',') : '');
 
-    const extras: ComandaItem[] = (extraItems ?? []).map((item: any) => ({
-      uid: uid(), tipo: item.tipo as 'servico' | 'produto' | 'pacote',
-      item_id: item.id as string,
+    const extras: ComandaItem[] = extraItems.map(item => ({
+      uid: uid(), tipo: item.tipo,
+      item_id: item.id,
       descricao: item.descricao ?? '—',
       valor: item.valor_unit, quantidade: item.quantidade,
       servico_id: item.servico_id ?? undefined,
@@ -930,9 +983,9 @@ export default function ComandaPage() {
 
     setItens([...agItems, ...extras]);
     // O saldo que esta comanda já usou volta ao disponível na edição (editar_comanda_v2 devolve e reconsome).
-    setSaldoDestaComanda(Math.round((pags ?? []).filter((p: any) => p.metodo === 'saldo')
-      .reduce((s: number, p: any) => s + Number(p.valor), 0) * 100) / 100);
-    setSplits((pags ?? []).map((p: any) => ({
+    setSaldoDestaComanda(Math.round(pags.filter(p => p.metodo === 'saldo')
+      .reduce((s, p) => s + Number(p.valor), 0) * 100) / 100);
+    setSplits(pags.map(p => ({
       metodo:   p.metodo,
       valor:    Number(p.valor).toFixed(2).replace('.', ','),
       bandeira: p.bandeira ?? undefined,
@@ -1190,7 +1243,8 @@ export default function ComandaPage() {
   function resolverPendente(cartao: string) {
     setPendentes(prev => {
       if (!(cartao in prev)) return prev;
-      const { [cartao]: _resolvida, ...resto } = prev;
+      const resto = { ...prev };
+      delete resto[cartao];
       return resto;
     });
   }
@@ -1215,7 +1269,7 @@ export default function ComandaPage() {
         setComandaExistenteId(null);
         setToast(AVISO_COMANDA_JA_GRAVADA);
         recarregarDia();
-        if (empresaId) fetchBacklog(empresaId);
+        fetchBacklog();
       }
     } catch (e) {
       setErro(e instanceof Error && e.message ? e.message : 'Não foi possível conferir a comanda.');
@@ -1236,7 +1290,7 @@ export default function ComandaPage() {
     setClienteSel(null);
     setComandaExistenteId(null);
     setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
-    if (empresaId) fetchBacklog(empresaId);
+    fetchBacklog();
   }
 
   // ── Itens: adicionar/remover
@@ -1316,22 +1370,15 @@ export default function ComandaPage() {
   // leitura) e só com o pacote na lista carregada — fora dela não dá para saber a cobertura.
   const atendimentosPacoteParcial = comandaExistenteId
     ? []
-    : vinculosPacoteSemCobertura(itens, pacoteLinks, pacotesClienteAtivos);
+    : vinculosPacoteSemCobertura(itensLancados, pacoteLinks, pacotesClienteAtivos);
+  const itens = atendimentosPacoteParcial.length
+    ? restaurarValoresAtendimentos(itensLancados, atendimentosPacoteParcial)
+    : itensLancados;
   // Lista de pacotes ainda carregando (ou com erro) e atendimento vinculado: não dá para saber a
   // cobertura — bloqueia também, para nunca fechar um atendimento zerado às cegas.
   const bloqueioCargaPacote = comandaExistenteId ? null : bloqueioCargaPacotes(estadoPacotes, itens, pacoteLinks);
   const bloqueioPacoteParcial = bloqueioCargaPacote
     ?? (atendimentosPacoteParcial.length > 0 ? MOTIVO_FECHAR_PACOTE_PARCIAL : null);
-  useEffect(() => {
-    if (comandaExistenteId) return;
-    setItens(prev => {
-      const ids = vinculosPacoteSemCobertura(prev, pacoteLinks, pacotesClienteAtivos);
-      if (ids.length === 0) return prev;
-      const novo = restaurarValoresAtendimentos(prev, ids);
-      return novo.every((x, k) => x === prev[k]) ? prev : novo;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pacotesClienteAtivos, pacoteLinks, comandaExistenteId, agDia]);
 
   // Mesma leitura de valor dos pagamentos (parseValorBR): '1.234,56' não vira 1,234.
   // Texto sem nenhum dígito mantém o valor anterior; '0' zera de propósito.
@@ -1376,9 +1423,13 @@ export default function ComandaPage() {
   // 109: só os tipos de item liberados nas Configurações (o banco confere de novo).
   const limiteTiposSaldo = limiteSaldoComanda(itens, descontoN + descontoReservaAplicado, totalAntesDoSaldo, regrasSaldo);
   const tetoSaldo = saldoParaUsar(saldoUsavel, limiteTiposSaldo);
-  // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
-  // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
-  useEffect(() => {
+  // Ajusta o saldo antes de exibir o novo total. Registra os limites da última conferência
+  // para não desfazer valores digitados nem aumentar um saldo manual já limitado antes.
+  const [limitesConferidos, setLimitesConferidos] = useState({ tetoSaldo, totalAntesDoSaldo, saldoEditado, podeUsarSaldo });
+  if (!Object.is(limitesConferidos.tetoSaldo, tetoSaldo) ||
+    !Object.is(limitesConferidos.totalAntesDoSaldo, totalAntesDoSaldo) ||
+    limitesConferidos.saldoEditado !== saldoEditado || limitesConferidos.podeUsarSaldo !== podeUsarSaldo) {
+    setLimitesConferidos({ tetoSaldo, totalAntesDoSaldo, saldoEditado, podeUsarSaldo });
     setSplits(atual => {
       const idx = atual.findIndex(s => s.metodo === 'saldo');
       const semSaldo = atual.filter(s => s.metodo !== 'saldo');
@@ -1400,7 +1451,7 @@ export default function ComandaPage() {
       if (existente && existente.valor === campo && idx === 0) return atual;
       return [{ ...(existente ?? {}), metodo: 'saldo', valor: campo }, ...semSaldo];
     });
-  }, [tetoSaldo, saldoEditado, podeUsarSaldo]);
+  }
 
   // Splits já convertidos em número (aceita '10,50', '10.50', '1.234,56', 'R$ 10,00')
   const splitsNumericos = splits.map(s => ({ ...s, valor: parseValorBR(s.valor) }));
@@ -1773,19 +1824,38 @@ export default function ComandaPage() {
     const reciboSplits = splitsParaRecibo();
     const reciboDesconto = descontoN;
     const reciboDescontoReserva = descontoReservaAplicado;
-    setProximoCliente(proximoClienteAberto(clienteSel.chave));
+    setProximoCliente(proximoClienteAberto(clienteSel.chave)?.chave ?? null);
     setClienteSel(null);
     setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
-    if (empresaId) fetchBacklog(empresaId);
+    fetchBacklog();
   }
 
   // ── Render ────────────────────────────────────────────────────
 
+  // Confere de novo a fila e o acesso no momento de avançar, inclusive se a permissão mudou.
+  const proximoCliente = sucesso && chaveProximoCliente && !loading
+    ? clientesDia.find(c => c.chave === chaveProximoCliente && c.comandaId === null && !bloqueioCartao(c))
+    : null;
+  const mostrarDetalhe = !!(clienteSel || sucesso);
+  const teclado = useTecladoComanda({
+    chave: clienteSel?.chave, recibo: !!sucesso, ocupada: fechando || conferindoPendente,
+    semana: view === 'semana', mostrarSemana: setView, limparBusca: () => setBuscaCliente(''),
+    quantidadePagamentos: splits.length,
+  });
   return (
-    <div className={`bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell ${clienteSel ? '' : 'bm-comanda-com-faixa'}`}>
+    <div ref={teclado.painel} onKeyDown={teclado.navegar}
+      className={`bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell ${clienteSel ? '' : 'bm-comanda-com-faixa'}`}>
+      <Suspense fallback={null}>
+        <AtalhoAtendimento pronto={!loading && !!meuUserId && !!empresaId} abrir={abrirAtendimento} />
+      </Suspense>
+      {toast && (
+        <div role="status" className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-primary text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-none">
+          <Info size={15}/>{toast}
+        </div>
+      )}
 
       {/* ════ PAINEL ESQUERDO — clientes do dia ════ */}
-      <div className={`${clienteSel ? 'hidden lg:flex' : 'flex'} lg:w-[20rem] xl:w-[21rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
+      <div className={`${mostrarDetalhe ? 'hidden lg:flex' : 'flex'} lg:w-[20rem] xl:w-[21rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
         {/* Header — título + toggle + week strip */}
         <div className="px-3 pt-3 pb-2 border-b border-border flex-shrink-0">
           {/* Linha 1: título + olho no canto (padrão do dono, 2026-12) */}
@@ -1810,16 +1880,17 @@ export default function ComandaPage() {
           {/* Week strip — só visível no modo Semana */}
           {view === 'semana' && <div className="overflow-x-auto">
             <div className="flex items-center gap-0.5">
-              <button onClick={() => navDia(-1)}
+              <button type="button" aria-label="Dia anterior" onClick={() => navDia(-1)}
                 className="w-7 h-7 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-surface flex-shrink-0 transition">
                 <ChevronLeft size={14}/>
               </button>
               <div className="flex gap-0.5 flex-1 justify-between">
-                {semana.map((d, i) => {
+                {semana.map(d => {
                   const sel = isSameDay(d, dataComanda);
                   const hj  = chaveDiaExibido(d) === hojeBRT();
                   return (
-                    <button key={d.toISOString()} onClick={() => selecionarDia(d)}
+                    <button key={d.toISOString()} type="button" onClick={() => selecionarDia(d)}
+                      aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })} aria-pressed={sel}
                       className="flex flex-col items-center rounded-lg py-1.5 flex-1 transition"
                       style={{ background: sel ? 'var(--color-primary)' : 'transparent' }}>
                       <span style={{ fontSize: 10, fontWeight: 500, color: sel ? 'rgba(255,255,255,0.75)' : 'var(--color-ink3)', marginBottom: 1 }}>{DIAS[d.getDay()]}</span>
@@ -1828,7 +1899,7 @@ export default function ComandaPage() {
                   );
                 })}
               </div>
-              <button onClick={() => navDia(1)}
+              <button type="button" aria-label="Próximo dia" onClick={() => navDia(1)}
                 className="w-7 h-7 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-surface flex-shrink-0 transition">
                 <ChevronRight size={14}/>
               </button>
@@ -1872,8 +1943,13 @@ export default function ComandaPage() {
             </div>
           )}
           {view !== 'mes' && (
-            <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço"
-              ariaLabel="Buscar cliente na comanda" className="mt-2"/>
+            <div data-busca-comanda title="Alt+Shift+B · Use as setas para escolher uma cliente e Enter para abrir">
+              <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço"
+                ariaLabel="Buscar cliente na comanda" className="mt-2"/>
+              <span role="status" className="sr-only">
+                {!loading && `${clientesVisiveis.length} resultados. Use as setas para escolher uma cliente e Enter para abrir.`}
+              </span>
+            </div>
           )}
           {backlogVisivel.length > 0 && (
             <button
@@ -1895,9 +1971,9 @@ export default function ComandaPage() {
             /* ── Visão mensal ── */
             <div className="p-3">
               <div className="flex items-center justify-between mb-2">
-                <button onClick={() => navMes(-1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronLeft size={14}/></button>
+                <button type="button" aria-label="Mês anterior" onClick={() => navMes(-1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronLeft size={14}/></button>
                 <p className="text-xs font-bold text-text-2 capitalize">{format(dataComanda, 'MMMM yyyy', { locale: ptBR })}</p>
-                <button onClick={() => navMes(1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronRight size={14}/></button>
+                <button type="button" aria-label="Próximo mês" onClick={() => navMes(1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronRight size={14}/></button>
               </div>
               <div className="grid grid-cols-7 gap-0.5 mb-1">
                 {DIAS.map(d => <div key={d} className="text-center text-[9px] font-semibold text-text-4 py-1">{d}</div>)}
@@ -1914,7 +1990,8 @@ export default function ComandaPage() {
                   const dMes   = isSameMonth(d, dataComanda);
                   return (
                     <div key={key} className="relative">
-                      <button onClick={() => selecionarDia(d)}
+                      <button type="button" onClick={() => selecionarDia(d)} aria-pressed={sel}
+                        aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
                         className={`w-full aspect-square flex items-center justify-center rounded-lg text-xs font-bold transition
                           ${sel ? 'bg-primary text-white' : hj ? 'bg-primary-soft text-primary' : dMes ? 'hover:bg-surface text-text-2' : 'text-text-4 hover:bg-surface'}`}>
                         {format(d, 'd')}
@@ -1945,8 +2022,7 @@ export default function ComandaPage() {
                 const ativo  = clienteSel?.chave === cliente.chave;
                 const jaFeita = cliente.comandaId !== null;
                 // Comanda já fechada só reabre para quem pode editá-la; senão o card fica sem ação.
-                const deOutra = temAtendimentoDeOutra(cliente);
-                const semAcao = deOutra || (jaFeita ? !podeEditarFechada : !podeFechar);
+                const bloqueio = bloqueioCartao(cliente);
                 const primeiroAg = cliente.agendamentos[0];
                 // Abertas primeiro, como cartões; fechadas depois, em cinza, sob um rótulo próprio.
                 const nAbertas = lista.filter(c => c.comandaId === null).length;
@@ -1960,10 +2036,15 @@ export default function ComandaPage() {
                   {rotuloGrupo && (
                     <p className={`px-1 text-[11.5px] font-semibold text-text-3 ${idx > 0 ? 'mt-3' : ''} mb-0.5`}>{rotuloGrupo}</p>
                   )}
-                  <button
-                    onClick={() => jaFeita ? abrirComandaFechada(cliente) : abrirComanda(cliente)}
-                    disabled={semAcao}
-                    title={semAcao ? (deOutra ? 'Atendimento de outra profissional' : jaFeita ? 'Comanda fechada' : 'Sem permissão para fechar comanda') : undefined}
+                  <button type="button" data-cliente-comanda={cliente.chave} aria-current={ativo ? 'true' : undefined}
+                    onClick={evento => {
+                      // Retomar a mesma cliente pela busca conserva os valores já digitados.
+                      if (ativo && evento.detail === 0) return teclado.focarEditor('itens');
+                      if (jaFeita) abrirComandaFechada(cliente);
+                      else abrirComanda(cliente);
+                    }}
+                    disabled={!!bloqueio || fechando || conferindoPendente}
+                    title={bloqueio}
                     className={`w-full text-left transition-colors ${
                       jaFeita
                         ? `rounded-lg px-2.5 py-1.5 ${ativo ? 'bg-surface ring-1 ring-[var(--color-border)]' : 'hover:bg-surface'}`
@@ -1977,7 +2058,7 @@ export default function ComandaPage() {
                         style={jaFeita
                           ? { background: 'var(--color-bg2)', color: 'var(--color-text-4)' }
                           : { background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-                        {iniciais(cliente.nome)}
+                        <Retrato nome={cliente.nome}/>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className={`break-words ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
@@ -2021,26 +2102,26 @@ export default function ComandaPage() {
       </div>
 
       {/* ════ PAINEL DIREITO — comanda ════ */}
-      <div className={`${!clienteSel ? 'hidden lg:flex' : 'flex'} flex-1 flex-col overflow-hidden bg-surface relative`}>
-        {/* Toast de feedback */}
-        {toast && (
-          <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
-            <Check size={15} strokeWidth={3}/>{toast}
-          </div>
-        )}
+      <div className={`${mostrarDetalhe ? 'flex' : 'hidden lg:flex'} flex-1 flex-col overflow-hidden bg-surface relative`}>
 
         {/* Tela de sucesso — inspirada em cards de transferência, adaptada para o fechamento de comanda */}
         {sucesso && (
-          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface px-6 py-6 overflow-y-auto"
+          <div className="recibo absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface px-6 py-6 overflow-y-auto"
+            role="region" aria-labelledby="titulo-recibo"
+            onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); voltarParaLista(); } }}
             style={{ animation: 'bm-fade var(--bm-dur-estado) ease backwards' }}>
 
+            <button type="button" autoFocus className="fechar-recibo" aria-label="Voltar à lista de comandas" onClick={voltarParaLista}>
+              <X size={18}/>
+            </button>
+            <div className="absolute left-3 top-3 lg:hidden"><PrivacyToggle /></div>
             {/* Check que se desenha uma vez */}
             <SucessoCheck icone={32} cor="var(--color-green)" fundo="var(--color-green-soft)" />
 
             <div className="text-center">
-              <h2 className="text-[19px] font-semibold text-text">Comanda fechada</h2>
+              <h2 id="titulo-recibo" className="text-[19px] font-semibold text-text">Comanda fechada</h2>
               <p className="text-text-2 text-[14px] font-semibold tabular-nums mt-0.5">
-                {fmtBRL(sucesso.valor)}
+                <Secret>{fmtBRL(sucesso.valor)}</Secret>
               </p>
             </div>
 
@@ -2053,7 +2134,7 @@ export default function ComandaPage() {
                 </span>
                 <div className="flex items-center gap-2.5">
                   <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
-                    {iniciais(sucesso.nome)}
+                    <Retrato nome={sucesso.nome}/>
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-text break-words">{sucesso.nome}</p>
@@ -2080,7 +2161,7 @@ export default function ComandaPage() {
                           {s.metodo === 'credito' && (s.parcelas ?? 1) > 1 ? ` ${s.parcelas}x` : ''}
                         </span>
                         <span className="text-xs text-text-4 ml-auto">
-                          {fmtBRL(parseValorBR(s.valor))}
+                          <Secret>{fmtBRL(parseValorBR(s.valor))}</Secret>
                         </span>
                       </div>
                     );
@@ -2093,18 +2174,17 @@ export default function ComandaPage() {
             <div className="flex items-center gap-1.5 text-xs text-text-3">
               <span>
                 {sucesso.itens.length} {sucesso.itens.length === 1 ? 'item' : 'itens'}
-                {sucesso.descontoReserva > 0 && ` · Taxa de reserva paga ${fmtBRL(sucesso.descontoReserva)}`}
-                {sucesso.desconto > 0 && ` · Desconto ${fmtBRL(sucesso.desconto)}`}
+                {sucesso.descontoReserva > 0 && <> · Taxa de reserva paga <Secret>{fmtBRL(sucesso.descontoReserva)}</Secret></>}
+                {sucesso.desconto > 0 && <> · Desconto <Secret>{fmtBRL(sucesso.desconto)}</Secret></>}
               </span>
               <span title={`Fechada em ${format(sucesso.data, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`}>
                 <Info size={12} className="text-text-4"/>
               </span>
             </div>
 
-            {proximoCliente && (
-              <p className="text-xs text-text-3 text-center">
-                Indo para a comanda de <strong>{proximoCliente.nome}</strong>...
-              </p>
+            {proximoCliente && empresaId && (
+              <AvancoRecibo key={proximoCliente.chave} empresa={empresaId} usuario={meuUserId}
+                avancar={() => abrirComanda(proximoCliente)} />
             )}
             <div className="flex flex-col items-center gap-2 w-full max-w-xs">
               {sucesso.telefone && (
@@ -2132,12 +2212,12 @@ export default function ComandaPage() {
               )}
               {proximoCliente ? (
                 <button
-                  onClick={() => { abrirComanda(proximoCliente); setSucesso(null); setProximoCliente(null); }}
+                  onClick={() => abrirComanda(proximoCliente)}
                   className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
                   Ir agora para {proximoCliente.nome}
                 </button>
               ) : (
-                <button onClick={() => setSucesso(null)}
+                <button onClick={voltarParaLista}
                   className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
                   Voltar
                 </button>
@@ -2146,7 +2226,7 @@ export default function ComandaPage() {
           </div>
         )}
 
-        {!clienteSel ? (
+        {sucesso ? null : !clienteSel ? (
           /* Estado vazio */
           <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
             <div className="w-14 h-14 rounded-xl bg-bg flex items-center justify-center mb-4">
@@ -2164,10 +2244,10 @@ export default function ComandaPage() {
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
-                  {iniciais(clienteSel.nome)}
+                  <Retrato nome={clienteSel.nome}/>
                 </div>
                 <div>
-                  <h2 className="text-[16px] font-semibold text-text">{clienteSel.nome}</h2>
+                  <h2 tabIndex={-1} data-titulo-comanda className="text-[16px] font-semibold text-text rounded-sm">{clienteSel.nome}</h2>
                   <p className="text-xs text-text-3 break-words">
                     {resumoCabecalhoComanda(clienteSel.agendamentos)}
                   </p>
@@ -2179,10 +2259,11 @@ export default function ComandaPage() {
                   )}
                 </div>
               </div>
-              <button onClick={() => setClienteSel(null)}
+              <button type="button" data-voltar-comanda aria-label="Voltar à lista sem salvar a comanda"
+                disabled={fechando || conferindoPendente} onClick={() => setClienteSel(null)}
                 className="flex items-center gap-1.5 px-3 h-8 rounded-lg hover:bg-bg text-text-3 transition text-[12.5px] font-medium">
                 <X size={14}/>
-                <span className="hidden sm:inline">Fechar</span>
+                <span className="hidden sm:inline">Voltar</span>
               </button>
             </div>
 
@@ -2261,6 +2342,7 @@ export default function ComandaPage() {
                             <div className="flex items-center gap-1 flex-shrink-0">
                               <span className="text-xs text-text-3">Qtd</span>
                               <input
+                                aria-label={`Quantidade de ${item.descricao}`}
                                 defaultValue={item.quantidade}
                                 onBlur={e => { if (!qtdSoLeitura) atualizarQtd(item.uid, e.target.value); }}
                                 readOnly={qtdSoLeitura}
@@ -2276,6 +2358,7 @@ export default function ComandaPage() {
                             <input
                               // key pelo valor: vincular/desvincular pacote muda o valor e o campo precisa refletir
                               key={item.valor}
+                              aria-label={`Valor de ${item.descricao}`}
                               defaultValue={item.valor.toFixed(2).replace('.', ',')}
                               onBlur={e => { if (!valorSoLeitura) atualizarValor(item.uid, e.target.value); }}
                               readOnly={valorSoLeitura}
@@ -2285,7 +2368,11 @@ export default function ComandaPage() {
                             />
                           </div>
                           {podeRemover ? (
-                            <button onClick={() => removerItem(item.uid)}
+                            <button type="button" aria-label={`Remover ${item.descricao} da comanda`}
+                              onClick={evento => {
+                                if (evento.detail === 0) teclado.focarEditor('itens');
+                                removerItem(item.uid);
+                              }}
                               title={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
                               className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
                               <Trash2 size={13}/>
@@ -2302,6 +2389,7 @@ export default function ComandaPage() {
                         {item.tipo === 'servico' && (
                           <div className="mt-2">
                             <select
+                              aria-label={`Profissional para ${item.descricao}`}
                               value={item.profissional_id ?? ''}
                               onChange={e => atualizarProfissional(item.uid, e.target.value)}
                               disabled={travadoComissao}
@@ -2426,6 +2514,7 @@ export default function ComandaPage() {
                     </div>
                     <div className="relative">
                       <input
+                        aria-label={descontoModo === 'percentual' ? 'Desconto em porcentagem' : 'Desconto em reais'}
                         value={descontoEntrada}
                         onChange={e => setDescontoEntrada(e.target.value)}
                         inputMode="decimal"
@@ -2460,7 +2549,10 @@ export default function ComandaPage() {
                         </span>
                       )}
                       {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
-                        <button type="button" onClick={usarSaldo}
+                        <button type="button" onClick={evento => {
+                          if (evento.detail === 0) teclado.focarEditor('pagamento');
+                          usarSaldo();
+                        }}
                           className="text-xs font-semibold text-primary underline">
                           Usar saldo
                         </button>
@@ -2469,9 +2561,14 @@ export default function ComandaPage() {
                   )}
 
                   {/* Chips de método */}
-                  <div className="flex flex-wrap gap-2 mb-3">
+                  <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Adicionar forma de pagamento"
+                    aria-keyshortcuts="Alt+Shift+P" title="Alt+Shift+P · Use as setas para escolher o pagamento">
                     {METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia').map(({ key, label, icon: Icon, cor }) => (
-                      <button key={key} onClick={() => adicionarSplit(key)}
+                      <button key={key} type="button" data-metodo-comanda={key} disabled={fechando}
+                        onClick={evento => {
+                          teclado.selecionarValor.current = evento.detail === 0;
+                          adicionarSplit(key);
+                        }}
                         className="flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-surface text-[13px] font-medium text-text-2 transition hover:border-[var(--color-ink3)] hover:text-text">
                         <Icon size={14} strokeWidth={2} style={{ color: cor }}/>{label}
                       </button>
@@ -2502,7 +2599,10 @@ export default function ComandaPage() {
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs text-text-3 break-words">Até <Secret>{fmtBRL(tetoSaldo)}</Secret> nesta comanda</span>
-                              <button type="button" onClick={naoUsarSaldo}
+                              <button type="button" onClick={evento => {
+                                if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                naoUsarSaldo();
+                              }}
                                 className="text-xs font-semibold text-text-2 underline hover:text-red transition">
                                 Não usar saldo
                               </button>
@@ -2515,14 +2615,18 @@ export default function ComandaPage() {
                               <IconM size={16} strokeWidth={2} style={{ color: m.cor }} className="flex-shrink-0"/>
                               <span className="text-sm font-semibold flex-1" style={{ color: m.cor }}>{m.label}</span>
                               <span className="text-xs text-text-3">R$</span>
-                              <input
+                              <input data-valor-pagamento aria-label={`Valor do pagamento em ${m.label}`}
                                 value={s.valor}
                                 onChange={e => atualizarSplit(i, e.target.value)}
                                 inputMode="decimal"
                                 placeholder="0,00"
                                 className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
                               />
-                              <button onClick={() => removerSplit(i)}
+                              <button type="button" aria-label={`Remover pagamento em ${m.label}`}
+                                onClick={evento => {
+                                  if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                  removerSplit(i);
+                                }}
                                 className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
                                 <X size={13}/>
                               </button>
@@ -2534,6 +2638,7 @@ export default function ComandaPage() {
                               <div className="flex items-center gap-2">
                                 <span className="text-xs text-text-3 flex-shrink-0">Maquininha:</span>
                                 <select
+                                  aria-label={`Maquininha do pagamento em ${m.label}`}
                                   value={maquininhaDoSplit(s)?.id ?? ''}
                                   onChange={e => atualizarSplitMaquininha(i, e.target.value)}
                                   className="h-7 px-2 rounded-lg border border-border/50 bg-surface text-xs font-semibold focus:outline-none focus:border-accent transition"
@@ -2551,7 +2656,7 @@ export default function ComandaPage() {
                                   const extra = s.bandeira && !ativas.some(b => b.chave === s.bandeira)
                                     ? [{ chave: s.bandeira, nome: nomeBandeira(config, s.bandeira) }] : [];
                                   return [...ativas, ...extra].map(b => (
-                                    <button key={b.chave} type="button" onClick={() => atualizarSplitBandeira(i, b.chave)}
+                                    <button key={b.chave} type="button" aria-pressed={s.bandeira === b.chave} onClick={() => atualizarSplitBandeira(i, b.chave)}
                                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
                                         s.bandeira === b.chave
                                           ? 'bg-white/60 border-current'
@@ -2568,6 +2673,7 @@ export default function ComandaPage() {
                               <div className="flex items-center gap-2">
                                 <span className="text-xs text-text-3 flex-shrink-0">Parcelas:</span>
                                 <select
+                                  aria-label="Parcelas no crédito"
                                   value={s.parcelas ?? 1}
                                   onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}
                                   className="h-7 px-2 rounded-lg border border-border/50 bg-surface text-xs font-semibold focus:outline-none focus:border-accent transition"
@@ -2697,7 +2803,7 @@ export default function ComandaPage() {
 
                 {/* Erro */}
                 {erro && (
-                  <div className="flex items-center gap-2 bg-red-soft rounded-lg px-4 py-3 border border-red/20">
+                  <div role="alert" className="flex items-center gap-2 bg-red-soft rounded-lg px-4 py-3 border border-red/20">
                     <AlertCircle size={16} className="text-red flex-shrink-0"/>
                     <p className="text-sm text-red">{erro}</p>
                   </div>
@@ -2723,7 +2829,8 @@ export default function ComandaPage() {
             </div>
 
             {/* Lateral: resumo + fechar (no celular, rodapé fixo) */}
-            <aside className="flex-shrink-0 xl:w-[300px] border-t xl:border-t-0 xl:border-l border-border flex flex-col" style={{ background: 'var(--color-surface2)' }}>
+            <aside tabIndex={-1} data-resumo-comanda aria-label="Conferir pagamento"
+              className="flex-shrink-0 xl:w-[300px] border-t xl:border-t-0 xl:border-l border-border flex flex-col" style={{ background: 'var(--color-surface2)' }}>
 
               {/* Resumo de valores */}
               <section className="hidden xl:flex px-5 pt-5 flex-col gap-1.5 text-[13.5px]">
@@ -2775,7 +2882,7 @@ export default function ComandaPage() {
                   <p className="text-[11px] text-text-3">Total{descontoN > 0 ? ` · −${fmtBRL(descontoN)}` : ''}</p>
                   <p className="text-[18px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></p>
                 </div>
-                <button
+                <button type="button" data-confirmar-comanda aria-keyshortcuts="Alt+Shift+R"
                   onClick={fecharComanda}
                   disabled={fechando || cargaFalhou || !!bloqueioTaxaReserva || !!bloqueioPacoteParcial || !configPronta || itens.length === 0 || !empresaId || !resumo.podeFechar || (!comandaExistenteId && !podeFechar) || (!comandaExistenteId && !!clienteSel && !!comandasParciais[clienteSel.id])}
                   title={!comandaExistenteId && !podeFechar ? 'Sem permissão para fechar comanda' : undefined}
@@ -2797,7 +2904,7 @@ export default function ComandaPage() {
                   <div className="mt-2 text-center">
                     <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
                     {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                      <button type="button" onClick={() => setRecargaPacotes(n => n + 1)}
+                      <button type="button" onClick={() => prepararPacotes(clienteSel)}
                         className="mt-1 text-xs font-bold text-primary underline">
                         Tentar de novo
                       </button>

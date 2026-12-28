@@ -3,6 +3,8 @@
 import { format, isSameDay, isSameMonth } from 'date-fns';
 import { DIAS_SEMANA_ABREV, chaveDiaExibido, hojeBRT } from '@shared/periodos';
 import { gradeDoMes } from './visoes';
+import { ptBR } from 'date-fns/locale';
+import { useDatasAgenda } from './teclado';
 
 /**
  * MesView — calendário mensal da Agenda (domingo primeiro, via `gradeDoMes`).
@@ -21,6 +23,7 @@ export function MesView({
   onDiaClick: (d: Date) => void;
 }) {
   const dias = gradeDoMes(mes);
+  const botaoData = useDatasAgenda(diaSel, onDiaClick);
 
   return (
     <div>
@@ -29,7 +32,7 @@ export function MesView({
           <div key={d} className="text-center text-[10px] font-semibold text-text-4 py-1">{d}</div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div role="group" aria-label="Calendário. Use as setas para mudar de data." className="grid grid-cols-7 gap-1">
         {dias.map(d => {
           const key       = chaveDiaExibido(d);
           const count     = agsPorDia.get(key) ?? 0;
@@ -43,9 +46,9 @@ export function MesView({
           ].filter(Boolean).join(' · ');
           return (
             <div key={key} className="relative group">
-              <button
-                onClick={() => onDiaClick(d)}
-                aria-label={dica ? `${format(d, 'd')} — ${dica}` : undefined}
+              <button type="button" {...botaoData(d)} onClick={() => onDiaClick(d)}
+                aria-pressed={selDia} aria-current={hojeDia ? 'date' : undefined}
+                aria-label={[format(d, "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR }), dica].filter(Boolean).join(', ')}
                 className={`w-full aspect-square flex items-center justify-center rounded-lg text-sm font-bold transition
                   ${selDia  ? 'bg-primary text-white'
                   : hojeDia ? 'bg-primary-soft text-primary'
@@ -64,7 +67,7 @@ export function MesView({
               {/* tooltip no hover */}
               {dica && (
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-10
-                  opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity
+                  opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none transition-opacity
                   bg-text text-white text-[10px] font-semibold px-2 py-1 rounded-lg whitespace-nowrap shadow-lg">
                   {dica}
                 </div>

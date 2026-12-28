@@ -8,6 +8,7 @@
  * diferença com o erro conferido (`sincronizarServicosPacote`). Pacote já vendido tem a composição
  * travada; se a contagem de vendidos falhou, a composição também trava até recarregar.
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useRef, useState } from 'react';
 import { X, Trash2, AlertCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -112,12 +113,12 @@ export function PacoteForm({
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Pacote" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className={`relative bg-surface rounded-[12px] shadow-xl w-full flex flex-col transition-all duration-200 ${addindoServico ? 'max-w-lg max-h-[94dvh]' : 'max-w-md max-h-[90dvh]'}`}>
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <h2 className="text-[17px] font-semibold text-text">{pacote ? 'Editar pacote' : 'Novo pacote'}</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
 
         <form onSubmit={salvar} onKeyDown={avancarComEnter} className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
@@ -245,6 +246,6 @@ export function PacoteForm({
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }

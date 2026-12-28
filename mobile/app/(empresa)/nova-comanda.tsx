@@ -2,9 +2,9 @@ import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'rea
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   ActivityIndicator, Alert, KeyboardAvoidingView,
-  Platform, Linking,
+  Platform, Linking, Switch,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
@@ -17,7 +17,7 @@ import {
   Banknote, Zap, CreditCard, Gift, Tag, Receipt, AlertCircle, Send,
 } from 'lucide-react-native';
 import {
-  format, startOfDay, endOfDay, parseISO, addDays, startOfWeek, startOfMonth, endOfMonth,
+  format, parseISO, addDays, startOfWeek, startOfMonth,
   addMonths, subMonths, isSameDay, isSameMonth, eachDayOfInterval,
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -68,7 +68,7 @@ import { valorCobradoAtendimento } from '@shared/kpis-financeiros';
 import {
   carregarBacklogComandas, carregarComandasSoExtrasDoDia, carregarComissoesPagasDosItens,
 } from '@shared/comanda-consultas';
-import { limitesDias, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataBR, rotuloDataHoraBRT } from '@shared/periodos';
+import { limitesDias, limitesMes, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataBR, rotuloDataHoraBRT } from '@shared/periodos';
 import {
   simularEdicaoComanda, carregarAlteracoesComanda, instanteBRT, mascararDataBR, mascararHora, diaDeDataBR, horaValida,
   ROTULO_DIA_HORA, type ResumoAlteracao, type AlteracaoComanda,
@@ -209,7 +209,7 @@ type ClienteComanda = {
   agendamentos: AgDia[];
 };
 
-function fmtHora(iso: string) { return format(parseISO(iso), 'HH:mm'); }
+function fmtHora(iso: string) { return horaBRT(iso); }
 function iniciais(nome: string) {
   return nome.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
 }
@@ -236,7 +236,8 @@ function NovaComandaScreen() {
   const insets = useSafeAreaInsets();
   const empresaAtiva = useAuthStore(s => s.empresaAtiva);
   const meuUserId = useAuthStore(s => s.user?.id ?? '');
-  const { pode } = usePermissoes();
+  const { pode, permissoesCarregadas } = usePermissoes();
+  const { atendimento } = useLocalSearchParams<{ atendimento?: string }>();
   const podeOutras = pode('agenda.gerenciar_outras');
   const podeFechar   = pode('comanda.fechar');
   const podeDesconto = pode('comanda.desconto');
@@ -388,6 +389,8 @@ function NovaComandaScreen() {
     if (!empresaId) return;
     // Só a resposta da chamada mais recente pode alterar o estado (troca rápida de dia).
     const req = ++reqDiaRef.current;
+    const diaBrt = chaveDiaExibido(dataComanda);
+    const limites = limitesDias(diaBrt, diaBrt);
     await Promise.all([
       supabase.from('agendamentos')
         .select(`*,
@@ -396,8 +399,8 @@ function NovaComandaScreen() {
           servico:servicos(id, nome, preco),
           agendamento_servicos(id, valor, ordem, servico:servicos(id, nome))`)
         .eq('empresa_id', empresaId)
-        .gte('data_hora_inicio', startOfDay(dataComanda).toISOString())
-        .lte('data_hora_inicio', endOfDay(dataComanda).toISOString())
+        .gte('data_hora_inicio', limites.startIso)
+        .lte('data_hora_inicio', limites.endIso)
         .not('status', 'in', '("cancelado","faltou")')
         .order('data_hora_inicio'),
       supabase.from('servicos').select('id, nome, preco').eq('empresa_id', empresaId).eq('ativo', true).order('nome'),
@@ -499,7 +502,7 @@ function NovaComandaScreen() {
     setErroTaxasReserva(null);
     setRecarregandoTaxas(false);
     setErroDia(null);
-  }, [dataComanda]);
+  }, [dataComanda, empresaId]);
 
   /**
    * Relê só as taxas de reserva pagas dos atendimentos do dia ("Tentar de novo" do bloqueio),
@@ -532,7 +535,7 @@ function NovaComandaScreen() {
       const rows = await carregarBacklogComandas(supabase, empresaId, agora);
       // Profissional de cada atendimento do backlog (só para o filtro; falha não derruba o aviso)
       const profs = await carregarProfissionaisDoBacklog(supabase, empresaId, agora).catch(() => new Map<string, string | null>());
-      setBacklog(rows.map(r => ({ id: r.id, data: parseISO(r.data_hora_inicio), profissional_id: profs.get(r.id) ?? null })));
+      setBacklog(rows.map(r => ({ id: r.id, data: dataDoDia(chaveDiaBRT(r.data_hora_inicio)), profissional_id: profs.get(r.id) ?? null })));
     } catch {
       setBacklog([]);
     }
@@ -543,18 +546,19 @@ function NovaComandaScreen() {
   // Contagem de atendimentos por dia para a visão mensal
   useEffect(() => {
     if (!empresaId || view !== 'mes') return;
+    const mes = limitesMes(chaveDiaExibido(dataComanda).slice(0, 7));
     let ativo = true;
     supabase.from('agendamentos')
       .select('data_hora_inicio')
       .eq('empresa_id', empresaId)
       .not('status', 'in', '("cancelado","faltou")')
-      .gte('data_hora_inicio', startOfMonth(dataComanda).toISOString())
-      .lte('data_hora_inicio', endOfMonth(dataComanda).toISOString())
+      .gte('data_hora_inicio', mes.startIso)
+      .lte('data_hora_inicio', mes.endIso)
       .then(({ data: rows }: { data: { data_hora_inicio: string }[] | null }) => {
         if (!ativo) return;
         const map = new Map<string, number>();
         (rows ?? []).forEach(r => {
-          const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
+          const k = chaveDiaBRT(r.data_hora_inicio);
           map.set(k, (map.get(k) ?? 0) + 1);
         });
         setAgsMes(map);
@@ -654,16 +658,46 @@ function NovaComandaScreen() {
     ) ?? null;
   }
 
-  // Avança automaticamente para a próxima comanda em aberto após fechar a atual
-  useEffect(() => {
-    if (etapa !== 'sucesso' || !proximoCliente) return;
-    const t = setTimeout(() => {
+  // Quem está conferindo o recibo decide se quer avançar para a próxima cliente.
+  const [avancar, definirAvanco] = useState(false);
+  useFocusEffect(useCallback(() => {
+    if (!avancar || etapa !== 'sucesso' || !proximoCliente || !podeFechar || temAtendimentoDeOutra(proximoCliente)) return;
+    const timer = setTimeout(() => {
       abrirComanda(proximoCliente);
       setSucessoData(null);
       setProximoCliente(null);
-    }, 1800);
-    return () => clearTimeout(t);
-  }, [etapa, proximoCliente]);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [avancar, etapa, proximoCliente, podeFechar, podeOutras, meuUserId]));
+
+  // Os itens podem ter mudado depois de abrir o painel. Ao receber um atalho
+  // recarregamos o dia antes de selecionar o cartão, sem descartar uma edição.
+  const [atalho, pedirAbertura] = useState<string | null>(null);
+  useEffect(() => {
+    if (!atendimento || !permissoesCarregadas || !empresaId) return;
+    router.setParams({ atendimento: '' });
+    if (etapa === 'comanda') {
+      Alert.alert('Comanda em andamento', 'Conclua ou feche a comanda atual antes de abrir outra.');
+      return;
+    }
+    if (!podeFechar) return;
+    pedirAbertura(atendimento);
+    if (loading && diaComanda === hojeBRT()) return;
+    setLoading(true);
+    selecionarDia(dataDoDia(hojeBRT()));
+  }, [atendimento, permissoesCarregadas, empresaId, etapa, podeFechar, loading, diaComanda]);
+
+  useEffect(() => {
+    if (!atalho || loading || !permissoesCarregadas || !meuUserId) return;
+    pedirAbertura(null);
+    if (erroDia) return;
+    const cartao = clientesDia.find(c => c.agendamentos.some(a => a.id === atalho));
+    if (!cartao || cartao.comandaId || !podeFechar || temAtendimentoDeOutra(cartao)) {
+      Alert.alert('Atendimento indisponível', 'Confira os horários em aberto e a profissional responsável.');
+      return;
+    }
+    abrirComanda(cartao);
+  }, [atalho, loading, clientesDia, erroDia, permissoesCarregadas, meuUserId, podeFechar, podeOutras]);
 
   /**
    * Atendimento de outra profissional sem 'agenda.gerenciar_outras': o banco recusaria o UPDATE
@@ -1736,11 +1770,11 @@ function NovaComandaScreen() {
             transition={entrada(200)}
             style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, color: C.text, textAlign: 'center' }}>
-              Comanda fechada!
+              Comanda fechada
             </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.greenTexto, textAlign: 'center', marginTop: 4 }}>
+            <SecretText style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>
               {formatarMoeda(sucessoData.valor)}
-            </Text>
+            </SecretText>
           </MotiView>
 
           {/* Cards conectados: Cliente → Pagamento */}
@@ -1794,9 +1828,9 @@ function NovaComandaScreen() {
                         {s.bandeira ? ` ${nomeBandeira(config, s.bandeira)}` : ''}
                         {s.metodo === 'credito' && (s.parcelas ?? 1) > 1 ? ` ${s.parcelas}x` : ''}
                       </Text>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: m.cor }}>
+                      <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: m.cor }}>
                         {formatarMoeda(parseValorBR(s.valor))}
-                      </Text>
+                      </SecretText>
                     </View>
                   );
                 })}
@@ -1811,9 +1845,10 @@ function NovaComandaScreen() {
               {sucessoData.desconto > 0 && ` · Desconto ${formatarMoeda(sucessoData.desconto)}`}
             </Text>
             {proximoCliente && (
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 10 }}>
-                Indo para a comanda de {proximoCliente.nome}...
-              </Text>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44, marginTop: 10 }}>
+                <Switch accessibilityLabel="Avançar automaticamente em cinco segundos" value={avancar} onValueChange={definirAvanco} />
+                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, flexShrink: 1 }}>Avançar automaticamente em 5 s</Text>
+              </View>
             )}
           </MotiView>
 
@@ -1842,7 +1877,7 @@ function NovaComandaScreen() {
             </TouchableOpacity>
           )}
 
-          {proximoCliente ? (
+          {proximoCliente && podeFechar && !temAtendimentoDeOutra(proximoCliente) && (
             <TouchableOpacity
               onPress={() => { abrirComanda(proximoCliente); setSucessoData(null); setProximoCliente(null); }}
               activeOpacity={0.8}
@@ -1851,13 +1886,11 @@ function NovaComandaScreen() {
                 Ir agora para {proximoCliente.nome}
               </Text>
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => { setEtapa('lista'); setClienteSel(null); setSucessoData(null); }}
-              activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 13 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>Voltar</Text>
-            </TouchableOpacity>
           )}
+          <TouchableOpacity onPress={() => { setEtapa('lista'); setClienteSel(null); setSucessoData(null); setProximoCliente(null); }}
+            accessibilityRole="button" style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.primaryTexto }}>Voltar à lista</Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
     );

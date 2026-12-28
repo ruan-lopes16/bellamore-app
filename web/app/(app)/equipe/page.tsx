@@ -1,8 +1,12 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
+import { Retrato } from '@/components/Retrato';
+
+import UltimosAcessos from '@/components/equipe/UltimosAcessos';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { SENHA_MINIMA, validarSenhaMinima } from '@/lib/senha';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
 import {
@@ -151,7 +155,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
 
   if (credenciais && membroPendente) {
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Conta criada" aoFechar={() => onSalvo(membroPendente)} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
           <div className="px-5 py-4 border-b border-[var(--color-border-soft)]">
@@ -183,17 +187,17 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
             </button>
           </div>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Convidar profissional" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border-soft)]">
           <h2 className="text-[17px] font-semibold text-text">Convidar profissional</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -321,7 +325,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -400,12 +404,12 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Editar profissional" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border-soft)]">
           <h2 className="text-[17px] font-semibold text-text">Editar profissional</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-bg flex items-center justify-center text-text-3 transition">
             <X size={16}/>
           </button>
         </div>
@@ -413,7 +417,7 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
           <div>
             <label className={labelClass}>Nome *</label>
             <input value={nome} onChange={e => setNome(e.target.value)}
-              placeholder="Nome completo" required autoFocus className={inputClass}/>
+              placeholder="Nome completo" required data-foco-inicial className={inputClass}/>
           </div>
           <div>
             <label className={labelClass}>Telefone</label>
@@ -458,7 +462,7 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
           </div>
         </form>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -486,7 +490,7 @@ function rotuloPapel(role: 'owner' | 'gestor' | 'profissional') {
   return role === 'owner' ? 'Dona' : role === 'gestor' ? 'Gestora' : 'Profissional';
 }
 
-function Avatar({ nome, ativo, tamanho = 32 }: { nome: string; ativo: boolean; tamanho?: number }) {
+function Avatar({ nome, foto, ativo, tamanho = 32 }: { nome: string; foto?: string | null; ativo: boolean; tamanho?: number }) {
   let hue = 0;
   for (let i = 0; i < nome.length; i++) hue = (hue * 31 + nome.charCodeAt(i)) % 360;
   // Cor fixa por pessoa (derivada do nome): a mesma em toda visita.
@@ -494,7 +498,7 @@ function Avatar({ nome, ativo, tamanho = 32 }: { nome: string; ativo: boolean; t
   return (
     <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
       style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.36, color: cor, background: `color-mix(in oklab, ${cor} 14%, transparent)` }}>
-      {iniciais(nome)}
+      <Retrato nome={nome} src={foto}>{iniciais(nome)}</Retrato>
     </span>
   );
 }
@@ -521,9 +525,9 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
       <tr onClick={onAbrir} className="cursor-pointer transition hover:bg-bg" style={{ opacity: prof.ativo ? 1 : 0.62 }}>
         <td className="px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+            <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo}/>
             <div className="min-w-0 max-w-[220px]">
-              <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
+              <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Abrir perfil de ${prof.user.nome}`}>{prof.user.nome}</button>
               <p className="xl:hidden text-[12px] text-text-3 break-words">{papel}</p>
             </div>
           </div>
@@ -545,7 +549,7 @@ function LinhaProf({ prof, modo, visiveis, excecoes, onAbrir }: {
   return (
       <button type="button" onClick={onAbrir} className="w-full flex items-center gap-3 px-4 py-3 text-left transition active:bg-bg"
         style={{ opacity: prof.ativo ? 1 : 0.62 }}>
-        <Avatar nome={prof.user.nome} ativo={prof.ativo}/>
+        <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo}/>
         <div className="flex-1 min-w-0">
           <p className="text-[13.5px] font-semibold text-text break-words">{prof.user.nome}</p>
           <p className="text-[12px] text-text-3 break-words">
@@ -597,12 +601,12 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
   const acao = 'press w-full h-10 rounded-lg border border-border text-[13.5px] font-medium flex items-center justify-center gap-2 transition hover:bg-bg';
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={onFechar}>
+    <ModalTeclado aria-label="Dados da profissional" aoFechar={onFechar} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={onFechar}>
       <div className="bm-entra-modal relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
         onClick={e => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="flex items-start gap-3 p-5 pb-4">
-          <Avatar nome={prof.user.nome} ativo={prof.ativo} tamanho={44}/>
+          <Avatar nome={prof.user.nome} foto={prof.user.foto_url} ativo={prof.ativo} tamanho={44}/>
           <div className="flex-1 min-w-0">
             <h2 className="text-[17px] font-semibold text-text break-words">{prof.user.nome}</h2>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
@@ -719,7 +723,7 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
         )}
         {!(podeGerenciar || (podeAlterarRole && prof.role !== 'owner')) && <div className="h-5"/>}
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -893,21 +897,6 @@ export default function EquipePage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 4000); }
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setLoading(false); return; }
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId, role: empresaAtiva.role };
-      if (!membro) { setLoading(false); return; }
-      setEmpresaId(membro.empresa_id);
-      setMeuUserId(user.id);
-      setMeuRole(membro.role as 'owner' | 'gestor' | 'profissional');
-      await recarregar(membro.empresa_id);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /** Carrega a equipe do mês atual (Brasília); só a última requisição aplica o resultado. */
   async function recarregar(empId: string) {
     const minha = ++reqRef.current;
@@ -930,6 +919,21 @@ export default function EquipePage() {
     if (minha === reqRef.current && veConvites) carregarConvites(empId);
     if (minha === reqRef.current && (podeEquipe || isOwner)) carregarHistorico(empId, 0);
   }
+
+  const iniciarEquipe = useEffectEvent(recarregar);
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!ativo) return;
+      if (!user) { setLoading(false); return; }
+      setEmpresaId(empresaAtiva.empresaId);
+      setMeuUserId(user.id);
+      setMeuRole(empresaAtiva.role as 'owner' | 'gestor' | 'profissional');
+      await iniciarEquipe(empresaAtiva.empresaId);
+    })();
+    return () => { ativo = false; reqRef.current += 1; histReq.current += 1; };
+  }, [empresaAtiva.empresaId, empresaAtiva.role, podeEquipe, isOwner]);
 
   /** Grava ativo/inativo; a lista local só muda depois do sucesso. */
   async function gravarAtivo(prof: Profissional, ativo: boolean): Promise<boolean> {
@@ -1140,6 +1144,7 @@ export default function EquipePage() {
         </>
       )}
 
+      {empresaId && pode('equipe.ver_acessos') && <UltimosAcessos empresaId={empresaId}/>}
       </>)}
 
       {aberta && (

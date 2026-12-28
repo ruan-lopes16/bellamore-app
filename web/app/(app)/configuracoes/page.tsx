@@ -1,8 +1,9 @@
 'use client';
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
@@ -490,8 +491,9 @@ function ConfiguracoesConteudo() {
   const carregadoRef = useRef<FormEmpresa | null>(null);
   const formAtualRef = useRef<() => FormEmpresa>(() => ({ dados: dadosDoFormulario(), taxas: taxasDoFormulario() }));
   const [versaoCarga, setVersaoCarga] = useState(0);
-  useEffect(() => { formAtualRef.current = () => ({ dados: dadosDoFormulario(), taxas: taxasDoFormulario() }); });
-  useEffect(() => {
+  // Capture os valores antes do primeiro clique em Salvar, inclusive na volta do PWA.
+  useLayoutEffect(() => { formAtualRef.current = () => ({ dados: dadosDoFormulario(), taxas: taxasDoFormulario() }); });
+  useLayoutEffect(() => {
     if (!loading) carregadoRef.current = formAtualRef.current();
   }, [loading, versaoCarga]);
 
@@ -642,6 +644,7 @@ function ConfiguracoesConteudo() {
     setSalvando(false);
     if (error) { setErro(error.message); return; }
     showToast('Perfil atualizado!');
+    router.refresh();
   }
 
   /** Toggle de preferência de notificação — salva na hora, sem esperar "Salvar perfil". */
@@ -741,6 +744,7 @@ function ConfiguracoesConteudo() {
 
   return (
     <div className="bm-page">
+      <ParametroDeEntrada parametro="conta" abrir={valor => { if (valor === 'perfil') abrirSecao('perfil'); }} />
       {toast && (
         <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}

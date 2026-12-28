@@ -36,6 +36,7 @@ import { carregarConfigPermissoes } from '@shared/permissoes-consultas';
 import { formatarMoeda } from '@shared/moeda';
 import { toWhatsApp } from '@shared/mascaras';
 import { ConvitesPendentesSecao, HistoricoEquipeSecao } from '@/components/EquipeConvites';
+import { UltimosAcessos } from '@/components/UltimosAcessos';
 import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
 import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
@@ -512,6 +513,9 @@ function Equipe() {
             </View>
           </>
         )}
+
+        {/* ── Últimos acessos (migration 113; permissão extra) ── */}
+        {!!empresaId && !carregando && pode('equipe.ver_acessos') && <UltimosAcessos empresaId={empresaId} />}
 
         {/* ── Histórico (migration 092; some sem ela) ── */}
         {verConvitesEHistorico && !carregando && (

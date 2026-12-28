@@ -12,7 +12,7 @@ const ler = (p: string) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, 
 const modal = ler('web/components/pacotes/VenderPacoteModal.tsx');
 const sheet = ler('mobile/components/pacotes/VenderPacoteSheet.tsx');
 const migr = ler('supabase/migrations/096_pacotes_venda_unica.sql');
-const contrato = ler('docs/superpowers/notes/2026-10-23-contrato-pacotes.md');
+const contrato = ler('web/tests/unit/fixtures/2026-10-23-contrato-pacotes.md');
 
 const ok = { podeFechar: true, motivo: null };
 const d = {

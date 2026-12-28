@@ -7,6 +7,7 @@
  * `erroEscritaPacoteUso`: desde a 093 só escreve quem tem "pacotes.vender", ou o atendimento é dela
  * / "agenda.gerenciar_outras" — a RLS recusa devolvendo 0 linhas.
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useState } from 'react';
 import { X, Edit3, Trash2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -206,7 +207,7 @@ export function GerenciarSessoes({
   const esgotado = total != null && usadas >= total;
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Sessões" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
@@ -214,7 +215,7 @@ export function GerenciarSessoes({
             <h2 className="text-[17px] font-semibold text-text">Sessões</h2>
             <p className="text-xs text-text-3 mt-0.5">{pc.cliente.nome} · {pc.pacote.nome}</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
         </div>
 
         <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
@@ -330,6 +331,6 @@ export function GerenciarSessoes({
         onConfirm={() => { if (confirmExcluir) excluirSessao(confirmExcluir.id); }}
         onCancel={() => setConfirmExcluir(null)}
       />
-    </div>
+    </ModalTeclado>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { nextSeguro } from '@shared/navegacao';
 
@@ -52,7 +53,7 @@ function LoginConteudo() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg gap-4">
+      <div className="entrada min-h-screen flex flex-col items-center justify-center bg-bg gap-4">
         <img
           src="/icon.png" alt="Bellamore" width={80} height={80}
           className="w-20 h-20 rounded-[22%]"
@@ -64,7 +65,7 @@ function LoginConteudo() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg px-4">
+    <div className="entrada min-h-screen flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm">
 
         <div className="text-center mb-8">
@@ -81,33 +82,33 @@ function LoginConteudo() {
           <form onSubmit={entrar} className="flex flex-col gap-4">
 
             <div>
-              <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">E-mail</label>
+              <label htmlFor="email" className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">E-mail</label>
               <input
-                type="email" value={email} onChange={e => setEmail(e.target.value)}
+                id="email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="seu@email.com" required
                 className="w-full h-11 px-3.5 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
               />
             </div>
 
             <div>
-              <label className="block mb-1.5 text-xs font-semibold text-text-2 uppercase tracking-wide">Senha</label>
+              <label htmlFor="senha" className="block mb-1.5 text-xs font-semibold text-text-2 uppercase tracking-wide">Senha</label>
               <div className="relative">
                 <input
-                  type={verSenha ? 'text' : 'password'}
+                  id="senha" autoComplete="current-password" type={verSenha ? 'text' : 'password'}
                   value={senha} onChange={e => setSenha(e.target.value)}
                   placeholder="••••••••" required
                   className="w-full h-11 px-3.5 pr-11 rounded-xl border border-border bg-bg text-text text-sm font-medium placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
                 />
                 <button
-                  type="button" onClick={() => setVerSenha(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-3 hover:text-text-2 transition"
+                  type="button" aria-label={verSenha ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setVerSenha(v => !v)}
+                  className="absolute right-0 top-0 h-11 w-11 grid place-items-center text-text-3 hover:text-text-2 transition"
                 >
                   <EyeIcon open={verSenha} />
                 </button>
               </div>
             </div>
 
-            {erro && <p className="text-red text-sm text-center">{erro}</p>}
+            {erro && <p role="alert" className="text-red text-sm text-center">{erro}</p>}
 
             <button
               type="submit" disabled={loading}
@@ -116,6 +117,7 @@ function LoginConteudo() {
               {loading ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
+          <Link className="esqueci" href="/esqueci-senha">Esqueci minha senha</Link>
         </div>
 
       </div>

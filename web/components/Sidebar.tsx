@@ -1,5 +1,6 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -19,6 +20,8 @@ import { pode, type Acesso, type PermissoesUsuario } from '@/lib/permissions';
 import SeletorEmpresa, { type OpcaoEmpresa } from '@/components/SeletorEmpresa';
 import { desinscreverPushDoNavegador } from '@/components/SwRegister';
 import { DURACAO, sentidoTroca } from '@shared/movimento';
+import { BarraEstudio } from './BarraEstudio';
+import type { PerfilAtual } from '@/lib/auth/perfil';
 
 const supabase = createClient();
 
@@ -67,6 +70,7 @@ function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: n
 }
 
 export default function Sidebar({
+  perfil,
   empresaId,
   empresaNome,
   empresaLogo,
@@ -74,6 +78,7 @@ export default function Sidebar({
   permissoes,
   vinculos,
 }: {
+  perfil?: (PerfilAtual & { id: string }) | null;
   empresaId: string;
   empresaNome: string;
   empresaLogo: string | null;
@@ -237,16 +242,18 @@ export default function Sidebar({
 
   return (
     <>
+      {perfil && <BarraEstudio key={empresaId + pathname} perfil={perfil} empresaId={empresaId}
+        empresaNome={empresaNome} permissoes={permissoes} vinculos={vinculos} alertas={alertCount} sair={sair} />}
       {/* ── Menu desktop: capa do fichário ─────────────────────── */}
       <aside id="menu-lateral" className="bm-lateral hidden lg:flex fixed top-0 left-0 h-screen w-[var(--bm-rail)] flex-col z-40"
         style={{ background: 'var(--color-rail)' }}>
 
-        {/* Estúdio */}
-        <div className="bm-rail-topo pl-5 pr-4 pt-5 pb-4">
-          <div className="flex items-center gap-3">
+        {/* Estúdio: nome inteiro, em quantas linhas precisar, e o botão de recolher ao lado */}
+        <div className="bm-rail-topo pl-5 pr-3 pt-5 pb-4">
+          <div className="bm-rail-estudio flex items-start gap-3">
             {empresaLogo ? (
               <Image src={empresaLogo} alt={empresaNome} width={36} height={36} unoptimized
-                className="w-10 h-10 rounded-lg object-contain flex-shrink-0"
+                className="w-9 h-9 rounded-lg object-contain flex-shrink-0"
                 style={{ background: '#FBFAF8' }} />
             ) : (
               <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
@@ -256,10 +263,17 @@ export default function Sidebar({
                 </span>
               </div>
             )}
-            <div className="bm-rail-rotulo min-w-0">
-              <p className="text-[14px] font-bold truncate" style={{ color: '#FFFFFF', lineHeight: 1.2 }}>{empresaNome}</p>
-              <p className="text-[12px] truncate" style={{ color: 'var(--color-rail-muted)' }}>{empresaSegmento}</p>
+            <div className="bm-rail-nome flex-1 min-w-0 self-center">
+              <p className="text-[14px] font-bold break-words" style={{ color: '#FFFFFF', lineHeight: 1.25 }}>{empresaNome}</p>
+              <p className="text-[12px] break-words" style={{ color: 'var(--color-rail-muted)' }}>{empresaSegmento}</p>
             </div>
+            <button type="button" onClick={() => { setDica(null); alternarMenu(); }}
+              aria-expanded={!recolhido} aria-controls="menu-lateral"
+              aria-label={recolhido ? 'Expandir menu' : 'Recolher menu'} title={recolhido ? undefined : 'Recolher menu'}
+              {...comDica('Expandir menu')}
+              className="bm-rail-item bm-rail-recolher flex items-center justify-center flex-shrink-0 w-9 h-9 rounded-lg">
+              {recolhido ? <PanelLeftOpen size={18} strokeWidth={1.8} /> : <PanelLeftClose size={18} strokeWidth={1.8} />}
+            </button>
           </div>
           {vinculos.length >= 2 && (
             <div className="mt-3"><SeletorEmpresa vinculos={vinculos} empresaId={empresaId} /></div>
@@ -289,14 +303,6 @@ export default function Sidebar({
 
         {/* Rodapé */}
         <div className="px-3 pb-4 pt-3 flex flex-col gap-px" style={{ borderTop: '1px solid var(--color-rail-line)' }}>
-          <button type="button" onClick={() => { setDica(null); alternarMenu(); }}
-            aria-expanded={!recolhido} aria-controls="menu-lateral"
-            {...comDica('Expandir menu')}
-            className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg w-full text-left"
-            style={{ color: 'var(--color-rail-muted)' }}>
-            {recolhido ? <PanelLeftOpen size={16} strokeWidth={1.8} /> : <PanelLeftClose size={16} strokeWidth={1.8} />}
-            <span className="bm-rail-rotulo truncate">{recolhido ? 'Expandir menu' : 'Recolher menu'}</span>
-          </button>
           {rodapeFiltrado.map(itemRail)}
           <button onClick={sair} {...comDica('Sair')}
             className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg w-full text-left"
@@ -360,7 +366,7 @@ export default function Sidebar({
         <>
           <div className={`lg:hidden bm-modal fixed inset-0 z-50 bg-black/40 ${maisSaindo ? 'bm-sai-fundo' : 'bm-entra-fundo'}`}
             onClick={fecharMais} />
-          <div role="dialog" aria-label="Mais opções"
+          <ModalTeclado aoFechar={fecharMais} role="dialog" aria-label="Mais opções"
             className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl overflow-hidden max-h-[85dvh] overflow-y-auto overscroll-none ${maisSaindo ? 'bm-sai-gaveta' : 'bm-entra-gaveta'}`}
             style={{ background: 'linear-gradient(#2C1750 50%, var(--color-bg) 50%)' }}>
             {/* Topo na faixa ameixa (redesign Fichário, 2026-12): estúdio em lilás e "Mais" em branco. */}
@@ -421,7 +427,7 @@ export default function Sidebar({
             })}
             <div className="pb-4" />
             </div>
-          </div>
+          </ModalTeclado>
         </>
       )}
     </>

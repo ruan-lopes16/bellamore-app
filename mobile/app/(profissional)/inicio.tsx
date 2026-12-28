@@ -1,3 +1,9 @@
+import { BuscaGlobal } from '@/components/BuscaGlobal';
+import { ProximoHorario } from '@/components/ProximoHorario';
+import { filaDoDia } from '@/lib/navegacaoEstudio';
+import { useRelogio } from '@/hooks/useRelogio';
+import { dataDoDia } from '@shared/agenda-grade';
+import { hojeBRT, horaBRT } from '@shared/periodos';
 import { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
@@ -64,7 +70,7 @@ function MetaPessoalCard({ meta, faturamentoBruto, empresaId }: { meta: number |
   }
 
   return (
-    <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 14, marginHorizontal: 24, marginBottom: 16 }}>
+    <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 14, marginHorizontal: 16, marginBottom: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <Target size={14} color={progresso.temMeta && progresso.percentual >= 100 ? C.greenTexto : C.accent} />
         <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6 }}>
@@ -111,7 +117,9 @@ function Inicio() {
   const C = { ...T, rose: T.redTexto, roseSoft: T.redSoft };
   const insets = useSafeAreaInsets();
   const { empresaAtiva, user } = useAuthStore();
-  const hoje = new Date();
+  const agora = useRelogio();
+  const hoje = dataDoDia(hojeBRT(agora));
+  const [mostrarTudo, mostrar] = useState(false);
   // Mês exibido (padrão do dono, 2026-12): null = mês atual; mesma navegação do Dashboard.
   const [mesSolicitado, setMesSolicitado] = useState<string | null>(null);
 
@@ -143,6 +151,7 @@ function Inicio() {
   if (!fontsLoaded) return null;
 
   const ags = agendaHoje ?? [];
+  const fila = filaDoDia(ags, agora.getTime(), mostrarTudo);
   const concluidos = ags.filter((a) => a.status === 'concluido').length;
 
   return (
@@ -154,7 +163,8 @@ function Inicio() {
         refreshControl={<RefreshControl refreshing={loadingAgenda} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         {/* Header (padrão do dono, 2026-12): logo + olho + sino; título com a saudação; mês em pílula. */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, gap: 14, marginBottom: 14 }}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12, marginBottom: 14 }}>
+          <BuscaGlobal clara soBusca />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -203,12 +213,14 @@ function Inicio() {
           )}
         </View>
 
+        {fila.proximo && <ProximoHorario key={fila.proximo.id} ag={fila.proximo} />}
+
         {/* Erro ao carregar: nunca mostrar zeros no lugar dos números */}
         {isError && (
           <TouchableOpacity
             onPress={onRefresh}
             activeOpacity={0.8}
-            style={{ marginHorizontal: 24, marginBottom: 12, backgroundColor: C.roseSoft, borderWidth: 1, borderColor: C.rose, borderRadius: 14, padding: 12 }}
+            style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.roseSoft, borderWidth: 1, borderColor: C.rose, borderRadius: 14, padding: 12 }}
           >
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose, marginBottom: 2 }}>
               Não foi possível carregar seus números
@@ -222,7 +234,7 @@ function Inicio() {
         <View style={{ opacity: trocandoMes ? 0.45 : 1 }} pointerEvents={trocandoMes ? 'none' : 'auto'}>
         {/* Card roxo: meu faturamento bruto + comissão + linha de desempenho */}
         <LinearGradient colors={['#2C1654', '#4A2A86']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ marginHorizontal: 24, marginBottom: 14, borderRadius: 24, padding: 20 }}>
+          style={{ marginHorizontal: 16, marginBottom: 14, borderRadius: 24, padding: 20 }}>
           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1.3, marginBottom: 8 }}>
             {inicioMes?.previsto != null ? 'Meu faturamento previsto' : 'Meu faturamento bruto'}
             {inicioMes ? ` · ${rotuloMesAno(inicioMes.mes).split(' ')[0].toLowerCase()}` : ''}
@@ -259,10 +271,10 @@ function Inicio() {
         </LinearGradient>
 
         {/* KPIs (padrão 2026-12): 2 colunas, mesma altura */}
-        <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 24, marginBottom: 16, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16, marginBottom: 16, flexWrap: 'wrap' }}>
           {[
-            { value: erroAgenda ? '—' : String(ags.length), sub: `${concluidos} concluído(s)`, label: 'Agenda hoje', color: C.accent },
-            { value: erroKpis || carregandoKpis || !kpisDia ? '—' : formatarMoeda(kpisDia.receitaDia), sub: 'Meus atendimentos', label: 'Fat. hoje', color: C.primaryTexto },
+            { value: erroAgenda ? '—' : String(ags.length), sub: `${concluidos} ${concluidos === 1 ? 'concluído' : 'concluídos'}`, label: 'Agenda hoje', color: C.accent },
+            { value: erroKpis || carregandoKpis || !kpisDia ? '—' : formatarMoeda(kpisDia.receitaDia), sub: 'Meus atendimentos', label: 'Previsto hoje', color: C.primaryTexto },
             { value: semResumo ? '—' : formatarMoeda(inicioMes.comissao), sub: semResumo ? '' : inicioMes.comissaoPendente > 0 ? `${formatarMoeda(inicioMes.comissaoPendente)} pendente` : 'Em dia', label: 'Comissão do mês', color: C.amberTexto },
             { value: semResumo ? '—' : String(inicioMes.agendadasMes.clientes), sub: semResumo ? '' : inicioMes.agendadasSemana ? `no mês · ${inicioMes.agendadasSemana.clientes} nesta semana` : 'no mês', label: 'Clientes agendadas', color: C.accent },
             { value: semResumo ? '—' : String(inicioMes.atendimentos), sub: 'concluídos no mês', label: 'Atendimentos', color: C.greenTexto },
@@ -273,12 +285,12 @@ function Inicio() {
               label: 'Ticket médio', color: C.primaryTexto },
           ].map((s) => (
             <View key={s.label} style={{
-              width: '48.5%', minHeight: 92, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+              flexGrow: 1, flexBasis: '46%', minHeight: 92, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
               borderRadius: 16, padding: 12,
             }}>
-              <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9.5, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>{s.label}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text2, marginBottom: 6 }}>{s.label}</Text>
               <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 17, color: s.color, letterSpacing: -0.3, marginTop: 'auto' }}>{s.value}</SecretText>
-              {!!s.sub && <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10.5, color: C.text4, marginTop: 3 }}>{s.sub}</Text>}
+              {!!s.sub && <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10.5, color: C.text3, marginTop: 3 }}><SecretText>{s.sub}</SecretText></Text>}
             </View>
           ))}
         </View>
@@ -287,10 +299,13 @@ function Inicio() {
         </View>
 
         {/* Agenda de hoje */}
-        <View style={{ marginHorizontal: 24, marginBottom: 20 }}>
+        <View style={{ marginHorizontal: 16, marginBottom: 20 }}>
           <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
             Agenda de hoje ({concluidos} concluído{concluidos !== 1 ? 's' : ''})
           </Text>
+          {fila.alternavel && <TouchableOpacity accessibilityRole="button" onPress={() => mostrar(!mostrarTudo)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: C.primaryTexto, fontFamily: 'PlusJakartaSans_600SemiBold' }}>{mostrarTudo ? 'Só em aberto' : 'Ver todos os horários'}</Text>
+          </TouchableOpacity>}
           {loadingAgenda ? (
             <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={60} r={10} />)}</View>
           ) : ags.length === 0 ? (
@@ -299,11 +314,11 @@ function Inicio() {
               <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4, marginTop: 8 }}>Nenhum atendimento hoje.</Text>
             </View>
           ) : (
-            ags.map((ag) => (
+            fila.visiveis.map((ag) => (
               <TouchableOpacity key={ag.id} onPress={() => router.push(`/(profissional)/agendamento/${ag.id}` as any)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12, marginBottom: 8 }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text, width: 44 }}>
-                  {format(new Date(ag.data_hora_inicio), 'HH:mm')}
+                  {horaBRT(ag.data_hora_inicio)}
                 </Text>
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>
@@ -320,7 +335,7 @@ function Inicio() {
 
         {/* Reconquista */}
         {reconquista && (reconquista.emRisco.length > 0 || reconquista.naoRetornou.length > 0) && (
-          <View style={{ marginHorizontal: 24 }}>
+          <View style={{ marginHorizontal: 16 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text3, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
               Clientes para reconquistar
             </Text>

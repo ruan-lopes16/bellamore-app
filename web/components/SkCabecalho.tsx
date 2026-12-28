@@ -82,12 +82,3 @@ export function SkFaixaNumeros({ n = 3 }: { n?: number }) {
   );
 }
 
-/** Linha de filtros: busca + chips. */
-export function SkFiltros({ chips = 4, busca = true }: { chips?: number; busca?: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 mb-4">
-      {busca && <Sk className="h-10 w-full sm:w-80 rounded-lg" />}
-      {Array.from({ length: chips }, (_, i) => <Sk key={i} className="h-8 rounded-full" style={{ width: 64 + (i % 3) * 14 }} />)}
-    </div>
-  );
-}

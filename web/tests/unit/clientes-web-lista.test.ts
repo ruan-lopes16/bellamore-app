@@ -9,9 +9,11 @@ describe('Clientes web: lista com segmentos únicos', () => {
   it('usa as funções de shared em vez de regra local', () => {
     expect(pagina).toContain('@shared/clientes-segmentos');
     expect(pagina).toContain('@shared/clientes-consultas');
-    for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes', 'ROTULO_FILTRO', 'ROTULO_SEGMENTO']) {
-      expect(pagina).toContain(f);
+    for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes']) {
+      expect(pagina).toContain(f + '(');
     }
+    // tagsDaLinha já devolve os rótulos de segmento. A página só escolhe os rótulos dos filtros.
+    expect(pagina).toContain('ROTULO_FILTRO[');
     expect(pagina).not.toMatch(/limit\(5000\)/);
     expect(pagina).not.toMatch(/visitaMap|segmentoAtivo|loadingVisitas/);
     expect(pagina).not.toMatch(/key: 'segmentos'/);

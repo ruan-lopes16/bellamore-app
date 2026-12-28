@@ -1,7 +1,9 @@
 'use client';
 
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useEffectEvent } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
@@ -127,8 +129,10 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   const [insumosOriginais, setInsumosOriginais] = useState<string[]>([]);
   // Em edição, só deixa salvar depois de carregar os insumos (senão a sincronização apagaria a receita).
   const [insumosCarregados, setInsumosCarregados] = useState(!editando);
+  const servicoId = editando?.id;
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       // Busca produtos da empresa para o select
       // Paginado (o PostgREST corta em 1000 linhas); erro de qualquer página avisa e não deixa lista parcial calada.
@@ -139,14 +143,16 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
         if (r.error) errProds = r.error;
         return r;
       });
+      if (!ativo) return;
       if (errProds) setErro(mensagemErroBanco(errProds, 'carregar os produtos'));
       setProdutos(prods);
 
       // Busca insumos já vinculados (só no modo editar)
-      if (editando) {
+      if (servicoId) {
         const { data: ins, error: errInsCarga } = await supabase.from('servico_produtos')
           .select(SELECT_INSUMOS_SERVICO)
-          .eq('servico_id', editando.id);
+          .eq('servico_id', servicoId);
+        if (!ativo) return;
         if (errInsCarga) {
           setErro(mensagemErroBanco(errInsCarga, 'carregar os insumos do serviço') + ' Feche e abra o serviço de novo para editar.');
           return;
@@ -157,7 +163,8 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
         setInsumosCarregados(true);
       }
     })();
-  }, [empresaId, editando?.id]);
+    return () => { ativo = false; };
+  }, [empresaId, servicoId]);
 
   function adicionarInsumo(prodId: string) {
     if (!prodId || insumos.find(i => i.produto_id === prodId)) return;
@@ -227,9 +234,10 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
     setSucesso(salvo);
   }
 
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(() => onSalvo(sucesso), 1300);
+    const t = setTimeout(() => concluir(sucesso), 1300);
     return () => clearTimeout(t);
   }, [sucesso]);
 
@@ -238,7 +246,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   if (sucesso) {
     const catSucesso = resolverCategoriaServico(sucesso.categoria, sucesso.categoria_id, customs);
     return (
-      <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+      <ModalTeclado aria-label="Serviço salvo" className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
@@ -246,12 +254,12 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
           <p className="text-xs text-text-4">{catSucesso.label} · {fmtBRL(sucesso.preco)}</p>
         </div>
-      </div>
+      </ModalTeclado>
     );
   }
 
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Serviço" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
@@ -512,7 +520,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           </div>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -554,7 +562,7 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
           {/* max-w no div (não no td): texto truncado não alarga a tabela em telas menores */}
           <div className="max-w-[200px] xl:max-w-[340px]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
+              {onAbrir ? <button type="button" className="text-left text-[13.5px] font-semibold text-text break-words" aria-label={`Editar serviço ${servico.nome}`}>{servico.nome}</button> : <span className="text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>}
               {inativo && <Inativo/>}
             </div>
             {servico.descricao && <p className="text-[12px] text-text-3 break-words mt-0.5">{servico.descricao}</p>}
@@ -608,7 +616,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
 }) {
   useScrollLock();
   return (
-    <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalTeclado aria-label="Categorias" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
       <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
@@ -645,7 +653,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </ModalTeclado>
   );
 }
 
@@ -673,9 +681,10 @@ export default function ServicosPage() {
   const podeGerenciar = pode('servicos.gerenciar');
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
       const membro = { empresa_id: empresaAtiva.empresaId };
       setEmpresaId(membro.empresa_id);
@@ -685,6 +694,7 @@ export default function ServicosPage() {
         supabase.from('categorias_servico').select('*')
           .eq('empresa_id', membro.empresa_id).order('nome'),
       ]);
+      if (!ativo) return;
       if (errServs || errCats) {
         // Sem a lista certa, nunca mostra zeros nem "Nenhum serviço" (e categorias faltando
         // jogariam serviços de categoria personalizada no grupo errado).
@@ -694,12 +704,14 @@ export default function ServicosPage() {
         setLoading(false);
         return;
       }
+      setErroCarga('');
       setServicos((servs ?? []) as Servico[]);
       const catsList = (cats ?? []) as CategoriaCustom[];
       setCategorias(catsList);
       setLoading(false);
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   async function excluirServico(s: Servico) {
     if (!empresaId) return;
@@ -785,7 +797,7 @@ export default function ServicosPage() {
       )}
 
       {usadoServico && (
-        <div className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <ModalTeclado aria-label="Não foi possível excluir" aoFechar={() => setUsadoServico(null)} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={() => setUsadoServico(null)}/>
           <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
             <p className="text-[17px] font-semibold text-text">Não foi possível excluir</p>
@@ -802,9 +814,15 @@ export default function ServicosPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalTeclado>
       )}
 
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="busca" abrir={valor => {
+          setFiltroCat('todos');
+          setBusca(valor);
+        }} />
+      </Suspense>
       {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
       <CabecalhoTela titulo="Serviços e pacotes"
         apoio={loading || erroCarga ? undefined : `${ativos} ${ativos === 1 ? 'serviço ativo' : 'serviços ativos'}${total - ativos > 0 ? ` · ${total - ativos} ${total - ativos === 1 ? 'inativo' : 'inativos'}` : ''}`}
@@ -881,7 +899,7 @@ export default function ServicosPage() {
           {[{ chave: 'todos', label: 'Todos', n: total }, ...chips.map(g => ({ chave: g.chave, label: g.label, n: contagem[g.chave] ?? 0 }))].map(({ chave, label, n }) => {
             const on = filtroCat === chave;
             return (
-              <button key={chave} type="button" role="tab" aria-selected={on} onClick={() => setFiltroCat(chave)}
+              <button key={chave} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroCat(chave)}
                 className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                   on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                 }`}

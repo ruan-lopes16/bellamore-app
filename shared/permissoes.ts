@@ -2,7 +2,7 @@
  * Permissões configuráveis por papel e por pessoa
  * (spec docs/superpowers/specs/2026-10-02-permissoes-configuraveis-design.md).
  *
- * Fonte única do catálogo. A migration 083 repete as chaves (`permissoes_chaves()`) e os
+ * Fonte única do catálogo. A migration 113 (antes, a 083) repete as chaves (`permissoes_chaves()`) e os
  * padrões (`permissao_padrao()`) em SQL — o teste `permissoes-migration.test.ts` trava as
  * duas listas iguais. Ao criar uma chave: catálogo aqui + migration nova com as duas funções.
  *
@@ -53,6 +53,7 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'taxas.marcar_pagas', grupo: 'Financeiro', rotulo: 'Marcar taxas de reserva e cancelamento como pagas', descricao: '', padrao: SIM_NAO },
   { chave: 'financeiro.fechamentos', grupo: 'Financeiro', rotulo: 'Importar fechamentos mensais', descricao: '', padrao: SIM_NAO },
   { chave: 'equipe.gerenciar', grupo: 'Equipe e comissões', rotulo: 'Convidar, editar e desativar pessoas da equipe', descricao: 'Só sobre profissionais (nunca a dona, outra gestora ou o próprio vínculo); inclui alterar a comissão delas. Promover alguém a gestora é sempre só da dona.', padrao: SIM_NAO },
+  { chave: 'equipe.ver_acessos', grupo: 'Equipe e comissões', rotulo: 'Ver últimos acessos', descricao: 'Mostra na tela Equipe quem entrou na conta por último. Exige também "Convidar, editar e desativar pessoas da equipe". A dona sempre vê.', padrao: { gestor: false, profissional: false } },
   { chave: 'comissoes.ver_todas', grupo: 'Equipe e comissões', rotulo: 'Ver comissões de todas', descricao: 'A própria comissão é sempre liberada.', padrao: SIM_NAO },
   { chave: 'comissoes.pagar', grupo: 'Equipe e comissões', rotulo: 'Pagar comissões', descricao: '', padrao: SIM_NAO },
   { chave: 'config.taxas', grupo: 'Configurações', rotulo: 'Editar taxas de reserva, cancelamento e maquininha', descricao: 'Os demais dados da empresa são só da dona.', padrao: SIM_NAO },

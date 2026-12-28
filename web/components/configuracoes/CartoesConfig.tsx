@@ -3,6 +3,7 @@
  * Configurações → Cartões: maquininhas (tabela padrão de taxas + exceções por bandeira) e bandeiras.
  * Edição exige a permissão `config.taxas`; sem ela, ou antes da migration 086 (`legado`), é só leitura.
  */
+import { ModalTeclado } from '@/components/ModalTeclado';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, CreditCard, Loader2, Pencil, Plus, Star, Trash2, Undo2, X } from 'lucide-react';
@@ -425,7 +426,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
 
       {/* Editor de maquininha */}
       {editor && createPortal(
-        <div onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}
+        <ModalTeclado aria-label="Maquininha" aoFechar={fecharEditor} onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}
           className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={fecharEditor}/>
           <div className="relative bg-surface rounded-[10px] shadow-xl w-full max-w-2xl max-h-[90dvh] flex flex-col">
@@ -500,7 +501,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
               </button>
             </div>
           </div>
-        </div>,
+        </ModalTeclado>,
         document.body)}
 
       {confirmacao && createPortal(

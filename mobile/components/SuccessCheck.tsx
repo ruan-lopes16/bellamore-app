@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import Animated, {
   useSharedValue, useAnimatedProps, useAnimatedStyle,
-  withDelay, withTiming,
+  useReducedMotion, withDelay, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { useTema } from '@/lib/tema';
 import { CURVA, DURACAO } from '@shared/movimento';
@@ -13,25 +13,28 @@ const CHECK_LEN = 30;
 
 type Props = { size?: number; color?: string; bg?: string };
 
-/**
- * Check de conclusão: o círculo entra com 4% de escala, sem passar do tamanho (antes era mola
- * com quique), e o traço se desenha uma vez. Mesmos tempos do web (shared/movimento).
- */
+/** A confirmação ganha um breve pulso de volume constante. O traço é desenhado uma única vez. */
 export default function SuccessCheck({ size = 84, color, bg }: Props) {
   const { C } = useTema();
-  const scale = useSharedValue(0.96);
-  const opacity = useSharedValue(0);
-  const dash = useSharedValue(CHECK_LEN);
+  const reduzir = useReducedMotion();
+  const scale = useSharedValue(reduzir ? 1 : 0.96);
+  const opacity = useSharedValue(reduzir ? 1 : 0);
+  const dash = useSharedValue(reduzir ? 0 : CHECK_LEN);
 
   useEffect(() => {
+    if (reduzir) return;
     const easing = curva(CURVA.chegada);
     opacity.value = withTiming(1, { duration: DURACAO.estado, easing });
-    scale.value = withTiming(1, { duration: DURACAO.estado, easing });
+    scale.value = withSequence(
+      withTiming(1.045, { duration: 105, easing }),
+      withTiming(0.986, { duration: 122, easing }),
+      withTiming(1, { duration: 112, easing }),
+    );
     dash.value = withDelay(60, withTiming(0, { duration: DURACAO.check, easing }));
-  }, []);
+  }, [reduzir, opacity, scale, dash]);
 
   const circleStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scaleX: scale.value }, { scaleY: 1 / scale.value }],
     opacity: opacity.value,
   }));
 

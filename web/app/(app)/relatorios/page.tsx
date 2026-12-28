@@ -21,7 +21,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Package, ChevronDown, DollarSign, Star } from 'lucide-react';
 import { carregarContagemAgendadas, type ContagemAgendadas } from '@shared/clientes-agendadas';
 import { variacaoPercentual } from '@shared/kpis-financeiros';
@@ -48,7 +48,7 @@ import {
 import { carregarInicioDosRegistros } from '@shared/kpis-financeiros-consultas';
 import {
   ABAS_RELATORIO, cartoesKpiRelatorio, linhasResumoFinanceiro, linhasAtendimentosRelatorio, rankingDespesasPorCategoria, comissaoPorProfissional,
-  resumoInsumos, resumoAvaliacoes, type AbaRelatorio, type ItemInsumo, type CartaoKpiRelatorio, type MovEstoqueRow, type AvaliacaoRow,
+  resumoInsumos, resumoAvaliacoes, type AbaRelatorio, type CartaoKpiRelatorio, type MovEstoqueRow, type AvaliacaoRow,
 } from '@shared/relatorios';
 import { carregarSaidasEstoque, carregarAvaliacoes } from '@shared/relatorios-consultas';
 import {
@@ -206,7 +206,7 @@ export default function RelatoriosPage() {
 
   // ── Estado
   const [empresaId, setEmpresaId] = useState<string | null>(null);
-  const [loading,   setLoading]   = useState(true);
+  const [chaveCarregada, setChaveCarregada] = useState('');
   const [toastErro, setToastErro] = useState('');
 
   function showErro(msg: string) {
@@ -249,7 +249,7 @@ export default function RelatoriosPage() {
   const [dados, setDados] = useState<DadosFinanceiros>(DADOS_VAZIOS);
   const [historicoClientes, setHistoricoClientes] = useState<Set<string>>(() => new Set());
   // Falha na carga principal: mostra aviso e nenhum número (nunca valores zerados como se fossem reais).
-  const [erroCarga, setErroCarga] = useState('');
+  const [erroPeriodo, setErroCarga] = useState('');
   // Contadores de requisição: descartam respostas de cargas antigas (troca rápida de período).
   const reqRef = useRef(0);
   const reqRetiradasRef = useRef(0);
@@ -261,9 +261,11 @@ export default function RelatoriosPage() {
   // Clientes agendadas no período e no anterior (delta); null = ainda não carregou / falhou.
   const [agendadas, setAgendadas] = useState<{ atual: ContagemAgendadas; anterior: ContagemAgendadas } | null>(null);
   // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
-  const [isOwner, setIsOwner] = useState(false);
-  const [retiradasRows,     setRetiradasRows]     = useState<RetiradaSociaRow[]>([]);
-  const [retiradasDevsRows, setRetiradasDevsRows] = useState<RetiradaSociaDevolucaoRow[]>([]);
+  const [empresaDaDona, setEmpresaDaDona] = useState<string | null>(null);
+  const isOwner = !!empresaId && empresaDaDona === empresaId;
+  const [retiradas, setRetiradas] = useState<{
+    empresaId: string; rows: RetiradaSociaRow[]; devs: RetiradaSociaDevolucaoRow[];
+  } | null>(null);
 
   // Abas de baixo uso (Estoque/Avaliações) carregam sob demanda — evita buscar
   // dados que a maioria das visitas ao relatório nunca chega a abrir.
@@ -271,61 +273,20 @@ export default function RelatoriosPage() {
   const [estoqueChave, setEstoqueChave] = useState('');    // `${empId}-${periodo}` já carregado
   const [avalChave,    setAvalChave]    = useState('');
 
-  // ── Buscar empresaId ao montar
+  // Mantém a verificação do vínculo de propriedade específica da empresa ativa.
   useEffect(() => {
-    (async () => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function iniciar() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) {
-        setEmpresaId(data.empresa_id);
-        const { data: emp } = await supabase.from('empresas').select('owner_id').eq('id', data.empresa_id).single();
-        setIsOwner(!!emp && emp.owner_id === user.id);
-      }
-    })();
-  }, []);
-
-  /**
-   * Carrega o período e o anterior (deltas) numa busca só, pelas consultas
-   * únicas de shared. A lista detalhada de comissões (aba Comissões) continua
-   * aqui; os TOTAIS vêm de calcularKpisFinanceiros. Qualquer falha zera o estado
-   * e mostra aviso — nunca deixa números velhos ou zerados parecendo reais.
-   */
-  const carregar = useCallback(async (empId: string, per: Periodo, opts: OpcoesPeriodo) => {
-    const req = ++reqRef.current;
-    setLoading(true);
-    setErroCarga('');
-    const { atual: lAtual, anterior: lAnterior } = limitesDoPeriodo(per, hojeBRT(), opts);
-    try {
-      const [d, rCom, ultimas, agAtual, agAnterior] = await Promise.all([
-        carregarDadosFinanceiros(supabase, empId, uniaoLimites(lAnterior, lAtual)),
-        carregarComissoesDoPeriodo(supabase, empId, lAtual),
-        carregarUltimasVisitas(supabase, empId, lAtual.endIso),
-        carregarContagemAgendadas(supabase, empId, lAtual),
-        carregarContagemAgendadas(supabase, empId, lAnterior),
-      ]);
-      if (req !== reqRef.current) return;   // resposta velha
-      const ids = clientesAtendidosNoPeriodo(recortarDados(d, lAtual).agendamentos);
-      const hist = await carregarClientesComHistoricoAntes(supabase, empId, ids, lAtual.startIso);
-      if (req !== reqRef.current) return;
-      setDados(d);
-      setComissoes(normalizarComissoes(rCom));
-      setSumidas(clientesSumidas(datasDasUltimasVisitas(ultimas), lAtual.endIso));
-      setHistoricoClientes(hist);
-      setAgendadas({ atual: agAtual, anterior: agAnterior });
-    } catch (e) {
-      if (req !== reqRef.current) return;
-      const msg = `Erro ao carregar o relatório: ${(e as Error).message}`;
-      setDados(DADOS_VAZIOS);
-      setComissoes([]);
-      setSumidas(null);
-      setAgendadas(null);
-      setHistoricoClientes(new Set());
-      setErroCarga(msg); // o banner do topo já mostra o erro geral (sem toast repetido)
+      if (!ativo || !user) return;
+      setEmpresaId(id);
+      const { data: emp } = await supabase.from('empresas').select('owner_id').eq('id', id).single();
+      if (ativo) setEmpresaDaDona(emp?.owner_id === user.id ? id : null);
     }
-    if (req === reqRef.current) setLoading(false);
-  }, []);
+    void iniciar();
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   // Opções que parametrizam o período selecionado — memoizado para não recriar o objeto
   // a cada render (evitaria re-disparar os efeitos abaixo, que o têm como dependência).
@@ -341,22 +302,66 @@ export default function RelatoriosPage() {
   );
   const labelPeriodo = rotuloDoPeriodo(periodo, atual);
 
-  useEffect(() => {
-    // Geral só carrega depois de saber a data do primeiro registro.
-    if (empresaId && !(periodo === 'geral' && !geralIni)) carregar(empresaId, periodo, periodoOpts);
-  }, [empresaId, periodo, periodoOpts, carregar, geralIni]);
+  // A troca de período oculta os valores e erros da consulta anterior antes do próximo efeito.
+  const chavePeriodo = `${empresaId}-${periodo}-${atual.startDate}-${atual.endDate}-${anterior.startDate}-${anterior.endDate}`;
+  const loading = chaveCarregada !== chavePeriodo;
+  const erroCarga = loading ? '' : erroPeriodo;
 
-  // Retiradas/empréstimos da dona (owner-only). O total do período sai de retiradasDoPeriodo.
+  // Carrega o período e o anterior juntos. A visão geral aguarda o primeiro registro.
   useEffect(() => {
-    if (!empresaId || !isOwner) { setRetiradasRows([]); setRetiradasDevsRows([]); return; }
+    if (!empresaId || (periodo === 'geral' && !geralIni)) return;
+    const req = ++reqRef.current;
+    const lAtual = atual;
+    const lAnterior = anterior;
+    async function carregar(empId: string) {
+      try {
+        const [d, rCom, ultimas, agAtual, agAnterior] = await Promise.all([
+          carregarDadosFinanceiros(supabase, empId, uniaoLimites(lAnterior, lAtual)),
+          carregarComissoesDoPeriodo(supabase, empId, lAtual),
+          carregarUltimasVisitas(supabase, empId, lAtual.endIso),
+          carregarContagemAgendadas(supabase, empId, lAtual),
+          carregarContagemAgendadas(supabase, empId, lAnterior),
+        ]);
+        if (req !== reqRef.current) return;   // resposta velha
+        const ids = clientesAtendidosNoPeriodo(recortarDados(d, lAtual).agendamentos);
+        const hist = await carregarClientesComHistoricoAntes(supabase, empId, ids, lAtual.startIso);
+        if (req !== reqRef.current) return;
+        setErroCarga('');
+        setDados(d);
+        setComissoes(normalizarComissoes(rCom));
+        setSumidas(clientesSumidas(datasDasUltimasVisitas(ultimas), lAtual.endIso));
+        setHistoricoClientes(hist);
+        setAgendadas({ atual: agAtual, anterior: agAnterior });
+      } catch (e) {
+        if (req !== reqRef.current) return;
+        const msg = `Erro ao carregar o relatório: ${e instanceof Error ? e.message : String(e)}`;
+        setDados(DADOS_VAZIOS);
+        setComissoes([]);
+        setSumidas(null);
+        setAgendadas(null);
+        setHistoricoClientes(new Set());
+        setErroCarga(msg); // o banner do topo já mostra o erro geral (sem toast repetido)
+      }
+      if (req === reqRef.current) setChaveCarregada(chavePeriodo);
+    }
+    void carregar(empresaId);
+    return () => { reqRef.current = req + 1; };
+  }, [empresaId, periodo, geralIni, atual, anterior, chavePeriodo]);
+
+  // Retiradas/empréstimos da dona. O cálculo abaixo só usa dados do vínculo confirmado.
+  useEffect(() => {
+    if (!empresaId || !isOwner) return;
     const reqR = ++reqRetiradasRef.current;
     carregarRetiradas(supabase, empresaId)
-      .then(r => { if (reqR !== reqRetiradasRef.current) return; setRetiradasRows(r.rows); setRetiradasDevsRows(r.devs); })
+      .then(r => {
+        if (reqR === reqRetiradasRef.current) setRetiradas({ empresaId, rows: r.rows, devs: r.devs });
+      })
       .catch(e => {
         if (reqR !== reqRetiradasRef.current) return;
-        setRetiradasRows([]); setRetiradasDevsRows([]);
-        showErro(`Erro ao carregar retiradas: ${(e as Error).message}`);
+        setRetiradas(null);
+        showErro(`Erro ao carregar retiradas: ${e instanceof Error ? e.message : String(e)}`);
       });
+    return () => { reqRetiradasRef.current = reqR + 1; };
   }, [empresaId, isOwner]);
 
   // ── Aba Estoque: carrega sob demanda (sai da query principal)
@@ -419,8 +424,8 @@ export default function RelatoriosPage() {
 
   // Retiradas da dona no período — linha ADITIVA, não muda o "Lucro real".
   const retiradasPeriodo = useMemo(
-    () => (isOwner ? retiradasDoPeriodo(retiradasRows, retiradasDevsRows, atual) : 0),
-    [isOwner, retiradasRows, retiradasDevsRows, atual],
+    () => isOwner && retiradas?.empresaId === empresaId ? retiradasDoPeriodo(retiradas.rows, retiradas.devs, atual) : 0,
+    [isOwner, empresaId, retiradas, atual],
   );
   const cartoes = cartoesKpiRelatorio(kpis, kpisAnt, { periodo, isOwner, retiradasPeriodo, fmt: fmtBRL });
   const linhasResumo = linhasResumoFinanceiro(kpis, { isOwner, retiradasPeriodo });
@@ -491,7 +496,8 @@ export default function RelatoriosPage() {
   function toggleExpandido(id: string) {
     setExpandidos(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
@@ -524,8 +530,8 @@ export default function RelatoriosPage() {
   const cartoesFaixa = KPIS_FAIXA.map(id => cartoes.find(c => c.id === id)).filter((c): c is CartaoKpiRelatorio => !!c);
   const outrosCartoes = cartoes.filter(c => !KPIS_FAIXA.includes(c.id));
   // Barra do período em curso hachurada (ainda não fechou; não é queda).
-  const periodoEmCurso = Date.parse(atual.endIso) > Date.now();
   const hojeChave = hojeBRT();
+  const periodoEmCurso = atual.endDate >= hojeChave;
   const idxEmCurso = periodoEmCurso ? serieGrafico.reduce((ult, s, i) => (s.chave <= hojeChave ? i : ult), -1) : -1;
   const tdH = 'px-4 py-2.5 text-[12px] font-medium text-text-3';
 
@@ -608,9 +614,9 @@ export default function RelatoriosPage() {
       )}
 
       {/* ── Abas ── */}
-      <div role="tablist" className="flex gap-5 border-b border-border mb-4 overflow-x-auto no-scrollbar">
+      <div role="tablist" aria-label="Relatórios" className="flex gap-5 border-b border-border mb-4 overflow-x-auto no-scrollbar">
         {ABA_OPTS.map(a => (
-          <button key={a.key} type="button" role="tab" aria-selected={aba === a.key} onClick={() => setAba(a.key)}
+          <button key={a.key} type="button" role="tab" aria-selected={aba === a.key} tabIndex={aba === a.key ? 0 : -1} onClick={() => setAba(a.key)}
             className={`pb-2.5 -mb-px text-[13.5px] whitespace-nowrap border-b-2 transition ${aba === a.key ? 'border-[var(--color-primary)] text-text font-semibold' : 'border-transparent text-text-3 hover:text-text'}`}>
             {ROTULO_ABA[a.key] ?? a.label}
           </button>
