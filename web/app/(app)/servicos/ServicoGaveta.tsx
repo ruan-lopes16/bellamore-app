@@ -108,6 +108,7 @@ function FormServico({ empresaId, edicao, customs, onClose, onSalvo, onCustomCri
   const editandoId = editando?.id;
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       // Paginado (o PostgREST corta em 1000 linhas); erro de qualquer página avisa e não deixa lista parcial calada.
       let errProds: { message?: string } | null = null;
@@ -117,6 +118,7 @@ function FormServico({ empresaId, edicao, customs, onClose, onSalvo, onCustomCri
         if (r.error) errProds = r.error;
         return r;
       });
+      if (!ativo) return;
       if (errProds) setErro(mensagemErroBanco(errProds, 'carregar os produtos'));
       setProdutos(prods);
 
@@ -125,6 +127,7 @@ function FormServico({ empresaId, edicao, customs, onClose, onSalvo, onCustomCri
         const { data: ins, error: errInsCarga } = await supabase.from('servico_produtos')
           .select(SELECT_INSUMOS_SERVICO)
           .eq('servico_id', editandoId);
+        if (!ativo) return;
         if (errInsCarga) {
           setErro(mensagemErroBanco(errInsCarga, 'carregar os insumos do serviço') + ' Feche e abra o serviço de novo para editar.');
           return;
@@ -135,6 +138,7 @@ function FormServico({ empresaId, edicao, customs, onClose, onSalvo, onCustomCri
         setInsumosCarregados(true);
       }
     })();
+    return () => { ativo = false; };
   }, [empresaId, editandoId]);
 
   useEffect(() => { if (erro) erroRef.current?.scrollIntoView({ block: 'nearest' }); }, [erro]);

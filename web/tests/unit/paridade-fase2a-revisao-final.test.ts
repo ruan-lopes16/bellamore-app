@@ -59,7 +59,9 @@ describe('web Financeiro: respostas velhas e dono resolvido', () => {
     expect(src).toContain('if (!empresaId) return;');
     expect(src).toContain('const req = ++reqRef.current');
     expect((src.match(/if \(req !== reqRef\.current\) return/g) ?? []).length).toBeGreaterThanOrEqual(2);
-    expect(src).toContain('if (req === reqRef.current) setLoading(false)');
+    // Só a última carga libera a tela: "carregando" é o mês pedido ainda diferente do mês mostrado.
+    expect(src).toContain('const loading = carregada !== chaveCarga;');
+    expect(src).toMatch(/if \(req !== reqRef\.current\) return;\s+setCarregada\(chaveCarga\);/);
   });
 });
 

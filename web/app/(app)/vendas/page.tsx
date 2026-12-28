@@ -201,34 +201,11 @@ export default function VendasPage() {
   // Vendas de hoje, na linha de apoio do título. Sem ela (erro de carga), fica o texto de sempre.
   const [hoje,          setHoje]          = useState<{ n: number; total: number } | null>(null);
   const [vendas,        setVendas]        = useState<VendaHistorico[]>([]);
-  const [loadingVendas, setLoadingVendas] = useState(false);
   const [erroVendas,    setErroVendas]    = useState<string | null>(null);
+  /** Período ('de|até') da última consulta que voltou, com vendas ou com erro. */
+  const [periodoConsultado, setPeriodoConsultado] = useState<string | null>(null);
   // Contador de requisição: troca rápida de dia nunca mostra as vendas de outro dia
   const reqVendasRef = useRef(0);
-  // Último dia carregado com sucesso: recarregar o mesmo dia não mostra o spinner de novo.
-  const diaVendasCarregadoRef = useRef<string | null>(null);
-
-  // ── Carregar empresa
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) {
-        setEmpresaId(data.empresa_id);
-        try {
-          setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
-        } catch (e) {
-          // Taxa nunca inventada: sem configuração, todo cartão é gravado sem taxa (com aviso).
-          setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
-          setConfig(configIndisponivel());
-        } finally {
-          setConfigPronta(true);
-        }
-      }
-    })();
-  }, []);
 
   // ── Carregar produtos + clientes
   const carregar = useCallback(async (empId: string) => {
@@ -256,8 +233,6 @@ export default function VendasPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { if (empresaId) carregar(empresaId); }, [empresaId, carregar]);
-
   /** Quantas vendas e quanto entrou hoje. É só apoio: com erro, o cabeçalho fica sem os números. */
   const carregarHoje = useCallback(async (empId: string) => {
     const { startIso, endIso } = limitesDias(hojeBRT(), hojeBRT());
@@ -267,19 +242,45 @@ export default function VendasPage() {
     setHoje(error ? null : { n: valores.length, total: valores.reduce((s, v) => s + Math.round(Number(v.valor_final) * 100), 0) / 100 });
   }, []);
 
-  useEffect(() => { if (empresaId) carregarHoje(empresaId); }, [empresaId, carregarHoje]);
+  // A sessão válida libera as consultas em paralelo para a empresa resolvida no servidor.
+  useEffect(() => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function iniciar() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!ativo || !user) return;
+      setEmpresaId(id);
+      void carregar(id);
+      void carregarHoje(id);
+      try {
+        const taxas = await carregarConfigCartoes(supabase, id);
+        if (ativo) setConfig(taxas);
+      } catch (e) {
+        if (!ativo) return;
+        // Taxa nunca inventada: sem configuração, todo cartão é gravado sem taxa (com aviso).
+        setErro(`${mensagemErroBanco(e instanceof Error ? e : null, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
+        setConfig(configIndisponivel());
+      } finally {
+        if (ativo) setConfigPronta(true);
+      }
+    }
+    void iniciar();
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId, carregar, carregarHoje]);
 
   // ── Vendas do período escolhido (limites do dia em Brasília, igual ao app)
   const mesHist = diaHist.slice(0, 7);
   const [de, ate] = visaoHist === 'dia' ? [diaHist, diaHist] : [`${mesHist}-01`, ultimoDiaDoMes(diaHist)];
+  // Trocar o período oculta o resultado antigo de imediato. Reabrir o mesmo período preserva a lista.
+  const loadingVendas = mostrarSpinnerHistorico(periodoConsultado, `${de}|${ate}`);
   const carregarVendas = useCallback(async (empId: string, primeiro: string, ultimo: string) => {
     const req = ++reqVendasRef.current;
-    const chave = `${primeiro}|${ultimo}`;
     const { startIso, endIso } = limitesDias(primeiro, ultimo);
-    if (mostrarSpinnerHistorico(diaVendasCarregadoRef.current, chave)) setLoadingVendas(true);
+    let lista: VendaHistorico[] = [];
+    let falha: string | null = null;
     try {
       // Paginada: um mês cheio passa do limite de linhas do PostgREST.
-      const lista = await buscarTodasOuLancar<VendaHistorico>((i, f) => supabase
+      lista = await buscarTodasOuLancar<VendaHistorico>((i, f) => supabase
         .from('vendas')
         .select(`
           id, created_at, observacao, valor_total, desconto, valor_final,
@@ -291,14 +292,14 @@ export default function VendasPage() {
         .gte('created_at', startIso).lte('created_at', endIso)
         .order('created_at', { ascending: false }).order('id')
         .range(i, f) as unknown as PromiseLike<{ data: VendaHistorico[] | null; error: { message: string } | null }>);
-      if (req !== reqVendasRef.current) return; // resposta de um período que já não está na tela
-      setErroVendas(null); setVendas(lista); diaVendasCarregadoRef.current = chave;
     } catch (e) {
-      if (req !== reqVendasRef.current) return;
-      setErroVendas(mensagemErroBanco(e as { message?: string }, 'carregar as vendas')); setVendas([]); diaVendasCarregadoRef.current = null;
+      falha = mensagemErroBanco(e as { message?: string }, 'carregar as vendas');
     }
-    setLoadingVendas(false);
-  }, []);
+    if (req !== reqVendasRef.current) return; // resposta de um período que já não está na tela
+    setVendas(lista);
+    setErroVendas(falha);
+    setPeriodoConsultado(`${primeiro}|${ultimo}`);
+  }, [setPeriodoConsultado]);
 
   useEffect(() => {
     if (aba === 'historico' && empresaId) carregarVendas(empresaId, de, ate);
@@ -763,7 +764,11 @@ export default function VendasPage() {
         )}>
         <div className="ag-visao vd-abas" role="group" aria-label="Vendas">
           {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
-            <button key={k} type="button" aria-pressed={aba === k} onClick={() => setAba(k)}>{rot}</button>
+            <button key={k} type="button" aria-pressed={aba === k}
+              onClick={() => {
+                if (k !== aba && erroVendas) setPeriodoConsultado(null);
+                setAba(k);
+              }}>{rot}</button>
           ))}
         </div>
         {vendendo ? (
@@ -907,7 +912,11 @@ export default function VendasPage() {
         ) : erroVendas ? (
           <div role="alert" className="cmd-aviso erro">
             <AlertCircle size={18}/><p>{erroVendas}</p>
-            <button type="button" className="cmd-botao" onClick={() => { if (empresaId) carregarVendas(empresaId, de, ate); }}>Tentar de novo</button>
+            <button type="button" className="cmd-botao" onClick={() => {
+              if (!empresaId) return;
+              setPeriodoConsultado(null);
+              void carregarVendas(empresaId, de, ate);
+            }}>Tentar de novo</button>
           </div>
         ) : vendas.length === 0 ? (
           <div className="pc-painel">

@@ -132,6 +132,17 @@ const supabase = createClient();
 
 // ── Tipos ─────────────────────────────────────────────────────
 
+/** Contrato das projeções paginadas da Agenda antes de chamar a rotina de paginação. */
+type Pagina<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+type ReservaEmpresa = {
+  taxa_reserva_ativa: boolean; taxa_reserva_modo: 'percentual' | 'fixo'; taxa_reserva_valor: number;
+  saldo_expira_ativo: boolean; saldo_validade_dias: number | null;
+};
+type NomeRelacionado = { nome: string } | { nome: string }[] | null;
+type ConflitoConsulta = {
+  data_hora_inicio: string; data_hora_fim: string; cliente: NomeRelacionado; servico: NomeRelacionado;
+};
 type PacoteCatalogoOpt = { id: string; nome: string; preco: number; validade_dias: number | null; servicos: { servico_id: string }[] };
 type ClienteOpt = { id: string; nome: string; telefone?: string };
 type Servico    = { id: string; nome: string; preco: number; duracao_minutos: number };
@@ -156,6 +167,18 @@ const METODOS_TAXA: { key: MetodoPagTaxa; label: string }[] = [
   { key: 'cortesia', label: 'Cortesia' },
 ];
 
+/** As relações singulares podem vir como objeto ou lista, conforme o cliente PostgREST. */
+function relacionado<T>(valor: T | T[] | null | undefined): T | null {
+  return Array.isArray(valor) ? valor[0] ?? null : valor ?? null;
+}
+
+type PessoaAgenda = { id: string; nome: string; foto_url?: string | null };
+function pessoasDaAgenda(membros: { user: PessoaAgenda | PessoaAgenda[] | null }[]): PessoaAgenda[] {
+  return membros.flatMap(m => {
+    const pessoa = relacionado(m.user);
+    return pessoa?.id && pessoa.nome ? [pessoa] : [];
+  });
+}
 /** Data curta de uma sessão de pacote; nunca lança em data inválida. */
 function fmtSessaoData(iso: string | null): string {
   if (!iso) return '—';
@@ -373,26 +396,24 @@ function NovoAgModal({
   // (a chave geral da empresa é o padrão) e, desligado, nenhuma linha de `taxas_reserva` é criada.
   const [taxaReservaCfg, setTaxaReservaCfg] = useState<{ ativa: boolean; modo: 'percentual' | 'fixo'; valor: number }>({ ativa: false, modo: 'percentual', valor: 0 });
   const [aplicarTaxaReserva, setAplicarTaxaReserva] = useState(true);
-  const [taxaReserva,        setTaxaReserva]        = useState('0');
-  const [taxaEditadaManual, setTaxaEditadaManual] = useState(false);
+  const [taxaEditadaManual, setTaxaEditadaManual] = useState<string | null>(null);
   const [taxaReservaCobrada, setTaxaReservaCobrada] = useState(false);
   const [taxaReservaMetodo,  setTaxaReservaMetodo]  = useState<MetodoPagTaxa | null>(null);
 
   // "Cliente pagou adiantado?": valor livre que nasce com o total (tudo pago) e acompanha o total
   // até a pessoa digitar. Grava como taxa de reserva já paga (regra em @shared/taxa-reserva).
   const [pagouAdiantado,   setPagouAdiantado]   = useState(false);
-  const [valorAdiantado,   setValorAdiantado]   = useState('');
-  const [adiantadoEditado, setAdiantadoEditado] = useState(false);
+  const [adiantadoEditado, setAdiantadoEditado] = useState<string | null>(null);
   const [metodoAdiantado,  setMetodoAdiantado]  = useState<MetodoPagTaxa | null>(null);
   // Validade do crédito do adiantado (dias; null = não expira): nasce da configuração da empresa.
   const [validadeAdiantado, setValidadeAdiantado] = useState<number | null>(null);
   // Padrão da empresa (undefined = configuração ainda não chegou) e se a pessoa já mexeu na validade.
   const [diasPadraoSaldo, setDiasPadraoSaldo] = useState<number | null | undefined>(undefined);
   const validadeEditadaRef = useRef(false);
-  const [saldoCliente,      setSaldoCliente]      = useState(0);
+  const [saldoLido, setSaldoLido] = useState<{ cliente: string; valor: number }>();
+  const saldoCliente = saldoLido?.cliente === clienteId ? saldoLido.valor : 0;
 
   // Pacote do cliente a consumir neste agendamento (opcional)
-  const [pacotesCliente,  setPacotesCliente]  = useState<PacoteClienteOpt[]>([]);
   const [pacoteClienteId, setPacoteClienteId] = useState(() => agEditar?.pacote_cliente_id ?? '');
 
   // Vender um pacote novo do catálogo pelo VenderPacoteModal (venda única, padrão "Cobrar na
@@ -402,10 +423,7 @@ function NovoAgModal({
   const [vendendoPacoteId, setVendendoPacoteId] = useState<string | null>(null);
   // Pacote vendido agora: fica vinculado mesmo fora da lista de elegíveis (ex.: combo).
   const [pacoteVendido, setPacoteVendido] = useState<{ id: string; nome: string; clienteId: string } | null>(null);
-  const pacoteVendidoIdRef = useRef<{ id: string; clienteId: string } | null>(null);
-  const pacoteClienteIdRef = useRef('');
   const [avisoPacote, setAvisoPacote] = useState('');
-  const [erroPacotes, setErroPacotes] = useState('');
   const [recargaPacotes, setRecargaPacotes] = useState(0);
 
   // Cadastro rápido de cliente novo, sem sair do modal de agendamento
@@ -469,23 +487,15 @@ function NovoAgModal({
     linhas: linhas.filter(l => l.servico_id).map(l => ({
       servico_id: l.servico_id, profissional_id: profId, valor: l.valor, duracao_min: l.duracao || 0, preco: precoDe(l.servico_id),
     })),
-    inicioIso: new Date().toISOString(),
+    inicioIso: inicioDe(hora)?.toISOString() ?? instanteBRT(chaveDiaExibido(dataSel), '00:00'),
   });
   const valorTotal = montado.valorTotal;
   const totalValor = valorTotal;
   const valoresOk = linhas.filter(l => l.servico_id).every(l => valorDigitadoValido(l.valor));
 
-  // Taxa de reserva sugerida sobre o total; recalcula quando o total muda, até a pessoa digitar a taxa.
-  useEffect(() => {
-    if (!taxaReservaCfg.ativa || taxaEditadaManual) return;
-    setTaxaReserva(String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ','));
-  }, [taxaReservaCfg, taxaEditadaManual, valorTotal]);
-
-  // Pagamento adiantado: padrão = total do atendimento (tudo pago), até a pessoa mudar o valor.
-  useEffect(() => {
-    if (!pagouAdiantado || adiantadoEditado) return;
-    setValorAdiantado(valorCampo(valorTotal));
-  }, [pagouAdiantado, adiantadoEditado, valorTotal]);
+  // Null indica sugestão automática. Inclusive uma edição para vazio ou zero prevalece sobre o total.
+  const taxaReserva = taxaEditadaManual ?? String(valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)).replace('.', ',');
+  const valorAdiantado = adiantadoEditado ?? valorCampo(valorTotal);
 
   useEffect(() => {
     Promise.all([
@@ -501,9 +511,9 @@ function NovoAgModal({
         .select('id, nome, preco, validade_dias, servicos:pacote_servicos(servico_id)')
         .eq('empresa_id', empresaId).eq('ativo', true).order('nome'),
     ]).then(([c, p, s, pac]) => {
-      setClientes((c.data ?? []) as ClienteOpt[]);
-      setProfissionais((p.data ?? []).map((m: any) => ({ id: m.user.id, nome: m.user.nome })));
-      const catalogo = (s.data ?? []) as Servico[];
+      setClientes(c.data ?? []);
+      setProfissionais(pessoasDaAgenda(p.data ?? []));
+      const catalogo: Servico[] = s.data ?? [];
       setServicos(catalogo);
       if (base) {
         // Serviço que saiu do catálogo não é repetido.
@@ -515,9 +525,9 @@ function NovoAgModal({
           return validas.length > 0 ? validas : [{ uid: crypto.randomUUID(), servico_id: '', duracao: 60, valor: '' }];
         });
       }
-      setPacotesCatalogo(((pac.data ?? []) as any[]).map(p => ({
+      setPacotesCatalogo((pac.data ?? []).map((p: PacoteCatalogoOpt) => ({
         id: p.id, nome: p.nome, preco: p.preco, validade_dias: p.validade_dias,
-        servicos: (p.servicos ?? []).map((x: any) => ({ servico_id: x.servico_id })),
+        servicos: p.servicos ?? [],
       })));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -529,12 +539,12 @@ function NovoAgModal({
     let ativo = true;
     supabase
       .from('agenda_bloqueios')
-      .select('id, escopo, profissional_id, situacao, motivo, titulo, data_inicio, data_fim')
+      .select('id, escopo, profissional_id, situacao, motivo, titulo, data_inicio, data_fim, criado_por')
       .eq('empresa_id', empresaId)
       .lt('data_inicio', dia.endIso)
       .gt('data_fim', dia.startIso)
-      .then(({ data }: { data: any[] | null }) => {
-        if (ativo) setBloqueiosDia((data ?? []) as Bloqueio[]);
+      .then(({ data }: { data: Bloqueio[] | null }) => {
+        if (ativo) setBloqueiosDia(data ?? []);
       });
     return () => { ativo = false; };
   }, [empresaId, dataSel]);
@@ -568,11 +578,11 @@ function NovoAgModal({
     supabase.from('empresas')
       .select('taxa_reserva_ativa, taxa_reserva_modo, taxa_reserva_valor, saldo_expira_ativo, saldo_validade_dias')
       .eq('id', empresaId).single()
-      .then(({ data }: { data: any }) => {
+      .then(({ data }: { data: ReservaEmpresa | null }) => {
         if (data) {
           setTaxaReservaCfg({
             ativa: data.taxa_reserva_ativa,
-            modo: data.taxa_reserva_modo as 'percentual' | 'fixo',
+            modo: data.taxa_reserva_modo,
             valor: Number(data.taxa_reserva_valor),
           });
           const padrao = validadePadrao({ saldo_expira_ativo: !!data.saldo_expira_ativo, saldo_validade_dias: data.saldo_validade_dias ?? null });
@@ -583,57 +593,67 @@ function NovoAgModal({
   }, [empresaId]);
 
   // Saldo que a cliente já tem (aparece junto do "Cliente pagou adiantado?"). Erro → 0, sem quebrar.
-  const reqSaldoRef = useRef(0);
   useEffect(() => {
-    const req = ++reqSaldoRef.current;
-    if (!clienteId) { setSaldoCliente(0); return; }
+    if (!clienteId) return;
+    let ativo = true;
     carregarSaldoDisponivel(supabase, clienteId)
-      .then(v => { if (req === reqSaldoRef.current) setSaldoCliente(v); })
-      .catch(() => { if (req === reqSaldoRef.current) setSaldoCliente(0); });
+      .catch(() => 0)
+      .then(valor => { if (ativo) setSaldoLido({ cliente: clienteId, valor }); });
+    return () => { ativo = false; };
   }, [clienteId]);
 
-  // Dia do agendamento (AAAA-MM-DD): a validade do pacote vale nesse dia, não "hoje"
+  // A lista sempre pertence à cliente e ao dia consultados. Enquanto a consulta muda,
+  // a tela não oferece os pacotes nem o erro do período anterior.
   const diaForm = chaveDiaExibido(dataSel);
+  const consultaPacotes = useMemo(() => ({ empresaId, clienteId, diaForm, recargaPacotes }),
+    [empresaId, clienteId, diaForm, recargaPacotes]);
+  const [cargaPacotes, setCargaPacotes] = useState<{
+    consulta: typeof consultaPacotes; opcoes: PacoteClienteOpt[]; erro: string;
+  }>();
+  const respostaPacotes = cargaPacotes?.consulta === consultaPacotes ? cargaPacotes : undefined;
+  const pacotesCliente = respostaPacotes?.opcoes ?? [];
+  const erroPacotes = respostaPacotes?.erro ?? '';
 
-  pacoteClienteIdRef.current = pacoteClienteId;
+  // Usa as escolhas atuais, inclusive se a pessoa editou os serviços durante a consulta.
+  const conferirVinculo = useEffectEvent((opts: PacoteClienteOpt[]) => {
+    const vendido = pacoteVendido?.clienteId === clienteId ? pacoteVendido.id : null;
+    const mantido = pacoteClienteId === agEditar?.pacote_cliente_id || pacoteClienteId === vendido;
+    if (pacoteClienteId && !mantido && !opts.some(o => o.id === pacoteClienteId)) {
+      setAvisoPacote(AVISO_PACOTE_FORA_DA_DATA);
+    } else {
+      conferirCobertura(linhas, opts);
+    }
+    // A edição e a venda nova preservam o vínculo mesmo fora da lista (ex.: combo).
+    setPacoteClienteId(prev => opts.some(o => o.id === prev) || prev === agEditar?.pacote_cliente_id || prev === vendido ? prev : '');
+  });
 
-  // Pacotes ativos do cliente selecionado (para vincular ao agendamento)
   useEffect(() => {
-    setAvisoPacote(a => (a === AVISO_PACOTE_FORA_DA_DATA ? '' : a));
-    if (!clienteId) { setPacotesCliente([]); setErroPacotes(''); return; }
-    // Nunca mostra a lista do dia anterior enquanto a nova carrega.
-    setPacotesCliente([]);
-    // Carga única (paginada, inclui os "a cobrar") e regra única de elegibilidade (validade pelo
-    // último dia em Brasília, combo fora, saldo de sessões) — a mesma da Comanda e do app.
+    const { empresaId, clienteId, diaForm } = consultaPacotes;
+    if (!clienteId) return;
     let vivo = true;
     carregarCandidatosVinculo(supabase, empresaId, clienteId)
       .then(rows => {
         if (!vivo) return;
         const opts = calcularPacotesAtivosCliente(rows, diaForm);
-        setPacotesCliente(opts);
-        setErroPacotes('');
-        // Na edição, o pacote já vinculado ao atendimento (vencido, sem saldo ou de outra lista) nunca
-        // é desvinculado em silêncio — gravaria pacote_cliente_id nulo e o atendimento viraria cobrado
-        // (igual ao app). O pacote vendido agora também fica (combo não entra na lista de elegíveis).
-        const atual = pacoteClienteIdRef.current;
-        const mantido = !!atual && (atual === agEditar?.pacote_cliente_id || (pacoteVendidoIdRef.current?.clienteId === clienteId && atual === pacoteVendidoIdRef.current.id));
-        // Pacote escolhido agora que não vale na data escolhida: sai da seleção, mas avisa (nunca em
-        // silêncio). O original da edição e o vendido agora ficam selecionados (decisão do dono, 04/11).
-        if (atual && !mantido && !opts.some(o => o.id === atual)) setAvisoPacote(AVISO_PACOTE_FORA_DA_DATA);
-        setPacoteClienteId(prev => opts.some(o => o.id === prev) || (!!prev && (prev === agEditar?.pacote_cliente_id || (pacoteVendidoIdRef.current?.clienteId === clienteId && prev === pacoteVendidoIdRef.current.id))) ? prev : '');
+        setCargaPacotes({ consulta: consultaPacotes, opcoes: opts, erro: '' });
+        conferirVinculo(opts);
       })
       .catch(e => {
         if (!vivo) return;
-        // Erro de carga: mantém o vínculo escolhido (nunca desvincula em silêncio) e avisa.
-        setErroPacotes(mensagemErroBanco(e as { code?: string; message?: string }, 'carregar os pacotes da cliente'));
+        // Falha de carga não apaga o vínculo escolhido.
+        setCargaPacotes({ consulta: consultaPacotes, opcoes: [], erro: mensagemErroBanco(e, 'carregar os pacotes da cliente') });
       });
     return () => { vivo = false; };
-  }, [empresaId, clienteId, recargaPacotes, diaForm]);
+  }, [consultaPacotes]);
 
-  // Escolheu outro pacote: o aviso de "não vale nesta data" já foi atendido.
-  useEffect(() => {
-    if (pacoteClienteId) setAvisoPacote(a => (a === AVISO_PACOTE_FORA_DA_DATA ? '' : a));
-  }, [pacoteClienteId]);
+  function limparAvisoData() {
+    setAvisoPacote(a => a === AVISO_PACOTE_FORA_DA_DATA ? '' : a);
+  }
+
+  function escolherCliente(id: string) {
+    if (clienteId !== id) limparAvisoData();
+    setClienteId(id);
+  }
 
   // A7: o pacote só vale se cobrir TODOS os serviços escolhidos. Sem serviço escolhido ainda, todos
   // aparecem (escolher o pacote preenche os serviços). O pacote já vinculado na edição (e o vendido
@@ -657,30 +677,29 @@ function NovoAgModal({
     ? AVISO_PACOTE_PARCIAL
     : avisoPacote || (pacotesOpcoes.length === 0 && pacoteTemParcial ? AVISO_PACOTE_PARCIAL : '');
 
-  // Mudou os serviços e o pacote escolhido (não fixo) deixou de cobrir: desliga o pacote e avisa.
-  // Quando volta a cobrir (ou a pessoa escolhe outro pacote), o aviso de pacote parcial some.
-  useEffect(() => {
-    const limpaAviso = () => setAvisoPacote(a => (a === AVISO_PACOTE_PARCIAL ? '' : a));
-    if (servicoIdsForm.length === 0) { limpaAviso(); return; }
-    if (pacoteClienteId && !pacoteFixoId(pacoteClienteId)) {
-      const p = pacotesCliente.find(x => x.id === pacoteClienteId);
-      if (p && !pacotesDoAtendimento([p], servicoIdsForm).elegiveis.length) {
-        setPacoteClienteId('');
-        setAvisoPacote(AVISO_PACOTE_PARCIAL);
-        return;
-      }
+  /** Revê apenas vínculos avulsos ao trocar um serviço, removê-lo ou receber a lista de pacotes. */
+  function conferirCobertura(novasLinhas: ServicoLinha[], opcoes: PacoteClienteOpt[]) {
+    const ids = novasLinhas.map(l => l.servico_id).filter(Boolean);
+    const escolhido = opcoes.find(p => p.id === pacoteClienteId);
+    const tirar = escolhido && !pacoteFixoId(escolhido.id) && ids.length > 0 && !pacoteCobreAtendimento(escolhido, ids);
+    const temOpcao = ids.length === 0 || pacotesDoAtendimento(opcoes, ids).elegiveis.length > 0;
+    if (tirar) {
+      setPacoteClienteId('');
+      setAvisoPacote(temOpcao ? '' : AVISO_PACOTE_PARCIAL);
+    } else if (pacoteClienteId || temOpcao) {
+      setAvisoPacote(a => a === AVISO_PACOTE_PARCIAL ? '' : a);
     }
-    if (pacoteClienteId || pacotesDoAtendimento(pacotesCliente, servicoIdsForm).elegiveis.length > 0) limpaAviso();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linhas, pacotesCliente, pacoteClienteId]);
+  }
 
   function onServicoChange(uid: string, id: string) {
     const s = servicos.find(x => x.id === id);
-    setLinhas(prev => prev.map(l =>
+    const novas = linhas.map(l =>
       l.uid === uid
         ? { ...l, servico_id: id, duracao: s?.duracao_minutos ?? 60, valor: s ? valorCampo(s.preco) : '' }
         : l
-    ));
+    );
+    setLinhas(novas);
+    conferirCobertura(novas, pacotesCliente);
   }
 
   /** Preenche as linhas de serviço com os serviços inclusos num pacote (sem duplicar já adicionados) */
@@ -702,6 +721,7 @@ function NovoAgModal({
   function onPacoteClienteChange(id: string) {
     setPacoteClienteId(id);
     if (id) {
+      setAvisoPacote(a => a === AVISO_PACOTE_FORA_DA_DATA || a === AVISO_PACOTE_PARCIAL ? '' : a);
       const pac = pacotesCliente.find(p => p.id === id);
       if (pac) preencherServicosDoPacote(pac.servicos);
     }
@@ -723,7 +743,6 @@ function NovoAgModal({
     setVendendoPacoteId(null);
     const pac = pacotesCatalogo.find(p => p.id === r.pacoteId);
     if (r.pacoteClienteId) {
-      pacoteVendidoIdRef.current = { id: r.pacoteClienteId, clienteId: r.clienteId };
       setPacoteVendido({ id: r.pacoteClienteId, nome: pac?.nome ?? 'Pacote', clienteId: r.clienteId });
       setPacoteClienteId(r.pacoteClienteId);
       if (pac) preencherServicosDoPacote(pac.servicos);
@@ -748,7 +767,7 @@ function NovoAgModal({
     setSalvandoCliente(false);
     if (error || !data) { setErroCliente(mensagemErroBanco(error, 'cadastrar cliente')); return; }
     setClientes(prev => [...prev, data as ClienteOpt].sort((a, b) => a.nome.localeCompare(b.nome)));
-    setClienteId(data.id);
+    escolherCliente(data.id);
     setCriandoCliente(false);
     setNovoClienteNome('');
     setNovoClienteTelefone('');
@@ -770,7 +789,10 @@ function NovoAgModal({
 
   function removeLinha(uid: string) {
     const pos = linhas.findIndex(l => l.uid === uid);
-    setLinhas(prev => prev.length > 1 ? prev.filter(l => l.uid !== uid) : prev);
+    if (linhas.length < 2) return;
+    const novas = linhas.filter(l => l.uid !== uid);
+    setLinhas(novas);
+    conferirCobertura(novas, pacotesCliente);
     focarServico(Math.min(pos, linhas.length - 2));
   }
 
@@ -968,11 +990,11 @@ function NovoAgModal({
       setPendInicio(inicio);
       setPendFim(fim);
       setMsgConflitoAtual(msgConflito(profissionais.find(p => p.id === profId)?.nome ?? 'Profissional', horaBRT(conf[0].data_hora_inicio)));
-      setConflitos(conf.map((c: any) => ({
+      setConflitos(conf.map((c: ConflitoConsulta) => ({
         inicio:  horaBRT(c.data_hora_inicio),
         fim:     horaBRT(c.data_hora_fim),
-        cliente: c.cliente?.nome ?? '—',
-        servico: c.servico?.nome  ?? '—',
+        cliente: relacionado(c.cliente)?.nome ?? '—',
+        servico: relacionado(c.servico)?.nome ?? '—',
       })));
       return;
     }
@@ -1177,7 +1199,7 @@ function NovoAgModal({
 
             {!criandoCliente ? (
               <div data-foco-inicial>
-                <SearchSelect aria-label="Cliente" options={clienteOpts} value={clienteId} onChange={setClienteId} placeholder="Buscar cliente..." required />
+                <SearchSelect aria-label="Cliente" options={clienteOpts} value={clienteId} onChange={escolherCliente} placeholder="Buscar cliente..." required />
               </div>
             ) : (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 flex flex-col gap-2.5">
@@ -1390,7 +1412,11 @@ function NovoAgModal({
           <div className="min-w-0">
             <label htmlFor="data-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
             <input id="data-agendamento" type="date" required defaultValue={format(dataSel, 'yyyy-MM-dd')}
-              onChange={e => { if (e.target.value) setDataSel(dataDoDia(e.target.value)); }}
+              onChange={e => {
+                if (!e.target.value) return;
+                limparAvisoData();
+                setDataSel(dataDoDia(e.target.value));
+              }}
               className={inputClass} />
           </div>
 
@@ -1425,9 +1451,9 @@ function NovoAgModal({
           {!agEditar && clienteId && (
             <PagamentoAdiantadoCampo
               ligado={pagouAdiantado}
-              onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(false); setMetodoAdiantado(null); } }}
+              onLigado={v => { setPagouAdiantado(v); if (!v) { setAdiantadoEditado(null); setMetodoAdiantado(null); } }}
               valor={valorAdiantado}
-              onValor={v => { setValorAdiantado(v); setAdiantadoEditado(true); }}
+              onValor={setAdiantadoEditado}
               metodo={metodoAdiantado} onMetodo={setMetodoAdiantado}
               total={valorTotal} inputClass={inputClass}
               validadeDias={validadeAdiantado} onValidadeDias={d => { validadeEditadaRef.current = true; setValidadeAdiantado(d); }}
@@ -1453,7 +1479,7 @@ function NovoAgModal({
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
                     <input
                       aria-label="Valor da taxa de reserva" value={taxaReserva}
-                      onChange={e => { setTaxaReserva(e.target.value); setTaxaEditadaManual(true); }}
+                      onChange={e => setTaxaEditadaManual(e.target.value)}
                       inputMode="decimal" placeholder="0,00"
                       className={`${inputClass} pl-9`}
                     />
@@ -1604,7 +1630,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   const inicial = bloqueio ? formDoBloqueio(bloqueio) : null;
   const [escopo,   setEscopo]   = useState<EscopoBloqueio>(inicial?.escopo ?? 'profissional');
   const [profId,   setProfId]   = useState(inicial?.profissionalId ?? '');
-  const [motivo,   setMotivo]   = useState<string>(inicial?.motivo ?? 'folga');
+  const [motivo,   setMotivo]   = useState<FormBloqueio['motivo']>(inicial?.motivo ?? 'folga');
   const [titulo,   setTitulo]   = useState(inicial?.titulo ?? '');
   const [horaIni,  setHoraIni]  = useState(inicial?.horaInicio ?? '08:00');
   const [horaFim,  setHoraFim]  = useState(inicial?.horaFim ?? '09:00');
@@ -1616,27 +1642,32 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   const [erro,     setErro]     = useState('');
 
   const form: FormBloqueio = {
-    escopo, profissionalId: profId, motivo: motivo as FormBloqueio['motivo'], titulo,
+    escopo, profissionalId: profId, motivo, titulo,
     dataInicio: dataBl, dataFim: variosDias ? dataFimBl : dataBl, horaInicio: horaIni, horaFim,
   };
 
   // Atendimentos já marcados no horário: só avisa (o bloqueio impede novos, não desmarca ninguém).
-  const [noHorario, setNoHorario] = useState<AtendimentoNoPeriodo[]>([]);
-  const [erroConferencia, setErroConferencia] = useState(false);
   const periodoAtual = periodoDoFormBloqueio(form, ehGestao);
   const [iniConf, fimConf] = 'erro' in periodoAtual ? ['', ''] : [periodoAtual.inicio, periodoAtual.fim];
   const profConf = !ehGestao ? meuUserId : escopo === 'geral' ? null : profId;
+  const consultaHorario = useMemo(() => ({ empresaId, inicioIso: iniConf, fimIso: fimConf, profissionalId: profConf }),
+    [empresaId, iniConf, fimConf, profConf]);
+  const [conferencia, setConferencia] = useState<{
+    consulta: typeof consultaHorario; itens: AtendimentoNoPeriodo[]; erro: boolean;
+  }>();
+  const atual = conferencia?.consulta === consultaHorario ? conferencia : undefined;
+  const noHorario = atual?.itens ?? [];
+  const erroConferencia = atual?.erro ?? false;
   useEffect(() => {
-    setNoHorario([]); setErroConferencia(false);
-    if (!iniConf) return;
+    if (!consultaHorario.inicioIso) return;
     let vale = true;
     const t = setTimeout(() => {
-      carregarAtendimentosNoPeriodo(supabase, { empresaId, inicioIso: iniConf, fimIso: fimConf, profissionalId: profConf })
-        .then(r => { if (vale) setNoHorario(r); })
-        .catch(() => { if (vale) setErroConferencia(true); });
+      carregarAtendimentosNoPeriodo(supabase, consultaHorario)
+        .then(itens => { if (vale) setConferencia({ consulta: consultaHorario, itens, erro: false }); })
+        .catch(() => { if (vale) setConferencia({ consulta: consultaHorario, itens: [], erro: true }); });
     }, 300);
     return () => { vale = false; clearTimeout(t); };
-  }, [empresaId, iniConf, fimConf, profConf]);
+  }, [consultaHorario]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -1668,7 +1699,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
       empresaId,
       escopo,
       profissionalId: profId || null,
-      motivo: motivo as any,
+      motivo,
       titulo,
       dataInicio: periodo.inicio,
       dataFim: periodo.fim,
@@ -1739,7 +1770,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
 
           <div>
             <label className={labelCls}>Motivo</label>
-            <select aria-label="Motivo" value={motivo} onChange={e => setMotivo(e.target.value)} className={inputCls} required>
+            <select aria-label="Motivo" value={motivo} onChange={e => setMotivo(MOTIVOS_BLOQUEIO.find(m => m.key === e.target.value)?.key ?? 'outro')} className={inputCls} required>
               {MOTIVOS_BLOQUEIO.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </div>
@@ -1973,7 +2004,9 @@ function TimelineView({
 }) {
   const { pode } = usePermissoes();
   const podeAprovarBloqueios = pode('agenda.aprovar_bloqueios');
-  const [agSel,     setAgSel]     = useState<Ag | null>(null);
+  const [cartao, setAgSel] = useState<Ag | null>(null);
+  // A lista atual reflete mudanças otimistas de status. A véspera tem uma consulta própria.
+  const agSel = cartao && (ags.find(a => a.id === cartao.id) ?? vespera.find(a => a.id === cartao.id) ?? cartao);
   const voltarAoCartao = useRef<HTMLButtonElement | null>(null);
   const fecharPainel = useRef<HTMLButtonElement>(null);
 
@@ -2018,26 +2051,21 @@ function TimelineView({
 
   // Rola até o horário atual (ou o começo da janela) quando a grade aparece — ao montar ela
   // ainda é o esqueleto de carregamento, por isso depende de `loading`.
-  useEffect(() => {
-    if (loading || !scrollRef.current) return;
-    const agoraIso = new Date().toISOString();
-    const top = topoAgora(agoraIso, chaveDia, janela) ?? 0;
+  const posicionarGrade = useEffectEvent(() => {
+    if (!scrollRef.current) return;
+    const top = topoAgora(new Date().toISOString(), chaveDia, janela) ?? 0;
     scrollRef.current.scrollTop = Math.max(0, top - 143);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, chaveDia]);
-
-  // Sincroniza agSel quando o ag sofre atualização de status (optimistic)
+  });
   useEffect(() => {
-    if (!agSel) return;
-    const atualizado = ags.find(a => a.id === agSel.id);
-    if (atualizado) setAgSel(atualizado);
-  }, [ags]);
+    if (!loading) posicionarGrade();
+  }, [loading, chaveDia]);
 
   // Vindo da busca na agenda inteira: abre o atendimento e leva a grade até ele.
   useEffect(() => {
     if (loading || !abrirId) return;
     const ag = ags.find(a => a.id === abrirId);
     if (!ag) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- abre o atendimento pedido só quando o dia chega
     setAgSel(ag);
     if (scrollRef.current) scrollRef.current.scrollTop = Math.max(0, posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26).top - 90);
     onAberto?.();
@@ -2419,9 +2447,9 @@ export default function AgendaPage() {
   const [agsMes,     setAgsMes]    = useState<Map<string, AgDoMes[]>>(new Map());
   /** Bloqueios da grade do mês (42 dias), para marcar os dias na visão Mês. */
   const [bloqueiosMes, setBloqueiosMes] = useState<Bloqueio[]>([]);
-  const [loading,    setLoading]   = useState(true);
-  /** Período e filtro que já estão na tela: recarregar o mesmo não troca a grade pelo esqueleto. */
-  const [carregado,  setCarregado] = useState('');
+  const [recargaDia, setRecargaDia] = useState(0);
+  const [recargaMes, setRecargaMes] = useState(0);
+  const [recargaPendentes, setRecargaPendentes] = useState(0);
   const [empresaId,  setEmpresaId] = useState<string | null>(null);
   const [meuUserId, setMeuUserId] = useState<string>('');
   // Agenda exibida: id de uma profissional ou "todas" (TODAS). Começa na própria
@@ -2484,8 +2512,6 @@ export default function AgendaPage() {
   /** A Semana carrega os 7 dias; as outras visões, só o dia. */
   const porSemana = view === 'semana';
   const chaveCarga = porSemana ? chaveDiaExibido(semanaDoDia(dataSel)[0]) : chaveDiaSel;
-  const recorte = `${porSemana}|${filtro}|${algumas?.join() ?? ''}`;
-  const carregando = loading && carregado !== `${chaveCarga}|${recorte}`;
 
   // Cancelado não aparece na agenda — vive só no histórico da cliente.
   // `ags` cru continua sendo a fonte de verdade do revert otimista em
@@ -2502,18 +2528,28 @@ export default function AgendaPage() {
 
   // Clientes agendadas no dia / semana / mês do dia escolhido (inclusive futuros), com o mesmo
   // filtro de profissional da tela. Recarrega quando a lista do dia muda (novo, status, exclusão).
-  const [agendadas, setAgendadas] = useState<{ resumo: ResumoAgendadas | null; carregando: boolean; erro: boolean }>(
-    { resumo: null, carregando: true, erro: false },
-  );
-  const reqAgendadas = useRef(0);
+  const consultaResumo = useMemo(() => ({
+    empresaId, dia: chaveDiaExibido(dataSel), profissionais: algumas ?? (filtro === TODAS ? null : filtro), ags,
+  }), [empresaId, dataSel, filtro, algumas, ags]);
+  const [ultimoResumo, setUltimoResumo] = useState<{
+    consulta: typeof consultaResumo; resumo: ResumoAgendadas | null; erro: boolean;
+  }>();
+  // Conserva o resumo anterior durante a atualização, exceto ao mudar de empresa.
+  const mesmoEstudio = ultimoResumo?.consulta.empresaId === empresaId;
+  const agendadas = {
+    resumo: mesmoEstudio ? ultimoResumo?.resumo ?? null : null,
+    carregando: !mesmoEstudio || (!ultimoResumo?.resumo && ultimoResumo?.consulta !== consultaResumo),
+    erro: mesmoEstudio && !!ultimoResumo?.erro,
+  };
   useEffect(() => {
+    const { empresaId, dia, profissionais } = consultaResumo;
     if (!empresaId) return;
-    const id = ++reqAgendadas.current;
-    setAgendadas(s => ({ ...s, carregando: s.resumo === null }));
-    carregarResumoAgendadas(supabase, empresaId, chaveDiaExibido(dataSel), algumas ?? (filtro === TODAS ? null : filtro))
-      .then(resumo => { if (id === reqAgendadas.current) setAgendadas({ resumo, carregando: false, erro: false }); })
-      .catch(() => { if (id === reqAgendadas.current) setAgendadas({ resumo: null, carregando: false, erro: true }); });
-  }, [empresaId, dataSel, filtro, algumas, ags]);
+    let ativo = true;
+    carregarResumoAgendadas(supabase, empresaId, dia, profissionais)
+      .then(resumo => { if (ativo) setUltimoResumo({ consulta: consultaResumo, resumo, erro: false }); })
+      .catch(() => { if (ativo) setUltimoResumo({ consulta: consultaResumo, resumo: null, erro: true }); });
+    return () => { ativo = false; };
+  }, [consultaResumo]);
   const semanaAgendadas = limitesSemanaDe(chaveDiaExibido(dataSel));
 
   // Busca no período aberto: cliente, telefone, serviço ou profissional (ignora acentos e maiúsculas).
@@ -2530,9 +2566,10 @@ export default function AgendaPage() {
   }
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
       const membro = { empresa_id: empresaAtiva.empresaId };
       setEmpresaId(membro?.empresa_id ?? null);
@@ -2545,6 +2582,7 @@ export default function AgendaPage() {
       if (membro?.empresa_id) {
         try { preferencia = await carregarPreferenciaAgenda(supabase, membro.empresa_id, user.id); } catch { /* própria */ }
       }
+      if (!ativo) return;
       setFiltroProfissional(filtroInicialAgenda(preferencia ?? 'propria', ehGestao, user.id));
       if (membro?.empresa_id) {
         const souGestao = ehGestao;
@@ -2558,123 +2596,143 @@ export default function AgendaPage() {
             : supabase.from('empresa_membros').select('user_id, user:users(id, nome, foto_url)')
                 .eq('empresa_id', membro.empresa_id).eq('user_id', user.id),
         ]);
+        if (!ativo) return;
         setCategoriasCustom((cats ?? []) as CategoriaCustom[]);
-        const membrosMapeados = ((profs ?? []) as any[])
-          .map((m) => ({ id: m.user?.id, nome: m.user?.nome, foto_url: m.user?.foto_url }))
-          .filter((m: { id?: string; nome?: string }) => m.id && m.nome);
+        const membrosMapeados = pessoasDaAgenda(profs ?? []);
         setMembrosAtivos(membrosMapeados);
         setProfissionaisEmpresa(
           [...membrosMapeados].sort((a, b) => a.nome.localeCompare(b.nome)),
         );
       }
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [ehGestao, empresaAtiva.empresaId]);
 
-  // Contadores de requisição: troca rápida de dia/filtro nunca mostra a resposta antiga.
-  const reqDia = useRef(0);
-  const reqMes = useRef(0);
+  // A seleção e as recargas manuais identificam a consulta. Ao trocar o período, a própria
+  // renderização mostra o skeleton, sem expor os cartões da seleção anterior durante um quadro.
+  const consultaDia = useMemo(() => ({ empresaId, chaveCarga, filtro, algumas, porSemana, recargaDia }),
+    [empresaId, chaveCarga, filtro, algumas, porSemana, recargaDia]);
+  const [diaCarregado, setDiaCarregado] = useState<typeof consultaDia>();
+  /** Última consulta que deu certo: é o período que está desenhado. */
+  const [diaNaTela, setDiaNaTela] = useState<typeof consultaDia>();
+  const loading = diaCarregado !== consultaDia;
+  /** Recarregar o mesmo período não troca a grade pelo esqueleto. */
+  const mesmoPeriodo = !!diaNaTela && diaNaTela.empresaId === empresaId && diaNaTela.chaveCarga === chaveCarga
+    && diaNaTela.porSemana === porSemana && diaNaTela.filtro === filtro && diaNaTela.algumas?.join() === algumas?.join();
+  const carregando = loading && !mesmoPeriodo;
+  function recarregarDia() { setRecargaDia(n => n + 1); }
 
   // Busca agendamentos + bloqueios do dia (ou da semana, na visão Semana) selecionado (Brasília). Em "Todas", de todas as
   // profissionais — paginado, porque o PostgREST corta em 1000 linhas sem avisar.
   const fetchDia = useCallback(async (data: Date, empId: string) => {
-    if (!filtro) return;
-    const req = ++reqDia.current;
-    setLoading(true);
     const { startIso: iniDia, endIso: fimDia } = porSemana
       ? limitesSemanaDe(chaveDiaExibido(data))
       : limitesDias(chaveDiaExibido(data), chaveDiaExibido(data));
 
-    try {
-      const [rows, blRows, vesperaRows] = await Promise.all([
-        buscarPaginas((de, ate) => {
-          let q = supabase
-            .from('agendamentos')
-            .select(COLUNAS_AG)
-            .eq('empresa_id', empId)
-            .gte('data_hora_inicio', iniDia)
-            .lte('data_hora_inicio', fimDia)
-            .neq('status', 'cancelado');
-          if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
-          else if (algumas) q = q.in('profissional_id', algumas);
-          return q.order('data_hora_inicio').order('id').range(de, ate);
-        }),
-        buscarPaginas((de, ate) => supabase
-          .from('agenda_bloqueios')
-          .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+    return Promise.all([
+      buscarPaginas((de, ate): Pagina<Ag> => {
+        let q = supabase
+          .from('agendamentos')
+          .select(COLUNAS_AG)
           .eq('empresa_id', empId)
-          .lte('data_inicio', fimDia)
-          .gte('data_fim',    iniDia)
-          .order('data_inicio').order('id')
-          .range(de, ate)),
-        // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
-        porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
-          empresaId: empId,
-          dia: chaveDiaExibido(data),
-          profissionalId: filtro === TODAS ? null : filtro,
-          select: COLUNAS_AG,
-        }).catch(() => [] as Ag[]),
-      ]);
-      if (req !== reqDia.current) return;
-      setErroDia('');
-      setCarregado(`${porSemana ? limitesSemanaDe(chaveDiaExibido(data)).startDate : chaveDiaExibido(data)}|${recorte}`);
-      setAgs(rows as unknown as Ag[]);
-      setVespera(daSelecao(vesperaRows, algumas, v => v.profissional?.id));
-      setBloqueios(blRows as Bloqueio[]);
-    } catch (e) {
-      if (req !== reqDia.current) return;
-      // Mantém o que já estava na tela: lista vazia aqui pareceria "dia sem atendimentos".
-      setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
-    }
-    setLoading(false);
-  }, [filtro, algumas, porSemana, recorte]);
+          .gte('data_hora_inicio', iniDia)
+          .lte('data_hora_inicio', fimDia)
+          .neq('status', 'cancelado');
+        if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+        else if (algumas) q = q.in('profissional_id', algumas);
+        return q.order('data_hora_inicio').order('id').range(de, ate);
+      }),
+      buscarPaginas((de, ate): Pagina<Bloqueio> => supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+        .eq('empresa_id', empId)
+        .lte('data_inicio', fimDia)
+        .gte('data_fim',    iniDia)
+        .order('data_inicio').order('id')
+        .range(de, ate)),
+      // Carga extra: falha aqui não derruba a agenda, só fica sem a continuação da véspera.
+      porSemana ? Promise.resolve([] as Ag[]) : carregarContinuacoesDaVespera<Ag>(supabase, {
+        empresaId: empId,
+        dia: chaveDiaExibido(data),
+        profissionalId: filtro === TODAS ? null : filtro,
+        select: COLUNAS_AG,
+      }).catch(() => [] as Ag[]),
+    ]);
+  }, [filtro, algumas, porSemana]);
+
+  useEffect(() => {
+    const { empresaId, filtro, chaveCarga } = consultaDia;
+    if (!empresaId || !filtro) return;
+    let ativo = true;
+    (async () => {
+      try {
+        const [rows, blRows, vesperaRows] = await fetchDia(dataDoDia(chaveCarga), empresaId);
+        if (!ativo) return;
+        setErroDia('');
+        setAgs(rows);
+        setVespera(daSelecao(vesperaRows, consultaDia.algumas, v => v.profissional?.id));
+        setBloqueios(blRows);
+        setDiaNaTela(consultaDia);
+      } catch (e) {
+        if (!ativo) return;
+        // Mantém a lista anterior: uma falha não pode se passar por um dia vazio.
+        setErroDia(mensagemErroBanco(e as { message?: string; code?: string }, consultaDia.porSemana ? 'carregar a agenda da semana' : 'carregar a agenda do dia'));
+      }
+      setDiaCarregado(consultaDia);
+    })();
+    return () => { ativo = false; };
+  }, [consultaDia, fetchDia]);
 
   // Horários por dia e bloqueios da grade da visão Mês (42 dias, domingo primeiro).
-  const fetchMes = useCallback(async (mes: Date, empId: string) => {
-    if (!filtro) return;
-    const req = ++reqMes.current;
+  const fetchMes = useCallback((mes: Date, empId: string) => {
     const grade = gradeDoMes(mes);
     const { startIso, endIso } = limitesDias(chaveDiaExibido(grade[0]), chaveDiaExibido(grade[grade.length - 1]));
-    try {
-      const [rows, blRows] = await Promise.all([
-        buscarPaginas((de, ate) => {
-          let q = supabase
-            .from('agendamentos')
-            .select(`id, data_hora_inicio, status,
-              cliente:clientes!agendamentos_cliente_id_fkey(nome,telefone),
-              profissional:users!agendamentos_profissional_id_fkey(nome),
-              servico:servicos(id,nome,categoria,categoria_id),
-              agendamento_servicos(servico_id,ordem,servico:servicos(id,nome,categoria,categoria_id))`)
-            .eq('empresa_id', empId)
-            .neq('status', 'cancelado')
-            .gte('data_hora_inicio', startIso)
-            .lte('data_hora_inicio', endIso);
-          if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
-          else if (algumas) q = q.in('profissional_id', algumas);
-          return q.order('data_hora_inicio').order('id').range(de, ate);
-        }),
-        buscarPaginas((de, ate) => supabase
-          .from('agenda_bloqueios')
-          .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+    return Promise.all([
+      buscarPaginas((de, ate): Pagina<AgDoMes> => {
+        let q = supabase
+          .from('agendamentos')
+          .select(`id, data_hora_inicio, status,
+            cliente:clientes!agendamentos_cliente_id_fkey(nome,telefone),
+            profissional:users!agendamentos_profissional_id_fkey(nome),
+            servico:servicos(id,nome,categoria,categoria_id),
+            agendamento_servicos(servico_id,ordem,servico:servicos(id,nome,categoria,categoria_id))`)
           .eq('empresa_id', empId)
-          .lte('data_inicio', endIso)
-          .gte('data_fim',    startIso)
-          .order('data_inicio').order('id')
-          .range(de, ate)),
-      ]);
-      if (req !== reqMes.current) return;
+          .neq('status', 'cancelado')
+          .gte('data_hora_inicio', startIso)
+          .lte('data_hora_inicio', endIso);
+        if (filtro !== TODAS) q = q.eq('profissional_id', filtro);
+        else if (algumas) q = q.in('profissional_id', algumas);
+        return q.order('data_hora_inicio').order('id').range(de, ate);
+      }),
+      buscarPaginas((de, ate): Pagina<Bloqueio> => supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, titulo, data_inicio, data_fim, escopo, motivo, situacao, criado_por')
+        .eq('empresa_id', empId)
+        .lte('data_inicio', endIso)
+        .gte('data_fim',    startIso)
+        .order('data_inicio').order('id')
+        .range(de, ate)),
+    ]);
+  }, [filtro, algumas]);
+
+  useEffect(() => {
+    if (!empresaId || !filtro || view !== 'mes') return;
+    let ativo = true;
+    fetchMes(dataSel, empresaId).then(([rows, blRows]) => {
+      if (!ativo) return;
       const map = new Map<string, AgDoMes[]>();
-      (rows as unknown as AgDoMes[]).forEach(r => {
-        const k = chaveDiaBRT(r.data_hora_inicio);
-        map.set(k, [...(map.get(k) ?? []), r]);
-      });
+      for (const row of rows) {
+        const dia = chaveDiaBRT(row.data_hora_inicio);
+        map.set(dia, [...(map.get(dia) ?? []), row]);
+      }
       setErroMes('');
       setAgsMes(map);
-      setBloqueiosMes(blRows as Bloqueio[]);
-    } catch (e) {
-      if (req !== reqMes.current) return;
-      setErroMes(mensagemErroBanco(e as { message?: string; code?: string }, 'carregar o calendário do mês'));
-    }
-  }, [filtro, algumas]);
+      setBloqueiosMes(blRows);
+    }).catch(e => {
+      if (ativo) setErroMes(mensagemErroBanco(e, 'carregar o calendário do mês'));
+    });
+    return () => { ativo = false; };
+  }, [empresaId, filtro, view, dataSel, fetchMes, recargaMes]);
 
   // Bloqueios visíveis (mesmo filtro em Timeline, Semana e Mês).
   const bloqueiosDaTela = useMemo(
@@ -2696,50 +2754,38 @@ export default function AgendaPage() {
   );
 
   // Bloqueios pendentes de aprovação (só a gestão enxerga / faz polling)
-  const recarregarPendentes = useCallback(async () => {
-    if (!empresaId) return;
-    const { data, error } = await supabase
-      .from('agenda_bloqueios')
-      .select('id, profissional_id, criado_por, titulo, motivo, data_inicio, data_fim, autor:users!agenda_bloqueios_criado_por_fkey(nome)')
-      .eq('empresa_id', empresaId)
-      .eq('situacao', 'pendente')
-      .order('data_inicio');
-    if (error) {
-      // Não zera a lista atual — só avisa que a atualização falhou.
-      showErro('Erro ao carregar bloqueios pendentes.');
-      return;
-    }
-    setBloqueiosPendentes(
-      ((data ?? []) as any[]).map((b) => ({
-        id: b.id,
-        profissional_id: b.profissional_id,
-        criado_por: b.criado_por,
-        autorNome: b.autor?.nome ?? 'Profissional',
-        titulo: b.titulo,
-        motivo: b.motivo,
-        data_inicio: b.data_inicio,
-        data_fim: b.data_fim,
-      })),
-    );
-  }, [empresaId]);
-
   useEffect(() => {
     if (!empresaId || !podeAprovarBloqueios) return;
-    recarregarPendentes();
-    const tick = () => { if (document.visibilityState === 'visible') recarregarPendentes(); };
+    let sequencia = 0;
+    async function buscarPendentes() {
+      const pedido = ++sequencia;
+      const { data, error } = await supabase
+        .from('agenda_bloqueios')
+        .select('id, profissional_id, criado_por, titulo, motivo, data_inicio, data_fim, autor:users!agenda_bloqueios_criado_por_fkey(nome)')
+        .eq('empresa_id', empresaId)
+        .eq('situacao', 'pendente')
+        .order('data_inicio');
+      if (pedido !== sequencia) return;
+      if (error) {
+        // Preserva a lista anterior até a próxima atualização.
+        showErro('Erro ao carregar bloqueios pendentes.');
+        return;
+      }
+      type Pendente = Omit<BloqueioPendente, 'autorNome'> & { autor: NomeRelacionado };
+      setBloqueiosPendentes((data ?? []).map(({ autor, ...b }: Pendente) => ({
+        ...b, autorNome: relacionado(autor)?.nome ?? 'Profissional',
+      })));
+    }
+    void buscarPendentes();
+    const tick = () => { if (document.visibilityState === 'visible') void buscarPendentes(); };
     const iv = setInterval(tick, 30_000);
     window.addEventListener('focus', tick);
-    return () => { clearInterval(iv); window.removeEventListener('focus', tick); };
-  }, [empresaId, podeAprovarBloqueios, recarregarPendentes]);
-
-  useEffect(() => {
-    if (!empresaId) return;
-    fetchDia(dataDoDia(chaveCarga), empresaId);
-  }, [chaveCarga, empresaId, fetchDia]);
-
-  useEffect(() => {
-    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
-  }, [dataSel, empresaId, view, fetchMes]);
+    return () => {
+      sequencia++;
+      clearInterval(iv);
+      window.removeEventListener('focus', tick);
+    };
+  }, [empresaId, podeAprovarBloqueios, recargaPendentes]);
 
   const botaoData = useDatasAgenda(dataSel, selecionarDia);
 
@@ -2797,7 +2843,7 @@ export default function AgendaPage() {
     empresaId,
     avisar,
     avisarErro: showErro,
-    recarregar: () => { if (empresaId) fetchDia(dataSel, empresaId); },
+    recarregar: recarregarDia,
   });
 
   function selecionarDia(d: Date) {
@@ -2892,7 +2938,15 @@ export default function AgendaPage() {
 
   /** Recarrega o calendário (só na visão Mês) depois de mexer num bloqueio ou na situação de um atendimento. */
   function recarregarMes() {
-    if (empresaId && view === 'mes') fetchMes(dataSel, empresaId);
+    if (empresaId && view === 'mes') setRecargaMes(n => n + 1);
+  }
+
+  function descricaoRemocao(b: Bloqueio) {
+    const alvo = b.escopo === 'geral' ? 'Toda a agenda'
+      : (profissionaisEmpresa.find(p => p.id === b.profissional_id)?.nome ?? 'Profissional');
+    const intervalo = `${rotuloDataHoraBRT(b.data_inicio)}–${horaBRT(b.data_fim)}`;
+    const pend = b.situacao === 'pendente' ? ' Este pedido ainda aguarda aprovação.' : '';
+    return `${alvo} · ${motivoBloqueioLabel(b.motivo)} · ${intervalo}.${pend}`;
   }
 
   /** Remove um bloqueio. `.select('id')` + guarda de zero linhas transforma um bloqueio de RLS em mensagem visível, restaurando a lista otimista. */
@@ -2922,7 +2976,7 @@ export default function AgendaPage() {
       return;
     }
     setBloqueiosPendentes(prev => prev.filter(b => b.id !== id));
-    if (empresaId) fetchDia(dataSel, empresaId);
+    if (empresaId) recarregarDia();
     recarregarMes();
   }
 
@@ -2938,7 +2992,7 @@ export default function AgendaPage() {
       return;
     }
     setBloqueiosPendentes(prev => prev.filter(b => b.id !== id));
-    if (empresaId) fetchDia(dataSel, empresaId);
+    if (empresaId) recarregarDia();
     recarregarMes();
   }
 
@@ -3185,17 +3239,17 @@ export default function AgendaPage() {
               const mesmoMes = isSameMonth(dia, dataSel);
               selecionarDia(dia);
               // A mesma semana não troca a chave da consulta. Nos demais casos o efeito recarrega.
-              if (porSemana && semana.some(d => isSameDay(d, dia))) fetchDia(dia, empresaId);
-              if (view === 'mes' && mesmoMes) fetchMes(dia, empresaId);
+              if (porSemana && semana.some(d => isSameDay(d, dia))) recarregarDia();
+              if (mesmoMes) recarregarMes();
             } else {
-              fetchDia(dia, empresaId);
-              if (view === 'mes') fetchMes(dia, empresaId);
+              recarregarDia();
+              recarregarMes();
             }
           }}
           onExcluido={() => {
             fecharFormulario();
-            fetchDia(dataSel, empresaId);
-            if (view === 'mes') fetchMes(dataSel, empresaId);
+            recarregarDia();
+            recarregarMes();
           }}
           agEditar={agEditar ?? undefined}
           base={repetir ?? undefined}
@@ -3237,26 +3291,17 @@ export default function AgendaPage() {
       })()}
 
       {/* Confirmação ao remover bloqueio pela Timeline */}
-      {bloqueioParaRemover && (() => {
-        const b = bloqueioParaRemover;
-        const alvo = b.escopo === 'geral'
-          ? 'Toda a agenda'
-          : (profissionaisEmpresa.find(p => p.id === b.profissional_id)?.nome ?? 'Profissional');
-        const intervalo =
-          `${rotuloDataHoraBRT(b.data_inicio)}–${horaBRT(b.data_fim)}`;
-        const pend = b.situacao === 'pendente' ? ' Este pedido ainda aguarda aprovação.' : '';
-        return (
-          <ConfirmDialog
-            open
-            variant="danger"
-            title="Remover bloqueio?"
-            message={`${alvo} · ${motivoBloqueioLabel(b.motivo)} · ${intervalo}.${pend}`}
-            confirmLabel="Remover"
-            onConfirm={() => { deletarBloqueio(b.id); setBloqueioParaRemover(null); }}
-            onCancel={() => setBloqueioParaRemover(null)}
-          />
-        );
-      })()}
+      {bloqueioParaRemover && (
+        <ConfirmDialog
+          open
+          variant="danger"
+          title="Remover bloqueio?"
+          message={descricaoRemocao(bloqueioParaRemover)}
+          confirmLabel="Remover"
+          onConfirm={() => { deletarBloqueio(bloqueioParaRemover.id); setBloqueioParaRemover(null); }}
+          onCancel={() => setBloqueioParaRemover(null)}
+        />
+      )}
 
       {/* Modal de bloqueio */}
       {modalBloq && empresaId && (
@@ -3297,9 +3342,9 @@ export default function AgendaPage() {
             const antes = chaveDiaBRT(bloqueioEditar.data_inicio);
             const depois = chaveDiaBRT(b.data_inicio);
             if (depois !== antes) selecionarDia(dataDoDia(depois));
-            else fetchDia(dataSel, empresaId);
+            else recarregarDia();
             recarregarMes();
-            if (podeAprovarBloqueios) void recarregarPendentes();
+            if (podeAprovarBloqueios) setRecargaPendentes(n => n + 1);
           }}
         />
       )}
@@ -3320,7 +3365,7 @@ export default function AgendaPage() {
           onClose={() => setAvaliacaoAg(null)}
           onSalvar={async (nota, comentario) => {
             // O banco preenche a profissional a partir do atendimento; o erro volta para o modal.
-            await salvarAvaliacao(supabase as unknown as Parameters<typeof salvarAvaliacao>[0], {
+            await salvarAvaliacao(supabase, {
               empresaId, agendamentoId: avaliacaoAg.agId, clienteId: avaliacaoAg.clienteId, nota, comentario,
             });
             setAvaliacaoAg(null);

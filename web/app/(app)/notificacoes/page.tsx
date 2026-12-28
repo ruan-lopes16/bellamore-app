@@ -15,7 +15,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -81,37 +81,37 @@ export default function NotificacoesPage() {
   // Resposta atrasada de um filtro anterior não sobrescreve a lista atual.
   const reqAvisos = useRef(0);
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUserId(user?.id ?? null);
-    })();
-  }, []);
+  const reqAlertas = useRef(0);
+  const reqContagem = useRef(0);
 
-  const carregarAlertas = useCallback(async () => {
-    if (!userId) return;
+  async function carregarAlertas(id: string) {
+    const req = ++reqAlertas.current;
     setErroAlertas(''); setAlertas(null);
     try {
-      const dados = await carregarDadosAlertas(supabase, empresaId, { userId, pode: permissoes.pode });
-      setAlertas(alertasCalculados(dados, permissoes, { userId }));
+      const dados = await carregarDadosAlertas(supabase, empresaId, { userId: id, pode: permissoes.pode });
+      if (req === reqAlertas.current) setAlertas(alertasCalculados(dados, permissoes, { userId: id }));
     } catch (e) {
-      setErroAlertas(e instanceof Error ? e.message : T.erroAlertas);
+      if (req === reqAlertas.current) setErroAlertas(e instanceof Error ? e.message : T.erroAlertas);
     }
-  }, [empresaId, userId, permissoes]);
+  }
 
-  const contar = useCallback(async () => {
-    if (!userId) return;
-    try { setNaoLidas(await contarAvisosNaoLidos(supabase, empresaId, userId)); }
-    catch { setNaoLidas(null); }
-  }, [empresaId, userId]);
+  async function contar(id: string) {
+    const req = ++reqContagem.current;
+    try {
+      const total = await contarAvisosNaoLidos(supabase, empresaId, id);
+      if (req === reqContagem.current) setNaoLidas(total);
+    } catch {
+      if (req === reqContagem.current) setNaoLidas(null);
+    }
+  }
 
-  const carregarPagina = useCallback(async (p: number) => {
-    if (!userId) return;
+  async function carregarPagina(p: number, selecao = filtro, id = userId) {
+    if (!id) return;
     const req = ++reqAvisos.current;
     setErroAvisos('');
     if (p === 0) setAvisos(null); else setCarregandoMais(true);
     try {
-      const r = await carregarAvisos(supabase, empresaId, userId, { soNaoLidas: filtro === 'nao_lidas', pagina: p });
+      const r = await carregarAvisos(supabase, empresaId, id, { soNaoLidas: selecao === 'nao_lidas', pagina: p });
       if (req !== reqAvisos.current) return;
       setAvisos(prev => (p === 0 ? r.avisos : [...(prev ?? []), ...r.avisos]));
       setTemMais(r.temMais);
@@ -122,11 +122,34 @@ export default function NotificacoesPage() {
     } finally {
       if (req === reqAvisos.current) setCarregandoMais(false);
     }
-  }, [empresaId, userId, filtro]);
+  }
 
-  useEffect(() => { carregarAlertas(); }, [carregarAlertas]);
-  useEffect(() => { carregarPagina(0); }, [carregarPagina]);
-  useEffect(() => { contar(); }, [contar]);
+  // Inicia as três consultas em paralelo após autenticar. Trocar de filtro só recarrega os avisos.
+  const iniciar = useEffectEvent((id: string) => {
+    setUserId(id);
+    void carregarAlertas(id);
+    void carregarPagina(0, filtro, id);
+    void contar(id);
+  });
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (ativo && user) iniciar(user.id);
+    })();
+    return () => {
+      ativo = false;
+      reqAlertas.current += 1;
+      reqAvisos.current += 1;
+      reqContagem.current += 1;
+    };
+  }, [empresaId, permissoes]);
+
+  function trocarFiltro(novo: Filtro) {
+    if (novo === filtro) return;
+    setFiltro(novo);
+    void carregarPagina(0, novo);
+  }
 
   function avisarSino() {
     window.dispatchEvent(new Event(EVENTO_SINO));
@@ -154,7 +177,7 @@ export default function NotificacoesPage() {
     setMarcando(true); setAviso('');
     try {
       await marcarTodasLidas(supabase, empresaId, userId);
-      await Promise.all([carregarPagina(0), contar()]);
+      await Promise.all([carregarPagina(0), contar(userId)]);
       avisarSino();
     } catch (e) {
       setAviso(e instanceof Error ? e.message : T.erroMarcarTodas);
@@ -191,7 +214,7 @@ export default function NotificacoesPage() {
             {alertas && alertas.length > 0 && <span className={urgentes > 0 ? 'pc-selo rosa' : 'pc-selo ambar'}>{alertas.length}</span>}
           </div>
           {erroAlertas ? (
-            <div className="pc-corpo"><ErroDeCarga tentar={() => void carregarAlertas()}>{erroAlertas}</ErroDeCarga></div>
+            <div className="pc-corpo"><ErroDeCarga tentar={() => { if (userId) void carregarAlertas(userId); }}>{erroAlertas}</ErroDeCarga></div>
           ) : alertas === null ? (
             <SkAvisos/>
           ) : alertas.length === 0 ? (
@@ -246,8 +269,8 @@ export default function NotificacoesPage() {
           <div className="pc-topo nt-topo">
             <h2 id="nt-avisos">{T.secaoAvisos}</h2>
             <div className="pc-filtros" role="group" aria-label="Filtrar notificações">
-              <button type="button" aria-pressed={filtro === 'todas'} onClick={() => setFiltro('todas')}>{T.filtroTodas}</button>
-              <button type="button" aria-pressed={filtro === 'nao_lidas'} onClick={() => setFiltro('nao_lidas')}>
+              <button type="button" aria-pressed={filtro === 'todas'} onClick={() => trocarFiltro('todas')}>{T.filtroTodas}</button>
+              <button type="button" aria-pressed={filtro === 'nao_lidas'} onClick={() => trocarFiltro('nao_lidas')}>
                 {T.filtroNaoLidas}{!!naoLidas && <small>{naoLidas}</small>}
               </button>
             </div>
@@ -265,7 +288,7 @@ export default function NotificacoesPage() {
             <SkAvisos/>
           ) : avisos.length === 0 ? (
             <Vazio icone={Bell} titulo={filtro === 'nao_lidas' ? T.semAvisosNaoLidos : T.semAvisos}
-              acao={filtro === 'nao_lidas' ? <button type="button" className="cmd-botao" onClick={() => setFiltro('todas')}>Ver todos</button> : undefined}/>
+              acao={filtro === 'nao_lidas' ? <button type="button" className="cmd-botao" onClick={() => trocarFiltro('todas')}>Ver todos</button> : undefined}/>
           ) : (
             <>
               <ul className="pc-lista">

@@ -11,7 +11,7 @@
  * - `Embaixo.tsx`         — convites pendentes e histórico
  * - `tipos.ts`            — tipos, corpo do PATCH e os horários de hoje
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { SearchX, UserPlus } from 'lucide-react';
 import UltimosAcessos from '@/components/equipe/UltimosAcessos';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
@@ -148,21 +148,6 @@ export default function EquipePage() {
     if (veHistorico) carregarHistorico(empresaId, 0);
   }
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setLoading(false); return; }
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId, role: empresaAtiva.role };
-      if (!membro) { setLoading(false); return; }
-      setEmpresaId(membro.empresa_id);
-      setMeuUserId(user.id);
-      setMeuRole(membro.role as 'owner' | 'gestor' | 'profissional');
-      await recarregar(membro.empresa_id);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /** Carrega a equipe do mês atual (Brasília); só a última requisição aplica o resultado. */
   async function recarregar(empId: string, manterLista = false) {
     const minha = ++reqRef.current;
@@ -187,6 +172,21 @@ export default function EquipePage() {
     if (minha === reqRef.current && veConvites) carregarConvites(empId);
     if (minha === reqRef.current && (podeEquipe || isOwner)) carregarHistorico(empId, 0);
   }
+
+  const iniciarEquipe = useEffectEvent(recarregar);
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!ativo) return;
+      if (!user) { setLoading(false); return; }
+      setEmpresaId(empresaAtiva.empresaId);
+      setMeuUserId(user.id);
+      setMeuRole(empresaAtiva.role as 'owner' | 'gestor' | 'profissional');
+      await iniciarEquipe(empresaAtiva.empresaId);
+    })();
+    return () => { ativo = false; reqRef.current += 1; histReq.current += 1; };
+  }, [empresaAtiva.empresaId, empresaAtiva.role, podeEquipe, isOwner]);
 
   /** Grava ativo/inativo; a lista local só muda depois do sucesso. */
   async function gravarAtivo(prof: Profissional, ativo: boolean): Promise<boolean> {

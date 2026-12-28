@@ -320,4 +320,6 @@ O escopo cobre a navegação pelos 14 módulos, a criação de um agendamento e 
 
 **Nota técnica parcial de 9,2/10 (A+)**, normalizada pelos 80% técnicos. A validação não abrange cada ação secundária, transações reais, aparelhos físicos nem teclado externo no Expo.
 
+**Revisão de lint de 27/12/2026.** Os 12 arquivos de tela avaliados passaram de 50 erros e 32 avisos para zero no ESLint, sem alterar a configuração. O TypeScript, o build do Next.js e os 3.650 testes da web passaram. A cobertura inclui a edição manual da taxa de reserva e do adiantamento. No Chrome com dados fictícios, foram verificados os 14 destinos, a criação de um horário e o fechamento por teclado até o recibo, além da troca rápida de mês no Financeiro, dos filtros de Notificações e do histórico de Vendas.
+
 ## Imported Claude Cowork project instructions

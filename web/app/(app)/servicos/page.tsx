@@ -62,9 +62,10 @@ export default function ServicosPage() {
   const vendoObs = aba === 'observacoes' && podeGerenciar && temObs;
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
       const membro = { empresa_id: empresaAtiva.empresaId };
       setEmpresaId(membro.empresa_id);
@@ -74,6 +75,7 @@ export default function ServicosPage() {
         supabase.from('categorias_servico').select('*')
           .eq('empresa_id', membro.empresa_id).order('nome'),
       ]);
+      if (!ativo) return;
       if (errServs || errCats) {
         // Sem a lista certa, nunca mostra zeros nem "Nenhum serviço" (e categorias faltando
         // jogariam serviços de categoria personalizada no grupo errado).
@@ -83,11 +85,13 @@ export default function ServicosPage() {
         setLoading(false);
         return;
       }
+      setErroCarga('');
       setServicos((servs ?? []) as Servico[]);
       setCategorias((cats ?? []) as CategoriaCustom[]);
       setLoading(false);
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   /** Devolve o motivo quando não dá para excluir (a gaveta mostra e, se já foi usado, oferece desativar). */
   async function excluirServico(s: Servico): Promise<string | null> {

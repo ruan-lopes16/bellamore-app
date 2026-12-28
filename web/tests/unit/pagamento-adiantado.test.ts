@@ -41,7 +41,11 @@ describe('pagamento adiantado', () => {
       const src = ler(tela);
       expect(src).toContain('buildCreditoSaldoInsert(');
       expect(src).toContain('validarPagamentoAdiantado(');
-      expect(src).toMatch(/if \(!pagouAdiantado \|\| adiantadoEditado\) return;/);
+      if (tela === 'web/app/(app)/agenda/page.tsx') {
+        expect(src).toContain('adiantadoEditado ?? valorCampo(valorTotal)');
+      } else {
+        expect(src).toMatch(/if \(!pagouAdiantado \|\| adiantadoEditado\) return;/);
+      }
     }
   });
 });

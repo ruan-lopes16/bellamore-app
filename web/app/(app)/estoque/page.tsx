@@ -32,7 +32,7 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, CalendarDays, Package, PackagePlus, PackageSearch, Ruler, Search, X } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
@@ -136,35 +136,6 @@ export default function EstoquePage() {
 
   const avisar = (texto: string) => setAviso({ chave: Date.now(), texto });
 
-  // ── Carga inicial ─────────────────────────────────────────────
-  async function carregarInicial() {
-    setLoading(true); setErroCarga('');
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId };
-      if (!membro) return;
-      setEmpresaId(membro.empresa_id);
-      carregarMovimentos(membro.empresa_id, mesMov);
-      const [prods, un, comprasOk] = await Promise.all([
-        carregarProdutosEstoque(supabase, membro.empresa_id),
-        carregarUnidadesVisiveis(supabase, membro.empresa_id),
-        carregarComprasDisponiveis(supabase, membro.empresa_id),
-      ]);
-      setCompras(comprasOk);
-      setProdutos(prods);
-      setVisiveis(un.unidades);
-      setUnidadesDisponivel(un.disponivel);
-    } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { carregarInicial(); }, []);
-
   // ── Busca movimentações (a aba Hoje usa as do mês atual) ───────
   async function carregarMovimentos(empId: string, mes: string) {
     const req = ++reqMov.current;
@@ -182,6 +153,38 @@ export default function EstoquePage() {
       if (req === reqMov.current) setLoadingMov(false);
     }
   }
+
+  // A troca de mês atualiza apenas as movimentações, sem buscar o catálogo inteiro.
+  const [tentativa, setTentativa] = useState(0);
+  const iniciarMovimentos = useEffectEvent((id: string) => carregarMovimentos(id, mesMov));
+  useEffect(() => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function carregarInicial() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo || !user) return;
+        setEmpresaId(id);
+        void iniciarMovimentos(id);
+        const [prods, un, comprasOk] = await Promise.all([
+          carregarProdutosEstoque(supabase, id),
+          carregarUnidadesVisiveis(supabase, id),
+          carregarComprasDisponiveis(supabase, id),
+        ]);
+        if (!ativo) return;
+        setCompras(comprasOk);
+        setProdutos(prods);
+        setVisiveis(un.unidades);
+        setUnidadesDisponivel(un.disponivel);
+      } catch (e) {
+        if (ativo) setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
+      } finally {
+        if (ativo) setLoading(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; reqMov.current += 1; };
+  }, [empresaAtiva.empresaId, tentativa]);
 
   function abrirAbaMovimentacoes() {
     setAba('movimentacoes');
@@ -402,7 +405,9 @@ export default function EstoquePage() {
         )}
       </CabecalhoTela>
 
-      {erroCarga && <ErroDeCarga tentar={carregarInicial}>{erroCarga}</ErroDeCarga>}
+      {erroCarga && (
+        <ErroDeCarga tentar={() => { setErroCarga(''); setLoading(true); setTentativa(n => n + 1); }}>{erroCarga}</ErroDeCarga>
+      )}
 
       {aba === 'hoje' && !erroCarga && (
         <HojeEstoque

@@ -17,14 +17,17 @@ describe('edição de atendimento antigo', () => {
 });
 
 describe('taxa de reserva sobre o total', () => {
-  for (const [nome, src] of [['agenda', agenda], ['perfil da cliente', cliente]] as const) {
-    it(`${nome}: sugerida pelo valorTotal, recalculada e travada após edição manual`, () => {
-      expect(src).toContain('montarAgendamento(');
-      expect(src).toContain('taxaEditadaManual');
-      expect(src).toMatch(/useEffect\(\(\) => \{[^]*?valorTaxaReservaSugerida\(taxaReservaCfg, valorTotal\)[^]*?\}, \[[^\]]*valorTotal[^\]]*\]\)/);
-      expect(src).toContain('setTaxaEditadaManual(true)');
-    });
-  }
+  // A edição manual na Agenda é exercitada no formulário real em agenda-teclado.test.tsx.
+  it('agenda: calcula a sugestão sobre o total de todos os serviços', () => {
+    expect(agenda).toContain('montarAgendamento(');
+    expect(agenda).toContain('valorTaxaReservaSugerida(taxaReservaCfg, valorTotal)');
+  });
+  it('perfil da cliente: sugerida pelo valorTotal, recalculada e travada após edição manual', () => {
+    expect(cliente).toContain('montarAgendamento(');
+    expect(cliente).toContain('taxaEditadaManual');
+    expect(cliente).toMatch(/useEffect\(\(\) => \{[^]*?valorTaxaReservaSugerida\(taxaReservaCfg, valorTotal\)[^]*?\}, \[[^\]]*valorTotal[^\]]*\]\)/);
+    expect(cliente).toContain('setTaxaEditadaManual(true)');
+  });
   it('agenda: onServicoChange não calcula mais a taxa com o preço de um serviço só', () => {
     const i = agenda.indexOf('function onServicoChange');
     expect(agenda.slice(i, i + 700)).not.toContain('valorTaxaReservaSugerida');

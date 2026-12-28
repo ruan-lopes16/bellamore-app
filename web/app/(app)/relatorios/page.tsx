@@ -19,7 +19,7 @@
  * Cada aba é um arquivo desta pasta; aqui ficam a carga, as contas, o pagamento e a exportação.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ChartPie, Package, Percent, Sparkles, Star, UserRoundCheck, Users } from 'lucide-react';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
@@ -110,7 +110,8 @@ export default function RelatoriosPage() {
   const avisoExtras = avisoExtrasSoProprias(permissoes);
 
   // ── Estado
-  const [loading, setLoading] = useState(true);
+  /** Período que os números na tela mostram. */
+  const [chaveCarregada, setChaveCarregada] = useState('');
   const [aviso, setAviso] = useState<AvisoDeTela | null>(null);
   const avisar = (texto: string, erro = false) => setAviso({ chave: Date.now(), texto, erro });
   const [periodo, setPeriodo] = useState<Periodo>('mes');
@@ -135,7 +136,7 @@ export default function RelatoriosPage() {
   const [dados, setDados] = useState<DadosFinanceiros>(DADOS_VAZIOS);
   const [historicoClientes, setHistoricoClientes] = useState<Set<string>>(() => new Set());
   // Falha na carga principal: mostra aviso e nenhum número (nunca valores zerados como se fossem reais).
-  const [erroCarga, setErroCarga] = useState('');
+  const [erroPeriodo, setErroPeriodo] = useState('');
   // Contadores de requisição: descartam respostas de cargas antigas (troca rápida de período).
   const reqRef = useRef(0);
   const reqRetiradasRef = useRef(0);
@@ -145,61 +146,23 @@ export default function RelatoriosPage() {
   // Clientes agendadas no período e no anterior (delta); null = ainda não carregou / falhou.
   const [agendadas, setAgendadas] = useState<{ atual: ContagemAgendadas; anterior: ContagemAgendadas } | null>(null);
   // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
-  const [isOwner, setIsOwner] = useState(false);
-  const [retiradasRows, setRetiradasRows] = useState<RetiradaSociaRow[]>([]);
-  const [retiradasDevsRows, setRetiradasDevsRows] = useState<RetiradaSociaDevolucaoRow[]>([]);
+  const [empresaDaDona, setEmpresaDaDona] = useState<string | null>(null);
+  const isOwner = !!empresaId && empresaDaDona === empresaId;
+  const [retiradas, setRetiradas] = useState<{
+    empresaId: string; rows: RetiradaSociaRow[]; devs: RetiradaSociaDevolucaoRow[];
+  } | null>(null);
 
   useEffect(() => {
     if (!empresaId) return;
     let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       const { data: emp } = await supabase.from('empresas').select('owner_id').eq('id', empresaId).single();
-      if (ativo) setIsOwner(!!emp && emp.owner_id === user.id);
+      if (ativo) setEmpresaDaDona(emp?.owner_id === user.id ? empresaId : null);
     })();
     return () => { ativo = false; };
   }, [empresaId]);
-
-  /**
-   * Carrega o período e o anterior (deltas) numa busca só, pelas consultas
-   * únicas de shared. A lista detalhada de comissões (aba Comissões) continua
-   * aqui; os TOTAIS vêm de calcularKpisFinanceiros. Qualquer falha zera o estado
-   * e mostra aviso — nunca deixa números velhos ou zerados parecendo reais.
-   */
-  const carregar = useCallback(async (empId: string, per: Periodo, opts: OpcoesPeriodo) => {
-    const req = ++reqRef.current;
-    setLoading(true);
-    setErroCarga('');
-    const { atual: lAtual, anterior: lAnterior } = limitesDoPeriodo(per, hojeBRT(), opts);
-    try {
-      const [d, rCom, ultimas, agAtual, agAnterior] = await Promise.all([
-        carregarDadosFinanceiros(supabase, empId, uniaoLimites(lAnterior, lAtual)),
-        carregarComissoesDoPeriodo(supabase, empId, lAtual),
-        carregarUltimasVisitas(supabase, empId, lAtual.endIso),
-        carregarContagemAgendadas(supabase, empId, lAtual),
-        carregarContagemAgendadas(supabase, empId, lAnterior),
-      ]);
-      if (req !== reqRef.current) return;   // resposta velha
-      const ids = clientesAtendidosNoPeriodo(recortarDados(d, lAtual).agendamentos);
-      const hist = await carregarClientesComHistoricoAntes(supabase, empId, ids, lAtual.startIso);
-      if (req !== reqRef.current) return;
-      setDados(d);
-      setComissoes(normalizarComissoes(rCom));
-      setSumidas(clientesSumidas(datasDasUltimasVisitas(ultimas), lAtual.endIso));
-      setHistoricoClientes(hist);
-      setAgendadas({ atual: agAtual, anterior: agAnterior });
-    } catch (e) {
-      if (req !== reqRef.current) return;
-      setDados(DADOS_VAZIOS);
-      setComissoes([]);
-      setSumidas(null);
-      setAgendadas(null);
-      setHistoricoClientes(new Set());
-      setErroCarga((e as Error).message || 'erro desconhecido'); // o aviso no topo já mostra o erro geral
-    }
-    if (req === reqRef.current) setLoading(false);
-  }, []);
 
   // Opções que parametrizam o período selecionado — memoizado para não recriar o objeto
   // a cada render (evitaria re-disparar os efeitos abaixo, que o têm como dependência).
@@ -215,21 +178,73 @@ export default function RelatoriosPage() {
   // Geral só carrega depois de saber a data do primeiro registro.
   const periodoPronto = !!empresaId && !(periodo === 'geral' && !geral.ini);
 
+  // Trocar de período esconde na hora os números e o erro da consulta anterior.
+  const chavePeriodo = `${empresaId}|${periodo}|${atual.startDate}|${atual.endDate}|${anterior.startDate}|${anterior.endDate}`;
+  const loading = chaveCarregada !== chavePeriodo;
+  const erroCarga = loading ? '' : erroPeriodo;
+  const [tentativa, setTentativa] = useState(0);
+  function tentarDeNovo() {
+    setChaveCarregada('');
+    setTentativa(n => n + 1);
+  }
+
+  /**
+   * Carrega o período e o anterior (deltas) numa busca só, pelas consultas
+   * únicas de shared. A lista detalhada de comissões (aba Comissões) continua
+   * aqui; os TOTAIS vêm de calcularKpisFinanceiros. Qualquer falha zera o estado
+   * e mostra aviso — nunca deixa números velhos ou zerados parecendo reais.
+   */
   useEffect(() => {
-    if (periodoPronto) carregar(empresaId, periodo, periodoOpts);
-  }, [periodoPronto, empresaId, periodo, periodoOpts, carregar]);
+    if (!periodoPronto) return;
+    const req = ++reqRef.current;
+    async function carregar() {
+      try {
+        const [d, rCom, ultimas, agAtual, agAnterior] = await Promise.all([
+          carregarDadosFinanceiros(supabase, empresaId, uniaoLimites(anterior, atual)),
+          carregarComissoesDoPeriodo(supabase, empresaId, atual),
+          carregarUltimasVisitas(supabase, empresaId, atual.endIso),
+          carregarContagemAgendadas(supabase, empresaId, atual),
+          carregarContagemAgendadas(supabase, empresaId, anterior),
+        ]);
+        if (req !== reqRef.current) return;   // resposta velha
+        const ids = clientesAtendidosNoPeriodo(recortarDados(d, atual).agendamentos);
+        const hist = await carregarClientesComHistoricoAntes(supabase, empresaId, ids, atual.startIso);
+        if (req !== reqRef.current) return;
+        setErroPeriodo('');
+        setDados(d);
+        setComissoes(normalizarComissoes(rCom));
+        setSumidas(clientesSumidas(datasDasUltimasVisitas(ultimas), atual.endIso));
+        setHistoricoClientes(hist);
+        setAgendadas({ atual: agAtual, anterior: agAnterior });
+      } catch (e) {
+        if (req !== reqRef.current) return;
+        setDados(DADOS_VAZIOS);
+        setComissoes([]);
+        setSumidas(null);
+        setAgendadas(null);
+        setHistoricoClientes(new Set());
+        setErroPeriodo((e as Error).message || 'erro desconhecido'); // o aviso no topo já mostra o erro geral
+      }
+      if (req === reqRef.current) setChaveCarregada(chavePeriodo);
+    }
+    void carregar();
+    return () => { reqRef.current = req + 1; };
+  }, [periodoPronto, empresaId, atual, anterior, chavePeriodo, tentativa]);
 
   // Retiradas/empréstimos da dona (owner-only). O total do período sai de retiradasDoPeriodo.
   useEffect(() => {
     if (!empresaId || !isOwner) return;
     const reqR = ++reqRetiradasRef.current;
     carregarRetiradas(supabase, empresaId)
-      .then(r => { if (reqR !== reqRetiradasRef.current) return; setRetiradasRows(r.rows); setRetiradasDevsRows(r.devs); })
+      .then(r => {
+        if (reqR === reqRetiradasRef.current) setRetiradas({ empresaId, rows: r.rows, devs: r.devs });
+      })
       .catch(e => {
         if (reqR !== reqRetiradasRef.current) return;
-        setRetiradasRows([]); setRetiradasDevsRows([]);
+        setRetiradas(null);
         setAviso({ chave: Date.now(), texto: `Erro ao carregar retiradas: ${(e as Error).message}`, erro: true });
       });
+    return () => { reqRetiradasRef.current = reqR + 1; };
   }, [empresaId, isOwner]);
 
   // ── Sob demanda: cada parte só busca com a aba dela aberta, uma vez por período
@@ -271,8 +286,8 @@ export default function RelatoriosPage() {
 
   // Retiradas da dona no período — linha ADITIVA, não muda o "Lucro real".
   const retiradasPeriodo = useMemo(
-    () => (isOwner ? retiradasDoPeriodo(retiradasRows, retiradasDevsRows, atual) : 0),
-    [isOwner, retiradasRows, retiradasDevsRows, atual],
+    () => isOwner && retiradas?.empresaId === empresaId ? retiradasDoPeriodo(retiradas.rows, retiradas.devs, atual) : 0,
+    [isOwner, empresaId, retiradas, atual],
   );
   const cartoes = cartoesKpiRelatorio(kpis, kpisAnt, { periodo, isOwner, retiradasPeriodo, fmt: fmtBRL });
   const linhasResumo = linhasResumoFinanceiro(kpis, { isOwner, retiradasPeriodo });
@@ -431,7 +446,7 @@ export default function RelatoriosPage() {
         <div role="alert" className="cmd-aviso erro">
           <AlertCircle size={18}/>
           <span>Erro ao carregar o relatório: {erroCarga}</span>
-          <button type="button" className="cmd-botao pequeno" onClick={() => carregar(empresaId, periodo, periodoOpts)}>Tentar de novo</button>
+          <button type="button" className="cmd-botao pequeno" onClick={tentarDeNovo}>Tentar de novo</button>
         </div>
       )}
 

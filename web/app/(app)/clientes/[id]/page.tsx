@@ -846,6 +846,7 @@ export default function ClientePerfilPage() {
   const linhaEndereco = [[enderecoAtual.logradouro, enderecoAtual.numero, enderecoAtual.complemento].filter(Boolean).join(', '), enderecoAtual.bairro].filter(Boolean).join('. ');
   const podeAnamnese = podeEditarAnamnese(pode) && !erroCargaAn;
 
+  const temMaisAcoes = pode('clientes.editar') || podeAnamnese || remover.arquivar || remover.excluir;
   const maisAcoes: ItemMenu[] = [
     ...(pode('clientes.editar') ? [{ chave: 'editar', rotulo: 'Editar cadastro', icone: Edit3, aoEscolher: editarCadastro }] : []),
     ...(podeAnamnese ? [{ chave: 'anamnese', rotulo: anamnesePreenchida(anamnese) ? 'Editar anamnese' : 'Preencher anamnese', icone: ShieldCheck, aoEscolher: editarAnamnese }] : []),
@@ -883,7 +884,7 @@ export default function ClientePerfilPage() {
           )}
           {contatos && <a href={contatos.ligar} title="Ligar" aria-label="Ligar" className="cmd-botao so-icone"><Phone size={17}/></a>}
           <PrivacyToggle/>
-          {maisAcoes.length > 0 && (
+          {temMaisAcoes && (
             <MenuSuspenso rotulo="Mais ações" aria-label="Mais ações" title="Mais ações" className="cmd-botao so-icone" itens={maisAcoes}>
               <MoreHorizontal size={19}/>
             </MenuSuspenso>
