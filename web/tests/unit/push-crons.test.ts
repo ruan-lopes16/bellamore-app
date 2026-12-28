@@ -214,6 +214,7 @@ const AG = {
 function cenarioLembrete(o: {
   dispositivos?: { user_id: string; token: string; empresa_id?: string }[] | 'sem097';
   claim?: Resp;
+  agendamentos?: unknown[];
   membros?: unknown[];
   usuarios?: unknown[];
   vinculos?: unknown[];
@@ -234,7 +235,7 @@ function cenarioLembrete(o: {
       { user_id: 'prof', endpoint: 'https://w/prof', p256dh: 'p', auth: 'a' },
     ], error: null };
     if (q.tabela === 'agendamentos' && ehUpdate(q)) return o.claim ?? { data: [{ id: 'ag-1' }], error: null };
-    if (q.tabela === 'agendamentos') return { data: [AG], error: null };
+    if (q.tabela === 'agendamentos') return { data: o.agendamentos ?? [AG], error: null };
     if (q.tabela === 'push_dispositivos' && !ehDelete(q)) {
       if (o.dispositivos === 'sem097') return { data: null, error: SEM_097 };
       return { data: (o.dispositivos ?? [{ user_id: 'prof', token: tok('prof') }, { user_id: 'dona', token: tok('dona') }, { user_id: 'gest', token: tok('gest') }]), error: null };
@@ -244,6 +245,19 @@ function cenarioLembrete(o: {
 }
 
 describe('executarCronLembretes', () => {
+  it('envia cada atendimento elegível, inclusive um pendente após atraso', async () => {
+    const { db, consultas } = cenarioLembrete({ agendamentos: [
+      AG, { ...AG, id: 'ag-2', data_hora_inicio: '2026-10-28T10:15:00-03:00', cliente: { nome: 'Ana' } },
+      { ...AG, id: 'ag-3', lembrete_30min_em: '2026-10-28T12:59:00Z' },
+    ] });
+    const enviarWeb = vi.fn(async () => ({}));
+    const { fn, chamadas } = fetchExpo();
+    await executarCronLembretes({ db, agora: AGORA, enviarWeb, fetchFn: fn });
+    expect(enviarWeb).toHaveBeenCalledTimes(2);
+    expect(chamadas.map(c => c.corpo[0].title)).toEqual(['Atendimento em 30 minutos', 'Atendimento em 15 minutos']);
+    const updates = consultas.filter(c => c.tabela === 'agendamentos' && ehUpdate(c));
+    expect(updates.map(q => eqDe(q, 'id'))).toEqual(['ag-1', 'ag-2']);
+  });
   it('manda web push e Expo para profissional e dona; respeita notif_lembrete_atendimento', async () => {
     const { db, consultas } = cenarioLembrete();
     const enviarWeb = vi.fn(async () => ({}));
@@ -257,6 +271,16 @@ describe('executarCronLembretes', () => {
     // dispositivos lidos só da empresa do lembrete
     const qd = consultas.find(c => c.tabela === 'push_dispositivos')!;
     expect(eqDe(qd, 'empresa_id')).toBe('emp-1');
+  });
+
+  it('repete o web push transitório e identifica o atendimento na notificação', async () => {
+    const { db } = cenarioLembrete();
+    const enviarWeb = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error('temporário'), { statusCode: 503 }))
+      .mockResolvedValueOnce({});
+    await executarCronLembretes({ db, agora: AGORA, enviarWeb, fetchFn: fetchExpo().fn });
+    expect(enviarWeb).toHaveBeenCalledTimes(2);
+    expect(enviarWeb).toHaveBeenLastCalledWith(expect.anything(), expect.stringContaining('atendimento-ag-1-'));
   });
 
   it('marca lembrete_30min_em ANTES de enviar, só se ainda estiver vazio (nunca repete)', async () => {

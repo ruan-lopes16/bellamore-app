@@ -103,6 +103,9 @@ export async function executarCronLembretes(deps: DepsCron & { agora: Date }): P
       const marcado = await db.from('agendamentos')
         .update({ lembrete_30min_em: agora.toISOString() })
         .eq('id', ag.id)
+        .eq('data_hora_inicio', ag.data_hora_inicio)
+        .eq('profissional_id', ag.profissional_id)
+        .in('status', ['agendado', 'confirmado'])
         .is('lembrete_30min_em', null)
         .select('id');
       if (marcado.error) {
@@ -111,7 +114,8 @@ export async function executarCronLembretes(deps: DepsCron & { agora: Date }): P
       }
       if (!(marcado.data ?? []).length) continue;
 
-      const titulo = tituloLembrete();
+      const minutos = Math.max(1, Math.ceil((new Date(ag.data_hora_inicio).getTime() - agora.getTime()) / 60_000));
+      const titulo = tituloLembrete(minutos);
       const body = corpoLembrete(ag);
       const destino = destinatarios(ag.profissional_id, (membros ?? []) as { user_id: string; role: string }[])
         .filter(uid => querLembrete.has(uid));
@@ -126,7 +130,7 @@ export async function executarCronLembretes(deps: DepsCron & { agora: Date }): P
           inscricoes.push(s);
         }
       }
-      enviados += await enviarWebPush(db, inscricoes, JSON.stringify({ title: titulo, body, url: '/agenda' }), deps.enviarWeb);
+      enviados += await enviarWebPush(db, inscricoes, JSON.stringify({ title: titulo, body, url: '/agenda', tag: `atendimento-${ag.id}-${ag.data_hora_inicio}` }), deps.enviarWeb, { repetirTransitoria: true });
 
       // App nativo
       enviados += await enviarPushExpo(

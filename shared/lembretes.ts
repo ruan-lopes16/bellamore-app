@@ -8,6 +8,7 @@
  * (/api/cron/resumo-diario) e não usa este módulo.
  */
 import { formatarMoeda } from './moeda';
+import { horaBRT } from './periodos';
 
 export type AgLembrete = {
   id: string;
@@ -25,29 +26,21 @@ export const ALVO_MIN = 30;
 /** Folga pra cada lado do alvo (cobre o cron rodando a cada 5 min). */
 export const FOLGA_MIN = 5;
 
-/** HH:mm de um ISO com offset, sem depender do timezone da máquina. */
-function hhmm(iso: string): string {
-  const m = iso.match(/T(\d{2}):(\d{2})/);
-  return m ? `${m[1]}:${m[2]}` : '--:--';
-}
-
 /**
  * Atendimentos que devem receber o push agora:
  * - ainda não avisados (`lembrete_30min_em` nulo)
- * - `data_hora_inicio` cai na faixa [30 - folga, 30 + folga] minutos à frente
+ * - o início está no futuro, até 30 + folga minutos à frente (recupera atrasos do cron)
  * - nunca depois do horário de início
  * O chamador já filtrou por status (agendado/confirmado) e empresa.
  */
 export function selecionarLembrete(ags: AgLembrete[], agora: Date): AgLembrete[] {
   const nowMs = agora.getTime();
-  const minMs = nowMs + (ALVO_MIN - FOLGA_MIN) * 60_000;
   const maxMs = nowMs + (ALVO_MIN + FOLGA_MIN) * 60_000;
   return ags.filter(a => {
     if (a.lembrete_30min_em) return false;
     const t = new Date(a.data_hora_inicio).getTime();
     if (Number.isNaN(t)) return false;
-    if (t < nowMs) return false; // já começou
-    return t >= minMs && t <= maxMs;
+    return t > nowMs && t <= maxMs;
   });
 }
 
@@ -55,11 +48,12 @@ export function selecionarLembrete(ags: AgLembrete[], agora: Date): AgLembrete[]
 export function corpoLembrete(ag: AgLembrete): string {
   const cli = ag.cliente_nome ?? 'Cliente';
   const serv = ag.descricao_servico ?? 'Atendimento';
-  return `${cli} · ${serv} · ${hhmm(ag.data_hora_inicio)}`;
+  return `${cli} · ${serv} · ${horaBRT(ag.data_hora_inicio)}`;
 }
 
 /** Título do push de lembrete de atendimento. */
-export function tituloLembrete(): string {
+export function tituloLembrete(minutosRestantes = ALVO_MIN): string {
+  if (minutosRestantes < ALVO_MIN - FOLGA_MIN) return `Atendimento em ${minutosRestantes} minuto${minutosRestantes === 1 ? '' : 's'}`;
   return 'Atendimento em 30 minutos';
 }
 

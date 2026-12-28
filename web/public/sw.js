@@ -73,6 +73,7 @@ self.addEventListener('push', e => {
   e.waitUntil(
     self.registration.showNotification(data.title ?? 'Bellamore', {
       body:    data.body  ?? '',
+      ...(typeof data.tag === 'string' && data.tag ? { tag: data.tag } : {}),
       icon:    '/icon.png',
       badge:   '/icon.png',
       vibrate: [200, 100, 200],

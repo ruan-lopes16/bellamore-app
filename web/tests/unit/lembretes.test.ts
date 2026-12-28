@@ -24,6 +24,13 @@ describe('selecionarLembrete — janela de 30 min', () => {
     const agora = new Date('2026-09-04T16:50:00-03:00');
     expect(selecionarLembrete([base], agora)).toEqual([]);
   });
+  it('recupera vários atendimentos pendentes após atraso, sem avisar os iniciados', () => {
+    const agora = new Date('2026-09-04T17:20:00-03:00');
+    const outros = [base, { ...base, id: 'a2', data_hora_inicio: '2026-09-04T17:40:00-03:00' },
+      { ...base, id: 'a3', data_hora_inicio: '2026-09-04T17:19:00-03:00' }];
+    expect(selecionarLembrete(outros, agora).map(a => a.id)).toEqual(['a1', 'a2']);
+    expect(tituloLembrete(10)).toBe('Atendimento em 10 minutos');
+  });
   it('exclui quem já tem lembrete_30min_em', () => {
     const agora = new Date('2026-09-04T17:00:00-03:00');
     expect(selecionarLembrete([{ ...base, lembrete_30min_em: '2026-09-04T16:59:00-03:00' }], agora)).toEqual([]);
@@ -37,6 +44,10 @@ describe('selecionarLembrete — janela de 30 min', () => {
 describe('corpoLembrete / tituloLembrete', () => {
   it('corpo = "cliente · serviço · HH:mm"', () => {
     expect(corpoLembrete(base)).toBe('Lazara · Design com tintura · 17:30');
+  });
+  it('exibe o horário de Brasília quando o banco retorna UTC', () => {
+    expect(corpoLembrete({ ...base, data_hora_inicio: '2026-09-04T20:30:00Z' }))
+      .toBe('Lazara · Design com tintura · 17:30');
   });
   it('usa o pacote quando descricao_servico já vem com o nome do pacote', () => {
     expect(corpoLembrete({ ...base, descricao_servico: 'Pacote Cílios (5 sessões)' }))
