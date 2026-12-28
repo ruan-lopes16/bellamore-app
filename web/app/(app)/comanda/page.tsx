@@ -5,14 +5,13 @@
  * Frente de caixa — Comanda de atendimento.
  *
  * ## Fluxo
- * 1. Página carrega agendamentos do dia (exceto cancelados, faltas e já concluídos)
- * 2. Painel esquerdo lista clientes agrupados por horário de atendimento
- * 3. Ao selecionar um cliente, o painel direito abre a comanda com:
- *    - Todos os agendamentos do cliente no dia como itens de serviço
- *    - Possibilidade de adicionar serviços ou produtos extras
- *    - Campo de desconto
- *    - Formas de pagamento (múltiplas — dividir o valor)
- *    - Botão "Fechar comanda"
+ * 1. A página carrega os atendimentos do dia (exceto cancelados e faltas). Em Semana e Mês, uma
+ *    consulta própria traz o período, e abrir uma linha de outro dia leva a tela até aquele dia.
+ * 2. À esquerda, a lista em duas abas: "A fechar" e "Fechadas" (ListaComandas)
+ * 3. Ao abrir uma cliente, o centro mostra itens, desconto e pagamento, e à direita o recibo se
+ *    monta junto (Recibo). As formas de pagamento seguem `shared/comanda-pagamento.ts`.
+ * 4. Comanda já fechada abre só para leitura; "Corrigir comanda" libera a edição.
+ * 5. "Sem horário" abre uma comanda vazia, no dia de hoje, para uma cliente ou sem cadastro.
  *
  * ## Ao fechar
  * 1. INSERT em `comandas` (status = 'fechada', clientes_id, valor_total, desconto, desconto_reserva)
@@ -39,34 +38,38 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Fragment, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Suspense, useState, useEffect, useEffectEvent, useMemo, useCallback, useRef, type MouseEvent } from 'react';
 import { Retrato } from '@/components/Retrato';
-import { AtalhoAtendimento, AvancoRecibo } from './FluxoAtendimento';
-import { useTecladoComanda } from './useTecladoComanda';
+import { AtalhoAtendimento } from './FluxoAtendimento';
+import { ComandaConcluida, nomeDoPagamento } from './ComandaConcluida';
+import { ComandaFechada } from './ComandaFechada';
+import { ListaComandas, type AbaComandas } from './ListaComandas';
+import { Recibo, type LinhaRecibo } from './Recibo';
+import { SemHorario, type ClienteEscolhida } from './SemHorario';
 import {
-  Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
-  Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
-  AlertCircle, Share2, Info, ArrowRight, Wallet,
+  METODOS_PAG, METODO_SALDO, ehCartao, infoMetodo, servicosDoCartao,
+  type AgDia, type ClienteComanda, type ComandaItem, type LinhaLista, type Split, type SucessoRecibo, type VisaoComanda,
+} from './tipos';
+import { useTecladoComanda } from './useTecladoComanda';
+import { useAtalhosAgenda } from '../agenda/teclado';
+import { AvaliacaoDetalhe } from '../agenda/DetalheAtendimento';
+import {
+  AlertCircle, ArrowLeft, Check, ChevronRight, Info, Layers, Minus, Package, Pencil, Plus, Receipt, Scissors, SplitSquareHorizontal, Trash2, Wallet, X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
-import { Secret, PrivacyToggle } from '@/components/privacy';
+import { Secret } from '@/components/privacy';
+import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { SearchSelect } from '@/components/SearchSelect';
-import { BarraBusca } from '@/components/BarraBusca';
 import { filtrarPorBusca } from '@shared/busca';
-import { SmoothTabs } from '@/components/SmoothTabs';
-import MigalhaSetor from '@/components/MigalhaSetor';
-import {
-  format, startOfDay, endOfDay, parseISO,
-  addDays, addMonths, subMonths, isSameDay, isSameMonth,
-  startOfWeek, startOfMonth, endOfMonth, eachDayOfInterval,
-} from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { useAgora } from '@/lib/useAgora';
+import { startOfDay, endOfDay, parseISO, addDays, addMonths } from 'date-fns';
 import {
   fmtTaxa, valorLiquido, acrescimoRepasse, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, nomeBandeira, parcelasDisponiveis,
   type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { carregarConfigCartoes } from '@shared/taxas-cartao-consultas';
+import { tocarForma, acompanharTotal, podeDividir, dividirEmDuas, valorNoCampo } from '@shared/comanda-pagamento';
 import { calcularDesconto, resumoComanda, montarPagamentos, taxaDoSplit, parseValorBR, diffItensComanda, type ItemComandaOriginal, type ModoDesconto } from '@shared/comanda-fechamento';
 import { mensagemErroBanco } from '@shared/erros';
 import { aplicarDescontoReserva, somarTaxasReservaPagas } from '@shared/taxa-reserva';
@@ -79,7 +82,10 @@ import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
 import { carregarBacklogComandas, carregarComandasSoExtrasDoDia, carregarComissoesPagasDosItens } from '@shared/comanda-consultas';
-import { limitesDias, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataHoraBRT } from '@shared/periodos';
+import { limitesDias, limitesMes, chaveDiaExibido, hojeBRT, chaveDiaBRT, horaBRT, rotuloDataHoraBRT, rotuloDiaCurto, rotuloMesAno } from '@shared/periodos';
+import { limitesSemanaDe } from '@shared/clientes-agendadas';
+import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
+import { carregarExtrasRecentes, chaveItem, itensMaisLancados, type ExtraLancado } from '@shared/comanda-sugestoes';
 import {
   simularEdicaoComanda, carregarAlteracoesComanda, instanteBRT, ROTULO_DIA_HORA,
   type ResumoAlteracao, type AlteracaoComanda,
@@ -106,132 +112,34 @@ import {
   itensTelaACobrar, mesclarItensACobrar, exigeVenderPacote,
   TEXTO_ITEM_A_COBRAR, TITULO_TIRAR_A_COBRAR, MSG_A_COBRAR_SEM_090, AVISO_PENDENTES_NAO_CARREGADOS,
 } from '@shared/comanda-gravacao';
-import { SucessoCheck } from '@/components/SucessoCheck';
 import {
   saldoParaUsar, ROTULO_SALDO, REGRAS_SALDO_SEM_109, limiteSaldoComanda, textoTiposSaldo, TEXTO_REPASSE, type RegrasSaldo,
 } from '@shared/saldo-cliente';
 import { carregarSaldoDisponivel, carregarRegrasSaldo } from '@shared/saldo-cliente-consultas';
 import { DURACAO } from '@shared/movimento';
+import { fundoNoTema, tintaNoTema } from '@/lib/cores';
+import { LembreteDaComanda } from '@/components/observacoes/NaComanda';
 
 const supabase = createClient();
 
-// ── Tipos ─────────────────────────────────────────────────────
-
-const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-type AgServicoDia = { id: string; servico: { id: string; nome: string } | null; valor: number; duracao_minutos: number; ordem: number };
-type AgDia = {
-  id: string;
-  data_hora_inicio: string;
-  data_hora_fim: string;
-  status: string;
-  valor: number;
-  /** Parte do desconto da comanda (090); ausente antes da 090 = 0. */
-  desconto_rateado?: number | string | null;
-  comanda_id: string | null;
-  pacote_cliente_id: string | null;
-  cliente:      { id: string; nome: string; telefone?: string } | null;
-  profissional: { id: string; nome: string } | null;
-  servico:      { id: string; nome: string; preco: number }    | null;
-  agendamento_servicos: AgServicoDia[];
-};
-
-/** Item dentro da comanda (agendamento ou extra) */
-type ComandaItem = {
-  uid:            string;       // id temporário único
-  tipo:           'agendamento' | 'servico' | 'produto' | 'pacote';
-  descricao:      string;
-  profissional?:  string;
-  valor:          number;       // valor unitário
-  quantidade:     number;
-  agendamento_id?: string;
-  ag_servico_id?: string;   // id da linha em agendamento_servicos (agendamento multi-serviço)
-  servico_id?:    string;
-  produto_id?:    string;
-  pacote_id?:     string;
-  pacote_cliente_id?: string; // pacote "a cobrar" (096): o pendente que este item cobra
-  profissional_id?: string;
-  item_id?:       string;   // linha já gravada em comanda_itens (edição de comanda fechada)
-  comissao_paga?: boolean;  // comissão deste extra já paga: profissional e remoção travadas
-};
-
-/**
- * Split de pagamento na tela (valor como texto). Reaberto na edição de comanda fechada, carrega
- * como foi gravado (`taxaGravada`, `metodoGravado`, `parcelasGravadas`, `maquininhaGravada`,
- * `bandeiraGravada`, `criadoEm`): a taxa da época vale enquanto método, parcelas, maquininha e
- * bandeira não mudarem (taxaDoSplit / montarPagamentos).
- */
-type Split = {
-  metodo: string; valor: string; bandeira?: string; parcelas?: number;
-  /** Maquininha do cartão (null/ausente = a padrão). */
-  maquininhaId?: string | null;
-  taxaGravada?: number | null; metodoGravado?: string; parcelasGravadas?: number; criadoEm?: string | null;
-  maquininhaGravada?: string | null; bandeiraGravada?: string | null;
-  /** `pagamentos.id` do split reaberto: `editar_comanda` (090) mantém id, taxa e data se nada mudou. */
-  pagamentoId?: string | null;
-  /** 109: cartão com a taxa repassada à cliente (o cartão passa valor + acréscimo). */
-  repassarTaxa?: boolean;
-};
-
-type ClienteComanda = {
-  id: string;
-  chave: string;               // identidade do cartão (cliente + comanda, ou cliente + 'aberta')
-  comandaId: string | null;    // comanda fechada deste cartão; null = ainda aberta
-  nome: string;
-  telefone?: string;
-  agendamentos: AgDia[];       // todos os ags do dia para esse cliente
-};
-
-// ── Constantes ────────────────────────────────────────────────
-
-const METODOS_PAG = [
-  { key: 'dinheiro', label: 'Dinheiro', icon: Banknote,   cor: '#16A34A', bg: '#F0FDF4' },
-  { key: 'pix',      label: 'PIX',      icon: Zap,        cor: '#4F46E5', bg: '#EEF2FF' },
-  { key: 'credito',  label: 'Crédito',  icon: CreditCard, cor: '#D97706', bg: '#FEF3C7' },
-  { key: 'debito',   label: 'Débito',   icon: CreditCard, cor: '#9D174D', bg: '#FDF2F8' },
-  { key: 'cortesia', label: 'Cortesia', icon: Gift,        cor: '#6B7280', bg: '#F9FAFB' },
-] as const;
-
-/**
- * Saldo da cliente como forma de pagamento: nunca entra nos botões de método (METODOS_PAG). O split
- * de saldo é criado sozinho (o primeiro da lista), sem maquininha, parcelas, taxa ou cortesia.
- */
-const METODO_SALDO = { key: 'saldo', label: ROTULO_SALDO, icon: Wallet, cor: '#0F766E', bg: '#F0FDFA' } as const;
-
-/** Rótulo, ícone e cor de um método gravado (saldo incluído). */
-function infoMetodo(metodo: string) {
-  if (metodo === 'saldo') return METODO_SALDO;
-  return METODOS_PAG.find(x => x.key === metodo) ?? METODOS_PAG[0];
-}
-
-/** Valor em reais escrito no campo (vírgula decimal). */
-function valorParaCampo(v: number) { return v.toFixed(2).replace('.', ','); }
+/** Colunas de um atendimento na Comanda: cliente, profissional e serviços. */
+const COLUNAS_ATENDIMENTO = `*,
+        cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
+        profissional:users!agendamentos_profissional_id_fkey(id, nome),
+        servico:servicos(id, nome, preco),
+        agendamento_servicos(id,servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome))`;
 
 /** Caminho antigo (sem a 090) não usa saldo: nada foi gravado, a pessoa escolhe outra forma. */
 const MSG_SALDO_SEM_FUNCAO = 'O saldo da cliente não pode ser usado: o banco precisa de atualização. Escolha outra forma de pagamento e tente de novo.';
 
-const STATUS_COR: Record<string, string> = {
-  agendado:   'bg-amber-soft text-amber',
-  confirmado: 'bg-primary-soft text-primary',
-  concluido:  'bg-green-soft text-green',
-  faltou:     'bg-red-soft text-red',
-};
-
-// ── Helpers ───────────────────────────────────────────────────
-
-function fmtHora(iso: string) { return format(parseISO(iso), 'HH:mm'); }
 function uid() { return crypto.randomUUID(); }
 
-type SucessoRecibo = {
-  nome: string;
-  valor: number;
-  telefone?: string;
-  itens: ComandaItem[];
-  splits: Split[];
-  desconto: number;         // desconto manual em R$ (digitado em % ou R$), sem a taxa de reserva
-  descontoReserva: number;  // taxa de reserva já paga, descontada separadamente do total
-  data: Date;
-};
+/** Comanda a abrir assim que o dia dela carregar (linha de outro dia, link da Agenda ou sem horário). */
+type Abrindo = { dia: string; chave?: string; agendamentoId?: string; avulsa?: ClienteComanda };
+
+const MSG_FORA_DA_LISTA = 'Este atendimento não está disponível na sua lista de comandas.';
+
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Comanda só com extras que falhou depois de criada (mesmo texto no app). */
 const AVISO_COMANDA_PARCIAL = 'A comanda foi criada mas não terminou de gravar — confira em Comanda/Financeiro antes de lançar de novo';
@@ -262,12 +170,20 @@ export default function ComandaPage() {
   // Contador das cargas do dia: resposta de um dia que já não está selecionado é ignorada
   const reqDiaRef = useRef(0);
   const [dataComanda,       setDataComanda]       = useState<Date>(() => dataDoDia(hojeBRT()));
-  const [view,            setView]              = useState<'semana' | 'mes'>('semana');
-  const [semana,            setSemana]            = useState<Date[]>(() =>
-    Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(dataDoDia(hojeBRT()), { weekStartsOn: 0 }), i))
-  );
-  const [agsMes,            setAgsMes]            = useState<Map<string, number>>(new Map());
+  // Dia a que `agDia` se refere ('' enquanto carrega): evita casar a lista velha com o dia novo.
+  const [diaCarregado,      setDiaCarregado]      = useState('');
+  const [erroDia,           setErroDia]           = useState('');
+  const [view,              setView]              = useState<VisaoComanda>('dia');
+  const [aba,               setAba]               = useState<AbaComandas>('abertas');
+  // Semana e Mês: atendimentos do período inteiro. O dia aberto continua vindo de `agDia`.
+  const [periodo,           setPeriodo]           = useState<{ chave: string; ags: AgDia[]; extras: ComandaSoExtras[]; erro: string } | null>(null);
+  const [recargaPeriodo,    setRecargaPeriodo]    = useState(0);
+  const [abrindo,           setAbrindo]           = useState<Abrindo | null>(null);
+  const [escolhendoCliente, setEscolhendoCliente] = useState(false);
   const [comandaExistenteId, setComandaExistenteId] = useState<string | null>(null);
+  // Comanda fechada abre só para leitura; "Corrigir comanda" libera a edição.
+  const [corrigindo, setCorrigindo] = useState(false);
+  const [lendoFechada, setLendoFechada] = useState(false);
   // Comandas fechadas no dia sem nenhum atendimento (só extras) — viram cartões próprios
   const [soExtrasDia, setSoExtrasDia] = useState<ComandaSoExtras[]>([]);
   // Extras como estavam no banco ao reabrir a comanda fechada (base do diff na edição)
@@ -324,14 +240,15 @@ export default function ComandaPage() {
   const [produtos,  setProdutos]    = useState<{ id: string; nome: string; preco_venda: number }[]>([]);
   const [membros,   setMembros]     = useState<{ id: string; nome: string }[]>([]);
   const [pacotesCat, setPacotesCat] = useState<{ id: string; nome: string; preco: number; validade_dias: number | null }[]>([]);
+  const [extrasRecentes, setExtrasRecentes] = useState<ExtraLancado[]>([]);
 
   // Comanda em aberto
   const [clienteSel, setClienteSel] = useState<ClienteComanda | null>(null);
   const [itens,      setItens]      = useState<ComandaItem[]>([]);
   // Itens que a pessoa acabou de adicionar entram abrindo a linha; os removidos saem fechando.
-  const uidsNovos = useRef<Set<string>>(new Set());
+  const [uidsNovos, setUidsNovos] = useState<string[]>([]);
   const [saindoUids, setSaindoUids] = useState<string[]>([]);
-  const uidNovo = () => { const u = uid(); uidsNovos.current.add(u); return u; };
+  const uidNovo = () => { const u = uid(); setUidsNovos(prev => [...prev, u]); return u; };
   // Desconto manual: o que a pessoa digitou + se é % ou R$ (grava-se sempre o valor em reais)
   const [descontoEntrada, setDescontoEntrada] = useState('');
   const [descontoModo,    setDescontoModo]    = useState<ModoDesconto>('percentual');
@@ -387,6 +304,7 @@ export default function ComandaPage() {
         setEmpresaId(data.empresa_id);
         try {
           carregarRegrasSaldo(supabase, data.empresa_id).then(setRegrasSaldo);
+          void carregarExtrasRecentes(supabase, data.empresa_id).then(setExtrasRecentes);
           setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
         } catch (e) {
           // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
@@ -442,6 +360,8 @@ export default function ComandaPage() {
     setClienteSel(null);
     voltarParaLista();
     setComandaExistenteId(null);
+    setDiaCarregado('');
+    setErroDia('');
     setAgDia([]);
     setSoExtrasDia([]);
     setTaxasReservaPagas([]);
@@ -460,6 +380,7 @@ export default function ComandaPage() {
       supabase.from('pacotes').select('id, nome, preco, validade_dias').eq('empresa_id', empresaId).eq('ativo', true).order('nome'),
     ]).then(async ([rAgs, rServs, rProds, rMembros, rPacotes]) => {
       if (req !== reqDiaRef.current) return;
+      if (rAgs.error) setErroDia(mensagemErroBanco(rAgs.error, 'carregar as comandas do dia'));
       const agsDoDia = (rAgs.data ?? []) as unknown as AgDia[];
 
       // Taxas de reserva já pagas — buscadas só depois de sabermos os
@@ -503,6 +424,7 @@ export default function ComandaPage() {
       })));
       setPacotesCat((rPacotes.data ?? []) as { id: string; nome: string; preco: number; validade_dias: number | null }[]);
       setTaxasReservaPagas((rTaxasReserva.data ?? []) as { agendamento_id: string; valor: number }[]);
+      setDiaCarregado(chaveDiaExibido(dataComanda));
       setLoading(false);
     });
   }, [empresaId, dataComanda]);
@@ -510,11 +432,7 @@ export default function ComandaPage() {
   /** Agendamentos de um dia (exceto cancelados/faltas), com cliente, profissional e serviços. */
   function consultarAgendamentosDoDia(empId: string, dia: Date) {
     return supabase.from('agendamentos')
-      .select(`*,
-        cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
-        profissional:users!agendamentos_profissional_id_fkey(id, nome),
-        servico:servicos(id, nome, preco),
-        agendamento_servicos(id,servico_id,valor,duracao_minutos,ordem,servico:servicos(id,nome))`)
+      .select(COLUNAS_ATENDIMENTO)
       .eq('empresa_id', empId)
       .gte('data_hora_inicio', startOfDay(dia).toISOString())
       .lte('data_hora_inicio', endOfDay(dia).toISOString())
@@ -560,6 +478,7 @@ export default function ComandaPage() {
     }
     setAgDia(agsDoDia);
     if (extras) setSoExtrasDia(extras);
+    setRecargaPeriodo(n => n + 1);
   }
 
   /**
@@ -602,44 +521,42 @@ export default function ComandaPage() {
     fetchBacklog(empresaId);
   }, [empresaId, fetchBacklog]);
 
-  // Contagem por dia para a visão mensal
-  const fetchMes = useCallback(async (mes: Date, empId: string) => {
-    const { data: rows } = await supabase
-      .from('agendamentos')
-      .select('data_hora_inicio')
-      .eq('empresa_id', empId)
-      .not('status', 'in', '("cancelado","faltou")')
-      .gte('data_hora_inicio', startOfMonth(mes).toISOString())
-      .lte('data_hora_inicio', endOfMonth(mes).toISOString());
-    const map = new Map<string, number>();
-    ((rows ?? []) as { data_hora_inicio: string }[]).forEach(r => {
-      const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
-      map.set(k, (map.get(k) ?? 0) + 1);
-    });
-    setAgsMes(map);
-  }, []);
+  // ── Semana e Mês: o período inteiro, em páginas (o PostgREST corta em 1000 linhas sem avisar)
+  const chavePeriodo = useMemo(() => {
+    if (view === 'dia') return '';
+    const l = view === 'semana' ? limitesSemanaDe(diaComanda) : limitesMes(diaComanda.slice(0, 7));
+    return `${l.startDate}|${l.endDate}`;
+  }, [view, diaComanda]);
 
   useEffect(() => {
-    if (!empresaId || view !== 'mes') return;
-    fetchMes(dataComanda, empresaId);
-  }, [view, dataComanda, empresaId, fetchMes]);
+    if (!empresaId || !chavePeriodo) return;
+    let vivo = true;
+    const [inicio, fim] = chavePeriodo.split('|');
+    const l = limitesDias(inicio, fim);
+    Promise.all([
+      buscarTodasOuLancar<AgDia>((de, ate) => supabase.from('agendamentos').select(COLUNAS_ATENDIMENTO)
+        .eq('empresa_id', empresaId).gte('data_hora_inicio', l.startIso).lte('data_hora_inicio', l.endIso)
+        .not('status', 'in', '("cancelado","faltou")').order('data_hora_inicio').order('id').range(de, ate)),
+      carregarComandasSoExtrasDoDia(supabase, empresaId, l),
+    ])
+      .then(([ags, extras]) => { if (vivo) setPeriodo({ chave: chavePeriodo, ags, extras, erro: '' }); })
+      .catch(e => {
+        if (vivo) setPeriodo({ chave: chavePeriodo, ags: [], extras: [], erro: mensagemErroBanco({ message: e instanceof Error ? e.message : '' }, 'carregar as comandas do período') });
+      });
+    return () => { vivo = false; };
+  }, [empresaId, chavePeriodo, recargaPeriodo]);
+  const carregandoPeriodo = !!chavePeriodo && periodo?.chave !== chavePeriodo;
 
   // ── Navegação
-  /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
-  function navDia(dir: number) {
-    const novaData = addDays(dataComanda, dir);
-    setDataComanda(novaData);
-    if (!semana.some(s => isSameDay(s, novaData)))
-      setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(novaData, { weekStartsOn: 0 }), i)));
+  /** Vai para um dia. Uma abertura que esperava outro dia deixa de valer. */
+  function irParaDia(dia: string) {
+    setAbrindo(null);
+    if (dia !== diaComanda) setDataComanda(dataDoDia(dia));
   }
-  function navMes(dir: number) {
-    setDataComanda(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
-  }
-  function selecionarDia(d: Date) {
-    setDataComanda(d);
-    setView('semana');
-    if (!semana.some(s => isSameDay(s, d)))
-      setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(d, { weekStartsOn: 0 }), i)));
+  /** Período anterior ou próximo, no tamanho da visão. */
+  function passarPeriodo(passo: 1 | -1) {
+    const d = view === 'mes' ? addMonths(dataComanda, passo) : addDays(dataComanda, view === 'semana' ? passo * 7 : passo);
+    irParaDia(chaveDiaExibido(d));
   }
 
   // ── Clientes do dia (agrupados)
@@ -649,31 +566,63 @@ export default function ComandaPage() {
       agendamentos: c.agendamentos, comandaId: c.comandaId,
     })), [agDia, soExtrasDia]);
 
+  /** Linhas da visão aberta. No dia aberto vale sempre `clientesDia`, que já reflete o que foi fechado aqui. */
+  const linhasPeriodo = useMemo<LinhaLista[]>(() => {
+    const doDia = (dia: string, cartoes: ClienteComanda[]) => cartoes.map(cartao => ({ id: `${dia}|${cartao.chave}`, dia, cartao }));
+    if (!chavePeriodo) return doDia(diaComanda, clientesDia);
+    if (periodo?.chave !== chavePeriodo) return [];
+    const porDia = new Map<string, { ags: AgDia[]; extras: ComandaSoExtras[] }>();
+    const caixa = (dia: string) => porDia.get(dia) ?? porDia.set(dia, { ags: [], extras: [] }).get(dia)!;
+    for (const a of periodo.ags) caixa(chaveDiaBRT(a.data_hora_inicio)).ags.push(a);
+    for (const c of periodo.extras) caixa(chaveDiaBRT(c.fechada_at)).extras.push(c);
+    if (diaCarregado === diaComanda) caixa(diaComanda);
+    return [...porDia].sort(([a], [b]) => a.localeCompare(b)).flatMap(([dia, { ags, extras }]) => doDia(dia,
+      dia === diaCarregado ? clientesDia : cartoesComandaDoDia(ags, extras).map(c => ({
+        id: c.clienteId, chave: c.chave, nome: c.nome, telefone: c.telefone, agendamentos: c.agendamentos, comandaId: c.comandaId,
+      }))));
+  }, [chavePeriodo, periodo, clientesDia, diaCarregado, diaComanda]);
+
   const [buscaCliente, setBuscaCliente] = useState('');
-  const clientesVisiveis = useMemo(
-    () => filtrarPorBusca(filtrarCartoesPorProfissional(clientesDia, filtroAtivo), buscaCliente, c => [
-      c.nome,
+  const linhasDaProfissional = useMemo(() => {
+    const visiveis = new Set(filtrarCartoesPorProfissional(linhasPeriodo.map(l => l.cartao), filtroAtivo));
+    return linhasPeriodo.filter(l => visiveis.has(l.cartao));
+  }, [linhasPeriodo, filtroAtivo]);
+  /** Busca por cliente, telefone ou serviço. Fechadas: o dia mais recente primeiro. */
+  const { abertas, fechadas } = useMemo(() => {
+    const achadas = filtrarPorBusca(linhasDaProfissional, buscaCliente, ({ cartao: c }) => [
+      c.nome, c.telefone,
       ...c.agendamentos.flatMap(a => [a.servico?.nome, ...(a.agendamento_servicos ?? []).map(s => s.servico?.nome)]),
-    ]),
-    [clientesDia, filtroAtivo, buscaCliente]);
+    ]);
+    return {
+      abertas: achadas.filter(l => l.cartao.comandaId === null),
+      fechadas: achadas.filter(l => l.cartao.comandaId !== null).sort((a, b) => b.dia.localeCompare(a.dia)),
+    };
+  }, [linhasDaProfissional, buscaCliente]);
   const backlogVisivel = useMemo(
     () => filtrarBacklogPorProfissional(backlog, filtroAtivo), [backlog, filtroAtivo]);
 
-  /** Soma o valor de todos os agendamentos já concluídos (comandas fechadas) no dia selecionado */
+  /** Atendimentos da visão aberta, para os totais do pé da lista. */
+  const agsPeriodo = useMemo(() => linhasPeriodo.flatMap(l => l.cartao.agendamentos), [linhasPeriodo]);
+  /** Soma o valor de todos os atendimentos já concluídos (comandas fechadas) no período. */
   const totalDia = useMemo(
-    () => agDia.filter(ag => ag.status === 'concluido').reduce((s, ag) => s + valorCobradoAtendimento(ag), 0),
-    [agDia],
+    () => agsPeriodo.filter(ag => ag.status === 'concluido').reduce((s, ag) => s + valorCobradoAtendimento(ag), 0),
+    [agsPeriodo],
+  );
+  /** O já fechado mais o que falta fechar. Sessão de pacote não cobra de novo. */
+  const previstoDia = useMemo(
+    () => totalDia + agsPeriodo.filter(ag => ag.status !== 'concluido' && !ag.pacote_cliente_id).reduce((s, ag) => s + Number(ag.valor), 0),
+    [agsPeriodo, totalDia],
   );
   /**
-   * Total do dia da profissional escolhida no filtro (padrão do dono, 2026-12): o número grande segue o
+   * Total da profissional escolhida no filtro (padrão do dono, 2026-12): o número grande segue o
    * filtro e o total do salão fica ao lado. Com "Todas", só o total do salão. Mesma regra de valor.
    */
   const totalDiaProf = useMemo(
     () => filtroAtivo
-      ? agDia.filter(ag => ag.status === 'concluido' && ag.profissional?.id === filtroAtivo)
+      ? agsPeriodo.filter(ag => ag.status === 'concluido' && ag.profissional?.id === filtroAtivo)
           .reduce((s, ag) => s + valorCobradoAtendimento(ag), 0)
       : null,
-    [agDia, filtroAtivo],
+    [agsPeriodo, filtroAtivo],
   );
   const nomeProfFiltro = filtroAtivo ? (membros.find(m => m.id === filtroAtivo)?.nome ?? '').split(' ')[0] : '';
 
@@ -692,17 +641,71 @@ export default function ComandaPage() {
     if (c.comandaId === null && !podeFechar) return 'Sem permissão para fechar comanda';
   }
 
-  /** O painel envia só o ID. Abertura limitada aos cartões do dia da empresa ativa. */
-  function abrirAtendimento(id: string) {
-    if (clienteSel || fechando || sucesso) return;
+  /** Aberta vai direto para a cobrança; fechada abre para leitura. */
+  function abrirCartao(c: ClienteComanda) {
+    if (c.comandaId) void abrirComandaFechada(c);
+    else abrirComanda(c);
+  }
+
+  /** Leva a tela até o dia e abre a comanda quando ele carregar (ver `aoCarregarDia`). */
+  function abrirEmOutroDia(alvo: Abrindo) {
+    setAbrindo(alvo);
+    setDataComanda(dataDoDia(alvo.dia));
+  }
+
+  /** O painel envia só o ID. Abertura limitada aos atendimentos da empresa ativa; de outro dia, vai até lá. */
+  async function abrirAtendimento(id: string) {
+    if (clienteSel || fechando || sucesso || !empresaId) return;
     const cartao = clientesDia.find(c => c.agendamentos.some(a => a.id === id));
-    if (!cartao || bloqueioCartao(cartao)) {
-      setToast('Este atendimento não está disponível na sua lista de comandas.');
+    if (cartao) {
+      if (bloqueioCartao(cartao)) { setToast(MSG_FORA_DA_LISTA); return; }
+      setAba(cartao.comandaId ? 'fechadas' : 'abertas');
+      abrirCartao(cartao);
       return;
     }
-    if (cartao.comandaId) void abrirComandaFechada(cartao);
-    else abrirComanda(cartao);
+    const { data } = await supabase.from('agendamentos').select('data_hora_inicio').eq('empresa_id', empresaId).eq('id', id).maybeSingle();
+    const dia = data ? chaveDiaBRT((data as { data_hora_inicio: string }).data_hora_inicio) : '';
+    if (!dia || dia === diaComanda) { setToast(MSG_FORA_DA_LISTA); return; }
+    abrirEmOutroDia({ dia, agendamentoId: id });
   }
+
+  /** Clique na lista. A comanda que já está aberta continua como está, com o que foi digitado. */
+  function abrirLinha(l: LinhaLista, evento: MouseEvent) {
+    if (l.id === linhaAberta) {
+      if (evento.detail === 0) teclado.focarEditor('itens');
+      return;
+    }
+    if (l.dia === diaCarregado) abrirCartao(l.cartao);
+    else abrirEmOutroDia({ dia: l.dia, chave: l.cartao.chave });
+  }
+
+  /** Comanda sem horário marcado: sempre no dia de hoje, que é quando ela será fechada. */
+  function abrirSemHorario(c: ClienteEscolhida) {
+    setEscolhendoCliente(false);
+    const avulsa: ClienteComanda = { ...c, telefone: c.telefone || undefined, chave: `${c.id}|avulsa`, comandaId: null, agendamentos: [], avulsa: true };
+    if (diaCarregado === hojeBRT()) abrirAvulsa(avulsa);
+    else abrirEmOutroDia({ dia: hojeBRT(), avulsa });
+  }
+
+  /** Quem já tem atendimento a fechar hoje usa a comanda dele: não abre uma segunda. */
+  function abrirAvulsa(avulsa: ClienteComanda) {
+    const doDia = avulsa.id === '__sem__' ? undefined
+      : clientesDia.find(c => c.id === avulsa.id && c.comandaId === null && !bloqueioCartao(c));
+    if (doDia) setToast(`${avulsa.nome} já tem uma comanda a fechar hoje. Abri a dela.`);
+    setAba('abertas');
+    abrirComanda(doDia ?? avulsa);
+  }
+
+  const aoCarregarDia = useEffectEvent((dia: string) => {
+    if (abrindo?.dia !== dia) return;
+    setAbrindo(null);
+    if (abrindo.avulsa) { abrirAvulsa(abrindo.avulsa); return; }
+    const c = clientesDia.find(x => abrindo.chave ? x.chave === abrindo.chave : x.agendamentos.some(a => a.id === abrindo.agendamentoId));
+    if (!c || bloqueioCartao(c)) { setToast(MSG_FORA_DA_LISTA); return; }
+    setAba(c.comandaId ? 'fechadas' : 'abertas');
+    abrirCartao(c);
+  });
+  useEffect(() => { if (diaCarregado) aoCarregarDia(diaCarregado); }, [diaCarregado]);
 
   /** Próximo cliente da fila: comanda ainda aberta, horário já passou e que a pessoa pode fechar */
   function proximoClienteAberto(excluirChave: string): ClienteComanda | null {
@@ -721,6 +724,7 @@ export default function ComandaPage() {
     if (sucesso) voltarParaLista();
     setClienteSel(cliente);
     setComandaExistenteId(null);
+    setCorrigindo(false);
     const abertura = ++aberturaRef.current;
     setCargaFalhou(false);
     setItensOriginais([]);
@@ -834,6 +838,8 @@ export default function ComandaPage() {
 
     setClienteSel(cliente);
     setComandaExistenteId(comandaId);
+    setCorrigindo(false);
+    setLendoFechada(true);
     setErro(''); setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setItens([]); setItensOriginais([]); setCargaFalhou(false);
     // Edição: o split de saldo reabre como foi gravado (não recalcula sozinho ao abrir).
     setSaldoEditado(true); setSaldoDestaComanda(0); setTrocoParaSaldo(false);
@@ -904,7 +910,7 @@ export default function ComandaPage() {
     if (abertura !== aberturaRef.current) return;
     const errCarga = rCmd.error ?? rItens.error ?? rPags.error;
     if (errCarga) {
-      setItens([]); setItensOriginais([]); setCargaFalhou(true);
+      setItens([]); setItensOriginais([]); setCargaFalhou(true); setLendoFechada(false);
       setErro(mensagemErroBanco(errCarga, 'abrir a comanda'));
       return;
     }
@@ -935,7 +941,7 @@ export default function ComandaPage() {
       pagas = await carregarComissoesPagasDosItens(supabase, extras.map(e => e.item_id!));
     } catch (e) {
       if (abertura !== aberturaRef.current) return;
-      setItens([]); setItensOriginais([]); setSplits([]); setDescontoEntrada(''); setCargaFalhou(true);
+      setItens([]); setItensOriginais([]); setSplits([]); setDescontoEntrada(''); setCargaFalhou(true); setLendoFechada(false);
       setErro(mensagemErroBanco(e as { code?: string; message?: string }, 'abrir a comanda'));
       return;
     }
@@ -946,6 +952,7 @@ export default function ComandaPage() {
     })));
 
     setItens([...agItems, ...extras]);
+    setLendoFechada(false);
     // O saldo que esta comanda já usou volta ao disponível na edição (editar_comanda_v2 devolve e reconsome).
     setSaldoDestaComanda(Math.round((pags ?? []).filter((p: any) => p.metodo === 'saldo')
       .reduce((s: number, p: any) => s + Number(p.valor), 0) * 100) / 100);
@@ -1252,11 +1259,19 @@ export default function ComandaPage() {
     const reciboDescontoReserva = descontoReservaAplicado;
     setClienteSel(null);
     setComandaExistenteId(null);
-    setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
+    setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date(), ...extrasDoRecibo(), correcao: true });
+    setRecargaPeriodo(n => n + 1);
     if (empresaId) fetchBacklog(empresaId);
   }
 
   // ── Itens: adicionar/remover
+  /** Opção do campo único "Adicionar" (`servico:ID`, `produto:ID` ou `pacote:ID`). */
+  function adicionarItem(chave: string) {
+    const [tipo, id] = chave.split(':');
+    if (tipo === 'servico') adicionarServico(id);
+    else if (tipo === 'produto') adicionarProduto(id);
+    else adicionarPacote(id);
+  }
   function adicionarServico(servicoId: string) {
     const s = servicos.find(x => x.id === servicoId);
     if (!s) return;
@@ -1274,6 +1289,9 @@ export default function ComandaPage() {
   function adicionarProduto(prodId: string) {
     const p = produtos.find(x => x.id === prodId);
     if (!p) return;
+    // O mesmo produto de novo, com o mesmo preço, soma na quantidade em vez de repetir a linha.
+    const igual = itens.find(i => i.tipo === 'produto' && i.produto_id === p.id && !i.item_id && i.valor === p.preco_venda && !saindoUids.includes(i.uid));
+    if (igual) { atualizarQtd(igual.uid, String(igual.quantidade + 1).replace('.', ',')); return; }
     setItens(prev => [...prev, {
       uid: uidNovo(), tipo: 'produto', descricao: p.nome, valor: p.preco_venda, quantidade: 1, produto_id: p.id,
     }]);
@@ -1409,11 +1427,12 @@ export default function ComandaPage() {
         valor = tetoSaldo;
       } else {
         // Automático: só o que os outros pagamentos ainda não cobrem (não gasta saldo virando troco).
-        const outros = semSaldo.reduce((t, x) => t + Math.max(parseValorBR(x.valor), 0), 0);
+        // Pagamento posto pela tela (`auto`) não conta: ele se ajusta logo abaixo ao que o saldo deixar.
+        const outros = semSaldo.filter(x => !x.auto).reduce((t, x) => t + Math.max(parseValorBR(x.valor), 0), 0);
         valor = Math.round(Math.min(tetoSaldo, Math.max(totalAntesDoSaldo - outros, 0)) * 100) / 100;
       }
       if (valor <= 0) return idx < 0 ? atual : semSaldo;
-      const campo = valorParaCampo(valor);
+      const campo = valorNoCampo(valor);
       if (existente && existente.valor === campo && idx === 0) return atual;
       return [{ ...(existente ?? {}), metodo: 'saldo', valor: campo }, ...semSaldo];
     });
@@ -1425,6 +1444,8 @@ export default function ComandaPage() {
     subtotal, desconto: descontoN, erroDesconto, descontoReserva: descontoReservaAplicado, splits: splitsNumericos,
   });
   const { total, recebido, falta, troco } = resumo;
+  // O pagamento posto pela tela acompanha o total (item novo, desconto, saldo). O digitado não muda.
+  useEffect(() => { setSplits(atual => acompanharTotal(atual, total)); }, [total, tetoSaldo, saldoEditado]);
   // 109: troco como saldo e repasse da taxa
   const podeGuardarTroco = regrasSaldo.disponivel && regrasSaldo.aceitaTroco && !!clienteSel && clienteSel.id !== '__sem__' && troco > 0.01;
   const guardarTroco = podeGuardarTroco && trocoParaSaldo;
@@ -1438,6 +1459,16 @@ export default function ComandaPage() {
     ? `Não foi possível ler as taxas de reserva pagas — sem elas o desconto da reserva sairia R$ 0. Tente de novo antes de fechar. (${erroTaxasReserva})`
     : null;
 
+  /** O que a tela final precisa além dos valores: pacote usado, troco guardado e de quem é a avaliação. */
+  function extrasDoRecibo(): Pick<SucessoRecibo, 'usouPacote' | 'trocoGuardado' | 'clienteId' | 'atendimentoId'> {
+    return {
+      usouPacote: itens.some(i => !!i.agendamento_id && !!pacoteLinks[i.agendamento_id]),
+      trocoGuardado: guardarTroco,
+      clienteId: clienteSel && clienteSel.id !== '__sem__' ? clienteSel.id : undefined,
+      atendimentoId: itens.find(i => i.agendamento_id)?.agendamento_id,
+    };
+  }
+
   /**
    * Pagamentos do recibo/tela de sucesso: os lançados; com a Cortesia automática (total R$ 0
    * sem pagamento — a mesma linha que montarPagamentos grava) mostra "Cortesia R$ 0,00".
@@ -1449,38 +1480,39 @@ export default function ComandaPage() {
   }
 
   // ── Splits de pagamento
+  /** Toque numa forma: põe o que falta nela, troca de forma ou tira (regras em `shared/comanda-pagamento`). */
   function adicionarSplit(metodo: string) {
-    const valorPre = falta;
-    const cartao = metodo === 'credito' || metodo === 'debito';
-    setSplits(prev => [...prev, {
-      metodo,
-      valor: valorPre > 0 ? valorPre.toFixed(2).replace('.', ',') : '',
-      ...(cartao ? {
+    const novos = tocarForma<Split>(splits, metodo, total, valor => ({
+      metodo, valor,
+      ...(ehCartao(metodo) ? {
         maquininhaId: maquininhaPadrao(config)?.id ?? null,
         ...(regrasSaldo.repassePermitido && regrasSaldo.repassePadrao ? { repassarTaxa: true } : {}),
       } : {}),
-    }]);
+    }));
+    // Outra forma entrou no lugar do saldo: ele não volta sozinho.
+    if (splits.some(s => s.metodo === 'saldo') && !novos.some(s => s.metodo === 'saldo')) setSaldoEditado(true);
+    setSplits(novos);
   }
   function atualizarSplitRepasse(idx: number, repassarTaxa: boolean) {
     setSplits(prev => prev.map((s, i) => i === idx ? { ...s, repassarTaxa } : s));
   }
   function atualizarSplit(idx: number, valor: string) {
-    setSplits(prev => prev.map((s, i) => {
+    setSplits(prev => acompanharTotal(prev.map((s, i) => {
       if (i !== idx) return s;
-      if (s.metodo !== 'saldo') return { ...s, valor };
+      if (s.metodo !== 'saldo') return { ...s, valor, auto: false };
       // Saldo: limitado ao disponível e ao total a pagar
-      return { ...s, valor: parseValorBR(valor) > tetoSaldo + 0.005 ? valorParaCampo(tetoSaldo) : valor };
-    }));
+      return { ...s, valor: parseValorBR(valor) > tetoSaldo + 0.005 ? valorNoCampo(tetoSaldo) : valor };
+    }), total));
     if (splits[idx]?.metodo === 'saldo') setSaldoEditado(true);
   }
   function removerSplit(idx: number) {
     if (splits[idx]?.metodo === 'saldo') setSaldoEditado(true);
-    setSplits(prev => prev.filter((_, i) => i !== idx));
+    setSplits(prev => acompanharTotal(prev.filter((_, i) => i !== idx), total));
   }
   /** "Não usar saldo": tira o split de saldo e para de recriá-lo. */
   function naoUsarSaldo() {
     setSaldoEditado(true);
-    setSplits(prev => prev.filter(s => s.metodo !== 'saldo'));
+    setSplits(prev => acompanharTotal(prev.filter(s => s.metodo !== 'saldo'), total));
   }
   /** "Usar saldo": volta o split de saldo automático. */
   function usarSaldo() { setSaldoEditado(false); }
@@ -1792,7 +1824,8 @@ export default function ComandaPage() {
     const reciboDescontoReserva = descontoReservaAplicado;
     setProximoCliente(proximoClienteAberto(clienteSel.chave)?.chave ?? null);
     setClienteSel(null);
-    setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
+    setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date(), ...extrasDoRecibo() });
+    setRecargaPeriodo(n => n + 1);
     if (empresaId) fetchBacklog(empresaId);
   }
 
@@ -1802,486 +1835,247 @@ export default function ComandaPage() {
   const proximoCliente = sucesso && chaveProximoCliente && !loading
     ? clientesDia.find(c => c.chave === chaveProximoCliente && c.comandaId === null && !bloqueioCartao(c))
     : null;
-  const mostrarDetalhe = !!(clienteSel || sucesso);
+  const mostrarDetalhe = !!(clienteSel || sucesso || abrindo);
+  const soLeitura = !!comandaExistenteId && !corrigindo;
+  const cadastrada = !!clienteSel && clienteSel.id !== '__sem__';
+  const linhaAberta = clienteSel ? cartaoDoFechamento(clienteSel) : abrindo?.chave ? `${abrindo.dia}|${abrindo.chave}` : undefined;
+  const formas = METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia');
+  const escolherForma = (posicao: number) => {
+    const forma = formas[posicao - 1];
+    if (forma && !soLeitura && !fechando) adicionarSplit(forma.key);
+  };
   const teclado = useTecladoComanda({
-    chave: clienteSel?.chave, recibo: !!sucesso, ocupada: fechando || conferindoPendente,
-    semana: view === 'semana', mostrarSemana: setView, limparBusca: () => setBuscaCliente(''),
-    quantidadePagamentos: splits.length,
+    chave: linhaAberta, recibo: !!sucesso, ocupada: fechando || conferindoPendente,
+    escolherForma, limparBusca: () => setBuscaCliente(''), formasNaTela: splits.map(s => s.metodo).join('+'),
   });
+  // Com uma comanda aberta, trocar de período por uma tecla perderia o que foi digitado.
+  const livre = (acao: () => void) => () => { if (!mostrarDetalhe) acao(); };
+  useAtalhosAgenda({
+    visao: v => livre(() => setView(v === 'timeline' ? 'dia' : v))(),
+    periodo: passo => livre(() => passarPeriodo(passo))(),
+    hoje: livre(() => irParaDia(hojeBRT())),
+    buscar: teclado.buscar,
+  });
+
+  const agora = new Date(useAgora()).getTime();
+  const hoje = hojeBRT();
+  const semana = limitesSemanaDe(diaComanda);
+  const rotuloPeriodo = view === 'mes' ? rotuloMesAno(diaComanda)
+    : view === 'semana' ? `${semana.startDate.slice(8, 10)}/${semana.startDate.slice(5, 7)} a ${semana.endDate.slice(8, 10)}/${semana.endDate.slice(5, 7)}`
+    : diaComanda === hoje ? 'Hoje' : rotuloDiaCurto(diaComanda);
+  // Comandas esquecidas em outro período: as do período aberto já aparecem na lista, em âmbar.
+  const [inicioPeriodo, fimPeriodo] = chavePeriodo ? chavePeriodo.split('|') : [diaComanda, diaComanda];
+  const esquecidas = backlogVisivel.map(b => chaveDiaBRT(b.data)).filter(d => d < inicioPeriodo || d > fimPeriodo);
+  const carregandoLista = view === 'dia' ? loading : carregandoPeriodo;
+  const nAbertas = linhasDaProfissional.filter(l => l.cartao.comandaId === null).length;
+  const nFechadas = linhasDaProfissional.length - nAbertas;
+
+  // Campo único "Adicionar". Em comanda fechada só entra serviço extra: a edição não baixa estoque
+  // nem vende pacote. Pacote exige cliente cadastrada e a permissão de vender.
+  const opcoesItem = [
+    ...servicos.map(s => ({ value: chaveItem('servico', s.id), label: s.nome, sub: `Serviço, ${fmtBRL(s.preco)}` })),
+    ...(!comandaExistenteId ? produtos.map(p => ({ value: chaveItem('produto', p.id), label: p.nome, sub: `Produto, ${fmtBRL(p.preco_venda)}` })) : []),
+    ...(!comandaExistenteId && podeVenderPacote && cadastrada ? pacotesCat.map(p => ({ value: chaveItem('pacote', p.id), label: p.nome, sub: `Pacote, ${fmtBRL(p.preco)}` })) : []),
+  ];
+  const jaNaComanda = new Set(itens.map(i => (i.servico_id ? chaveItem('servico', i.servico_id) : i.produto_id ? chaveItem('produto', i.produto_id) : '')));
+  const sugestoes = itensMaisLancados(extrasRecentes, new Set(opcoesItem.map(o => o.value).filter(v => !jaNaComanda.has(v))));
+  const primeiroNome = cadastrada ? clienteSel!.nome.trim().split(/\s+/)[0] : 'a cliente';
+
+  // Recibo ao lado: a mesma conta da tela, item por item.
+  const itensDoRecibo = (lista: ComandaItem[], vinculos: Record<string, string | null>): LinhaRecibo[] => lista.map(i => ({
+    id: i.uid, nome: `${i.quantidade !== 1 ? `${String(i.quantidade).replace('.', ',')}× ` : ''}${i.descricao}`, valor: i.valor * i.quantidade,
+    texto: i.agendamento_id && vinculos[i.agendamento_id] && i.valor === 0 ? 'pacote' : undefined,
+    entrando: uidsNovos.includes(i.uid), saindo: saindoUids.includes(i.uid),
+  }));
+  const pagamentosDoRecibo = (lista: Split[]) => lista.filter(s => parseValorBR(s.valor) > 0 || s.metodo === 'cortesia')
+    .map((s, i) => ({ id: `${s.metodo}-${i}`, nome: nomeDoPagamento(s, config), valor: parseValorBR(s.valor) }));
+  /** Taxa da maquininha descontada dos cartões e o que cai para o salão. */
+  const taxaMaquininha = Math.round(splitsNumericos.reduce((soma, x) => {
+    const taxa = ehCartao(x.metodo) ? taxaDoSplit(x, config) : null;
+    if (!taxa) return soma;
+    const passado = x.valor + (x.repassarTaxa ? acrescimoRepasse(x.valor, taxa) : 0);
+    return soma + passado - valorLiquido(passado, taxa);
+  }, 0) * 100) / 100;
+
+  /** Recibo por WhatsApp, com o texto único do web e do app. */
+  function enviarRecibo(r: SucessoRecibo) {
+    const texto = gerarTextoRecibo({
+      nome: r.nome, valor: r.valor, dataIso: r.data.toISOString(),
+      itens: r.itens.map(i => ({ descricao: i.descricao, quantidade: i.quantidade, valor: i.valor })),
+      splits: r.splits.map(sp => {
+        const v = parseValorBR(sp.valor);
+        const acrescimo = ehCartao(sp.metodo) && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
+        return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
+      }),
+      desconto: r.desconto, descontoReserva: r.descontoReserva,
+      nomeBandeira: chave => nomeBandeira(config, chave),
+    });
+    window.open(linkWhatsAppRecibo(r.telefone!, texto), '_blank');
+  }
+  const avaliacaoDe = (agendamentoId?: string, clienteId?: string, nome = '') => agendamentoId && clienteId && empresaId && (
+    <AvaliacaoDetalhe key={agendamentoId} agendamentoId={agendamentoId} empresaId={empresaId} clienteId={clienteId} compacta
+      titulo={`Como ${nome.trim().split(/\s+/)[0]} avalia o atendimento?`} />
+  );
+  const semPermissaoFechar = !comandaExistenteId && !podeFechar;
+
   return (
-    <div ref={teclado.painel} onKeyDown={teclado.navegar}
-      className={`bm-page flex gap-0 -mx-4 lg:-mx-8 overflow-hidden bm-comanda-shell ${clienteSel ? '' : 'bm-comanda-com-faixa'}`}>
+    <div ref={teclado.painel} onKeyDown={teclado.navegar} className={`bm-page bm-comanda-shell${mostrarDetalhe ? ' com-comanda' : ''}`}>
       <Suspense fallback={null}>
         <AtalhoAtendimento pronto={!loading && !!meuUserId && !!empresaId} abrir={abrirAtendimento} />
       </Suspense>
       {toast && (
-        <div role="status" className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-primary text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-none">
+        <div role="status" className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-primary text-on-solid text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-none">
           <Info size={15}/>{toast}
         </div>
       )}
 
-      {/* ════ PAINEL ESQUERDO — clientes do dia ════ */}
-      <div className={`${mostrarDetalhe ? 'hidden lg:flex' : 'flex'} lg:w-[20rem] xl:w-[21rem] w-full flex-shrink-0 border-r border-border flex-col bg-bg`}>
-        {/* Header — título + toggle + week strip */}
-        <div className="px-3 pt-3 pb-2 border-b border-border flex-shrink-0">
-          {/* Linha 1: título + olho no canto (padrão do dono, 2026-12) */}
-          <div className="bm-faixa-comanda flex items-start justify-between gap-3 mb-2">
-            <div className="min-w-0">
-              <MigalhaSetor rotulo={format(dataComanda, "EEE, d 'de' MMMM", { locale: ptBR })} />
-              <h1 className="bm-faixa-titulo text-[22px] lg:text-[24px]" style={{ fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.15 }}>Comandas</h1>
-            </div>
-            <span className="bm-faixa-acoes"><PrivacyToggle /></span>
-          </div>
-          {/* Linha 2: Semana/Mês no seletor segmentado padrão */}
-          <div className="bm-comanda-view-toggle mb-2">
-            <SmoothTabs
-              variant="pill"
-              tabs={[{ key: 'semana', label: 'Semana' }, { key: 'mes', label: 'Mês' }]}
-              fundo="neutro"
-              active={view}
-              onChange={key => setView(key as 'semana' | 'mes')}
+      <CabecalhoTela titulo="Comandas" className="bm-cab-linha" apoio={carregandoLista ? 'Carregando as comandas' : (
+        `${nAbertas === 0 ? 'Nenhuma comanda a fechar' : nAbertas === 1 ? '1 comanda a fechar' : `${nAbertas} comandas a fechar`}, ${nFechadas === 1 ? '1 fechada' : `${nFechadas} fechadas`}`
+      )}>
+        <div className="ag-acoes">
+          {(hoje < inicioPeriodo || hoje > fimPeriodo) && (
+            <button type="button" className="ag-botao" aria-keyshortcuts="H" onClick={() => irParaDia(hoje)}>Hoje</button>
+          )}
+          {podeFechar && (
+            <button type="button" className="ag-botao" onClick={() => setEscolhendoCliente(true)} disabled={!empresaId || fechando || conferindoPendente}>
+              <Plus size={17} />Sem horário
+            </button>
+          )}
+        </div>
+      </CabecalhoTela>
+
+      {esquecidas.length > 0 && (
+        <div className="cmd-aviso">
+          <AlertCircle size={18} />
+          <p>
+            {esquecidas.length === 1 ? 'Uma comanda de outro dia não foi fechada, em ' : `${esquecidas.length} comandas de outros dias não foram fechadas. A mais antiga é de `}
+            {esquecidas[0].slice(8, 10)}/{esquecidas[0].slice(5, 7)}.
+          </p>
+          <button type="button" className="cmd-botao" onClick={() => { setView('dia'); setAba('abertas'); irParaDia(esquecidas[0]); }}>Ver esse dia</button>
+        </div>
+      )}
+      {erro && !clienteSel && <div role="alert" className="cmd-aviso erro"><AlertCircle size={18} /><p>{erro}</p></div>}
+
+      <div className="cmd-grade">
+        <ListaComandas
+          visao={view} dia={diaComanda} rotulo={rotuloPeriodo} aoMudarVisao={setView} aoPassar={passarPeriodo} aoEscolherDia={irParaDia}
+          busca={buscaCliente} aoBuscar={setBuscaCliente}
+          filtro={verTodas && membros.length > 0 && (
+            <SearchSelect
+              options={[{ value: '', label: 'Todas as profissionais' }, ...membros.map(m => ({ value: m.id, label: m.nome }))]}
+              value={profFiltro}
+              onChange={escolherProfFiltro}
+              placeholder="Profissional: Todas"
+              variante="filtro"
             />
+          )}
+          abertas={abertas} fechadas={fechadas} aba={aba} aoMudarAba={setAba}
+          ativa={linhaAberta} carregando={carregandoLista} erro={view === 'dia' ? erroDia : periodo?.erro}
+          aoRepetir={() => (view === 'dia' ? setDataComanda(d => new Date(d)) : (setPeriodo(null), setRecargaPeriodo(n => n + 1)))}
+          agora={agora} ocupada={fechando || conferindoPendente} bloqueio={bloqueioCartao} aoAbrir={abrirLinha}
+          totais={{
+            fechado: totalDiaProf ?? totalDia, previsto: previstoDia,
+            profissional: totalDiaProf === null ? undefined : { nome: nomeProfFiltro, salao: totalDia },
+          }}
+        />
+
+        {sucesso ? (
+          <div className="cmd-mesa">
+            <ComandaConcluida sucesso={sucesso} config={config} proximo={proximoCliente} empresaId={empresaId} usuario={meuUserId}
+              avaliacao={avaliacaoDe(sucesso.atendimentoId, sucesso.clienteId, sucesso.nome)}
+              aoAbrir={abrirCartao} aoVoltar={voltarParaLista} aoEnviar={() => enviarRecibo(sucesso)} />
+            <aside className="cmd-conta-lado parada" aria-label="Recibo">
+              <Recibo quando={rotuloDataHoraBRT(sucesso.data.toISOString())} cliente={sucesso.nome}
+                itens={itensDoRecibo(sucesso.itens, sucesso.usouPacote ? pacoteLinks : {})}
+                subtotal={sucesso.itens.reduce((t, i) => t + i.valor * i.quantidade, 0)} desconto={sucesso.desconto} reserva={sucesso.descontoReserva}
+                total={sucesso.valor} pagamentos={pagamentosDoRecibo(sucesso.splits)} />
+            </aside>
           </div>
-
-          {/* Week strip — só visível no modo Semana */}
-          {view === 'semana' && <div className="overflow-x-auto">
-            <div className="flex items-center gap-0.5">
-              <button type="button" aria-label="Dia anterior" onClick={() => navDia(-1)}
-                className="w-7 h-7 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-surface flex-shrink-0 transition">
-                <ChevronLeft size={14}/>
-              </button>
-              <div className="flex gap-0.5 flex-1 justify-between">
-                {semana.map((d, i) => {
-                  const sel = isSameDay(d, dataComanda);
-                  const hj  = chaveDiaExibido(d) === hojeBRT();
-                  return (
-                    <button key={d.toISOString()} type="button" onClick={() => selecionarDia(d)}
-                      aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })} aria-pressed={sel}
-                      className="flex flex-col items-center rounded-lg py-1.5 flex-1 transition"
-                      style={{ background: sel ? 'var(--color-primary)' : 'transparent' }}>
-                      <span style={{ fontSize: 10, fontWeight: 500, color: sel ? 'rgba(255,255,255,0.75)' : 'var(--color-ink3)', marginBottom: 1 }}>{DIAS[d.getDay()]}</span>
-                      <span className="tabular-nums" style={{ fontSize: 13.5, fontWeight: 600, color: sel ? '#fff' : hj ? 'var(--color-rose)' : 'var(--color-ink)' }}>{format(d, 'd')}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button type="button" aria-label="Próximo dia" onClick={() => navDia(1)}
-                className="w-7 h-7 rounded-[10px] flex items-center justify-center text-text-3 hover:bg-surface flex-shrink-0 transition">
-                <ChevronRight size={14}/>
-              </button>
-            </div>
-          </div>}
-
-          {/* Alerta — comandas não fechadas (qualquer dia, não só o selecionado) */}
-          {verTodas && membros.length > 0 && (
-            <div className="mt-2">
-              <SearchSelect
-                options={[{ value: '', label: 'Todas as profissionais' }, ...membros.map(m => ({ value: m.id, label: m.nome }))]}
-                value={profFiltro}
-                onChange={escolherProfFiltro}
-                placeholder="Profissional: Todas"
-                variante="filtro"
-              />
-            </div>
-          )}
-          {/* Total do dia: segue a profissional do filtro, com o total do salão ao lado. */}
-          {!loading && (
-            <div className="mt-2 rounded-[10px] bg-surface border border-border px-3.5 py-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[12.5px] font-medium text-text-3 break-words">
-                  Total do dia{totalDiaProf !== null && nomeProfFiltro ? ` · ${nomeProfFiltro}` : ''}
-                </p>
-                <p className="text-[17px] font-bold whitespace-nowrap" style={{ color: (totalDiaProf ?? totalDia) > 0 ? 'var(--color-ink)' : 'var(--color-ink4)', letterSpacing: '-0.01em' }}>
-                  <Secret>{fmtBRL(totalDiaProf ?? totalDia)}</Secret>
-                </p>
-              </div>
-              {totalDiaProf !== null && (
-                <>
-                  <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: 'var(--color-bg2)' }}>
-                    <div className="h-full rounded-full" style={{ width: `${totalDia > 0 ? Math.min(100, Math.round((totalDiaProf / totalDia) * 100)) : 0}%`, background: 'var(--color-green)' }}/>
-                  </div>
-                  <p className="text-[11.5px] text-text-3 mt-1.5">
-                    <Secret>{totalDia > 0 ? Math.round((totalDiaProf / totalDia) * 100) : 0}% do dia</Secret> · Total do salão{' '}
-                    <strong className="text-text"><Secret>{fmtBRL(totalDia)}</Secret></strong>
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-          {view !== 'mes' && (
-            <div data-busca-comanda title="Alt+Shift+B · Use as setas para escolher uma cliente e Enter para abrir">
-              <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Buscar cliente ou serviço"
-                ariaLabel="Buscar cliente na comanda" className="mt-2"/>
-              <span role="status" className="sr-only">
-                {!loading && `${clientesVisiveis.length} resultados. Use as setas para escolher uma cliente e Enter para abrir.`}
-              </span>
-            </div>
-          )}
-          {backlogVisivel.length > 0 && (
-            <button
-              onClick={() => selecionarDia(backlogVisivel[0].data)}
-              className="press w-full flex items-center gap-2 mt-2 px-3 py-2 rounded-lg text-left"
-              style={{ background: 'var(--color-rose-soft)', border: '1px solid rgba(212,96,138,0.25)' }}>
-              <AlertCircle size={14} style={{ color: 'var(--color-rose)', flexShrink: 0 }} strokeWidth={2.5}/>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-rose)', lineHeight: 1.3 }}>
-                {backlogVisivel.length === 1 ? '1 comanda não fechada' : `${backlogVisivel.length} comandas não fechadas`}
-                {' · mais antiga '}{format(backlogVisivel[0].data, 'dd/MM')}
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* Conteúdo: lista de clientes ou calendário mensal */}
-        <div className="flex-1 overflow-y-auto">
-          {view === 'mes' ? (
-            /* ── Visão mensal ── */
-            <div className="p-3">
-              <div className="flex items-center justify-between mb-2">
-                <button type="button" aria-label="Mês anterior" onClick={() => navMes(-1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronLeft size={14}/></button>
-                <p className="text-xs font-bold text-text-2 capitalize">{format(dataComanda, 'MMMM yyyy', { locale: ptBR })}</p>
-                <button type="button" aria-label="Próximo mês" onClick={() => navMes(1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-surface transition"><ChevronRight size={14}/></button>
-              </div>
-              <div className="grid grid-cols-7 gap-0.5 mb-1">
-                {DIAS.map(d => <div key={d} className="text-center text-[9px] font-semibold text-text-4 py-1">{d}</div>)}
-              </div>
-              <div className="grid grid-cols-7 gap-0.5">
-                {eachDayOfInterval({
-                  start: startOfWeek(startOfMonth(dataComanda), { weekStartsOn: 0 }),
-                  end: (() => { const e = new Date(startOfWeek(startOfMonth(dataComanda), { weekStartsOn: 0 })); e.setDate(e.getDate() + 41); return e; })(),
-                }).map(d => {
-                  const key    = format(d, 'yyyy-MM-dd');
-                  const count  = agsMes.get(key) ?? 0;
-                  const sel    = isSameDay(d, dataComanda);
-                  const hj     = chaveDiaExibido(d) === hojeBRT();
-                  const dMes   = isSameMonth(d, dataComanda);
-                  return (
-                    <div key={key} className="relative">
-                      <button type="button" onClick={() => selecionarDia(d)} aria-pressed={sel}
-                        aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
-                        className={`w-full aspect-square flex items-center justify-center rounded-lg text-xs font-bold transition
-                          ${sel ? 'bg-primary text-white' : hj ? 'bg-primary-soft text-primary' : dMes ? 'hover:bg-surface text-text-2' : 'text-text-4 hover:bg-surface'}`}>
-                        {format(d, 'd')}
-                      </button>
-                      {count > 0 && !sel && (
-                        <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent pointer-events-none"/>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : loading ? (
-            <div className="p-3 flex flex-col gap-2">
-              {[1, 2, 3, 4].map(i => <Sk key={i} className="h-16 rounded-[10px]" />)}
-            </div>
-          ) : clientesVisiveis.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">
-              <Receipt size={28} className="text-text-4 mb-2" />
-              <p className="text-sm text-text-3">
-                {buscaCliente.trim() ? `Nenhuma cliente encontrada para “${buscaCliente.trim()}”`
-                  : diaComanda === hojeBRT() ? 'Nenhum atendimento hoje' : 'Nenhum atendimento neste dia'}
-              </p>
-            </div>
+        ) : !clienteSel ? (
+          abrindo ? (
+            <div className="cmd-mesa"><section className="cmd-painel" role="status" aria-label="Abrindo a comanda">
+              <div className="cmd-topo"><Sk className="w-12 h-12 rounded-full" /><div className="flex flex-col gap-2"><Sk className="h-5 w-40" /><Sk className="h-3.5 w-56 max-w-full" /></div></div>
+              <div className="cmd-corpo">{[1, 2, 3].map(i => <Sk key={i} className="h-14 w-full rounded-xl mb-3" />)}</div>
+            </section></div>
           ) : (
-            <div className="p-2.5 flex flex-col gap-1.5">
-              {[...clientesVisiveis.filter(c => c.comandaId === null), ...clientesVisiveis.filter(c => c.comandaId !== null)].map((cliente, idx, lista) => {
-                const ativo  = clienteSel?.chave === cliente.chave;
-                const jaFeita = cliente.comandaId !== null;
-                // Comanda já fechada só reabre para quem pode editá-la; senão o card fica sem ação.
-                const bloqueio = bloqueioCartao(cliente);
-                const primeiroAg = cliente.agendamentos[0];
-                // Abertas primeiro, como cartões; fechadas depois, em cinza, sob um rótulo próprio.
-                const nAbertas = lista.filter(c => c.comandaId === null).length;
-                const rotuloGrupo = idx === 0 && !jaFeita
-                  ? `A fechar · ${nAbertas}`
-                  : jaFeita && (idx === 0 || lista[idx - 1].comandaId === null)
-                  ? `Fechadas · ${lista.length - nAbertas}`
-                  : null;
-                return (
-                  <Fragment key={cliente.chave}>
-                  {rotuloGrupo && (
-                    <p className={`px-1 text-[11.5px] font-semibold text-text-3 ${idx > 0 ? 'mt-3' : ''} mb-0.5`}>{rotuloGrupo}</p>
-                  )}
-                  <button type="button" data-cliente-comanda={cliente.chave} aria-current={ativo ? 'true' : undefined}
-                    onClick={evento => {
-                      // Retomar a mesma cliente pela busca conserva os valores já digitados.
-                      if (ativo && evento.detail === 0) return teclado.focarEditor('itens');
-                      if (jaFeita) abrirComandaFechada(cliente);
-                      else abrirComanda(cliente);
-                    }}
-                    disabled={!!bloqueio || fechando || conferindoPendente}
-                    title={bloqueio}
-                    className={`w-full text-left transition-colors ${
-                      jaFeita
-                        ? `rounded-lg px-2.5 py-1.5 ${ativo ? 'bg-surface ring-1 ring-[var(--color-border)]' : 'hover:bg-surface'}`
-                        : `rounded-[10px] px-3 py-2.5 bg-surface border shadow-[0_1px_2px_rgba(20,16,26,0.04)] ${
-                            ativo ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-primary)]'
-                          }`
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className={`${jaFeita ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs'} rounded-full flex items-center justify-center font-semibold flex-shrink-0`}
-                        style={jaFeita
-                          ? { background: 'var(--color-bg2)', color: 'var(--color-text-4)' }
-                          : { background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-                        <Retrato nome={cliente.nome}/>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`break-words ${jaFeita ? 'text-[13px] font-medium text-text-3' : 'text-[14px] font-semibold text-text'}`}>{cliente.nome}</p>
-                        <p className={`text-[12px] break-words ${jaFeita ? 'text-text-4' : 'text-text-2'}`}>
-                          {!primeiroAg ? 'Só produtos/serviços extras' : <>
-                            {fmtHora(primeiroAg.data_hora_inicio)} · {
-                              (primeiroAg.agendamento_servicos ?? []).length > 0
-                                ? [...(primeiroAg.agendamento_servicos ?? [])].sort((a, b) => a.ordem - b.ordem).map(s => s.servico?.nome).filter(Boolean).join(' + ')
-                                : primeiroAg.servico?.nome ?? '—'
-                            }
-                          </>}
-                        </p>
-                      </div>
-                      {jaFeita ? (
-                        <div className="flex items-center gap-1 flex-shrink-0 text-text-4">
-                          <Check size={12} strokeWidth={2.5}/>
-                          <span className="text-[11px] font-medium">Fechada</span>
-                        </div>
-                      ) : (
-                        <ChevronRight size={15} className="text-primary flex-shrink-0"/>
-                      )}
-                    </div>
-                    {/* Badges de agendamentos */}
-                    {cliente.agendamentos.length > 1 && (
-                      <div className="flex gap-1 mt-2 flex-wrap">
-                        {cliente.agendamentos.map(ag => (
-                          <span key={ag.id}
-                            className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-[5px] ${STATUS_COR[ag.status] ?? 'bg-bg text-text-3'}`}>
-                            {fmtHora(ag.data_hora_inicio)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </button>
-                  </Fragment>
-                );
-              })}
+            <div className="cmd-mesa cmd-nada">
+              <Receipt size={30} />
+              <h2>Nenhuma comanda aberta</h2>
+              <p>Escolha uma cliente na lista para receber o atendimento. No teclado, use as setas e Enter.</p>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* ════ PAINEL DIREITO — comanda ════ */}
-      <div className={`${mostrarDetalhe ? 'flex' : 'hidden lg:flex'} flex-1 flex-col overflow-hidden bg-surface relative`}>
-
-        {/* Tela de sucesso — inspirada em cards de transferência, adaptada para o fechamento de comanda */}
-        {sucesso && (
-          <div className="recibo absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface px-6 py-6 overflow-y-auto"
-            role="region" aria-labelledby="titulo-recibo"
-            onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); voltarParaLista(); } }}
-            style={{ animation: 'bm-fade var(--bm-dur-estado) ease backwards' }}>
-
-            <button type="button" autoFocus className="fechar-recibo" aria-label="Voltar à lista de comandas" onClick={voltarParaLista}>
-              <X size={18}/>
-            </button>
-            <div className="absolute left-3 top-3 lg:hidden"><PrivacyToggle /></div>
-            {/* Check que se desenha uma vez */}
-            <SucessoCheck icone={32} cor="var(--color-green)" fundo="var(--color-green-soft)" />
-
-            <div className="text-center">
-              <h2 id="titulo-recibo" className="text-[19px] font-semibold text-text">Comanda fechada</h2>
-              <p className="text-text-2 text-[14px] font-semibold tabular-nums mt-0.5">
-                <Secret>{fmtBRL(sucesso.valor)}</Secret>
-              </p>
-            </div>
-
-            {/* Cards conectados: Cliente → Pagamento */}
-            <div className="w-full max-w-xs flex flex-col" style={{ gap: 0 }}>
-              <div className="bm-stagger rounded-xl rounded-b-none border border-b-0 border-border bg-bg px-3.5 py-2.5"
-                style={{ '--bm-i': 0, '--bm-step': '80ms' } as React.CSSProperties}>
-                <span className="flex items-center gap-1.5 text-[12px] font-medium text-text-3 mb-1">
-                  <User size={11} strokeWidth={2.5}/> Cliente
-                </span>
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
-                    <Retrato nome={sucesso.nome}/>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-text break-words">{sucesso.nome}</p>
-                    {sucesso.telefone && <p className="text-xs text-text-4">{sucesso.telefone}</p>}
-                  </div>
-                </div>
-              </div>
-              <div className="bm-stagger rounded-xl rounded-t-none border border-t-0 border-border bg-bg px-3.5 py-2.5"
-                style={{ '--bm-i': 1, '--bm-step': '80ms' } as React.CSSProperties}>
-                <span className="flex items-center gap-1.5 text-[12px] font-medium text-text-3 mb-1">
-                  <ArrowRight size={11} strokeWidth={2.5}/> Pagamento
-                </span>
-                <div className="flex flex-col gap-1">
-                  {sucesso.splits.map((s, i) => {
-                    const m = infoMetodo(s.metodo);
-                    const MIcon = m.icon;
-                    return (
-                      <div key={i} className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: m.bg }}>
-                          <MIcon size={13} style={{ color: m.cor }}/>
-                        </div>
-                        <span className="text-sm font-semibold text-text">
-                          {m.label}{s.bandeira ? ` ${nomeBandeira(config, s.bandeira)}` : ''}
-                          {s.metodo === 'credito' && (s.parcelas ?? 1) > 1 ? ` ${s.parcelas}x` : ''}
-                        </span>
-                        <span className="text-xs text-text-4 ml-auto">
-                          <Secret>{fmtBRL(parseValorBR(s.valor))}</Secret>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Rodapé: itens + desconto, com tooltip nativo */}
-            <div className="flex items-center gap-1.5 text-xs text-text-3">
-              <span>
-                {sucesso.itens.length} {sucesso.itens.length === 1 ? 'item' : 'itens'}
-                {sucesso.descontoReserva > 0 && <> · Taxa de reserva paga <Secret>{fmtBRL(sucesso.descontoReserva)}</Secret></>}
-                {sucesso.desconto > 0 && <> · Desconto <Secret>{fmtBRL(sucesso.desconto)}</Secret></>}
-              </span>
-              <span title={`Fechada em ${format(sucesso.data, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`}>
-                <Info size={12} className="text-text-4"/>
-              </span>
-            </div>
-
-            {proximoCliente && empresaId && (
-              <AvancoRecibo key={proximoCliente.chave} empresa={empresaId} usuario={meuUserId}
-                avancar={() => abrirComanda(proximoCliente)} />
-            )}
-            <div className="flex flex-col items-center gap-2 w-full max-w-xs">
-              {sucesso.telefone && (
-                <button
-                  onClick={() => {
-                    const texto = gerarTextoRecibo({
-                      nome: sucesso.nome, valor: sucesso.valor, dataIso: sucesso.data.toISOString(),
-                      itens: sucesso.itens.map(i => ({ descricao: i.descricao, quantidade: i.quantidade, valor: i.valor })),
-                      splits: sucesso.splits.map(sp => {
-                        const v = parseValorBR(sp.valor);
-                        const cartao = sp.metodo === 'credito' || sp.metodo === 'debito';
-                        const acrescimo = cartao && sp.repassarTaxa ? acrescimoRepasse(v, taxaDoSplit(sp, config)) : 0;
-                        return { metodo: sp.metodo, valor: v, bandeira: sp.bandeira, parcelas: sp.parcelas, acrescimo };
-                      }),
-                      desconto: sucesso.desconto, descontoReserva: sucesso.descontoReserva,
-                      nomeBandeira: chave => nomeBandeira(config, chave),
-                    });
-                    window.open(linkWhatsAppRecibo(sucesso.telefone!, texto), '_blank');
-                  }}
-                  className="press w-full h-11 px-6 rounded-lg text-white text-[14px] font-semibold flex items-center justify-center gap-2"
-                  style={{ background: 'var(--color-green)' }}>
-                  <Share2 size={16}/>
-                  Compartilhar recibo
-                </button>
-              )}
-              {proximoCliente ? (
-                <button
-                  onClick={() => abrirComanda(proximoCliente)}
-                  className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
-                  Ir agora para {proximoCliente.nome}
-                </button>
-              ) : (
-                <button onClick={voltarParaLista}
-                  className="press w-full h-11 px-6 rounded-lg text-[14px] font-semibold border border-border text-text-2">
-                  Voltar
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {sucesso ? null : !clienteSel ? (
-          /* Estado vazio */
-          <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-            <div className="w-14 h-14 rounded-xl bg-bg flex items-center justify-center mb-4">
-              <Receipt size={28} className="text-text-4"/>
-            </div>
-            <h2 className="text-[17px] font-semibold text-text mb-1.5">Nenhuma comanda aberta</h2>
-            <p className="text-sm text-text-3 max-w-xs">
-              Selecione um cliente na lista ao lado para abrir a comanda do atendimento.
-            </p>
-          </div>
+          )
         ) : (
-          /* Comanda aberta */
-          <>
-            {/* Header da comanda */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold" style={{ background: 'var(--color-bg2)', color: 'var(--color-ink2)' }}>
-                  <Retrato nome={clienteSel.nome}/>
-                </div>
-                <div>
-                  <h2 tabIndex={-1} data-titulo-comanda className="text-[16px] font-semibold text-text rounded-sm">{clienteSel.nome}</h2>
-                  <p className="text-xs text-text-3 break-words">
-                    {resumoCabecalhoComanda(clienteSel.agendamentos)}
-                  </p>
+          <div className="cmd-mesa">
+            <section className="cmd-painel" aria-label={`Comanda de ${clienteSel.nome}`}>
+              <header className="cmd-topo">
+                <Retrato nome={clienteSel.nome} tam={48} />
+                <div className="cmd-topo-nome">
+                  <h2 tabIndex={-1} data-titulo-comanda>{clienteSel.nome}</h2>
+                  <p>{clienteSel.avulsa ? 'Sem horário marcado' : resumoCabecalhoComanda(clienteSel.agendamentos)}</p>
                   {comandaExistenteId && fechadaEm.at && (
-                    <p className="text-xs text-text-3 break-words">
+                    <p>
                       Fechada em {rotuloDataHoraBRT(fechadaEm.at)}
-                      {fechadaEm.original && fechadaEm.original !== fechadaEm.at ? ` · fechada originalmente em ${rotuloDataHoraBRT(fechadaEm.original)}` : ''}
+                      {fechadaEm.original && fechadaEm.original !== fechadaEm.at ? `, fechada originalmente em ${rotuloDataHoraBRT(fechadaEm.original)}` : ''}
                     </p>
                   )}
                 </div>
-              </div>
-              <button type="button" data-voltar-comanda aria-label="Voltar à lista sem salvar a comanda"
-                disabled={fechando || conferindoPendente} onClick={() => setClienteSel(null)}
-                className="flex items-center gap-1.5 px-3 h-8 rounded-lg hover:bg-bg text-text-3 transition text-[12.5px] font-medium">
-                <X size={14}/>
-                <span className="hidden sm:inline">Voltar</span>
-              </button>
-            </div>
+                {comandaExistenteId && <span className={`cmd-selo ${corrigindo ? 'ambar' : 'verde'}`}>{corrigindo ? 'Corrigindo' : 'Fechada'}</span>}
+                <button type="button" data-voltar-comanda aria-label={soLeitura ? 'Voltar à lista de comandas' : 'Voltar à lista sem salvar a comanda'}
+                  className="cmd-voltar" disabled={fechando || conferindoPendente} onClick={() => setClienteSel(null)}>
+                  <ArrowLeft size={20} /><X size={18} />
+                </button>
+              </header>
 
-            {/* Corpo: itens e pagamento à esquerda, resumo e fechar à direita (empilha no celular) */}
-            <div className="flex-1 min-h-0 flex flex-col xl:flex-row">
-            <div className="flex-1 overflow-y-auto">
-              <div className="max-w-3xl px-5 py-5 flex flex-col gap-6">
-
-                {/* ── 110: dia e hora dos atendimentos e histórico (comanda fechada) ── */}
-                {comandaExistenteId && Object.keys(datasEditadas).length > 0 && (
-                  <section>
-                    <h3 className="text-[14.5px] font-semibold text-text mb-3">{ROTULO_DIA_HORA}</h3>
-                    <div className="rounded-[10px] border border-border divide-y divide-[var(--color-border-soft)] overflow-hidden">
+              {soLeitura ? (
+                <>
+                  {erro && <div className="cmd-corpo"><div role="alert" className="cmd-aviso erro"><AlertCircle size={18} /><p>{erro}</p></div></div>}
+                  <ComandaFechada lendo={lendoFechada} falhou={cargaFalhou} taxa={taxaMaquininha} recebe={recebido + acrescimoTotal - troco - taxaMaquininha}
+                    retorno={cadastrada && clienteSel.agendamentos[0] ? `/agenda?repetir=${encodeURIComponent(clienteSel.agendamentos[0].id)}` : undefined}
+                    avaliacao={cadastrada && avaliacaoDe(clienteSel.agendamentos[0]?.id, clienteSel.id, clienteSel.nome)}
+                    historico={<HistoricoAlteracoes alteracoes={alteracoes} />}
+                    aoRepetir={() => void abrirComandaFechada(clienteSel)}
+                    aoCorrigir={() => { setCorrigindo(true); teclado.focarEditor('itens'); }}
+                    aoEnviar={clienteSel.telefone ? () => enviarRecibo({
+                      nome: clienteSel.nome, valor: total, telefone: clienteSel.telefone, itens, splits: splitsParaRecibo(),
+                      desconto: descontoN, descontoReserva: descontoReservaAplicado, data: fechadaEm.at ? new Date(fechadaEm.at) : new Date(),
+                    }) : undefined} />
+                </>
+              ) : (
+                <div className="cmd-corpo">
+                  {cadastrada && !comandaExistenteId && clienteSel.agendamentos.length > 0 && (
+                    <LembreteDaComanda cliente={clienteSel} recado={clienteSel.agendamentos.map(a => a.observacao?.trim()).filter(Boolean).join('. ')}
+                      servicoIds={clienteSel.agendamentos.flatMap(a => (a.agendamento_servicos?.length ? a.agendamento_servicos : [a]).map(s => s.servico?.id)).filter((id): id is string => !!id)} />
+                  )}
+                  {/* ── 110: dia e hora dos atendimentos da comanda fechada ── */}
+                  {comandaExistenteId && Object.keys(datasEditadas).length > 0 && (
+                    <section className="cmd-datas">
+                      <h3>{ROTULO_DIA_HORA}</h3>
                       {Object.entries(datasEditadas).map(([agId, d]) => {
                         const ag = clienteSel.agendamentos.find(a => a.id === agId);
-                        const mudou = !!datasAlteradas[agId];
                         return (
-                          <div key={agId} className="px-4 py-3 bg-surface flex flex-wrap items-center gap-2">
-                            <span className="flex-1 min-w-[140px] text-[13.5px] font-semibold text-text break-words">
-                              {ag?.servico?.nome ?? 'Atendimento'}
-                              {mudou && <span className="ml-2 text-[11.5px] font-medium text-amber">alterado</span>}
-                            </span>
-                            <input type="date" value={d.dia} aria-label="Dia do atendimento"
-                              disabled={!podeEditarFechada || fechando}
-                              onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], dia: v } })); }}
-                              className="h-9 rounded-lg border border-border bg-bg px-2 text-[13px] text-text disabled:opacity-60" />
-                            <input type="time" value={d.hora} aria-label="Hora do atendimento"
-                              disabled={!podeEditarFechada || fechando}
-                              onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], hora: v } })); }}
-                              className="h-9 rounded-lg border border-border bg-bg px-2 text-[13px] text-text disabled:opacity-60" />
+                          <div key={agId}>
+                            <span>{ag?.servico?.nome ?? 'Atendimento'}{datasAlteradas[agId] && <i>alterado</i>}</span>
+                            <input type="date" value={d.dia} aria-label="Dia do atendimento" disabled={!podeEditarFechada || fechando}
+                              onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], dia: v } })); }} />
+                            <input type="time" value={d.hora} aria-label="Hora do atendimento" disabled={!podeEditarFechada || fechando}
+                              onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], hora: v } })); }} />
                           </div>
                         );
                       })}
-                    </div>
-                    <HistoricoAlteracoes alteracoes={alteracoes} />
-                  </section>
-                )}
+                    </section>
+                  )}
 
-                {/* ── Seção: Serviços ── */}
-                <section>
-                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Itens</h3>
-                  <div className="flex flex-col gap-3">
-                    <div className="rounded-[10px] border border-border divide-y divide-[var(--color-border-soft)] overflow-hidden empty:hidden">
+                  {/* ── Itens ── */}
+                  <h3 className="sr-only">Itens</h3>
+                  <ul className="cmd-itens">
                     {itens.map(item => {
-                      // Edição de comanda fechada: produto/pacote já baixaram estoque ou
-                      // foram vendidos no fechamento — valor, quantidade e remoção ficam
-                      // só leitura. Atendimento também não sai da comanda (continuaria
-                      // concluído com esta comanda_id, contando na receita).
+                      // Edição de comanda fechada: produto/pacote já baixaram estoque ou foram vendidos no
+                      // fechamento: valor, quantidade e remoção ficam só leitura. Atendimento também não sai da
+                      // comanda (continuaria concluído com esta comanda_id, contando na receita).
                       const emEdicao = !!comandaExistenteId;
                       const itemSoLeitura = emEdicao && (item.tipo === 'produto' || item.tipo === 'pacote');
                       // Atendimento coberto por sessão de pacote: valor travado em R$ 0 (para cobrar,
-                      // desvincule o pacote) — no fechamento novo e na edição.
+                      // desvincule o pacote), no fechamento novo e na edição.
                       const cobertoPorPacote = item.tipo === 'agendamento' && !!item.agendamento_id && !!pacoteLinks[item.agendamento_id];
                       // Pacote "a cobrar": valor combinado na venda (a função recusa outro valor; desconto
                       // só pelo desconto da comanda) e quantidade 1. Pode sair da comanda (fica pendente).
@@ -2290,636 +2084,421 @@ export default function ComandaPage() {
                       const qtdSoLeitura = emEdicao || aCobrar;
                       const travadoComissao = emEdicao && !!item.comissao_paga;
                       const podeRemover = (!emEdicao || item.tipo === 'servico') && !travadoComissao;
+                      const Icone = item.tipo === 'produto' ? Package : item.tipo === 'pacote' ? Layers : Scissors;
                       return (
-                      // Linha que entra (item recém-adicionado) ou sai (removido): abre/fecha a própria altura.
-                      <div key={item.uid} className={`bm-linha${uidsNovos.current.has(item.uid) ? ' bm-linha-entra' : ''}${saindoUids.includes(item.uid) ? ' bm-linha-sai' : ''}`}>
-                      <div className="px-4 py-3 bg-surface">
-                        {/* Linha principal */}
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[13.5px] font-semibold text-text break-words">{item.descricao}</p>
-                            <p className="text-[12px] text-text-3 break-words mt-0.5">
-                              {item.tipo === 'agendamento' ? 'Serviço agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
-                              {item.profissional ? ` · ${item.profissional}` : ''}
-                            </p>
-                          </div>
-                          {/* Quantidade (só itens extras) */}
-                          {item.tipo !== 'agendamento' && (
-                            <div className="flex items-center gap-1 flex-shrink-0">
-                              <span className="text-xs text-text-3">Qtd</span>
-                              <input
-                                aria-label={`Quantidade de ${item.descricao}`}
-                                defaultValue={item.quantidade}
-                                onBlur={e => { if (!qtdSoLeitura) atualizarQtd(item.uid, e.target.value); }}
-                                readOnly={qtdSoLeitura}
-                                title={emEdicao ? 'Quantidade não muda na edição de comanda fechada' : aCobrar ? 'Pacote a cobrar entra com quantidade 1' : undefined}
-                                inputMode="decimal"
-                                className={`w-14 h-8 px-2 text-sm text-center font-semibold rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition ${qtdSoLeitura ? 'opacity-60 cursor-not-allowed' : ''}`}
-                              />
-                            </div>
-                          )}
-                          {/* Valor editável (produto/pacote só leitura em edição) */}
-                          <div className="flex items-center gap-1 flex-shrink-0">
-                            <span className="text-xs text-text-3">R$</span>
-                            <input
-                              // key pelo valor: vincular/desvincular pacote muda o valor e o campo precisa refletir
-                              key={item.valor}
-                              aria-label={`Valor de ${item.descricao}`}
-                              defaultValue={item.valor.toFixed(2).replace('.', ',')}
-                              onBlur={e => { if (!valorSoLeitura) atualizarValor(item.uid, e.target.value); }}
-                              readOnly={valorSoLeitura}
-                              title={cobertoPorPacote ? 'Coberto por sessão de pacote — desvincule para cobrar' : itemSoLeitura ? 'Produtos e pacotes não mudam na edição de comanda fechada' : aCobrar ? TEXTO_ITEM_A_COBRAR : undefined}
-                              inputMode="decimal"
-                              className={`w-20 h-8 px-2 text-sm text-right font-semibold rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition ${valorSoLeitura ? 'opacity-60 cursor-not-allowed' : ''}`}
-                            />
-                          </div>
-                          {podeRemover ? (
-                            <button type="button" aria-label={`Remover ${item.descricao} da comanda`}
-                              onClick={evento => {
-                                if (evento.detail === 0) teclado.focarEditor('itens');
-                                removerItem(item.uid);
-                              }}
-                              title={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
-                              <Trash2 size={13}/>
-                            </button>
-                          ) : (
-                            <span className="w-7 h-7 flex-shrink-0" aria-hidden/>
-                          )}
-                        </div>
-                        {/* Pacote "a cobrar": mesma nota do app (texto único em shared) */}
-                        {aCobrar && !emEdicao && (
-                          <p className="text-[11px] text-text-3 mt-1.5">{TEXTO_ITEM_A_COBRAR}</p>
-                        )}
-                        {/* Seletor de profissional para serviços extras */}
-                        {item.tipo === 'servico' && (
-                          <div className="mt-2">
-                            <select
-                              aria-label={`Profissional para ${item.descricao}`}
-                              value={item.profissional_id ?? ''}
-                              onChange={e => atualizarProfissional(item.uid, e.target.value)}
-                              disabled={travadoComissao}
-                              className="w-full h-8 px-2 text-xs rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition text-text-2"
-                            >
-                              <option value="">Profissional (opcional)</option>
-                              {membros.map(m => (
-                                <option key={m.id} value={m.id}>{m.nome}</option>
-                              ))}
-                            </select>
-                            {travadoComissao && (
-                              <p className="text-[11px] text-text-3 mt-1">Comissão já paga — profissional e remoção travadas</p>
-                            )}
-                          </div>
-                        )}
-                        {/* Vínculo com sessão de pacote — uma vez por atendimento, não por linha de serviço */}
-                        {item.tipo === 'agendamento' && item.agendamento_id &&
-                         item === itens.find(i => i.agendamento_id === item.agendamento_id) && (() => {
-                          const agendamentoId = item.agendamento_id!;
-                          const idVinculado = pacoteLinks[agendamentoId];
-                          // Na edição o pacote vinculado pode ter saído dos ativos (esgotou com esta sessão):
-                          // o selo continua, com nome genérico, para dar para desvincular.
-                          const pacoteVinculado = pacotesClienteAtivos.find(p => p.id === idVinculado)
-                            ?? (comandaExistenteId && idVinculado ? { id: idVinculado, nome: '' } : undefined);
-                          if (pacoteVinculado) {
-                            const parcial = atendimentosPacoteParcial.includes(agendamentoId);
-                            return (
-                              <div className={`mt-2 rounded-lg border px-3 py-2 ${parcial ? 'bg-amber-soft border-amber/20' : 'bg-green-soft border-green/20'}`}>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className={`text-xs font-semibold break-words ${parcial ? 'text-amber' : 'text-green'}`}>
-                                  {pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE} — ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}
+                        // Linha que entra (item recém-adicionado) ou sai (removido): abre/fecha a própria altura.
+                        <li key={item.uid} className={`bm-linha${uidsNovos.includes(item.uid) ? ' bm-linha-entra' : ''}${saindoUids.includes(item.uid) ? ' bm-linha-sai' : ''}`}>
+                          <div>
+                            <div className="cmd-item">
+                              <span className={`cmd-item-icone ${item.tipo}`}><Icone size={18} /></span>
+                              <span className="cmd-item-nome">
+                                <b>{item.descricao}</b>
+                                <small>
+                                  {item.tipo === 'agendamento' ? 'Agendado' : item.tipo === 'servico' ? 'Serviço extra' : item.tipo === 'produto' ? 'Produto' : 'Pacote'}
+                                  {item.profissional ? `, com ${item.profissional.split(' ')[0]}` : ''}
+                                </small>
+                              </span>
+                              {/* Quantidade (só itens extras) */}
+                              {item.tipo !== 'agendamento' && (
+                                <span className={`cmd-qtd${qtdSoLeitura ? ' travada' : ''}`} title={emEdicao ? 'Quantidade não muda na edição de comanda fechada' : aCobrar ? 'Pacote a cobrar entra com quantidade 1' : undefined}>
+                                  {!qtdSoLeitura && <button type="button" aria-label={`Tirar um ${item.descricao}`} disabled={item.quantidade <= 1} onClick={() => atualizarQtd(item.uid, String(item.quantidade - 1).replace('.', ','))}><Minus size={15} /></button>}
+                                  <input
+                                    key={item.quantidade}
+                                    aria-label={`Quantidade de ${item.descricao}`}
+                                    defaultValue={String(item.quantidade).replace('.', ',')}
+                                    onBlur={e => { if (!qtdSoLeitura) atualizarQtd(item.uid, e.target.value); }}
+                                    readOnly={qtdSoLeitura}
+                                    inputMode="decimal"
+                                  />
+                                  {!qtdSoLeitura && <button type="button" aria-label={`Mais um ${item.descricao}`} onClick={() => atualizarQtd(item.uid, String(item.quantidade + 1).replace('.', ','))}><Plus size={15} /></button>}
                                 </span>
-                                {/* Na edição (105) o desvincular vai para editar_comanda_v2: devolve a sessão e
-                                    cria a comissão sobre o valor cobrado. */}
-                                <button onClick={() => desvincularPacote(agendamentoId)}
-                                  className="text-xs font-semibold text-text-4 hover:text-red flex-shrink-0">
-                                  Desvincular
-                                </button>
-                              </div>
-                              {parcial && (
-                                <p className="text-[11px] text-amber mt-1">{AVISO_PACOTE_PARCIAL}</p>
                               )}
-                              </div>
-                            );
-                          }
-                          // Na edição (105) vincular também vale: editar_comanda_v2 grava o vínculo junto com
-                          // o R$ 0,00 (sem a 105 a gravação recusa, nunca zera sem vínculo).
-                          // Pacote só vale se cobrir TODOS os serviços do atendimento (A7). Linha do
-                          // atendimento sem servico_id = não dá para saber se cobre: não oferece pacote.
-                          const servicoIds = servicoIdsDoAtendimento(itens.filter(i => i.agendamento_id === agendamentoId));
-                          if (!servicoIds) return null;
-                          const { elegiveis, temParcial } = pacotesDoAtendimento(pacotesClienteAtivos, servicoIds);
-                          if (elegiveis.length === 0) {
-                            return temParcial ? (
-                              <p className="text-[11px] text-text-3 mt-2">{AVISO_PACOTE_PARCIAL}</p>
-                            ) : null;
-                          }
-                          return (
-                            <div className="mt-2">
-                              <SearchSelect
-                                options={elegiveis.map(p => ({ value: p.id, label: p.nome, sub: p.saldoTexto }))}
-                                value=""
-                                onChange={id => vincularPacote(agendamentoId, id)}
-                                placeholder="Vincular a sessão de pacote..."
-                              />
+                              {/* Valor editável (produto/pacote só leitura em edição) */}
+                              {cobertoPorPacote && item.valor === 0 ? <b className="cmd-incluso">Incluso</b> : (
+                                <label className={`cmd-dinheiro${valorSoLeitura ? ' travada' : ''}`}
+                                  title={cobertoPorPacote ? 'Coberto por sessão de pacote: desvincule para cobrar' : itemSoLeitura ? 'Produtos e pacotes não mudam na edição de comanda fechada' : aCobrar ? TEXTO_ITEM_A_COBRAR : undefined}>
+                                  <span aria-hidden>R$</span>
+                                  <input
+                                    // key pelo valor: vincular/desvincular pacote muda o valor e o campo precisa refletir
+                                    key={item.valor}
+                                    aria-label={`Valor de ${item.descricao}`}
+                                    defaultValue={valorNoCampo(item.valor)}
+                                    onBlur={e => { if (!valorSoLeitura) atualizarValor(item.uid, e.target.value); }}
+                                    readOnly={valorSoLeitura}
+                                    inputMode="decimal"
+                                  />
+                                </label>
+                              )}
+                              {podeRemover ? (
+                                <button type="button" className="cmd-icone tirar" aria-label={`Remover ${item.descricao} da comanda`}
+                                  title={item.tipo === 'agendamento' ? 'Remover da comanda (não cancela o agendamento)' : aCobrar ? TITULO_TIRAR_A_COBRAR : 'Remover'}
+                                  onClick={evento => {
+                                    if (evento.detail === 0) teclado.focarEditor('itens');
+                                    removerItem(item.uid);
+                                  }}><Trash2 size={16} /></button>
+                              ) : <span className="cmd-icone" aria-hidden />}
                             </div>
-                          );
-                        })()}
-                      </div>
-                      </div>
-                      );
-                    })}
-
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                    {/* Adicionar serviço extra */}
-                    <SearchSelect
-                      options={servicos.map(s => ({ value: s.id, label: s.nome, sub: fmtBRL(s.preco) }))}
-                      value=""
-                      onChange={adicionarServico}
-                      placeholder="+ Adicionar serviço extra..."
-                    />
-                    {/* Adicionar produto — não em edição: editarComanda não baixa estoque nem registra venda */}
-                    {!comandaExistenteId && (
-                    <SearchSelect
-                      options={produtos.map(p => ({ value: p.id, label: p.nome, sub: fmtBRL(p.preco_venda) }))}
-                      value=""
-                      onChange={adicionarProduto}
-                      placeholder="+ Adicionar produto / bebida..."
-                    />
-                    )}
-                    {/* Vender pacote (requer cliente cadastrado) — não em edição: editarComanda não vende pacote */}
-                    {!comandaExistenteId && podeVenderPacote && clienteSel && clienteSel.id !== '__sem__' && (
-                      <SearchSelect
-                        options={pacotesCat.map(p => ({ value: p.id, label: p.nome, sub: fmtBRL(p.preco) }))}
-                        value=""
-                        onChange={adicionarPacote}
-                        placeholder="+ Vender pacote..."
-                      />
-                    )}
-                    </div>
-                  </div>
-                </section>
-
-                {/* ── Seção: Desconto ── */}
-                {podeDesconto && (
-                <section>
-                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Desconto</h3>
-                  <div className="flex items-center gap-3 bg-surface rounded-[10px] px-4 py-3 border border-border">
-                    <Tag size={16} className="text-text-3 flex-shrink-0"/>
-                    <span className="text-sm text-text-2 flex-1">Desconto</span>
-                    {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
-                    <div className="flex rounded-lg border border-border overflow-hidden flex-shrink-0">
-                      {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
-                        <button key={modo} type="button"
-                          onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                          aria-pressed={descontoModo === modo}
-                          className={`h-8 px-2.5 text-xs font-bold transition ${descontoModo === modo ? 'bg-primary text-white' : 'bg-surface text-text-3 hover:text-text'}`}>
-                          {rotulo}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="relative">
-                      <input
-                        aria-label={descontoModo === 'percentual' ? 'Desconto em porcentagem' : 'Desconto em reais'}
-                        value={descontoEntrada}
-                        onChange={e => setDescontoEntrada(e.target.value)}
-                        inputMode="decimal"
-                        placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
-                        className={`w-24 h-8 px-2 pr-7 text-sm text-right rounded-lg border bg-surface focus:outline-none focus:border-accent transition font-semibold ${erroDesconto ? 'border-red' : 'border-border'}`}
-                      />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-3 font-bold">{descontoModo === 'percentual' ? '%' : 'R$'}</span>
-                    </div>
-                  </div>
-                  {erroDesconto && (
-                    <p className="text-xs text-red font-semibold mt-2">{erroDesconto}</p>
-                  )}
-                </section>
-                )}
-
-
-                {/* ── Seção: Pagamento ── */}
-                <section>
-                  <h3 className="text-[14.5px] font-semibold text-text mb-3">Pagamento</h3>
-
-                  {/* Saldo da cliente disponível (na edição, inclui o que esta comanda já usou) */}
-                  {podeUsarSaldo && saldoUsavel > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3 rounded-[10px] px-4 py-2.5 border border-border" style={{ background: 'var(--color-surface2)' }}>
-                      <span className="flex items-center gap-2 text-[13px] text-text-2 break-words">
-                        <Wallet size={14} strokeWidth={2} style={{ color: METODO_SALDO.cor }} className="flex-shrink-0"/>
-                        <span>{ROTULO_SALDO}: <Secret>{fmtBRL(saldoUsavel)}</Secret> disponível</span>
-                      </span>
-                      {/* 109: tipos de item desligados limitam o que o saldo paga */}
-                      {limiteTiposSaldo < totalAntesDoSaldo - 0.005 && (
-                        <span className="w-full text-xs text-text-3">
-                          Nesta comanda o saldo paga até <Secret>{fmtBRL(limiteTiposSaldo)}</Secret>. {textoTiposSaldo(regrasSaldo)}
-                        </span>
-                      )}
-                      {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
-                        <button type="button" onClick={evento => {
-                          if (evento.detail === 0) teclado.focarEditor('pagamento');
-                          usarSaldo();
-                        }}
-                          className="text-xs font-semibold text-primary underline">
-                          Usar saldo
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Chips de método */}
-                  <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Adicionar forma de pagamento"
-                    aria-keyshortcuts="Alt+Shift+P" title="Alt+Shift+P · Use as setas para escolher o pagamento">
-                    {METODOS_PAG.filter(m => podeDesconto || m.key !== 'cortesia').map(({ key, label, icon: Icon, cor }) => (
-                      <button key={key} type="button" data-metodo-comanda={key} disabled={fechando}
-                        onClick={evento => {
-                          teclado.selecionarValor.current = evento.detail === 0;
-                          adicionarSplit(key);
-                        }}
-                        className="flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-surface text-[13px] font-medium text-text-2 transition hover:border-[var(--color-ink3)] hover:text-text">
-                        <Icon size={14} strokeWidth={2} style={{ color: cor }}/>{label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Splits */}
-                  {splits.length > 0 && (
-                    <div className="flex flex-col gap-2 mb-3">
-                      {splits.map((s, i) => {
-                        const m = infoMetodo(s.metodo);
-                        const IconM = m.icon;
-                        const isCard = s.metodo === 'credito' || s.metodo === 'debito';
-                        if (s.metodo === 'saldo') return (
-                          <div key={i} className="flex flex-col gap-2 rounded-[10px] px-4 py-3 border border-border bg-surface">
-                            <div className="flex flex-wrap items-center gap-3">
-                              <IconM size={16} strokeWidth={2} style={{ color: m.cor }} className="flex-shrink-0"/>
-                              <span className="text-sm font-semibold flex-1 min-w-[120px] break-words" style={{ color: m.cor }}>{m.label}</span>
-                              <span className="text-xs text-text-3">R$</span>
-                              <input
-                                value={s.valor}
-                                onChange={e => atualizarSplit(i, e.target.value)}
-                                inputMode="decimal"
-                                placeholder="0,00"
-                                aria-label="Valor usado do saldo da cliente"
-                                className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
-                              />
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs text-text-3 break-words">Até <Secret>{fmtBRL(tetoSaldo)}</Secret> nesta comanda</span>
-                              <button type="button" onClick={evento => {
-                                if (evento.detail === 0) teclado.focarEditor('pagamento');
-                                naoUsarSaldo();
-                              }}
-                                className="text-xs font-semibold text-text-2 underline hover:text-red transition">
-                                Não usar saldo
-                              </button>
-                            </div>
-                          </div>
-                        );
-                        return (
-                          <div key={i} className="flex flex-col gap-2 rounded-[10px] px-4 py-3 border border-border bg-surface">
-                            <div className="flex items-center gap-3">
-                              <IconM size={16} strokeWidth={2} style={{ color: m.cor }} className="flex-shrink-0"/>
-                              <span className="text-sm font-semibold flex-1" style={{ color: m.cor }}>{m.label}</span>
-                              <span className="text-xs text-text-3">R$</span>
-                              <input data-valor-pagamento aria-label={`Valor do pagamento em ${m.label}`}
-                                value={s.valor}
-                                onChange={e => atualizarSplit(i, e.target.value)}
-                                inputMode="decimal"
-                                placeholder="0,00"
-                                className="w-28 h-9 px-3 text-sm text-right tabular-nums rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition font-semibold"
-                              />
-                              <button type="button" aria-label={`Remover pagamento em ${m.label}`}
-                                onClick={evento => {
-                                  if (evento.detail === 0) teclado.focarEditor('pagamento');
-                                  removerSplit(i);
-                                }}
-                                className="w-7 h-7 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition flex-shrink-0">
-                                <X size={13}/>
-                              </button>
-                            </div>
-                            {isCard && opcoesMaquininha(config, maquininhaDoSplit(s)?.id).textoUnica && (
-                              <span className="text-xs text-text-3">{opcoesMaquininha(config, maquininhaDoSplit(s)?.id).textoUnica}</span>
-                            )}
-                            {isCard && opcoesMaquininha(config, maquininhaDoSplit(s)?.id).mostrarSeletor && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-text-3 flex-shrink-0">Maquininha:</span>
-                                <select
-                                  aria-label={`Maquininha do pagamento em ${m.label}`}
-                                  value={maquininhaDoSplit(s)?.id ?? ''}
-                                  onChange={e => atualizarSplitMaquininha(i, e.target.value)}
-                                  className="h-7 px-2 rounded-lg border border-border/50 bg-surface text-xs font-semibold focus:outline-none focus:border-accent transition"
-                                  style={{ color: m.cor }}>
-                                  {/* Maquininha gravada que foi desativada continua visível, marcada "(desativada)", no pagamento reaberto */}
-                                  {opcoesMaquininha(config, maquininhaDoSplit(s)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
+                            {/* Pacote "a cobrar": mesma nota do app (texto único em shared) */}
+                            {aCobrar && !emEdicao && (<p className="cmd-item-nota">{TEXTO_ITEM_A_COBRAR}</p>)}
+                            {/* Seletor de profissional para serviços extras */}
+                            {item.tipo === 'servico' && (
+                              <div className="cmd-item-nota">
+                                <select aria-label={`Profissional para ${item.descricao}`} value={item.profissional_id ?? ''} disabled={travadoComissao}
+                                  onChange={e => atualizarProfissional(item.uid, e.target.value)}>
+                                  <option value="">Profissional (opcional)</option>
+                                  {membros.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
                                 </select>
+                                {travadoComissao && <span>Comissão já paga: profissional e remoção travadas</span>}
                               </div>
                             )}
-                            {isCard && (
-                              <div className="flex gap-1.5 flex-wrap">
-                                {(() => {
-                                  // Bandeira gravada que foi desativada continua visível no pagamento reaberto
-                                  const ativas = bandeirasAtivas(config);
-                                  const extra = s.bandeira && !ativas.some(b => b.chave === s.bandeira)
-                                    ? [{ chave: s.bandeira, nome: nomeBandeira(config, s.bandeira) }] : [];
-                                  return [...ativas, ...extra].map(b => (
-                                    <button key={b.chave} type="button" aria-pressed={s.bandeira === b.chave} onClick={() => atualizarSplitBandeira(i, b.chave)}
-                                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
-                                        s.bandeira === b.chave
-                                          ? 'bg-white/60 border-current'
-                                          : 'border-border/50 opacity-60 hover:opacity-100 hover:border-current'
-                                      }`}
-                                      style={{ color: m.cor }}>
-                                      {b.nome}
-                                    </button>
-                                  ));
-                                })()}
-                              </div>
-                            )}
-                            {s.metodo === 'credito' && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-text-3 flex-shrink-0">Parcelas:</span>
-                                <select
-                                  aria-label="Parcelas no crédito"
-                                  value={s.parcelas ?? 1}
-                                  onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}
-                                  className="h-7 px-2 rounded-lg border border-border/50 bg-surface text-xs font-semibold focus:outline-none focus:border-accent transition"
-                                  style={{ color: m.cor }}>
-                                  {(() => {
-                                    const maq = maquininhaDoSplit(s);
-                                    const opcoes = maq ? parcelasDisponiveis(maq) : [1];
-                                    // Parcelas gravadas acima do máximo atual continuam visíveis no reaberto
-                                    const atual = s.parcelas ?? 1;
-                                    return (opcoes.includes(atual) ? opcoes : [...opcoes, atual]).map(n => (
-                                      <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ''}</option>
-                                    ));
-                                  })()}
-                                </select>
-                              </div>
-                            )}
-                            {isCard && (() => {
-                              const valorN = parseValorBR(s.valor);
-                              // Pagamento reaberto e não alterado mostra a taxa gravada (a mesma que será salva)
-                              const taxa   = taxaDoSplit(s, config);
-                              if (taxa === null) {
-                                // Taxa nunca inventada: fecha normalmente, gravando o pagamento sem taxa.
+                            {/* Vínculo com sessão de pacote: uma vez por atendimento, não por linha de serviço */}
+                            {item.tipo === 'agendamento' && item.agendamento_id &&
+                             item === itens.find(i => i.agendamento_id === item.agendamento_id) && (() => {
+                              const agendamentoId = item.agendamento_id!;
+                              const idVinculado = pacoteLinks[agendamentoId];
+                              // Na edição o pacote vinculado pode ter saído dos ativos (esgotou com esta sessão):
+                              // o selo continua, com nome genérico, para dar para desvincular.
+                              const pacoteVinculado = pacotesClienteAtivos.find(p => p.id === idVinculado)
+                                ?? (comandaExistenteId && idVinculado ? { id: idVinculado, nome: '' } : undefined);
+                              if (pacoteVinculado) {
+                                const parcial = atendimentosPacoteParcial.includes(agendamentoId);
                                 return (
-                                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber">
-                                    <AlertCircle size={12}/>
-                                    <span>Taxa não cadastrada para esta combinação</span>
+                                  <div className={`cmd-pacote ${parcial ? 'ambar' : 'verde'}`}>
+                                    <Layers size={17} />
+                                    <span>
+                                      <b>{pacoteVinculado.nome ? `${ROTULO_SESSAO_PACOTE}: ${pacoteVinculado.nome}` : ROTULO_SESSAO_PACOTE}</b>
+                                      {parcial && <small>{AVISO_PACOTE_PARCIAL}</small>}
+                                    </span>
+                                    {/* Na edição (105) o desvincular vai para editar_comanda_v2: devolve a sessão e
+                                        cria a comissão sobre o valor cobrado. */}
+                                    <button type="button" className="cmd-botao pequeno" onClick={() => desvincularPacote(agendamentoId)}>Desvincular</button>
                                   </div>
                                 );
                               }
-                              // 109: repasse da taxa à cliente (cartão com taxa > 0 e a opção ligada)
-                              const podeRepassar = regrasSaldo.repassePermitido && taxa > 0;
-                              const repassar = podeRepassar && !!s.repassarTaxa;
-                              const acrescimo = repassar ? acrescimoRepasse(valorN, taxa) : 0;
-                              const liq    = valorLiquido(valorN, taxa);
-                              return (
-                                <>
-                                  {podeRepassar && (
-                                    <label className="flex items-center gap-2.5 rounded-lg px-3 py-2 bg-surface2 cursor-pointer">
-                                      <input type="checkbox" checked={repassar}
-                                        onChange={e => atualizarSplitRepasse(i, e.target.checked)}
-                                        className="w-4 h-4 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }}/>
-                                      <span className="text-[13px] font-semibold text-text">Repassar taxa da maquininha à cliente</span>
-                                    </label>
-                                  )}
-                                  {!valorN ? null : repassar ? (
-                                    <div className="rounded-lg px-3 py-2.5 bg-amber-soft flex flex-col gap-1">
-                                      <div className="flex items-center justify-between text-[13px] text-text-2">
-                                        <span>Taxa {fmtTaxa(taxa)}</span>
-                                        <span className="tabular-nums">+ <Secret>{fmtBRL(acrescimo)}</Secret></span>
-                                      </div>
-                                      <div className="flex items-center justify-between text-sm font-bold text-amber">
-                                        <span>Passar na maquininha</span>
-                                        <span className="tabular-nums text-base"><Secret>{fmtBRL(valorN + acrescimo)}</Secret></span>
-                                      </div>
-                                      <p className="text-xs text-text-3">O salão recebe <Secret>{fmtBRL(valorN)}</Secret> líquidos. {TEXTO_REPASSE}</p>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center justify-between text-xs opacity-70" style={{ color: m.cor }}>
-                                      <span>Taxa {fmtTaxa(taxa)}</span>
-                                      <span>Líquido {fmtBRL(liq)}</span>
-                                    </div>
-                                  )}
-                                </>
-                              );
+                              // Na edição (105) vincular também vale: editar_comanda_v2 grava o vínculo junto com
+                              // o R$ 0,00 (sem a 105 a gravação recusa, nunca zera sem vínculo).
+                              // Pacote só vale se cobrir TODOS os serviços do atendimento (A7). Linha do
+                              // atendimento sem servico_id = não dá para saber se cobre: não oferece pacote.
+                              const servicoIds = servicoIdsDoAtendimento(itens.filter(i => i.agendamento_id === agendamentoId));
+                              if (!servicoIds) return null;
+                              const { elegiveis, temParcial } = pacotesDoAtendimento(pacotesClienteAtivos, servicoIds);
+                              if (elegiveis.length === 0) return temParcial ? <p className="cmd-item-nota">{AVISO_PACOTE_PARCIAL}</p> : null;
+                              return elegiveis.map(p => (
+                                <div key={p.id} className="cmd-pacote">
+                                  <Layers size={17} />
+                                  <span><b>{p.nome}</b><small>{p.saldoTexto}</small></span>
+                                  <button type="button" className="cmd-botao pequeno cheio" onClick={() => vincularPacote(agendamentoId, p.id)}>Usar 1 sessão</button>
+                                </div>
+                              ));
                             })()}
                           </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {itens.length === 0 && !cargaFalhou && <p className="cmd-dica">Adicione o que foi feito ou vendido.</p>}
+
+                  <div className="cmd-adicionar">
+                    <SearchSelect options={opcoesItem} value="" onChange={adicionarItem}
+                      placeholder={comandaExistenteId ? 'Adicionar serviço extra' : podeVenderPacote && cadastrada ? 'Adicionar serviço, produto ou pacote' : 'Adicionar serviço ou produto'} />
+                    {sugestoes.length > 0 && (
+                      <div className="cmd-sugestoes" role="group" aria-label="Mais lançados">
+                        {sugestoes.map(chave => {
+                          const o = opcoesItem.find(x => x.value === chave)!;
+                          return <button key={chave} type="button" onClick={() => adicionarItem(chave)}><Plus size={14} />{o.label}</button>;
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Desconto ── */}
+                  {podeDesconto && (
+                    <div className="cmd-desconto">
+                      <h3>Desconto</h3>
+                      {/* Seletor % / R$: trocar o modo limpa o valor para não reinterpretar o número */}
+                      <div className="ag-visao" role="group" aria-label="Tipo de desconto">
+                        {([['valor', 'R$'], ['percentual', '%']] as const).map(([modo, rotulo]) => (
+                          <button key={modo} type="button" aria-pressed={descontoModo === modo}
+                            onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}>{rotulo}</button>
+                        ))}
+                      </div>
+                      <label className={`cmd-dinheiro${erroDesconto ? ' com-erro' : ''}`}>
+                        <span aria-hidden>{descontoModo === 'percentual' ? '%' : 'R$'}</span>
+                        <input
+                          aria-label={descontoModo === 'percentual' ? 'Desconto em porcentagem' : 'Desconto em reais'}
+                          value={descontoEntrada}
+                          onChange={e => setDescontoEntrada(e.target.value)}
+                          inputMode="decimal"
+                          placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
+                        />
+                      </label>
+                      {erroDesconto && <p role="alert">{erroDesconto}</p>}
+                    </div>
+                  )}
+
+                  {/* ── Pagamento ── */}
+                  <section className="cmd-pagar">
+                    <h3>{total > 0.01 || itens.length === 0 ? `Como ${primeiroNome} vai pagar?` : 'Nada a cobrar'}</h3>
+                    {itens.length > 0 && total < 0.01 && (
+                      <p className="cmd-dica">
+                        {descontoReservaAplicado > 0 && descontoN === 0 ? 'A taxa de reserva já paga cobre o total.'
+                          : atendimentosVinculados(itens, pacoteLinks).length > 0 ? 'O pacote cobre o atendimento.'
+                          : 'O total está zerado.'}
+                        {resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && ' Será registrado como Cortesia.'}
+                      </p>
+                    )}
+
+                    {/* Saldo da cliente disponível (na edição, inclui o que esta comanda já usou) */}
+                    {podeUsarSaldo && saldoUsavel > 0 && (
+                      <div className="cmd-saldo">
+                        <Wallet size={17} style={{ color: tintaNoTema(METODO_SALDO.cor) }} />
+                        <span>
+                          {ROTULO_SALDO}: <Secret>{fmtBRL(saldoUsavel)}</Secret> disponível
+                          {/* 109: tipos de item desligados limitam o que o saldo paga */}
+                          {limiteTiposSaldo < totalAntesDoSaldo - 0.005 && (
+                            <small>Nesta comanda o saldo paga até <Secret>{fmtBRL(limiteTiposSaldo)}</Secret>. {textoTiposSaldo(regrasSaldo)}</small>
+                          )}
+                        </span>
+                        {!splits.some(s => s.metodo === 'saldo') && tetoSaldo > 0 && (
+                          <button type="button" className="cmd-botao pequeno" onClick={evento => {
+                            if (evento.detail === 0) teclado.focarEditor('pagamento');
+                            usarSaldo();
+                          }}>Usar saldo</button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Um toque põe tudo o que falta na forma; o número é a tecla dela */}
+                    {(total >= 0.01 || itens.length === 0) && <div className="cmd-formas" role="group" aria-label="Adicionar forma de pagamento" style={{ '--n': formas.length } as React.CSSProperties}
+                      aria-keyshortcuts="Alt+Shift+P" title="Teclas 1 a 5, ou Alt+Shift+P e as setas">
+                      {formas.map(({ key, label, icon: Icon, cor }, i) => {
+                        const posto = splits.filter(s => s.metodo === key).reduce((t, s) => t + parseValorBR(s.valor), 0);
+                        return (
+                          <button key={key} type="button" data-metodo-comanda={key} aria-label={label} aria-keyshortcuts={String(i + 1)}
+                            aria-pressed={splits.some(s => s.metodo === key)} disabled={fechando || total < 0.01}
+                            onClick={evento => {
+                              // Em dinheiro, quase sempre se digita o valor recebido: com mouse, o campo já vem
+                              // pronto. No toque não, para o teclado virtual não cobrir a tela.
+                              teclado.selecionarValor.current = evento.detail === 0
+                                || (key === 'dinheiro' && !!window.matchMedia?.('(pointer: fine)').matches);
+                              adicionarSplit(key);
+                            }}>
+                            <Icon size={22} strokeWidth={1.9} style={{ color: tintaNoTema(cor) }} />
+                            <b>{label}</b>
+                            {posto > 0 && <small><Secret>{fmtBRL(posto)}</Secret></small>}
+                            <kbd aria-hidden>{i + 1}</kbd>
+                          </button>
                         );
                       })}
-                    </div>
-                  )}
+                    </div>}
 
-                  {/* Resumo de pagamento */}
-                  {splits.length > 0 && (
-                    <div className={`rounded-[10px] px-4 py-3 border ${
-                      falta <= 0.01 && troco <= 0.01
-                        ? 'bg-green-soft border-green/20'
-                        : falta > 0.01
-                        ? 'bg-amber-soft border-amber/20'
-                        : 'bg-primary-soft border-primary/20'
-                    }`}>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-text-2">Recebido</span>
-                        <span className="text-sm font-bold text-text"><Secret>{fmtBRL(recebido)}</Secret></span>
+                    {splits.length > 0 && (
+                      <ul className="cmd-pagos">
+                        {splits.map((s, i) => {
+                          const m = infoMetodo(s.metodo);
+                          const isCard = ehCartao(s.metodo);
+                          const icone = <span className="cmd-pago-icone" style={{ background: fundoNoTema(m.cor, m.bg), color: tintaNoTema(m.cor) }}><m.icon size={17} /></span>;
+                          if (s.metodo === 'saldo') return (
+                            <li key={i}>
+                              <div className="cmd-pago">
+                                {icone}
+                                <b>{m.label}<small>Até <Secret>{fmtBRL(tetoSaldo)}</Secret> nesta comanda</small></b>
+                                <label className="cmd-dinheiro"><span aria-hidden>R$</span>
+                                  <input value={s.valor} onChange={e => atualizarSplit(i, e.target.value)} inputMode="decimal" placeholder="0,00" aria-label="Valor usado do saldo da cliente" />
+                                </label>
+                                <button type="button" className="cmd-botao pequeno" onClick={evento => {
+                                  if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                  naoUsarSaldo();
+                                }}>Não usar saldo</button>
+                              </div>
+                            </li>
+                          );
+                          return (
+                            <li key={i}>
+                              <div className="cmd-pago">
+                                {icone}
+                                <b>{m.label}</b>
+                                <label className="cmd-dinheiro"><span aria-hidden>R$</span>
+                                  <input data-valor-pagamento aria-label={`Valor do pagamento em ${m.label}`} value={s.valor}
+                                    onChange={e => atualizarSplit(i, e.target.value)} inputMode="decimal" placeholder="0,00" />
+                                </label>
+                                <button type="button" className="cmd-icone tirar" aria-label={`Remover pagamento em ${m.label}`}
+                                  onClick={evento => {
+                                    if (evento.detail === 0) teclado.focarEditor('pagamento');
+                                    removerSplit(i);
+                                  }}><X size={16} /></button>
+                              </div>
+                              {isCard && (
+                                <div className="cmd-cartao">
+                                  {opcoesMaquininha(config, maquininhaDoSplit(s)?.id).textoUnica && <p>{opcoesMaquininha(config, maquininhaDoSplit(s)?.id).textoUnica}</p>}
+                                  {/* Bandeira gravada que foi desativada continua visível no pagamento reaberto */}
+                                  <div className="cmd-bandeiras" role="group" aria-label={`Bandeira do pagamento em ${m.label}`}>
+                                    {[...bandeirasAtivas(config), ...(s.bandeira && !bandeirasAtivas(config).some(b => b.chave === s.bandeira)
+                                      ? [{ chave: s.bandeira, nome: nomeBandeira(config, s.bandeira) }] : [])].map(b => (
+                                      <button key={b.chave} type="button" aria-pressed={s.bandeira === b.chave} onClick={() => atualizarSplitBandeira(i, b.chave)}>{b.nome}</button>
+                                    ))}
+                                  </div>
+                                  <div className="cmd-cartao-campos">
+                                    {opcoesMaquininha(config, maquininhaDoSplit(s)?.id).mostrarSeletor && (
+                                      <label>Maquininha
+                                        <select aria-label={`Maquininha do pagamento em ${m.label}`} value={maquininhaDoSplit(s)?.id ?? ''} onChange={e => atualizarSplitMaquininha(i, e.target.value)}>
+                                          {/* Maquininha gravada que foi desativada continua visível, marcada "(desativada)", no pagamento reaberto */}
+                                          {opcoesMaquininha(config, maquininhaDoSplit(s)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
+                                        </select>
+                                      </label>
+                                    )}
+                                    {s.metodo === 'credito' && (
+                                      <label>Parcelas
+                                        <select aria-label="Parcelas no crédito" value={s.parcelas ?? 1} onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}>
+                                          {(() => {
+                                            const maq = maquininhaDoSplit(s);
+                                            const opcoes = maq ? parcelasDisponiveis(maq) : [1];
+                                            // Parcelas gravadas acima do máximo atual continuam visíveis no reaberto
+                                            const atual = s.parcelas ?? 1;
+                                            return (opcoes.includes(atual) ? opcoes : [...opcoes, atual]).map(n => (
+                                              <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ` de ${fmtBRL(parseValorBR(s.valor) / n)}`}</option>
+                                            ));
+                                          })()}
+                                        </select>
+                                      </label>
+                                    )}
+                                  </div>
+                                  {(() => {
+                                    const valorN = parseValorBR(s.valor);
+                                    // Pagamento reaberto e não alterado mostra a taxa gravada (a mesma que será salva)
+                                    const taxa = taxaDoSplit(s, config);
+                                    // Taxa nunca inventada: fecha normalmente, gravando o pagamento sem taxa.
+                                    if (taxa === null) return <p className="ambar"><AlertCircle size={13} />Taxa não cadastrada para esta combinação</p>;
+                                    // 109: repasse da taxa à cliente (cartão com taxa > 0 e a opção ligada)
+                                    const podeRepassar = regrasSaldo.repassePermitido && taxa > 0;
+                                    const repassar = podeRepassar && !!s.repassarTaxa;
+                                    const acrescimo = repassar ? acrescimoRepasse(valorN, taxa) : 0;
+                                    return (
+                                      <>
+                                        {podeRepassar && (
+                                          <label className="cmd-repasse">
+                                            <input type="checkbox" checked={repassar} onChange={e => atualizarSplitRepasse(i, e.target.checked)} />
+                                            Repassar taxa da maquininha à cliente
+                                          </label>
+                                        )}
+                                        {!valorN ? null : repassar ? (
+                                          <div className="cmd-passar">
+                                            <p><span>Passar na maquininha</span><b><Secret>{fmtBRL(valorN + acrescimo)}</Secret></b></p>
+                                            <small>Taxa {fmtTaxa(taxa)}: + <Secret>{fmtBRL(acrescimo)}</Secret>. O salão recebe <Secret>{fmtBRL(valorN)}</Secret> líquidos. {TEXTO_REPASSE}</small>
+                                          </div>
+                                        ) : <p>Taxa {fmtTaxa(taxa)}. O salão recebe <b><Secret>{fmtBRL(valorLiquido(valorN, taxa))}</Secret></b>.</p>}
+                                      </>
+                                    );
+                                  })()}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    {podeDividir(splits, total) && (
+                      <button type="button" className="cmd-dividir" onClick={() => {
+                        setSplits(prev => dividirEmDuas(prev, total));
+                        teclado.focarEditor('pagamento');
+                      }}><SplitSquareHorizontal size={16} />Dividir em duas formas</button>
+                    )}
+
+                    {splits.length > 0 && falta > 0.01 && (
+                      <p className="cmd-situacao ambar"><span>Falta</span><b><Secret>{fmtBRL(falta)}</Secret></b><small>Toque na outra forma para completar.</small></p>
+                    )}
+                    {troco > 0.01 && (
+                      <div className="cmd-troco">
+                        <p className="cmd-situacao"><span>Troco</span><b><Secret>{fmtBRL(troco)}</Secret></b></p>
+                        {/* 109: o troco pode ficar como saldo da cliente (só com cliente cadastrada) */}
+                        {podeGuardarTroco && (
+                          <fieldset>
+                            <legend>O que fazer com o troco?</legend>
+                            {([
+                              [false, 'Devolver em dinheiro', `${primeiroNome} leva ${fmtBRL(troco)} agora.`],
+                              [true, 'Guardar como saldo da cliente', 'Fica no saldo para a próxima visita.'],
+                            ] as const).map(([valor, titulo, desc]) => (
+                              <label key={String(valor)}>
+                                <input type="radio" name="destino-troco" checked={trocoParaSaldo === valor} onChange={() => setTrocoParaSaldo(valor)} />
+                                <span><b>{titulo}</b><small>{desc}</small></span>
+                              </label>
+                            ))}
+                          </fieldset>
+                        )}
                       </div>
-                      {falta > 0.01 && (
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-sm font-semibold text-amber">Falta</span>
-                          <span className="text-sm font-bold text-amber"><Secret>{fmtBRL(falta)}</Secret></span>
-                        </div>
-                      )}
-                      {troco > 0.01 && (
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-sm font-semibold text-primary">Troco</span>
-                          <span className="text-sm font-bold text-primary"><Secret>{fmtBRL(troco)}</Secret></span>
-                        </div>
-                      )}
-                      {/* 109: o troco pode ficar como saldo da cliente (só com cliente cadastrada) */}
-                      {podeGuardarTroco && (
-                        <fieldset className="mt-3 flex flex-col gap-2">
-                          <legend className="text-[12.5px] font-semibold text-text-2 mb-2">O que fazer com o troco?</legend>
-                          {([
-                            [false, 'Devolver em dinheiro', `A cliente leva ${fmtBRL(troco)} agora.`],
-                            [true, 'Guardar como saldo da cliente', 'Fica no saldo para a próxima visita.'],
-                          ] as const).map(([valor, titulo, desc]) => (
-                            <label key={String(valor)} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 border border-border bg-surface cursor-pointer">
-                              <input type="radio" name="destino-troco" checked={trocoParaSaldo === valor}
-                                onChange={() => setTrocoParaSaldo(valor)}
-                                className="mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }}/>
-                              <span>
-                                <span className="block text-[13.5px] font-semibold text-text">{titulo}</span>
-                                <span className="text-xs text-text-3">{desc}</span>
-                              </span>
-                            </label>
-                          ))}
-                        </fieldset>
-                      )}
-                      {falta <= 0.01 && troco <= 0.01 && (
-                        <div className="flex items-center justify-center gap-1.5 mt-2">
-                          <Check size={14} className="text-green" strokeWidth={3}/>
-                          <span className="text-green text-sm font-bold">Valor quitado</span>
-                        </div>
+                    )}
+                  </section>
+
+                  {erro && <div role="alert" className="cmd-aviso erro"><AlertCircle size={18} /><p>{erro}</p></div>}
+
+                  {/* Fechamento sem resposta: confere no banco antes de repetir com outro conteúdo */}
+                  {!comandaExistenteId && pendentes[cartaoDoFechamento(clienteSel)] && (
+                    <div className="cmd-aviso ambar">
+                      <AlertCircle size={18} />
+                      <p>A tentativa anterior ficou sem resposta e pode ter fechado a comanda. Repita sem mudar nada, ou confira antes.</p>
+                      <button type="button" className="cmd-botao" onClick={conferirTentativaPendente} disabled={conferindoPendente}>
+                        {conferindoPendente ? 'Conferindo...' : 'Recarregar'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Recibo e fechar: ao lado no computador; em telas menores, só o total e o botão, presos ao rodapé */}
+            <aside tabIndex={-1} data-resumo-comanda aria-label="Conferir pagamento" className={`cmd-conta-lado${soLeitura ? ' parada' : ''}`}>
+              {lendoFechada ? <Sk className="h-64 w-full rounded-2xl" /> : (
+                <Recibo
+                  quando={fechadaEm.at ? rotuloDataHoraBRT(fechadaEm.at) : diaComanda === hoje ? 'Hoje' : rotuloDiaCurto(diaComanda)}
+                  cliente={clienteSel.nome} itens={itensDoRecibo(itens, pacoteLinks)} subtotal={subtotal}
+                  desconto={descontoN} rotuloDesconto={descontoModo === 'percentual' ? `${String(descontoEntradaN).replace('.', ',')}%` : undefined}
+                  reserva={descontoReservaAplicado} total={total}
+                  acrescimo={acrescimoTotal} clientePaga={recebido + acrescimoTotal}
+                  pagamentos={pagamentosDoRecibo(splits)} falta={splits.length > 0 ? falta : 0} troco={troco} trocoGuardado={guardarTroco} />
+              )}
+              {!soLeitura && (
+                <>
+                  <button type="button" data-confirmar-comanda aria-keyshortcuts="F Alt+Shift+R" className="cmd-fechar press" onClick={fecharComanda}
+                    disabled={fechando || cargaFalhou || !!bloqueioTaxaReserva || !!bloqueioPacoteParcial || !configPronta || itens.length === 0 || !empresaId || !resumo.podeFechar || semPermissaoFechar || (!comandaExistenteId && !!comandasParciais[clienteSel.id])}
+                    title={semPermissaoFechar ? 'Sem permissão para fechar comanda' : undefined}>
+                    {fechando ? (comandaExistenteId ? 'Salvando...' : 'Fechando...')
+                      : itens.length === 0 ? 'Adicione um item'
+                      : falta > 0 && !resumo.podeFechar && !erroDesconto ? <>Falta <Secret>{fmtBRL(falta)}</Secret></>
+                      : <>{comandaExistenteId ? <Pencil size={16} strokeWidth={2.4} /> : <Check size={18} strokeWidth={2.4} />}{comandaExistenteId ? 'Salvar correção' : 'Fechar comanda'}<kbd aria-hidden>F</kbd></>}
+                  </button>
+                  {comandaExistenteId && (
+                    <button type="button" className="cmd-botao largo" disabled={fechando} onClick={() => void abrirComandaFechada(clienteSel)}>Descartar correção</button>
+                  )}
+                  {bloqueioPacoteParcial && (
+                    <div className={`cmd-motivo${estadoPacotes === 'carregando' && bloqueioCargaPacote ? '' : ' erro'}`}>
+                      <p>{bloqueioPacoteParcial}</p>
+                      {bloqueioCargaPacote && estadoPacotes === 'erro' && (
+                        <>
+                          <button type="button" onClick={() => setRecargaPacotes(n => n + 1)}>Tentar de novo</button>
+                          <button type="button" onClick={() => atendimentosVinculados(itens, pacoteLinks).forEach(id => desvincularPacote(id))}>{ROTULO_DESVINCULAR_TODOS}</button>
+                        </>
                       )}
                     </div>
                   )}
-
-                </section>
-
-                {/* Erro */}
-                {erro && (
-                  <div role="alert" className="flex items-center gap-2 bg-red-soft rounded-lg px-4 py-3 border border-red/20">
-                    <AlertCircle size={16} className="text-red flex-shrink-0"/>
-                    <p className="text-sm text-red">{erro}</p>
-                  </div>
-                )}
-
-                {/* Fechamento sem resposta: confere no banco antes de repetir com outro conteúdo */}
-                {!comandaExistenteId && clienteSel && pendentes[cartaoDoFechamento(clienteSel)] && (
-                  <div className="flex items-center gap-2 bg-amber/10 rounded-lg px-4 py-3 border border-amber/30">
-                    <AlertCircle size={16} className="text-amber flex-shrink-0"/>
-                    <p className="text-sm text-amber flex-1">
-                      A tentativa anterior ficou sem resposta e pode ter fechado a comanda. Repita sem mudar nada, ou confira antes.
-                    </p>
-                    <button type="button" onClick={conferirTentativaPendente} disabled={conferindoPendente}
-                      className="text-xs font-bold text-primary underline flex-shrink-0 disabled:opacity-50">
-                      {conferindoPendente ? 'Conferindo...' : 'Recarregar'}
-                    </button>
-                  </div>
-                )}
-
-                {/* Espaço para o footer fixo */}
-                <div className="h-4"/>
-              </div>
-            </div>
-
-            {/* Lateral: resumo + fechar (no celular, rodapé fixo) */}
-            <aside tabIndex={-1} data-resumo-comanda aria-label="Conferir pagamento"
-              className="flex-shrink-0 xl:w-[300px] border-t xl:border-t-0 xl:border-l border-border flex flex-col" style={{ background: 'var(--color-surface2)' }}>
-
-              {/* Resumo de valores */}
-              <section className="hidden xl:flex px-5 pt-5 flex-col gap-1.5 text-[13.5px]">
-                <div className={`items-center justify-between ${descontoN > 0 || descontoReservaAplicado > 0 ? 'flex' : 'hidden xl:flex'}`}>
-                  <span className="text-text-3">Subtotal</span>
-                  <span className="tabular-nums text-text"><Secret>{fmtBRL(subtotal)}</Secret></span>
-                </div>
-                {descontoN > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-text-3">Desconto {descontoModo === 'percentual' && <span className="text-text-4">{String(descontoEntradaN).replace('.', ',')}%</span>}</span>
-                    <span className="tabular-nums text-text">− <Secret>{fmtBRL(descontoN)}</Secret></span>
-                  </div>
-                )}
-                {descontoReservaAplicado > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-text-3">Taxa de reserva paga</span>
-                    <span className="tabular-nums text-text">− <Secret>{fmtBRL(descontoReservaAplicado)}</Secret></span>
-                  </div>
-                )}
-                <div className="flex items-baseline justify-between border-t border-border pt-2.5 mt-1">
-                  <span className="font-semibold text-text">Total</span>
-                  <span className="text-[22px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></span>
-                </div>
-                {/* 109: taxa repassada (não entra no total da comanda) */}
-                {acrescimoTotal > 0 && (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-text-3">Taxa repassada</span>
-                      <span className="tabular-nums text-text">+ <Secret>{fmtBRL(acrescimoTotal)}</Secret></span>
+                  {bloqueioTaxaReserva && (
+                    <div className="cmd-motivo erro">
+                      <p>{bloqueioTaxaReserva}</p>
+                      <button type="button" onClick={recarregarTaxasReserva} disabled={recarregandoTaxas}>{recarregandoTaxas ? 'Carregando...' : 'Tentar de novo'}</button>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-text">Cliente paga</span>
-                      <span className="tabular-nums font-bold text-text"><Secret>{fmtBRL(recebido + acrescimoTotal)}</Secret></span>
-                    </div>
-                  </>
-                )}
-                {splits.length > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-text-3">Recebido</span>
-                    <span className={`tabular-nums font-medium ${falta > 0.01 ? 'text-amber' : 'text-green'}`}><Secret>{fmtBRL(recebido)}</Secret></span>
-                  </div>
-                )}
-              </section>
-            <div className="px-4 xl:px-5 py-3 xl:py-4 xl:mt-auto">
-              <div>
-                <div className="flex items-center gap-3">
-                {/* Celular: só o total ao lado do botão (o resumo completo fica na lateral do desktop) */}
-                <div className="xl:hidden flex-shrink-0 leading-tight">
-                  <p className="text-[11px] text-text-3">Total{descontoN > 0 ? ` · −${fmtBRL(descontoN)}` : ''}</p>
-                  <p className="text-[18px] font-bold text-text" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></p>
-                </div>
-                <button type="button" data-confirmar-comanda aria-keyshortcuts="Alt+Shift+R"
-                  onClick={fecharComanda}
-                  disabled={fechando || cargaFalhou || !!bloqueioTaxaReserva || !!bloqueioPacoteParcial || !configPronta || itens.length === 0 || !empresaId || !resumo.podeFechar || (!comandaExistenteId && !podeFechar) || (!comandaExistenteId && !!clienteSel && !!comandasParciais[clienteSel.id])}
-                  title={!comandaExistenteId && !podeFechar ? 'Sem permissão para fechar comanda' : undefined}
-                  className="flex-1 xl:w-full h-11 rounded-lg text-white font-semibold text-[14.5px] hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
-                  style={{ background: 'var(--color-primary)' }}
-                >
-                  {fechando ? (
-                    'Fechando...'
-                  ) : (
-                    <>
-                      {comandaExistenteId ? <Pencil size={16} strokeWidth={2.5}/> : <Check size={18} strokeWidth={2.5}/>}
-                      <span className="xl:hidden">{comandaExistenteId ? 'Salvar edição' : 'Fechar comanda'}</span>
-                      <span className="hidden xl:inline">{comandaExistenteId ? `Salvar edição · ${fmtBRL(total)}` : `Fechar comanda · ${fmtBRL(total)}`}</span>
-                    </>
                   )}
-                </button>
-                </div>
-                {bloqueioPacoteParcial && (
-                  <div className="mt-2 text-center">
-                    <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
-                    {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                      <button type="button" onClick={() => setRecargaPacotes(n => n + 1)}
-                        className="mt-1 text-xs font-bold text-primary underline">
-                        Tentar de novo
-                      </button>
-                    )}
-                    {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                      <button type="button"
-                        onClick={() => atendimentosVinculados(itens, pacoteLinks).forEach(id => desvincularPacote(id))}
-                        className="mt-1 ml-3 text-xs font-bold text-primary underline">
-                        {ROTULO_DESVINCULAR_TODOS}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {bloqueioTaxaReserva && (
-                  <div className="mt-2 text-center">
-                    <p className="text-xs font-semibold text-red">{bloqueioTaxaReserva}</p>
-                    <button
-                      type="button"
-                      onClick={recarregarTaxasReserva}
-                      disabled={recarregandoTaxas}
-                      className="mt-1 text-xs font-bold text-primary underline disabled:opacity-50"
-                    >
-                      {recarregandoTaxas ? 'Carregando...' : 'Tentar de novo'}
-                    </button>
-                  </div>
-                )}
-                {!configPronta && itens.length > 0 && (
-                  <p className="text-xs text-center mt-2 font-semibold text-text-3">Carregando as taxas dos cartões…</p>
-                )}
-                {!comandaExistenteId && clienteSel && comandasParciais[clienteSel.id] && (
-                  <p className="text-xs text-center mt-2 font-semibold text-red">{AVISO_COMANDA_PARCIAL}</p>
-                )}
-                {itens.length > 0 && resumo.motivo && (
-                  <p className={`text-xs text-center mt-2 font-semibold ${erroDesconto ? 'text-red' : 'text-amber'}`}>
-                    {resumo.motivo}
-                  </p>
-                )}
-                {itens.length > 0 && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
-                  <p className="text-xs text-text-4 text-center mt-2">
-                    Total R$ 0 — será registrado como Cortesia
-                  </p>
-                )}
-              </div>
-            </div>
+                  {!configPronta && itens.length > 0 && <p className="cmd-motivo">Carregando as taxas dos cartões…</p>}
+                  {!comandaExistenteId && comandasParciais[clienteSel.id] && <p className="cmd-motivo erro">{AVISO_COMANDA_PARCIAL}</p>}
+                  {/* O botão já diz quanto falta; aqui fica o motivo completo para quem usa leitor de tela. */}
+                  {itens.length > 0 && resumo.motivo && <p className={erroDesconto ? 'cmd-motivo erro' : 'sr-only'}>{resumo.motivo}</p>}
+                </>
+              )}
             </aside>
-            </div>
-          </>
+          </div>
         )}
       </div>
+
+      {escolhendoCliente && empresaId && <SemHorario empresaId={empresaId} aoEscolher={abrirSemHorario} aoFechar={() => setEscolhendoCliente(false)} />}
       <ResumoAlteracaoDialog
         resumo={resumoAlteracao}
         gravando={fechando}

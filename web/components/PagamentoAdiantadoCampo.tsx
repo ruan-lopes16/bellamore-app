@@ -72,7 +72,7 @@ export function PagamentoAdiantadoCampo({ ligado, onLigado, valor, onValor, meto
               <button key={m.key} type="button" aria-pressed={metodo === m.key}
                 onClick={() => onMetodo(metodo === m.key ? null : m.key)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-                  metodo === m.key ? 'bg-primary text-white border-primary' : 'bg-bg text-text-2 border-border hover:border-primary/40'
+                  metodo === m.key ? 'bg-primary text-on-solid border-primary' : 'bg-bg text-text-2 border-border hover:border-primary/40'
                 }`}>
                 {m.label}
               </button>

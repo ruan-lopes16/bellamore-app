@@ -142,7 +142,7 @@ export default function CadastroPage() {
 
             <button
               type="submit" disabled={loading}
-              className="h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
+              className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
             >
               {loading ? 'Criando conta...' : 'Criar conta'}
             </button>

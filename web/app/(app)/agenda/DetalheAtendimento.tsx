@@ -11,15 +11,24 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { MessageCircle, Phone, Star, UserRound } from 'lucide-react';
+import { CalendarPlus, Check, CheckCheck, Clock3, Pencil, Phone, Plus, Receipt, RotateCcw, Star, Tag, UserRound, UserX, Wallet, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { ConteudoComanda } from '@/components/ConteudoComanda';
-import { contatosCliente, rotuloAgendadoEm, rotuloComandaFechadaEm } from '@shared/agenda';
+import { contatosCliente, rotuloAgendadoEm, rotuloComandaFechadaEm, statusPermitidos, MSG_CONCLUIDO_COM_COMANDA, type StatusAg } from '@shared/agenda';
+import { chaveDiaBRT, horaBRT, instanteMs } from '@shared/periodos';
+import { formatarMoeda } from '@shared/moeda';
 import { carregarDetalheAtendimento } from '@shared/atendimento-detalhe-consultas';
 import type { DetalheAtendimento as DetalheComanda } from '@shared/atendimento-detalhe';
 import { carregarAvaliacao, salvarAvaliacao } from '@shared/agenda-consultas';
+import { IconeWhats } from '@/components/IconeWhats';
 import type { ResumoAgendadas } from '@shared/clientes-agendadas';
+import { Retrato } from '@/components/Retrato';
+import { Secret } from '@/components/privacy';
+import { ObservacoesDoHorario } from '@/components/observacoes/LeituraObservacao';
+import { usePermissoes } from '@/components/PermissoesProvider';
+import { duracaoDoAg, linhasDoAg, mensagemLembrete, nomesServicosDoAg, primeiroNome, quandoE, STATUS, type Ag } from './atendimento';
+import { rotuloDuracao } from './visoes';
 
 const supabase = createClient();
 
@@ -57,54 +66,136 @@ export function useDetalheComanda(ag: AgDoDetalhe | null): EstadoComanda {
   return estado;
 }
 
-const botao = 'press flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-text-2 hover:bg-bg transition';
+/** Cada mudança de situação com o nome da ação, não do estado. */
+const ACOES: Record<StatusAg, { rotulo: string; icone: typeof Check; tom?: string }> = {
+  agendado: { rotulo: 'Voltar para agendado', icone: RotateCcw },
+  confirmado: { rotulo: 'Confirmar', icone: Check },
+  concluido: { rotulo: 'Concluir', icone: CheckCheck },
+  faltou: { rotulo: 'Não veio', icone: UserX },
+  cancelado: { rotulo: 'Cancelar', icone: X, tom: 'nao' },
+};
 
 /**
- * Contatos e comanda abaixo do card do atendimento. Os botões de telefone somem sem telefone e
- * "Perfil" some sem cliente; a seção da comanda só aparece quando o atendimento foi fechado.
+ * O atendimento aberto na Agenda: quem é, quando, com quem, quanto, o que dá para fazer agora e a
+ * comanda. O mesmo conteúdo no painel ao lado da grade (Dia), na gaveta (Semana e Mês) e no celular.
+ * Os botões de telefone somem sem telefone, "Perfil" some sem cliente, e a comanda fechada aparece
+ * inteira quando existe. Sem `podeAlterar`, só mostra.
  */
-export function DetalheAtendimento({ ag, comanda, empresaId, podeAlterar }: { ag: AgDoDetalhe; comanda: EstadoComanda; empresaId?: string | null; podeAlterar?: boolean }) {
+export function DetalheAtendimento({ ag, comanda, empresaId, podeAlterar = false, foto, onStatus, onEditar, onRepetir }: {
+  ag: Ag; comanda: EstadoComanda; empresaId?: string | null; podeAlterar?: boolean;
+  /** Foto da profissional, quando houver. */
+  foto?: string | null;
+  onStatus?: (id: string, s: string) => void;
+  onEditar?: (ag: Ag) => void;
+  /** Abre um novo agendamento com a mesma cliente, serviços e profissional. */
+  onRepetir?: (ag: Ag) => void;
+}) {
+  const { pode } = usePermissoes();
   const contatos = contatosCliente(ag.cliente?.telefone);
   const temComanda = !!ag.comanda_id;
   const agendadoEm = rotuloAgendadoEm(ag.created_at);
   const fechadaEm = temComanda ? rotuloComandaFechadaEm(comanda.detalhe?.fechadaAt) : null;
+  const aberto = ag.status === 'agendado' || ag.status === 'confirmado';
+  const [agora] = useState(() => Date.now());
+  const vem = aberto && instanteMs(ag.data_hora_inicio) > agora;
+  const linhas = linhasDoAg(ag);
+  const opcoes = podeAlterar && onStatus ? statusPermitidos(ag.status as StatusAg, temComanda) ?? [] : [];
+  const irComanda = `/comanda?atendimento=${encodeURIComponent(ag.id)}`;
+  const abreComanda = podeAlterar && (aberto || (ag.status === 'concluido' && !temComanda)) && pode('comanda.fechar');
 
   return (
-    <div className="flex flex-col gap-4 mt-3">
-      {(agendadoEm || fechadaEm) && (
-        <div className="flex flex-col gap-0.5 text-[12px] text-text-3">
-          {agendadoEm && <p>{agendadoEm}</p>}
-          {fechadaEm && <p>{fechadaEm}</p>}
+    <div className="atd">
+      <div className="atd-quem">
+        <Retrato nome={ag.cliente?.nome ?? '?'} tam={52} />
+        <div>
+          <h3>{ag.cliente?.nome ?? 'Sem cliente'}</h3>
+          <p>{nomesServicosDoAg(ag)}</p>
+        </div>
+        <span className={`situacao ${ag.status}`}>{STATUS[ag.status]?.label ?? ag.status}</span>
+      </div>
+
+      {(contatos || ag.cliente) && (
+        <div className="atd-contatos">
+          {contatos && (
+            <>
+              <a href={vem ? `${contatos.whatsapp}?text=${encodeURIComponent(mensagemLembrete(ag))}` : contatos.whatsapp}
+                target="_blank" rel="noopener noreferrer" className="atd-botao" title={vem ? 'Abre o WhatsApp com o lembrete pronto para enviar' : undefined}>
+                <IconeWhats />{vem ? 'Lembrar' : 'WhatsApp'}
+              </a>
+              <a href={contatos.ligar} className="atd-botao"><Phone size={16} />Ligar</a>
+            </>
+          )}
+          {ag.cliente && <Link href={`/clientes/${ag.cliente.id}`} className="atd-botao"><UserRound size={16} />Perfil</Link>}
         </div>
       )}
+
+      {ag.cliente && ag.status !== 'faltou' && ag.status !== 'cancelado'
+        ? <ObservacoesDoHorario cliente={ag.cliente} servicoIds={linhas.map(l => l.id)} recado={ag.observacao} />
+        : ag.observacao && <p className="atd-nota">{ag.observacao}</p>}
+
+      <dl className="atd-dados">
+        <div>
+          <dt><Clock3 size={17} />Horário</dt>
+          <dd>
+            <span className="capitalizada">{quandoE(chaveDiaBRT(ag.data_hora_inicio))}</span>, {horaBRT(ag.data_hora_inicio)} às {horaBRT(ag.data_hora_fim)}
+            <small>{rotuloDuracao(duracaoDoAg(ag))}</small>
+          </dd>
+        </div>
+        {ag.profissional && (
+          <div><dt><UserRound size={17} />Profissional</dt><dd className="com-foto"><Retrato nome={ag.profissional.nome} src={foto} tam={24} equipe />{ag.profissional.nome}</dd></div>
+        )}
+        {linhas.map((l, i) => (
+          <div key={`${l.id}-${i}`}>
+            <dt>{i ? <Plus size={17} /> : <Tag size={17} />}<span>{l.nome}{linhas.length > 1 && <small>{rotuloDuracao(l.minutos)}</small>}</span></dt>
+            <dd>{ag.pacote_cliente_id ? 'No pacote' : <Secret>{formatarMoeda(l.valor)}</Secret>}</dd>
+          </div>
+        ))}
+        {linhas.length > 1 && !ag.pacote_cliente_id && <div><dt><Wallet size={17} />Total</dt><dd><Secret>{formatarMoeda(Number(ag.valor))}</Secret></dd></div>}
+      </dl>
+
+      {opcoes.length > 0 ? (
+        <div className="atd-acoes" role="group" aria-label="Mudar situação do atendimento">
+          {aberto && (
+            <div className="atd-seg">
+              {(['agendado', 'confirmado'] as const).map(s => (
+                <button key={s} type="button" aria-pressed={ag.status === s} onClick={() => { if (ag.status !== s) onStatus!(ag.id, s); }}>{STATUS[s].label}</button>
+              ))}
+            </div>
+          )}
+          {onEditar && <button type="button" className="atd-botao" onClick={() => onEditar(ag)}><Pencil size={16} />Editar</button>}
+          {opcoes.filter(s => !aberto || (s !== 'agendado' && s !== 'confirmado')).map(s => {
+            const { rotulo, icone: Icone, tom } = ACOES[s];
+            return (
+              <button key={s} type="button" className={`atd-botao${tom ? ` ${tom}` : ''}`} onClick={() => onStatus!(ag.id, s)}>
+                <Icone size={16} />{s === 'cancelado' ? 'Cancelar' : rotulo}
+              </button>
+            );
+          })}
+        </div>
+      ) : podeAlterar && temComanda && ag.status === 'concluido' && <p className="atd-aviso">{MSG_CONCLUIDO_COM_COMANDA}</p>}
+
       {podeAlterar && ag.status === 'concluido' && ag.cliente && empresaId && (
         <AvaliacaoDetalhe key={ag.id} agendamentoId={ag.id} empresaId={empresaId} clienteId={ag.cliente.id}/>
       )}
 
-      {(contatos || ag.cliente) && (
-        <div className="flex gap-2">
-          {contatos && (
-            <>
-              <a href={contatos.ligar} className={botao}>
-                <Phone size={13} strokeWidth={2}/>Ligar
-              </a>
-              <a href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" className={botao}>
-                <MessageCircle size={13} strokeWidth={2}/>WhatsApp
-              </a>
-            </>
-          )}
-          {ag.cliente && (
-            <Link href={`/clientes/${ag.cliente.id}`} className={botao}>
-              <UserRound size={13} strokeWidth={2}/>Perfil
-            </Link>
-          )}
-        </div>
+      {temComanda && (
+        <section className="atd-bloco">
+          <h4>Comanda</h4>
+          <ConteudoComanda detalhe={comanda.detalhe} carregando={comanda.carregando} erro={comanda.erro}/>
+        </section>
       )}
 
-      {temComanda && (
-        <div className="border-t border-border-soft pt-4 flex flex-col gap-3">
-          <p className="text-[13.5px] font-semibold text-text">Comanda</p>
-          <ConteudoComanda detalhe={comanda.detalhe} carregando={comanda.carregando} erro={comanda.erro}/>
+      {(agendadoEm || fechadaEm) && <p className="atd-registro">{[agendadoEm, fechadaEm].filter(Boolean).join('. ')}</p>}
+
+      {(abreComanda || (temComanda && podeAlterar && pode('comanda.editar_fechada')) || (onRepetir && ag.cliente)) && (
+        <div className="atd-pe">
+          {abreComanda && <Link href={irComanda} className="atd-comanda"><Receipt size={18} />Abrir comanda</Link>}
+          {temComanda && podeAlterar && pode('comanda.editar_fechada') && <Link href={irComanda} className="atd-botao"><Receipt size={16} />Editar comanda</Link>}
+          {onRepetir && ag.cliente && (
+            <button type="button" className="atd-botao" onClick={() => onRepetir(ag)}>
+              <CalendarPlus size={16} />{aberto ? 'Agendar outro igual' : `Agendar retorno de ${primeiroNome(ag.cliente.nome)}`}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -114,10 +205,12 @@ export function DetalheAtendimento({ ag, comanda, empresaId, podeAlterar }: { ag
 /**
  * Seção "Avaliação" do atendimento concluído: lê a nota já dada (`carregarAvaliacao`) e permite
  * dar ou corrigir (`salvarAvaliacao` faz upsert). Erro de leitura mostra "Tentar de novo" e nunca
- * deixa salvar às cegas por cima de uma nota que não foi lida.
+ * deixa salvar às cegas por cima de uma nota que não foi lida. Também aparece na comanda fechada,
+ * onde `compacta` só mostra o comentário depois que a nota é escolhida.
  */
-function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
+export function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId, titulo = 'Avaliação', compacta = false }: {
   agendamentoId: string; empresaId: string; clienteId: string;
+  titulo?: string; compacta?: boolean;
 }) {
   const [nota, setNota] = useState(0);
   const [comentario, setComentario] = useState('');
@@ -159,8 +252,8 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
   }
 
   return (
-    <div className="border-t border-border-soft pt-4 flex flex-col gap-2.5">
-      <p className="text-[13.5px] font-semibold text-text">Avaliação</p>
+    <section className="atd-bloco flex flex-col gap-2.5">
+      <h4>{titulo}</h4>
       {carregando ? (
         <p className="text-xs text-text-3">Carregando…</p>
       ) : erroCarga ? (
@@ -172,34 +265,33 @@ function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId }: {
         </div>
       ) : (
         <>
-          <div className="flex gap-1.5">
+          <div className="atd-estrelas">
             {[1, 2, 3, 4, 5].map(i => (
               <button key={i} type="button" aria-label={`${i} estrela${i > 1 ? 's' : ''}`}
-                onClick={() => { setNota(i); setSalvo(false); }}
-                className="transition-transform hover:scale-110 active:scale-95">
-                <Star size={22} strokeWidth={1.5}
+                aria-pressed={i <= nota} onClick={() => { setNota(i); setSalvo(false); }}>
+                <Star size={25} strokeWidth={1.6}
                   fill={i <= nota ? 'var(--color-amber)' : 'none'}
-                  style={{ color: i <= nota ? 'var(--color-amber)' : 'var(--color-border)' }}/>
+                  style={i <= nota ? { color: 'var(--color-amber)' } : undefined}/>
               </button>
             ))}
           </div>
-          <textarea
+          {(!compacta || nota > 0) && <textarea
             value={comentario}
             onChange={e => { setComentario(e.target.value); setSalvo(false); }}
             placeholder="Comentário"
             aria-label="Comentário"
             rows={2}
             className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"
-          />
+          />}
           {erro && <p className="text-xs font-semibold text-red">{erro}</p>}
           {salvo && <p className="text-xs font-semibold text-green">Avaliação salva</p>}
-          <button type="button" onClick={salvar} disabled={nota === 0 || salvando}
+          {(!compacta || nota > 0) && <button type="button" onClick={salvar} disabled={nota === 0 || salvando}
             className="h-9 rounded-lg text-[13px] font-semibold border border-border bg-surface text-text transition hover:bg-bg disabled:opacity-40">
             {salvando ? 'Salvando...' : 'Salvar avaliação'}
-          </button>
+          </button>}
         </>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -43,6 +43,7 @@ import { contatosCliente } from '@shared/clientes';
 import { maskPhone } from '@/lib/masks';
 import { avancarComEnter } from '@/lib/formNav';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
+import { tintaNoTema } from '@/lib/cores';
 
 const supabase = createClient();
 
@@ -182,7 +183,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
               {copiado ? 'Copiado!' : 'Copiar e-mail e senha'}
             </button>
             <button type="button" onClick={() => onSalvo(membroPendente)}
-              className="press h-10 rounded-lg text-white text-[13.5px] font-semibold transition" style={{ background: 'var(--color-primary)' }}>
+              className="press h-10 rounded-lg text-on-solid text-[13.5px] font-semibold transition" style={{ background: 'var(--color-primary)' }}>
               Concluir
             </button>
           </div>
@@ -317,7 +318,7 @@ function NovoProfModal({ empresaId, isOwner, onClose, onSalvo, onConvitePendente
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !nome.trim() || !email.trim()}
-              className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
+              className="press flex-1 h-10 rounded-lg text-on-solid text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
               {salvando
                 ? (modoAcesso === 'convite' ? 'Enviando convite...' : 'Salvando...')
                 : (modoAcesso === 'convite' ? 'Enviar convite' : 'Adicionar')}
@@ -456,7 +457,7 @@ function EditInfoModal({ prof, empresaId, onClose, onSalvo, onParcial }: {
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !nome.trim()}
-              className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
+              className="press flex-1 h-10 rounded-lg text-on-solid text-[13.5px] font-semibold transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
               {salvando ? 'Salvando...' : 'Salvar'}
             </button>
           </div>
@@ -494,7 +495,7 @@ function Avatar({ nome, foto, ativo, tamanho = 32 }: { nome: string; foto?: stri
   let hue = 0;
   for (let i = 0; i < nome.length; i++) hue = (hue * 31 + nome.charCodeAt(i)) % 360;
   // Cor fixa por pessoa (derivada do nome): a mesma em toda visita.
-  const cor = ativo ? `oklch(0.5 0.13 ${hue})` : 'var(--color-ink4)';
+  const cor = ativo ? tintaNoTema(`oklch(0.5 0.13 ${hue})`) : 'var(--color-ink4)';
   return (
     <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
       style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.36, color: cor, background: `color-mix(in oklab, ${cor} 14%, transparent)` }}>
@@ -672,7 +673,7 @@ function PainelProf({ prof, mes, excecoes, excecoesTitulo, visiveis, podeAlterar
         <div className="px-5 pt-4">
           {prof.ativo && temPendente && podePagar && (
             <button onClick={handlePagar} disabled={pagando}
-              className="press h-11 w-full rounded-lg text-white text-[14px] font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+              className="press h-11 w-full rounded-lg text-on-solid text-[14px] font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
               style={{ background: 'var(--color-primary)' }}>
               {pagando ? 'Registrando...' : <>Pagar <Secret>{fmtBRL(prof.comissao_pendente)}</Secret> do mês</>}
             </button>
@@ -1041,7 +1042,7 @@ export default function EquipePage() {
     <div className="bm-page">
       {/* Toast de feedback */}
       {toast && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-4 py-2.5 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-on-solid px-4 py-2.5 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none">
           <CheckCircle2 size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}

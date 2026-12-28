@@ -533,7 +533,7 @@ export default function RelatoriosPage() {
     <div className="bm-page">
       {/* Toast de erro */}
       {toastErro && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-white px-5 py-3 rounded-full shadow-lg font-semibold text-sm pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-on-solid px-5 py-3 rounded-full shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -556,7 +556,7 @@ export default function RelatoriosPage() {
                 if (p.key === 'semana') setSemanaOffset(0);
                 if (p.key === 'ano') setAnoOffset(0);
               }}
-              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${periodo === p.key ? 'text-white' : 'text-text-3 hover:text-text'}`}
+              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${periodo === p.key ? 'text-on-solid' : 'text-text-3 hover:text-text'}`}
               style={periodo === p.key ? { background: 'var(--color-primary)' } : undefined}>
               {p.label}
             </button>
@@ -933,7 +933,7 @@ export default function RelatoriosPage() {
                         <button
                           onClick={() => marcarComoPago(prof.profissionalId)}
                           disabled={pagandoId !== null}
-                          className="press h-8 px-3.5 rounded-md text-white text-[12.5px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="press h-8 px-3.5 rounded-md text-on-solid text-[12.5px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{ background: 'var(--color-primary)' }}>
                           Pagar <Secret>{fmtBRL(prof.pendente)}</Secret>
                         </button>

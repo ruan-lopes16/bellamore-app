@@ -16,8 +16,8 @@ export const DIAS_RECONQUISTA = DIAS_EM_RISCO;
 export const DIAS_ANIVERSARIANTES = 7;
 export const DIAS_DESPESAS_VENCENDO = 7;
 
-export type UltimaVisita = { nome: string; ultimaVisita: string };
-export type ClienteReconquistar = { clienteId: string; nome: string; ultimaVisita: string; diasSemVisita: number };
+export type UltimaVisita = { nome: string; ultimaVisita: string; telefone?: string | null };
+export type ClienteReconquistar = { clienteId: string; nome: string; ultimaVisita: string; diasSemVisita: number; telefone?: string | null };
 
 export function clientesParaReconquistar(
   ultimas: Map<string, UltimaVisita>, hoje: string, opcoes: { dias?: number; limite?: number } = {},
@@ -26,7 +26,7 @@ export function clientesParaReconquistar(
   const lista: ClienteReconquistar[] = [];
   for (const [clienteId, v] of ultimas) {
     const diasSemVisita = diasEntre(chaveDiaBRT(v.ultimaVisita), hoje);
-    if (diasSemVisita > dias) lista.push({ clienteId, nome: v.nome, ultimaVisita: v.ultimaVisita, diasSemVisita });
+    if (diasSemVisita > dias) lista.push({ clienteId, nome: v.nome, ultimaVisita: v.ultimaVisita, diasSemVisita, telefone: v.telefone });
   }
   return lista
     .sort((a, b) => b.diasSemVisita - a.diasSemVisita || a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -194,4 +194,29 @@ export function contagemBadge(r: { count: number | null; error?: unknown }): num
 export function somarBadges(partes: (number | null)[]): number | null {
   if (partes.some(p => p === null)) return null;
   return (partes as number[]).reduce((s, p) => s + p, 0);
+}
+
+// ── Ritmo do mês ───────────────────────────────────────────────────
+
+/** Antes deste dia o ritmo do mês ainda não diz nada: um dia bom projetaria um mês irreal. */
+export const DIA_MINIMO_PROJECAO = 5;
+
+/**
+ * Quanto o mês em curso deve fechar, mantido o ritmo dos dias já passados (hoje incluso),
+ * arredondado para a centena. `null` sem base (começo do mês, último dia ou nada faturado).
+ */
+export function projecaoDoMes(bruto: number, hoje: string): number | null {
+  const dia = Number(hoje.slice(8, 10));
+  const total = Number(ultimoDiaDoMes(hoje.slice(0, 7)).slice(8, 10));
+  if (dia < DIA_MINIMO_PROJECAO || dia >= total || !(bruto > 0)) return null;
+  return Math.round(bruto / dia * total / 100) * 100;
+}
+
+/**
+ * Variação contra o MESMO trecho do mês anterior (dia 17 contra dia 17), a partir das duas curvas
+ * acumuladas do gráfico. `null` sem base de comparação.
+ */
+export function variacaoMesmoTrecho(atual: number[], anterior: number[]): number | null {
+  if (atual.length === 0 || anterior.length === 0) return null;
+  return variacaoPercentual(atual[atual.length - 1], anterior[Math.min(atual.length, anterior.length) - 1]);
 }

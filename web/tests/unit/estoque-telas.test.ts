@@ -5,8 +5,12 @@ import { join } from 'node:path';
 const raiz = join(process.cwd(), '..');
 const ler = (...p: string[]) => readFileSync(join(raiz, ...p), 'utf8');
 
+// Etapa 3 do protótipo (2026-12): a tela do web foi dividida; as regras valem para o conjunto.
+const telaWeb = ['page.tsx', 'ProdutoModal.tsx', 'MovimentoModal.tsx', 'pecas.tsx']
+  .map(f => ler('web', 'app', '(app)', 'estoque', f)).join('\n');
+
 describe('web', () => {
-  const web = ler('web', 'app', '(app)', 'estoque', 'page.tsx');
+  const web = telaWeb;
   const modal = ler('web', 'app', '(app)', 'estoque', 'UnidadesModal.tsx');
   it('usa as consultas e regras de shared', () => {
     for (const f of ['carregarProdutosEstoque', 'carregarMovimentosMes', 'movimentarEstoque', 'carregarUnidadesVisiveis',
@@ -119,7 +123,7 @@ describe('app', () => {
 
 describe('Hoje, compra, motivo da saída e Dinheiro (112): web e app iguais', () => {
   const pares = [
-    ['web', ler('web', 'app', '(app)', 'estoque', 'page.tsx'), ler('web', 'app', '(app)', 'estoque', 'CompraModal.tsx'), ler('web', 'app', '(app)', 'estoque', 'HojeEstoque.tsx'), ler('web', 'app', '(app)', 'estoque', 'DinheiroEstoque.tsx')],
+    ['web', telaWeb, ler('web', 'app', '(app)', 'estoque', 'CompraModal.tsx'), ler('web', 'app', '(app)', 'estoque', 'HojeEstoque.tsx'), ler('web', 'app', '(app)', 'estoque', 'DinheiroEstoque.tsx')],
     ['app', ler('mobile', 'app', '(empresa)', 'estoque.tsx'), ler('mobile', 'components', 'estoque', 'CompraEstoqueModal.tsx'), ler('mobile', 'components', 'estoque', 'HojeEstoque.tsx'), ler('mobile', 'components', 'estoque', 'DinheiroEstoque.tsx')],
   ] as const;
   it.each(pares)('%s: motivos de shared, venda vai para Vendas e Dinheiro só com financeiro.ver', (_n, tela, compra, hoje, dinheiro) => {

@@ -25,6 +25,7 @@ import { Secret } from '@/components/privacy';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
 import { usePermissoes } from '@/components/PermissoesProvider';
+import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { ExportButton } from '@/components/ExportButton';
 import { Sk } from '@/components/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -109,6 +110,7 @@ export default function PacotesPage() {
   }, []);
 
   const { pode, isOwner, papel } = usePermissoes();
+  const { disponivel: temObs } = useModelosObs();
   const podeGerenciarCatalogo = pode('pacotes.gerenciar');
   const podeVender = pode('pacotes.vender');
   // Pacote vendido (excluir, combo, sessões): regra única de shared, igual à RLS (093/096).
@@ -342,11 +344,11 @@ export default function PacotesPage() {
     return (
       <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroStatus(key)}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-          on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+          on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
         style={on ? { background: 'var(--color-primary)' } : undefined}>
         {label}
-        <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{conta(key)}</span>
+        <span className={`tabular-nums text-[12px] ${on ? 'text-on-solid/75' : 'text-text-4'}`}>{conta(key)}</span>
       </button>
     );
   };
@@ -355,11 +357,11 @@ export default function PacotesPage() {
     return (
       <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => { setTipoCat(key); setAbertoId(null); }}
         className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-          on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+          on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
         }`}
         style={on ? { background: 'var(--color-primary)' } : undefined}>
         {label}
-        <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{pacotes ? pacotes.filter(p => doTipo(p, key)).length : '—'}</span>
+        <span className={`tabular-nums text-[12px] ${on ? 'text-on-solid/75' : 'text-text-4'}`}>{pacotes ? pacotes.filter(p => doTipo(p, key)).length : '—'}</span>
       </button>
     );
   };
@@ -392,7 +394,7 @@ export default function PacotesPage() {
   return (
     <div className="bm-page">
       {toast && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-white px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-on-solid px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none max-w-[92vw]"
           style={{ background: toast.tone === 'green' ? 'var(--color-green)' : 'var(--color-rose)' }}>
           {toast.tone === 'green' ? <Check size={16} strokeWidth={2.5}/> : <AlertCircle size={16} strokeWidth={2.5}/>} {toast.msg}
         </div>
@@ -435,10 +437,15 @@ export default function PacotesPage() {
               { key: 'servicos',  label: 'Serviços' },
               { key: 'catalogo',  label: 'Pacotes' },
               { key: 'vendidos',  label: 'Pacotes vendidos' },
+              ...(pode('servicos.gerenciar') && temObs ? [{ key: 'observacoes', label: 'Observações' }] : []),
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active={aba}
-            onChange={key => (key === 'servicos' ? router.push('/servicos') : setAba(key as typeof aba))}
+            onChange={key => {
+              if (key === 'servicos') router.push('/servicos');
+              else if (key === 'observacoes') router.push('/servicos?aba=observacoes');
+              else setAba(key as typeof aba);
+            }}
           />
         }>
         {aba !== 'relatorio' && (
@@ -527,7 +534,7 @@ export default function PacotesPage() {
                       <div className="grid grid-cols-2 gap-2">
                         {podeVender && (
                           <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
-                            className="h-10 rounded-lg text-white text-[13px] font-medium disabled:opacity-40 col-span-2" style={{ background: 'var(--color-primary)' }}>
+                            className="h-10 rounded-lg text-on-solid text-[13px] font-medium disabled:opacity-40 col-span-2" style={{ background: 'var(--color-primary)' }}>
                             {p.servicos.length === 0 ? 'Sem serviços' : 'Vender'}
                           </button>
                         )}
@@ -587,7 +594,7 @@ export default function PacotesPage() {
                           {podeVender && (
                             <button onClick={() => p.ativo && p.servicos.length > 0 && setModalVender(p)} disabled={!p.ativo || p.servicos.length === 0}
                               title={p.servicos.length === 0 ? 'Adicione serviços antes de vender' : ''}
-                              className="h-8 px-3 rounded-lg text-white text-[12.5px] font-medium hover:opacity-90 transition disabled:opacity-40"
+                              className="h-8 px-3 rounded-lg text-on-solid text-[12.5px] font-medium hover:opacity-90 transition disabled:opacity-40"
                               style={{ background: 'var(--color-primary)' }}>
                               Vender
                             </button>

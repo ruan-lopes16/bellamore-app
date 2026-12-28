@@ -85,7 +85,7 @@ describe('expo-image-picker: só a galeria', () => {
     const app = JSON.parse(ler('mobile/app.json'));
     const plugin = app.expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-image-picker');
     expect(plugin[1]).toEqual({
-      photosPermission: 'O app usa suas fotos para trocar a logo da empresa.',
+      photosPermission: 'O app usa suas fotos para trocar a logo da empresa e para anexar uma foto à observação da cliente.',
       cameraPermission: false,
       microphonePermission: false,
     });

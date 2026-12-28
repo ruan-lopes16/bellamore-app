@@ -83,7 +83,7 @@ export default function TravaSessao({ userId, empresaId, permissoes, children }:
           <p className="text-[16px] font-semibold text-text">{TITULO_ACESSO_ENCERRADO}</p>
           <p className="mt-1.5 mb-5 text-[13.5px] text-text-3">{TEXTO_ACESSO_ENCERRADO}</p>
           <button type="button" onClick={() => { void supabase.auth.signOut(); }}
-            className="h-10 px-5 rounded-lg text-[13.5px] font-semibold" style={{ background: 'var(--color-primary)', color: '#fff' }}>
+            className="h-10 px-5 rounded-lg text-[13.5px] font-semibold" style={{ background: 'var(--color-primary)', color: 'var(--color-on-solid)' }}>
             Sair
           </button>
         </div>

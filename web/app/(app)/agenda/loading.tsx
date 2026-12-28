@@ -1,45 +1,47 @@
 import { Sk } from '@/components/Skeleton';
 import { SkCabecalho } from '@/components/SkCabecalho';
 
-/** Skeleton da Agenda: cabeçalho real (faixa no celular) + faixa da semana + grade do dia. */
+/** Skeleton da Agenda: cabeçalho real (faixa no celular), barra, dias da semana e grade do dia. */
 export default function AgendaLoading() {
   return (
     <div className="bm-page">
-      <SkCabecalho titulo="Agenda" acoes={1} linha2={
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
-          <Sk className="h-10 w-full sm:w-56 rounded-lg" />
-          <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            <Sk className="h-10 w-28 rounded-lg" />
-            <span className="flex-1 sm:hidden" />
-            <Sk className="h-10 w-28 rounded-lg" />
-          </div>
+      <SkCabecalho titulo="Agenda" rotulo="Atendimento" apoio acoes={1} className="bm-cab-linha" linha2={
+        <div className="ag-acoes">
+          <Sk className="h-11 w-28 rounded-lg" />
+          <Sk className="h-11 w-28 rounded-lg" />
         </div>
       } />
-      {/* Faixa da semana: mesma caixa da real (borda, respiro e setas), para não pular ao carregar */}
-      <div className="mb-4 flex items-center gap-0.5 sm:gap-1 rounded-[10px] border border-border bg-surface p-1 sm:p-1.5 max-w-full">
-        <div className="w-7 sm:w-9 h-14 flex items-center justify-center flex-shrink-0"><Sk className="w-4 h-4 rounded" /></div>
-        <div className="flex flex-1 gap-0.5 sm:gap-1 min-w-0">{[1, 2, 3, 4, 5, 6, 7].map(i => <Sk key={i} className="flex-1 min-w-0 h-14 rounded-md" />)}</div>
-        <div className="w-7 sm:w-9 h-14 flex items-center justify-center flex-shrink-0"><Sk className="w-4 h-4 rounded" /></div>
+      <div className="ag-barra">
+        <Sk className="h-[42px] w-full sm:w-52 rounded-[11px]" />
+        <Sk className="h-[42px] flex-1 sm:flex-none sm:w-56 rounded-[11px]" />
+        <Sk className="h-[42px] w-28 rounded-[11px]" />
+        <Sk className="h-[42px] basis-56 grow rounded-[11px]" />
+      </div>
+      <div className="faixa-semana">
+        {[1, 2, 3, 4, 5, 6, 7].map(i => <Sk key={i} className="h-[68px] sm:h-[53px] rounded-xl" />)}
       </div>
       {/* Clientes agendadas (uma linha de texto) */}
-      <div className="mb-3 px-1 h-5 flex items-center"><Sk className="h-3.5 w-64 max-w-full" /></div>
+      <div className="mb-2.5 px-1 h-5 flex items-center"><Sk className="h-3.5 w-64 max-w-full" /></div>
       <SkGradeAgenda />
     </div>
   );
 }
 
 /**
- * Só a grade do dia em blocos. A timeline usa isto ao recarregar o dia: o cabeçalho e a faixa
- * da semana reais já estão na tela, e repetir a tela inteira (cabeçalho com a faixa roxa de
- * margem negativa + outra semana) fazia a semana subir para cima da faixa roxa no celular.
+ * Só a grade do dia em blocos. A timeline usa isto ao trocar de período: o cabeçalho, a barra e
+ * os dias da semana reais já estão na tela e não se repetem.
  */
 export function SkGradeAgenda() {
   return (
-    <div className="rounded-[10px] border border-border bg-surface overflow-hidden">
-      {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-        <div key={i} className="flex items-stretch gap-3 px-3 h-16 border-b border-[var(--color-border-soft)] last:border-0">
-          <Sk className="h-3 w-10 mt-2 flex-shrink-0" />
-          {i % 3 !== 0 && <Sk className="flex-1 my-2 rounded-md" style={{ maxWidth: i % 2 ? '70%' : '55%' }} />}
+    <div className="agenda-quadro">
+      {[1, 2, 3, 4, 5, 6].map(i => (
+        <div key={i} className="flex items-stretch gap-3 px-3 h-[84px] border-b border-[var(--color-border-soft)] last:border-0">
+          <Sk className="h-3 w-9 mt-2 flex-shrink-0" />
+          {[0, 1, 2].map(p => (
+            <div key={p} className={`flex-1 min-w-0 py-2 ${p === 2 ? 'hidden md:block' : ''}`}>
+              {(i + p) % 3 !== 0 && <Sk className="h-full rounded-[11px]" />}
+            </div>
+          ))}
         </div>
       ))}
     </div>

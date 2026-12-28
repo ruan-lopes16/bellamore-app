@@ -62,7 +62,7 @@ const useLayoutEffectSeguro = typeof window === 'undefined' ? useEffect : useLay
 function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: number; title?: string }) {
   return (
     <span title={title}
-      className="bm-rail-contador ml-auto text-[10.5px] font-bold text-white px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
+      className="bm-rail-contador ml-auto text-[10.5px] font-bold text-on-solid px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
       style={{ background: cor }}>
       {n > max ? `${max}+` : n}
     </span>

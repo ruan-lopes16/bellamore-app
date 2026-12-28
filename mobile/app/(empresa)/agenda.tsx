@@ -55,6 +55,7 @@ import { BotaoExportar } from '@/components/BotaoExportar';
 import { definicaoAgenda } from '@shared/exportacao/agenda';
 import { ConfirmarRemoverBloqueio } from '@/components/ConfirmarRemoverBloqueio';
 import { formatarMoeda } from '@shared/moeda';
+import { IconeDaMarca, useMarcasDoDia, type MarcaDoCartao } from '@/components/observacoes/LeituraObservacao';
 import { BarraDeStatus, comTemaDoUsuario, useTema, type Paleta } from '@/lib/tema';
 import { fundoCategoriaNoTema, coresCartaoAgendamento } from '@shared/tema';
 import { Sk, SkTela, SkGradeDia } from '@/components/Esqueleto';
@@ -100,7 +101,7 @@ function nomesServicos(ag: AgendamentoCompleto): string {
 
 // ── Card de agendamento ──────────────────────────────────────
 
-function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number }) {
+function AgendamentoCard({ ag, index, marca }: { ag: AgendamentoCompleto; index: number; marca: MarcaDoCartao }) {
   const { C, escuro } = useTema();
   const cfgBase    = CATEGORIA_CONFIG[ag.categoria];
   const corCat     = ag.categoriaResolvida?.cor ?? cfgBase.border;
@@ -143,6 +144,7 @@ function AgendamentoCard({ ag, index }: { ag: AgendamentoCompleto; index: number
           <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text, flex: 1 }} numberOfLines={1}>
             {ag.cliente?.nome}
           </Text>
+          {marca && <View style={{ marginLeft: 6 }}><IconeDaMarca marca={marca} /></View>}
           <View style={{ backgroundColor: escuro ? C.surface : 'rgba(255,255,255,0.7)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginLeft: 8 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text3 }}>
               {horaStr(ag.data_hora_inicio)} – {horaStr(ag.data_hora_fim)}
@@ -289,6 +291,7 @@ function Agenda() {
   // Mesmos 4 números do web (sem cancelados; receita prevista sem faltas e sessões de pacote).
   // Recarrega a faixa de clientes agendadas quando a lista do dia muda (status, novo, exclusão).
   const [versaoRefresh, setVersaoRefresh] = useState(0);
+  const marcaDe = useMarcasDoDia(agendamentos);
   const versaoAgenda = `${agendamentos.map((a) => `${a.id}:${a.status}`).join(',')}|${versaoRefresh}`;
   // Busca do dia: cliente, serviço ou profissional (mesma regra do web).
   const [busca, setBusca] = useState('');
@@ -411,7 +414,7 @@ function Agenda() {
   ) => (
     <>
       {ags.length > 0
-        ? ags.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)
+        ? ags.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} />)
         : bloqs.length > 0 || conts.length > 0 ? null : <SlotVazio hora={hora} dia={dia} profissionalId={profissionalId} />}
       {conts.map((ag) => (
         <ContinuacaoAtendimento
@@ -609,7 +612,7 @@ function Agenda() {
               <Text style={{ textAlign: 'center', marginTop: 16, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>
                 Nada encontrado para “{busca.trim()}” neste dia.
               </Text>
-            ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} />)}
+            ) : agsBusca.map((ag, i) => <AgendamentoCard key={ag.id} ag={ag} index={i} marca={marcaDe(ag)} />)}
           </View>
         ) : filtro === TODAS ? (
           <TimelineColunas

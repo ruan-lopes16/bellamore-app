@@ -12,14 +12,16 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { useTema } from '@/lib/tema';
 import { entrada } from '@/lib/movimento';
+import { LinhasDaObservacao, ObservacoesDoHorario, resumoDoHorario, servicosDoHorario } from './observacoes/LeituraObservacao';
+import { useObservacoes } from './observacoes/useObservacoes';
 import { SecretText } from './Secret';
 import type { Agendamento } from '@/types';
 
 type Horario = Omit<Agendamento, 'profissional' | 'cliente' | 'servico'> & {
   cliente?: { nome: string } | null;
   profissional?: { nome: string } | null;
-  servico?: { nome: string } | null;
-  agendamento_servicos?: { ordem: number; servico: { nome: string } | null }[];
+  servico?: { id: string; nome: string } | null;
+  agendamento_servicos?: { ordem: number; servico: { id: string; nome: string } | null }[];
 };
 
 const forte = 'PlusJakartaSans_700Bold';
@@ -40,6 +42,9 @@ export function ProximoHorario({ ag }: { ag: Horario }) {
   const nome = ag.cliente?.nome || 'Cliente';
   const servico = ag.agendamento_servicos?.slice().sort((a,b) => a.ordem - b.ordem)
     .map(s => s.servico?.nome).filter(Boolean).join(' + ') || ag.servico?.nome || 'Atendimento';
+  const obs = useObservacoes([ag.cliente_id]);
+  const servicoIds = servicosDoHorario(ag);
+  const lembrar = obs.disponivel ? resumoDoHorario(obs.de(ag.cliente_id, servicoIds), ag.observacao) : [];
   const detalhes = [
     ['Horário', horaBRT(ag.data_hora_inicio) + ' – ' + horaBRT(ag.data_hora_fim)],
     ['Profissional', ag.profissional?.nome || '—'],
@@ -53,7 +58,7 @@ export function ProximoHorario({ ag }: { ag: Horario }) {
   return (
     <View style={{ marginHorizontal: 16, marginBottom: 14 }}>
       <Pressable onPress={() => abrir(true)} accessibilityRole="button" accessibilityHint="Ver detalhes do próximo atendimento"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.primarySoft,
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: lembrar.length ? 'flex-start' : 'center', gap: 12, backgroundColor: C.primarySoft,
           padding: 14, borderRadius: 14, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed && !reduzir ? 0.98 : 1 }] })}>
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: forte, color: C.primaryTexto }}>{nome.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase()}</Text>
@@ -62,8 +67,9 @@ export function ProximoHorario({ ag }: { ag: Horario }) {
           <Text style={{ fontFamily: medio, fontSize: 12, color: C.text2 }}>Próximo horário · {horaBRT(ag.data_hora_inicio)}</Text>
           <Text numberOfLines={1} style={{ fontFamily: forte, fontSize: 16, color: C.text }}>{nome}</Text>
           <Text numberOfLines={1} style={{ fontFamily: medio, fontSize: 13, color: C.text2 }}>{servico}</Text>
+          {lembrar.length > 0 && <View style={{ marginTop: 6, gap: 4 }}><LinhasDaObservacao linhas={lembrar} /></View>}
         </View>
-        <ChevronRight size={18} color={C.primaryTexto} />
+        <View style={{ alignSelf: 'center' }}><ChevronRight size={18} color={C.primaryTexto} /></View>
       </Pressable>
       {aberto && <Modal visible transparent animationType={reduzir ? 'none' : 'fade'} onRequestClose={() => abrir(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#18102675', paddingTop: insets.top + 12 }}>
@@ -89,7 +95,7 @@ export function ProximoHorario({ ag }: { ag: Horario }) {
                   </Text>
                 </MotiView>
               ))}
-              {!!ag.observacao && <Text style={{ padding: 12, color: C.text2, backgroundColor: C.bg, borderRadius: 10 }}>{ag.observacao}</Text>}
+              {!!ag.cliente_id && <ObservacoesDoHorario sobre="cartao" cliente={{ id: ag.cliente_id, nome }} servicoIds={servicoIds} recado={ag.observacao} />}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {empresa && !!ag.cliente && <TouchableOpacity accessibilityRole="button" onPress={() => ir('/cliente/' + ag.cliente_id)}
                   style={{ minHeight: 48, minWidth: 90, backgroundColor: C.primarySoft, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>

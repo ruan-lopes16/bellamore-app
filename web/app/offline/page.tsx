@@ -19,7 +19,7 @@ export default function OfflinePage() {
       </div>
       <button
         onClick={() => window.location.reload()}
-        className="h-10 px-6 rounded-xl bg-primary text-white text-sm font-bold"
+        className="h-10 px-6 rounded-xl bg-primary text-on-solid text-sm font-bold"
       >
         Tentar novamente
       </button>

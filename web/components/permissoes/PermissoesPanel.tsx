@@ -29,7 +29,7 @@ function Switch({ ligado, disabled, onChange, rotulo, dica }: { ligado: boolean;
     <button type="button" role="switch" aria-checked={ligado} aria-label={rotulo} disabled={disabled} title={dica}
       onClick={() => onChange(!ligado)}
       className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${ligado ? 'bg-primary' : 'bg-border'} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
-      <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${ligado ? 'left-[22px]' : 'left-0.5'}`}/>
+      <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${ligado ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
     </button>
   );
 }
@@ -124,7 +124,7 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
   return (
     <div className="max-w-3xl flex flex-col gap-5">
       {toast && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-on-solid px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
@@ -235,14 +235,14 @@ export function PermissoesPanel({ empresaId, meuUserId, membroInicial }: { empre
       )}
 
       {mudancas.length > 0 && (
-        <div className="sticky bottom-[calc(var(--bm-mobile-content-bottom)+8px)] lg:bottom-4 z-30 flex flex-wrap items-center gap-3 bg-ink text-white rounded-[10px] px-4 py-3 shadow-lg">
+        <div className="sticky bottom-[calc(var(--bm-mobile-content-bottom)+8px)] lg:bottom-4 z-30 flex flex-wrap items-center gap-3 bg-ink text-on-solid rounded-[10px] px-4 py-3 shadow-lg">
           <Shield size={16}/>
           <span className="flex-1 text-sm font-semibold">
             {mudancas.length} {mudancas.length === 1 ? 'alteração não salva' : 'alterações não salvas'}
           </span>
           <button type="button" onClick={() => setRascunho({})} className="press text-sm font-semibold opacity-80">Descartar</button>
           <button type="button" onClick={salvar} disabled={salvando}
-            className="press bg-primary text-white text-sm font-semibold px-4 py-1.5 rounded-xl disabled:opacity-60">
+            className="press bg-primary text-on-solid text-sm font-semibold px-4 py-1.5 rounded-xl disabled:opacity-60">
             {salvando ? 'Salvando…' : 'Salvar'}
           </button>
         </div>

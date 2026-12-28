@@ -127,11 +127,12 @@ export default function RootLayout() {
     // Usuário tocou em uma notificação
     responseListener.current = Notifications.addNotificationResponseReceivedListener(
       (response) => {
-        const tipo = response.notification.request.content.data?.tipo as string | undefined;
+        const dados = response.notification.request.content.data;
+        const tipo = dados?.tipo as string | undefined;
         // Área lida na hora do toque (a pessoa pode ter trocado de empresa depois do listener).
         const s = useAuthStore.getState();
         const area = !s.isOwner && s.roleAtivo === 'profissional' ? 'profissional' : 'empresa';
-        const rota = rotaParaNotificacao(tipo, area);
+        const rota = rotaParaNotificacao(tipo, area, dados?.agendamentoId as string | undefined);
         router.push(rota as any);
       }
     );

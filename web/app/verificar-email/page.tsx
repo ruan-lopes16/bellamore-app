@@ -68,7 +68,7 @@ function VerificarEmailContent() {
         </div>
 
         <a href="/login"
-          className="flex items-center justify-center w-full h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition mb-3">
+          className="flex items-center justify-center w-full h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition mb-3">
           Já confirmei, entrar
         </a>
 

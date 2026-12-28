@@ -4,7 +4,7 @@ import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
-import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
+import { Plus, Clock, X, Trash2, Package2, ChevronRight, NotebookPen, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
 import { casaBusca, compararNome } from '@shared/busca';
 import {
@@ -26,6 +26,9 @@ import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { useRouter } from 'next/navigation';
 import { usePermissoes } from '@/components/PermissoesProvider';
+import { ModelosObservacao } from '@/components/observacoes/ModelosObservacao';
+import { atualizarModelos, useModelosObs } from '@/components/observacoes/useObservacoes';
+import { camposDaObservacao, servicoDaObservacao } from '@shared/observacoes';
 import {
   resolverCategoriaServico,
   type CategoriaCustom, type CategoriaResolvida,
@@ -39,6 +42,7 @@ import {
   SELECT_INSUMOS_SERVICO, MSG_SERVICO_USADO, type InsumoItem,
 } from '@shared/servicos-consultas';
 import { SucessoCheck } from '@/components/SucessoCheck';
+import { pontoNoTema, tintaNoTema } from '@/lib/cores';
 
 const supabase = createClient();
 
@@ -83,7 +87,7 @@ type ModalState =
   | { modo: 'criar'; categoria?: CategoriaKey; categoriaId?: string }
   | { modo: 'editar'; servico: Servico };
 
-function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCriada, onAlternarAtivo, onExcluir }: {
+function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCriada, onAlternarAtivo, onExcluir, onObservacoes }: {
   empresaId: string;
   state: ModalState;
   customs: CategoriaCustom[];
@@ -93,8 +97,11 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   /** Só na edição: desativar/ativar e excluir saíram da lista para cá. */
   onAlternarAtivo?: () => void;
   onExcluir?: () => void;
+  /** Leva aos campos da observação deste serviço (115). */
+  onObservacoes?: () => void;
 }) {
   useScrollLock();
+  const modelosObs = useModelosObs();
   const editando = state.modo === 'editar' ? state.servico : null;
   const categoriaIdInicial: string | null = editando
     ? (editando.categoria_id ?? null)
@@ -409,8 +416,8 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
           {/* Preview */}
           <div className="rounded-lg px-3.5 py-3 flex items-center gap-3 border border-border bg-bg">
             {catAtual.iconeCustom
-              ? <CategoriaIconCustom name={catAtual.iconeCustom} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>
-              : <CategoriaIcon categoria={catAtual.iconeBuiltin ?? 'outros'} size={22} strokeWidth={1.6} style={{ color: catAtual.cor, flexShrink: 0 }}/>}
+              ? <CategoriaIconCustom name={catAtual.iconeCustom} size={22} strokeWidth={1.6} style={{ color: tintaNoTema(catAtual.cor), flexShrink: 0 }}/>
+              : <CategoriaIcon categoria={catAtual.iconeBuiltin ?? 'outros'} size={22} strokeWidth={1.6} style={{ color: tintaNoTema(catAtual.cor), flexShrink: 0 }}/>}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-text break-words">{nome || 'Nome do serviço'}</p>
               <p className="text-xs text-text-3 mt-0.5">
@@ -418,6 +425,19 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               </p>
             </div>
           </div>
+
+          {/* Observação do atendimento: os campos ficam na aba Observações */}
+          {editando && onObservacoes && modelosObs.disponivel && (() => {
+            const dono = modelosObs.servicos.find(s => s.id === servicoDaObservacao(modelosObs.modelos, editando.id));
+            const nomes = dono ? camposDaObservacao(modelosObs.modelos, dono).map(c => c.nome).join(', ') : '';
+            return (
+              <div className="obs-atalho">
+                <span className="pc-icone"><NotebookPen size={18} aria-hidden/></span>
+                <span><b>Observação do atendimento</b><small>{nomes || 'Sem campos ainda'}</small></span>
+                <button type="button" className="cmd-botao pequeno" onClick={onObservacoes}>Mudar</button>
+              </div>
+            );
+          })()}
 
           {/* Insumos */}
           <div>
@@ -474,7 +494,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
                 <>
                   <span className="text-[13px] font-medium" style={{ color: 'var(--color-rose)' }}>Excluir este serviço?</span>
                   <button type="button" onClick={onExcluir}
-                    className="press h-9 px-3 rounded-lg text-white text-[13px] font-semibold" style={{ background: 'var(--color-rose)' }}>
+                    className="press h-9 px-3 rounded-lg text-on-solid text-[13px] font-semibold" style={{ background: 'var(--color-rose)' }}>
                     Excluir
                   </button>
                   <button type="button" onClick={() => setConfirmaExcluir(false)}
@@ -507,7 +527,7 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
               Cancelar
             </button>
             <button onClick={salvar} disabled={!podeSalvar || salvando}
-              className="press flex-1 sm:flex-none h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold transition disabled:opacity-50"
+              className="press flex-1 sm:flex-none h-10 px-4 rounded-lg text-on-solid text-[13.5px] font-semibold transition disabled:opacity-50"
               style={{ background: 'var(--color-primary)' }}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Criar serviço'}
             </button>
@@ -564,7 +584,7 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
         </td>
         <td className="hidden xl:table-cell px-4 py-3">
           <span className="inline-flex items-center gap-2 text-[13px] text-text-2 whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
+            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: pontoNoTema(resolvida.cor) }}/>
             {resolvida.label}
           </span>
         </td>
@@ -581,7 +601,7 @@ function LinhaServico({ servico, resolvida, modo, onAbrir }: {
     <button type="button" onClick={onAbrir} disabled={!onAbrir}
       className="w-full flex items-center gap-3 px-4 py-3 text-left disabled:cursor-default"
       style={{ opacity: inativo ? 0.6 : 1 }}>
-      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: resolvida.cor }}/>
+      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: pontoNoTema(resolvida.cor) }}/>
       <span className="flex-1 min-w-0">
         <span className="block text-[13.5px] font-semibold text-text break-words">{servico.nome}</span>
         <span className="block text-[12px] text-text-3 break-words">
@@ -623,7 +643,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
         <div className="overflow-y-auto flex-1 divide-y divide-[var(--color-border-soft)]">
           {grupos.map(g => (
             <div key={g.chave} className="flex items-center gap-3 px-5 py-2.5">
-              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: g.cor }}/>
+              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: pontoNoTema(g.cor) }}/>
               <span className="flex-1 min-w-0 text-[13.5px] text-text break-words">{g.label}</span>
               <span className="text-[12px] text-text-3 tabular-nums">
                 {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
@@ -641,7 +661,7 @@ function CategoriasModal({ grupos, contagem, onEditar, onNova, onClose }: {
         </div>
         <div className="px-5 py-4 border-t border-border flex-shrink-0">
           <button type="button" onClick={onNova}
-            className="press w-full h-10 rounded-lg text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+            className="press w-full h-10 rounded-lg text-on-solid text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5"
             style={{ background: 'var(--color-primary)' }}>
             <Plus size={15} strokeWidth={2.4}/> Nova categoria
           </button>
@@ -673,6 +693,11 @@ export default function ServicosPage() {
 
   const { pode } = usePermissoes();
   const podeGerenciar = pode('servicos.gerenciar');
+  /** Aba Observações: campos por categoria e serviço. Só com a 115 e para quem gerencia serviços. */
+  const { disponivel: temObs } = useModelosObs();
+  const [aba, setAba] = useState<'servicos' | 'observacoes'>('servicos');
+  const [servicoObs, setServicoObs] = useState<string | null>(null);
+  const vendoObs = aba === 'observacoes' && podeGerenciar && temObs;
 
   useEffect(() => {
     (async () => {
@@ -715,6 +740,7 @@ export default function ServicosPage() {
       return;
     }
     setServicos(prev => prev.filter(x => x.id !== s.id));
+    void atualizarModelos();
     setToastSucesso(`Serviço "${s.nome}" excluído.`);
     setTimeout(() => setToastSucesso(''), 3500);
   }
@@ -727,11 +753,13 @@ export default function ServicosPage() {
       return;
     }
     setServicos(prev => prev.map(x => x.id === s.id ? { ...x, ativo: !x.ativo } : x));
+    void atualizarModelos();
     setToastSucesso(`Serviço "${s.nome}" ${s.ativo ? 'desativado' : 'ativado'}.`);
     setTimeout(() => setToastSucesso(''), 3500);
   }
 
   function onSalvo(novo: Servico) {
+    void atualizarModelos();
     const chaveOrd = (s: Servico) => s.categoria ?? s.categoria_id ?? '';
     setServicos(prev => {
       const existe = prev.find(x => x.id === novo.id);
@@ -775,13 +803,13 @@ export default function ServicosPage() {
       {/* Toasts */}
       {toastErro && (
         <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
-          style={{ background: 'var(--color-rose)', color: '#fff' }}>
+          style={{ background: 'var(--color-rose)', color: 'var(--color-on-solid)' }}>
           {toastErro}
         </div>
       )}
       {toastSucesso && (
         <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-[10px] shadow-lg font-medium text-[13.5px] pointer-events-none"
-          style={{ background: 'var(--color-green)', color: '#fff' }}>
+          style={{ background: 'var(--color-green)', color: 'var(--color-on-solid)' }}>
           {toastSucesso}
         </div>
       )}
@@ -798,7 +826,7 @@ export default function ServicosPage() {
                 Cancelar
               </button>
               <button onClick={() => { const s = usadoServico; setUsadoServico(null); toggleAtivo(s); }}
-                className="press flex-1 h-10 rounded-lg text-white text-[13.5px] font-semibold transition"
+                className="press flex-1 h-10 rounded-lg text-on-solid text-[13.5px] font-semibold transition"
                 style={{ background: 'var(--color-rose)' }}>
                 Desativar
               </button>
@@ -812,6 +840,8 @@ export default function ServicosPage() {
           setFiltroCat('todos');
           setBusca(valor);
         }} />
+        <ParametroDeEntrada parametro="servico" abrir={setServicoObs} />
+        <ParametroDeEntrada parametro="aba" abrir={valor => { if (valor === 'observacoes') setAba('observacoes'); }} />
       </Suspense>
       {/* Header (redesign Fichário, 2026-12): Exportar e Categorias no canto; busca e "Novo serviço" na linha 2. */}
       <CabecalhoTela titulo="Serviços e pacotes"
@@ -837,16 +867,17 @@ export default function ServicosPage() {
               { key: 'servicos',  label: 'Serviços' },
               { key: 'catalogo',  label: 'Pacotes' },
               { key: 'vendidos',  label: 'Pacotes vendidos' },
+              ...(podeGerenciar && temObs ? [{ key: 'observacoes', label: 'Observações' }] : []),
               { key: 'relatorio', label: 'Relatório' },
             ]}
-            active="servicos"
-            onChange={key => { if (key !== 'servicos') router.push(key === 'catalogo' ? '/pacotes' : `/pacotes?aba=${key}`); }}
+            active={vendoObs ? 'observacoes' : 'servicos'}
+            onChange={key => { if (key === 'servicos' || key === 'observacoes') { setServicoObs(null); setAba(key); } else router.push(key === 'catalogo' ? '/pacotes' : `/pacotes?aba=${key}`); }}
           />
         }>
-        {servicos.length > 0 && (
+        {servicos.length > 0 && !vendoObs && (
           <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" className="flex-1 min-w-[200px] sm:max-w-md"/>
         )}
-        {podeGerenciar && (
+        {podeGerenciar && !vendoObs && (
           <div className="ml-auto flex items-center gap-2">
             <button type="button" onClick={() => setVerCategorias(true)} disabled={loading || !!erroCarga}
               className="md:hidden h-9 px-3 rounded-lg border border-border bg-surface text-[13px] font-medium text-text-2 disabled:opacity-50">
@@ -874,6 +905,8 @@ export default function ServicosPage() {
             </div>
           ))}
         </div>
+      ) : vendoObs ? (
+        <ModelosObservacao key={servicoObs ?? ''} categorias={grupos} servicoInicial={servicoObs} />
       ) : servicos.length === 0 ? (
         <div className={`${PAINEL} text-center py-14`}>
           <p className="text-[14px] text-text-3" style={{ marginBottom: podeGerenciar ? 12 : 0 }}>Nenhum serviço cadastrado ainda.</p>
@@ -891,11 +924,11 @@ export default function ServicosPage() {
             return (
               <button key={chave} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltroCat(chave)}
                 className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-                  on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
+                  on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
                 }`}
                 style={on ? { background: 'var(--color-primary)' } : undefined}>
                 {label}
-                <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{n}</span>
+                <span className={`tabular-nums text-[12px] ${on ? 'text-on-solid/75' : 'text-text-4'}`}>{n}</span>
               </button>
             );
           })}
@@ -953,7 +986,8 @@ export default function ServicosPage() {
           onSalvo={onSalvo}
           onCustomCriada={(c) => setCategorias(prev => [...prev, c].sort((a, b) => a.nome.localeCompare(b.nome)))}
           onAlternarAtivo={modal.modo === 'editar' ? () => { const s = modal.servico; setModal(null); toggleAtivo(s); } : undefined}
-          onExcluir={modal.modo === 'editar' ? () => { const s = modal.servico; setModal(null); excluirServico(s); } : undefined}/>
+          onExcluir={modal.modo === 'editar' ? () => { const s = modal.servico; setModal(null); excluirServico(s); } : undefined}
+          onObservacoes={podeGerenciar && modal.modo === 'editar' ? () => { setServicoObs(modal.servico.id); setAba('observacoes'); setModal(null); } : undefined}/>
       )}
 
       {categoriaEditor && empresaId && (

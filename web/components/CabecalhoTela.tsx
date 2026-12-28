@@ -56,7 +56,7 @@ export function CabecalhoTela({
 export function BotaoCriar({ rotulo, onClick, disabled }: { rotulo: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold flex-shrink-0 disabled:opacity-50"
+      className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-on-solid text-sm font-semibold flex-shrink-0 disabled:opacity-50"
       style={{ background: 'var(--color-primary)' }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14"/></svg>
       {rotulo}

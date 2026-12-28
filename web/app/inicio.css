@@ -1,0 +1,658 @@
+/* Início: linha do dia, "Para resolver" e avisos com desfazer. Referência: protótipo aprovado em 2026-12-27. */
+:root {
+  --prox: #2c1750;
+  --prox-aux: #d3c4ee;
+  --prox-linha: #ffffff33;
+  --prox-botao: #ffffff;
+  --prox-sobre: #2c1750;
+  /* Quanto da cor da categoria entra no fundo e na borda do horário. */
+  --dia-fundo: 22%;
+  --dia-borda: 38%;
+}
+:root.dark {
+  --prox: #3b2864;
+  --prox-linha: #ffffff2b;
+  --prox-botao: #cdb8ff;
+  --prox-sobre: #24123f;
+  --dia-fundo: 44%;
+  --dia-borda: 56%;
+}
+
+/* Na Schibsted, algarismos tabulares alargam também o ponto e a vírgula ("8 . 575 , 76").
+   Aqui os valores não ficam em coluna, então valem os algarismos normais. */
+[data-rota='dashboard'] .tabular-nums,
+.dia-agora b {
+  font-variant-numeric: normal;
+}
+
+/* ── O dia ── */
+.dia,
+.resolver-painel {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.dia {
+  --nome: 112px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.dia-proxima {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 20px 24px;
+  background: var(--prox);
+  color: #fff;
+}
+.dia-proxima[data-troca] {
+  animation: bm-stagger var(--bm-dur-tela) var(--bm-curva-chegada) backwards;
+}
+.dia-proxima :focus-visible {
+  outline-color: #fff;
+}
+.dia-cliente {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  text-align: left;
+  border-radius: 14px;
+}
+.dia-cliente .retrato {
+  background: var(--prox-linha);
+  color: #fff;
+  font-size: 20px;
+  box-shadow: 0 0 0 3px var(--prox-linha);
+}
+.dia-cliente > span:last-child {
+  display: grid;
+  gap: 3px;
+  color: var(--prox-aux);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.dia-cliente > svg {
+  color: var(--prox-aux);
+}
+.dia-cliente small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.dia-cliente small b {
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: var(--prox-linha);
+  color: #fff;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.dia-cliente strong {
+  color: #fff;
+  font-size: 26px;
+  font-weight: 690;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
+}
+.dia-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  color: var(--prox-aux);
+  font-size: 14px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.dia-aviso svg {
+  margin-top: 2px;
+}
+.dia-acao {
+  grid-column: -2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 11px;
+  background: var(--prox-botao);
+  color: var(--prox-sobre);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color var(--bm-dur-resposta);
+}
+.dia-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 13px 20px 6px 24px;
+}
+.dia-titulo h2,
+.resolver-titulo h2 {
+  font-size: 17px;
+  font-weight: 670;
+  letter-spacing: -0.02em;
+}
+.dia-titulo p {
+  flex: 1 1 260px;
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.dia-titulo p b {
+  color: var(--color-ink2);
+  font-weight: 620;
+}
+.dia-botoes {
+  display: flex;
+  gap: 6px;
+}
+.dia-botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  color: var(--color-ink2);
+  font-size: 13.5px;
+  font-weight: 560;
+  white-space: nowrap;
+  transition: background-color var(--bm-dur-resposta), color var(--bm-dur-resposta);
+}
+.dia-botao[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.dia-abrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 620;
+}
+.dia-rolagem {
+  overflow-x: auto;
+  padding: 0 24px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+.dia-linha {
+  position: relative;
+  min-width: calc(var(--nome) + var(--horas) * 68px);
+}
+.dia-linha[data-pessoal] {
+  --nome: 0px;
+}
+.dia-horas {
+  position: relative;
+  height: 27px;
+  margin-left: var(--nome);
+  color: var(--color-ink3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dia-horas span {
+  position: absolute;
+  top: 4px;
+}
+.dia-pessoa {
+  display: grid;
+  grid-template-columns: var(--nome) 1fr;
+  height: calc(8px + var(--pistas) * 57px);
+  border-top: 1px solid var(--color-border-soft);
+}
+.dia-linha[data-pessoal] .dia-trilho {
+  grid-column: 1 / -1;
+}
+.dia-nome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 8px;
+  font-size: 14px;
+}
+.dia-nome b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.dia-trilho {
+  position: relative;
+  background: repeating-linear-gradient(90deg, var(--color-border-soft) 0 1px, transparent 1px calc(100% / var(--horas)));
+}
+.dia-horario {
+  position: absolute;
+  top: calc(8px + var(--pista) * 57px);
+  display: grid;
+  grid-template-rows: 32px 1fr;
+  gap: 2px;
+  height: 52px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 16px;
+  transition: transform var(--bm-dur-estado) var(--bm-curva-chegada);
+}
+.dia-horario i {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 32px;
+  padding: 0 9px 0 2px;
+  border-radius: 16px;
+  font-style: normal;
+  background: color-mix(in oklab, var(--cor) var(--dia-fundo), var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cor) var(--dia-borda), var(--color-surface));
+}
+.dia-horario .retrato {
+  background: color-mix(in oklab, var(--color-surface) 62%, transparent);
+  color: var(--color-ink);
+  font-size: 11px;
+}
+.dia-horario > span {
+  padding-left: 4px;
+  line-height: 1.25;
+}
+.dia-horario.feito {
+  color: var(--color-ink3);
+}
+.dia-horario.feito i {
+  background: var(--color-bg2);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.dia-horario.feito svg {
+  color: var(--color-green);
+}
+.dia-horario.faltou {
+  color: var(--color-ink3);
+  text-decoration: line-through;
+}
+.dia-horario.faltou i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.dia-horario.atraso {
+  color: var(--color-amber);
+}
+.dia-horario.atraso i {
+  background: var(--color-amber-soft);
+  box-shadow: inset 0 0 0 1.5px var(--color-amber);
+}
+.dia-horario.vez i {
+  background: var(--prox);
+  box-shadow: none;
+}
+.dia-horario.vez .retrato {
+  background: var(--prox-linha);
+  color: #fff;
+}
+.dia-horario:active {
+  transform: scale(calc(1 - 0.03 * var(--bm-move)));
+}
+.dia-bloqueio {
+  position: absolute;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(135deg, var(--color-border-soft) 0 4px, transparent 4px 9px);
+  color: var(--color-ink3);
+  font-size: 12.5px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dia-agora {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--nome) + (100% - var(--nome)) * var(--agora));
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-rose);
+  pointer-events: none;
+}
+.dia-agora b {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--color-rose);
+  color: var(--color-on-solid);
+  font-size: 12.5px;
+  font-weight: 680;
+  line-height: 1.4;
+  translate: -50% 0;
+}
+.dia .horarios {
+  border-top: 1px solid var(--color-border-soft);
+}
+.painel-pessoal .prof-hora {
+  display: none;
+}
+
+/* ── Receita ── */
+/* O gráfico ocupa a altura que sobra ao lado de "Para resolver". */
+section[aria-label='Receita do mês'] {
+  justify-content: flex-start;
+}
+section[aria-label='Receita do mês'] .curva {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 24px;
+}
+section[aria-label='Receita do mês'] .grafico {
+  flex: 1 0 auto;
+}
+.receita-ritmo {
+  margin-top: 8px;
+  color: var(--color-ink3);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.receita-ritmo b {
+  color: var(--color-ink2);
+  font-weight: 620;
+}
+.linha-meta {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1.5px dashed var(--color-green);
+}
+.linha-meta b {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  color: var(--color-green);
+  font-size: 12.5px;
+  font-weight: 620;
+}
+
+/* ── Para resolver ── */
+.resolver-painel {
+  display: flex;
+  flex-direction: column;
+}
+.resolver-titulo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 15px 20px 9px;
+}
+.resolver-titulo span {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: var(--color-rose);
+  color: var(--color-on-solid);
+  font-size: 13px;
+  font-weight: 680;
+  text-align: center;
+  animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada);
+}
+.resolver {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px 11px 20px;
+}
+.resolver + .resolver {
+  border-top: 1px solid var(--color-border-soft);
+}
+.resolver b {
+  display: block;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.35;
+}
+.resolver small {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-ink3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.resolver-icone {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.resolver-icone.rosa {
+  background: var(--color-rose-soft);
+  color: var(--color-rose);
+}
+.resolver-icone.ambar {
+  background: var(--color-amber-soft);
+  color: var(--color-amber);
+}
+.resolver-acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  color: var(--color-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--bm-dur-resposta);
+}
+.resolver-acao.sim {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-on-solid);
+}
+.resolver-acao.nao {
+  border-color: transparent;
+  background: var(--color-rose);
+  color: var(--color-on-solid);
+}
+.resolver-acao:disabled {
+  opacity: 0.55;
+}
+.resolver-par {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+/* Coluna estreita: os dois botões descem para não espremer o texto. */
+.resolver:has(.resolver-par) {
+  flex-wrap: wrap;
+}
+.resolver:has(.resolver-par) > span:nth-child(2) {
+  flex-basis: 170px;
+}
+.resolver:has(.resolver-par) .resolver-par {
+  margin-left: auto;
+}
+.resolver-feito {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  color: var(--color-green);
+  font-size: 13.5px;
+  font-weight: 620;
+  animation: bm-pop var(--bm-dur-estado) var(--bm-curva-chegada);
+}
+.resolver-vazio {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  flex: 1;
+  gap: 4px;
+  padding: 34px 24px 40px;
+  color: var(--color-ink3);
+  font-size: 14px;
+  text-align: center;
+}
+.resolver-vazio svg {
+  margin-bottom: 4px;
+  color: var(--color-green);
+}
+.resolver-vazio b {
+  color: var(--color-ink);
+  font-size: 15px;
+}
+
+/* ── Aviso no rodapé ── */
+.aviso-tela {
+  position: fixed;
+  bottom: calc(var(--bm-mobile-nav-space, 0px) + 18px);
+  left: 50%;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: 13px;
+  background: var(--color-ink);
+  color: var(--color-bg);
+  box-shadow: 0 14px 34px -10px #00000080;
+  font-size: 14px;
+  font-weight: 600;
+  translate: -50% 0;
+  animation: bm-toast var(--bm-dur-tela) var(--bm-curva-chegada);
+}
+.aviso-tela.erro {
+  background: var(--color-rose);
+  color: var(--color-on-solid);
+}
+.aviso-tela button {
+  min-height: 28px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.aviso-tela :focus-visible {
+  outline-color: currentColor;
+}
+
+@media (hover: hover) {
+  .dia-acao:hover {
+    background: color-mix(in oklab, var(--prox-botao), var(--prox) 13%);
+  }
+  .dia-acao svg {
+    transition: transform var(--bm-dur-estado) var(--bm-curva-chegada);
+  }
+  .dia-acao:hover svg:not(.lucide-calendar-plus) {
+    transform: translateX(calc(3px * var(--bm-move)));
+  }
+  .dia-botao:hover,
+  .resolver-acao:not(.sim, .nao):hover {
+    background: var(--color-bg2);
+  }
+  .dia-botao[aria-pressed='true']:hover {
+    background: color-mix(in oklab, var(--color-primary-soft), var(--color-primary) 10%);
+  }
+  .resolver-acao:is(.sim, .nao):not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+  .dia-abrir:hover {
+    text-decoration: underline;
+  }
+  .dia-horario:hover {
+    z-index: 2;
+    transform: translateY(calc(-2px * var(--bm-move)));
+  }
+}
+
+@media (max-width: 1100px) {
+  .dia-proxima {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dia-aviso {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+@media (max-width: 1023px) {
+  .dia-botao,
+  .dia-abrir,
+  .resolver-acao {
+    min-height: 44px;
+  }
+  .dia-titulo h2 {
+    flex: 1 1 70%;
+  }
+  /* "Abrir agenda" fica na linha do título; o resumo e os botões, na de baixo. */
+  .dia-titulo p,
+  .dia-botoes {
+    order: 1;
+  }
+}
+@media (max-width: 639px) {
+  [data-rota='dashboard'] section.dia[aria-label] {
+    --nome: 54px;
+    margin-inline: -16px;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .dia-proxima {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 16px;
+  }
+  .dia-cliente strong {
+    font-size: 22px;
+  }
+  .dia-titulo {
+    padding: 12px 16px 4px;
+  }
+  .dia-botoes {
+    flex: 1 1 100%;
+    margin-block: 4px;
+  }
+  .dia-titulo h2 {
+    flex-basis: 0;
+  }
+  .dia-titulo p {
+    flex-basis: 100%;
+  }
+  .dia-rolagem {
+    padding: 0 0 12px;
+    scrollbar-width: none;
+  }
+  .dia-linha[data-pessoal] {
+    margin-inline: 16px;
+  }
+  .dia-nome {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    padding-left: 14px;
+    background: linear-gradient(90deg, var(--color-surface) 80%, transparent);
+  }
+  .dia-nome b {
+    display: none;
+  }
+}

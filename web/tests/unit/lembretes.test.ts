@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatarMoeda } from '@shared/moeda';
 import {
-  selecionarLembrete, corpoLembrete, tituloLembrete, destinatarios,
+  selecionarLembrete, corpoLembrete, tituloLembrete, faltaPara, destinatarios,
   corpoResumoDiario, corpoResumoDiarioProfissional, type AgLembrete,
 } from '@shared/lembretes';
 
@@ -32,22 +32,40 @@ describe('selecionarLembrete — janela de 30 min', () => {
     const agora = new Date('2026-09-04T17:31:00-03:00');
     expect(selecionarLembrete([base], agora)).toEqual([]);
   });
+  it('horário marcado em cima da hora ainda recebe o aviso, até faltarem 10 min', () => {
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:18:00-03:00'))).toHaveLength(1);
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:21:00-03:00'))).toEqual([]);
+  });
+  it('segue a antecedência da empresa', () => {
+    const agora = new Date('2026-09-04T15:32:00-03:00'); // 1h58 antes
+    expect(selecionarLembrete([base], agora, 120)).toHaveLength(1);
+    expect(selecionarLembrete([base], agora, 60)).toEqual([]);
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:00:00-03:00'), 15)).toEqual([]);
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:13:00-03:00'), 15)).toHaveLength(1);
+  });
 });
 
 describe('corpoLembrete / tituloLembrete', () => {
-  it('corpo = "cliente · serviço · HH:mm"', () => {
-    expect(corpoLembrete(base)).toBe('Lazara · Design com tintura · 17:30');
+  const agora = new Date('2026-09-04T17:00:20-03:00');
+  it('título diz quem e a que horas; corpo diz o quê e quanto falta', () => {
+    expect(tituloLembrete(base)).toBe('Lazara às 17:30');
+    expect(corpoLembrete(base, agora)).toBe('Design com tintura, em 30 min');
   });
-  it('usa o pacote quando descricao_servico já vem com o nome do pacote', () => {
-    expect(corpoLembrete({ ...base, descricao_servico: 'Pacote Cílios (5 sessões)' }))
-      .toBe('Lazara · Pacote Cílios (5 sessões) · 17:30');
+  it('hora em Brasília mesmo com o instante do banco em UTC', () => {
+    expect(tituloLembrete({ ...base, data_hora_inicio: '2026-09-04T20:30:00+00:00' })).toBe('Lazara às 17:30');
+  });
+  it('a observação vem em linhas, na ordem recebida', () => {
+    expect(corpoLembrete({ ...base, descricao_servico: 'Pacote Cílios' }, agora, ['Só hoje: casamento', 'Tempo de ação 12 min']))
+      .toBe('Pacote Cílios, em 30 min\nSó hoje: casamento\nTempo de ação 12 min');
   });
   it('fallbacks quando falta dado', () => {
-    expect(corpoLembrete({ ...base, cliente_nome: null, descricao_servico: null }))
-      .toBe('Cliente · Atendimento · 17:30');
+    const vazio = { ...base, cliente_nome: null, descricao_servico: null };
+    expect(tituloLembrete(vazio)).toBe('Cliente às 17:30');
+    expect(corpoLembrete(vazio, agora)).toBe('Atendimento, em 30 min');
   });
-  it('título fixo', () => {
-    expect(tituloLembrete()).toBe('Atendimento em 30 minutos');
+  it('quanto falta, em horas quando passa de 1 hora', () => {
+    const em = (min: number) => faltaPara(base.data_hora_inicio, new Date(Date.parse(base.data_hora_inicio) - min * 60_000));
+    expect([12, 60, 65, 120].map(em)).toEqual(['em 12 min', 'em 1 hora', 'em 1h05', 'em 2 horas']);
   });
 });
 

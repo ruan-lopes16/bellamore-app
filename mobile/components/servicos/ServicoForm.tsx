@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
 import { entrada } from '@/lib/movimento';
-import { ChevronLeft, EyeOff, Eye, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, EyeOff, Eye, NotebookPen, Trash2 } from 'lucide-react-native';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -37,6 +37,8 @@ import {
   carregarCategorias, carregarProdutosInsumo, carregarServicoComInsumos, definirAtivoServico,
   type InsumoItem, type ProdutoInsumo,
 } from './servicos-gravacao';
+import { useAtualizarObs, useModelosObs } from '@/components/observacoes/useObservacoes';
+import { camposDaObservacao, servicoDaObservacao } from '@shared/observacoes';
 import { type Paleta, useTema, BarraDeStatus } from '@/lib/tema';
 import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
 
@@ -72,6 +74,8 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
   const { empresaAtiva } = useAuthStore();
   const empresaId = empresaAtiva?.id;
   const qc = useQueryClient();
+  const modelosObs = useModelosObs();
+  const atualizarObs = useAtualizarObs();
 
   // Depois de criar, a tela passa a editar o mesmo serviço (nova tentativa não duplica).
   const [idAtual, setIdAtual] = useState<string | undefined>(servicoId);
@@ -137,9 +141,13 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const donoObs = servicoId ? modelosObs.servicos.find((s) => s.id === servicoDaObservacao(modelosObs.modelos, servicoId)) : undefined;
+  const camposObs = donoObs ? camposDaObservacao(modelosObs.modelos, donoObs).map((c) => c.nome).join(', ') : '';
+
   function invalidar() {
     qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
     qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
+    void atualizarObs.modelos();
   }
 
   async function salvar() {
@@ -368,6 +376,22 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
               </Text>
             </View>
           </View>
+
+          {/* Observação do atendimento: os campos ficam em Serviços > Observações (115) */}
+          {editando && servicoId && modelosObs.disponivel && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 20, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+              <NotebookPen size={18} color={C.primaryTexto} strokeWidth={2} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13.5, color: C.text }}>Observação do atendimento</Text>
+                <Text numberOfLines={2} style={{ marginTop: 2, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17, color: C.text3 }}>{camposObs || 'Sem campos ainda'}</Text>
+              </View>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mudar os campos da observação" hitSlop={8}
+                onPress={() => router.push(`/(empresa)/observacoes-servicos?servico=${servicoId}` as any)}
+                style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.primarySoft }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>Mudar</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           <InsumosEditor produtos={produtos} insumos={insumos} onChange={setInsumos} erroProdutos={erroProdutos} />
 

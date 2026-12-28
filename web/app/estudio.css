@@ -43,7 +43,7 @@ svg {
   overflow: visible;
   --bm-mobile-content-top: 24px;
 }
-[data-rota] > .bm-page:not(.bm-comanda-shell) {
+[data-rota] > .bm-page {
   animation-duration: var(--bm-dur-estado);
 }
 .bm-faixa h1 {
@@ -57,21 +57,15 @@ svg {
   min-height: 42px;
   padding-inline: 16px;
 }
-.bm-ag-bloco {
-  border-left-width: 1px !important;
-}
-.bm-ag-bloco span {
-  color: var(--color-ink2);
-}
-:is(.bm-rail-nav, aside) .bm-rail-item {
+:is(.bm-rail-nav, .bm-lateral) .bm-rail-item {
   font-size: 14px;
 }
-aside > div:first-child img {
+.bm-lateral > div:first-child img {
   border-radius: 23%;
   width: 40px;
   height: 40px;
 }
-aside > div:first-child p:first-child {
+.bm-lateral > div:first-child p:first-child {
   font-size: 18px;
   letter-spacing: -0.025em;
 }
@@ -110,10 +104,6 @@ aside > div:first-child p:first-child {
   }
 }
 @media (min-width: 1024px) {
-  .bm-comanda-shell {
-    margin-top: -24px;
-    height: calc(100dvh - var(--topo));
-  }
   .bm-faixa h1 {
     font-size: 28px;
   }
@@ -302,15 +292,6 @@ aside > div:first-child p:first-child {
 .retrato.equipe {
   margin-right: 1px;
 }
-.bm-cabecalho-prof {
-  min-height: 50px;
-  container-type: inline-size;
-}
-@container (width<187px) {
-  .retrato.equipe ~ span {
-    display: none;
-  }
-}
 
 /* Diálogos de navegação, consulta e conta. */
 html:has(dialog.janela[open]) {
@@ -340,8 +321,7 @@ html:has(dialog.janela[open]) {
   justify-content: space-between;
   gap: 14px;
 }
-.janela-topo h2,
-.hoje-titulo h2 {
+.janela-topo h2 {
   font-size: 16px;
   font-weight: 670;
   letter-spacing: -0.015em;
@@ -477,7 +457,7 @@ html:has(dialog.janela[open]) {
 .proximos-passos a {
   border-radius: 9px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-solid);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,12 +519,7 @@ section[aria-label='Números do mês'] .flex p {
   font-size: 20px;
   letter-spacing: -0.025em !important;
 }
-section:is(
-    [aria-label='Agenda de hoje'],
-    [aria-label='Pendências'],
-    [aria-label='Contatar esta semana']
-  )
-  > div:first-child {
+section[aria-label='Contatar esta semana'] > div:first-child {
   height: 54px;
 }
 section[aria-label] h2 {
@@ -566,7 +541,7 @@ section[aria-label] h2 {
 }
 .grafico {
   position: relative;
-  height: 144px;
+  height: 188px;
   cursor: crosshair;
 }
 .grafico svg {
@@ -675,21 +650,6 @@ html[data-privacy='on'] .curva .grafico,
   box-shadow: none !important;
   border-color: var(--color-border) !important;
 }
-.painel-pessoal .mb-7:has(> .horarios) {
-  background: var(--papel);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-}
-.painel-pessoal .mb-7:has(> .horarios) > p {
-  padding: 15px 15px 0;
-  color: var(--letra) !important;
-  font-size: 15px !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-}
-.painel-pessoal .prof-hora {
-  display: none;
-}
 .cursor-dia {
   position: absolute;
   inset-block: 0;
@@ -718,86 +678,6 @@ html[data-privacy='on'] .curva .grafico,
 }
 .valor-dia div + div {
   color: #d6caeb;
-}
-.hoje-titulo {
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  min-height: 53px;
-  gap: 6px;
-  color: var(--aux);
-  font-size: 12.5px;
-}
-.hoje-titulo h2 {
-  margin-right: auto;
-  color: var(--letra);
-}
-
-.hoje-itens dl {
-  padding: 0 20px;
-}
-.hoje-itens dl div.flex {
-  padding: 9px 0;
-  line-height: 1.4;
-  align-items: baseline;
-}
-.hoje-itens dl div.flex:first-child {
-  border-top: 1px solid var(--filete);
-}
-.hoje-itens dd {
-  font-size: 16px;
-}
-
-section[aria-label='Hoje'] {
-  display: flex;
-  flex-direction: column;
-}
-.hoje-itens {
-  flex: 1;
-  display: grid;
-}
-.hoje-itens dl {
-  display: flex;
-  flex-direction: column;
-}
-.hoje-itens dl div.flex {
-  flex: auto;
-  align-items: center;
-}
-.seguinte {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 12px;
-  margin: 8px 13px 13px;
-  background: var(--color-primary-soft);
-  border-radius: 10px;
-  padding: 12px 14px;
-  line-height: 1.4;
-  color: var(--color-primary);
-  font-size: 14px;
-}
-.seguinte > span:nth-child(2) {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-.seguinte > span:nth-child(2) > span,
-.seguinte small {
-  display: block;
-  font-size: 12px;
-  color: var(--color-ink2);
-}
-.seguinte small {
-  color: var(--color-primary);
-  font-weight: 550;
-}
-.seguinte svg {
-  margin-left: auto;
-}
-.seguinte strong {
-  font-size: 15px;
-  letter-spacing: -0.015em;
 }
 .horarios li + li {
   border-top: 1px solid var(--filete);
@@ -883,20 +763,6 @@ section[aria-label='Hoje'] {
   .prof-hora {
     display: none;
   }
-  .hoje-itens dl {
-    padding-inline: 14px;
-  }
-  .hoje-itens dt {
-    font-size: 13px;
-  }
-  .hoje-titulo {
-    padding-inline: 14px;
-  }
-  .seguinte {
-    margin: 8px 9px 9px;
-    padding: 10px;
-    gap: 8px;
-  }
   section[aria-label='Números do mês'] > div {
     padding: 14px 15px;
   }
@@ -911,13 +777,26 @@ section[aria-label='Hoje'] {
   section[aria-label='Receita do mês'] .sm\:w-64 {
     width: 100%;
   }
+  /* Três por linha; quando sobram dois, eles dividem a última. */
   section[aria-label='Números do mês'] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  section[aria-label='Números do mês'] > div,
+  section[aria-label='Números do mês'] > div:last-child {
+    grid-column: span 2;
+  }
+  section[aria-label='Números do mês'] > div:last-child:nth-child(3n + 2),
+  section[aria-label='Números do mês'] > div:nth-last-child(2):nth-child(3n + 1) {
+    grid-column: span 3;
   }
 }
 @media (max-width: 1023px) {
   :root {
     --topo: calc(51px + env(safe-area-inset-top, 0px));
+  }
+  /* No celular o topo é uma peça só com a faixa da tela e a barra de status (#2C1750, a theme-color). */
+  :root.dark {
+    --color-rail: #2c1750;
   }
   .barra {
     padding: env(safe-area-inset-top, 0px) 16px 0;
@@ -957,18 +836,8 @@ section[aria-label='Hoje'] {
   .perfil {
     margin: var(--topo) 12px auto auto;
   }
-  .bm-faixa,
-  .bm-faixa-comanda {
+  .bm-faixa {
     padding-top: 12px;
-  }
-  .bm-comanda-shell {
-    height: calc(
-      100dvh - var(--bm-mobile-nav-space) - var(--bm-mobile-content-top) -
-        var(--topo)
-    );
-  }
-  .bm-comanda-shell.bm-comanda-com-faixa {
-    height: calc(100dvh - var(--bm-mobile-nav-space) - var(--topo));
   }
   .bm-faixa-acoes > button,
   .bm-criar {
@@ -1060,41 +929,10 @@ section[aria-label='Hoje'] {
     font-size: 12.5px;
   }
   .grafico {
-    height: 108px;
+    height: 164px;
   }
   .curva {
     margin-top: 10px;
-  }
-  .hoje-itens dl {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 12px;
-  }
-  .hoje-itens dl div.flex {
-    gap: 2px;
-    flex-direction: column;
-    align-items: flex-start;
-    border-top: 1px solid var(--filete);
-  }
-  .hoje-itens dl div.flex > div {
-    display: contents;
-  }
-  .hoje-itens dd {
-    order: 1;
-  }
-  .hoje-itens dl p {
-    order: 2;
-  }
-  .hoje-itens dt {
-    font-size: 12.5px;
-  }
-  .seguinte {
-    order: 1;
-    margin: 0 12px 10px;
-    padding: 11px 14px;
-  }
-  .hoje-itens {
-    order: 2;
   }
   .valor-hora,
   .horarios svg {
@@ -1182,48 +1020,11 @@ section[aria-label='Hoje'] {
 }
 
 @media (max-width: 639px) {
-  [data-rota='agenda'] .bm-faixa div:has(> button[title='Bloquear horário']) {
-    gap: 5px;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  [data-rota='agenda']
-    .bm-faixa
-    div:has(> button[title='Bloquear horário'])
-    > span {
-    display: none;
-  }
-  [data-rota='agenda']
-    .bm-faixa
-    div:has(> button[title='Bloquear horário'])
-    button {
-    min-height: 44px;
-    justify-content: center;
-    padding-inline: 9px;
-    white-space: nowrap;
-    gap: 4px;
-  }
   .bm-faixa button[aria-pressed] {
     min-height: 39px;
   }
   .bm-faixa button[role='tab'] {
     min-height: 43px;
-  }
-}
-@media (max-width: 369px) {
-  [data-rota='agenda']
-    .bm-faixa
-    div:has(> button[title='Bloquear horário'])
-    button {
-    padding-inline: 6px;
-    font-size: 12px;
-  }
-  [data-rota='agenda']
-    .bm-faixa
-    div:has(> button[title='Bloquear horário'])
-    button:not(.bm-criar)
-    svg {
-    display: none;
   }
 }
 
@@ -1241,13 +1042,6 @@ section[aria-label='Hoje'] {
   .barra .avisos:hover {
     color: var(--color-primary);
   }
-  .seguinte:hover {
-    background: color-mix(
-      in srgb,
-      var(--color-primary-soft) 91%,
-      var(--color-accent)
-    );
-  }
   .esqueci:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1262,7 +1056,6 @@ section[aria-label='Hoje'] {
     .bm-criar,
     .press,
     .icone,
-    .seguinte,
     .pesquisar,
     .identidade,
     .proximos-passos a,
@@ -1344,15 +1137,12 @@ section[aria-label='Hoje'] {
     animation: tracar 380ms var(--bm-curva-chegada);
   }
   .ver-dia svg,
-  .horarios svg,
-  .seguinte svg,
-  .bm-linha-pendencia svg {
+  .horarios svg {
     transition:
       rotate 180ms,
       translate var(--bm-dur-estado) var(--bm-curva-chegada);
   }
-  .horarios button:focus-visible svg,
-  .seguinte:focus-visible svg {
+  .horarios button:focus-visible svg {
     translate: 2px 0;
   }
   button[aria-label='Mostrar valores'] svg {
@@ -1382,8 +1172,6 @@ section[aria-label='Hoje'] {
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .seguinte:hover svg,
-  .bm-linha-pendencia:hover svg,
   .horarios button:hover svg {
     translate: 3px 0;
   }
@@ -1466,12 +1254,6 @@ section[aria-label='Hoje'] {
 }
 
 /* As ações secundárias cedem lugar à tarefa principal em telas compactas. */
-.bm-ag-bloco > div:first-child {
-  padding-inline: 9px;
-}
-[data-rota='agenda'] .bm-faixa div:has(> [aria-label='Visão da agenda']) {
-  flex-wrap: wrap;
-}
 [data-rota='financeiro'] .h-36:has(> .flex-1 > .h-28) {
   gap: 8px;
 }
@@ -1481,195 +1263,33 @@ section[aria-label='Hoje'] {
 [data-rota='financeiro'] .h-36 .h-28 > div {
   flex-shrink: 1;
 }
-[data-rota='ficha'] .flex:has(> a[title='Ligar']) {
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-[data-rota='ficha'] .flex:has(> a[title='Ligar']) > :last-child {
-  justify-content: center;
-}
 .entrada img[alt='Bellamore'] {
   border-radius: 22%;
 }
 .entrada .esqueci {
   padding-block: 12px;
 }
-@media (max-width: 1023px) {
-  [data-rota='vendas'] .bm-faixa .bm-faixa-acoes [role='tablist'] {
-    padding: 3px;
-    height: auto;
-    background: #ffffff1a;
-    border-color: #ffffff21;
-  }
-  [data-rota='vendas'] .bm-faixa .bm-faixa-acoes [role='tab'] {
-    background: transparent !important;
-    min-height: 35px;
-    padding-inline: 10px;
-  }
-  [data-rota='vendas'] .bm-faixa .bm-faixa-acoes [aria-selected='true'] {
-    background: #fff !important;
-    color: #2c1750 !important;
-  }
-}
 @media (max-width: 549px) {
-  [data-rota='notificacoes'] .bm-faixa > div:first-child,
-  [data-rota='vendas'] .bm-faixa > div:first-child {
+  [data-rota='notificacoes'] .bm-faixa > div:first-child {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 9px;
   }
-  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes,
-  [data-rota='vendas'] .bm-faixa .bm-faixa-acoes {
+  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes {
     display: contents;
   }
-  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes > button:last-child,
-  [data-rota='vendas'] .bm-faixa .bm-faixa-acoes > button:last-child {
+  [data-rota='notificacoes'] .bm-faixa .bm-faixa-acoes > button:last-child {
     grid-area: 1/2;
   }
-  [data-rota='notificacoes'] .bm-faixa-acoes > button:not(:last-child),
-  [data-rota='vendas'] [role='tablist'] {
+  [data-rota='notificacoes'] .bm-faixa-acoes > button:not(:last-child) {
     grid-column: 1/-1;
     justify-content: center;
-  }
-  [data-rota='vendas'] [role='tab'] {
-    flex: 1;
-  }
-  [data-rota='agenda'] .bm-page > div.mb-3.flex-wrap:has(> span.inline-flex) {
-    column-gap: 12px;
-    row-gap: 3px;
-  }
-  [data-rota='agenda']
-    .bm-page
-    > div.mb-3.flex-wrap:has(> span.inline-flex)
-    > span:first-child {
-    width: 100%;
-  }
-  [data-rota='ficha'] .flex:has(> a[title='Ligar']) {
-    gap: 6px;
-  }
-  [data-rota='ficha'] .flex:has(> a[title='Ligar']) > :last-child {
-    flex: auto;
   }
   [data-rota='financeiro'] .h-36 .h-28 {
     gap: 2px;
   }
 }
-@media (max-width: 369px) {
-  [data-rota='ficha'] .flex:has(> a[title='Ligar']) > :last-child {
-    width: 100%;
-  }
-  [data-rota='ficha'] .flex:has(> a[title='Ligar']) > :not(:last-child) {
-    flex: 1;
-    justify-content: center;
-  }
-}
 
-/* A hora de referência também funciona como atalho depois de percorrer a agenda. */
-
-.ir-agora {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  padding: 0 10px;
-  gap: 6px;
-  border-radius: 8px;
-  background: var(--color-rose-soft);
-  color: var(--color-rose);
-  font-size: 12.5px;
-  font-weight: 620;
-}
-.ir-agora::before {
-  content: '';
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.legenda-dia {
-  padding-inline: 0;
-}
-.legenda-dia .ir-agora {
-  order: 1;
-  margin-left: auto;
-}
-.bm-cabecalho-prof {
-  min-width: 174px;
-}
-.bm-coluna-prof {
-  min-width: 174px;
-}
-@media (max-width: 639px) {
-  .legenda-dia {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    column-gap: 6px;
-    row-gap: 5px;
-  }
-  .legenda-dia:has(.ir-agora) {
-    grid-template-columns: repeat(3, 1fr) auto;
-  }
-  .legenda-dia .ir-agora {
-    grid-column: 4;
-    grid-row: 1/3;
-    flex-direction: column;
-    line-height: 1.1;
-    max-width: 64px;
-    white-space: normal;
-    padding: 7px;
-    font-size: 12px;
-    background: var(--color-rose-soft);
-  }
-  .legenda-dia .ir-agora::before {
-    display: none;
-  }
-  .legenda-dia > span {
-    font-size: 11.5px;
-    gap: 4px;
-  }
-  .bm-cabecalho-prof,
-  .bm-coluna-prof {
-    min-width: max(142px, calc((100vw - 84px) / 2));
-  }
-  .bm-cabecalho-prof {
-    padding-inline: 7px;
-    gap: 6px;
-  }
-  .bm-cabecalho-prof > p {
-    font-size: 12.5px;
-  }
-}
-@media (max-width: 369px) {
-  .legenda-dia:has(.ir-agora) {
-    grid-template-columns: repeat(2, 1fr) auto;
-  }
-  .legenda-dia .ir-agora {
-    grid-column: 3;
-    grid-row: 1/4;
-  }
-}
-/* O recibo permanece legível, inclusive no painel de altura reduzida do telefone. */
-.recibo {
-  justify-content: safe center;
-}
-.recibo > * {
-  flex-shrink: 0;
-}
-.recibo h2 + p {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--letra);
-  letter-spacing: -0.025em;
-}
-.recibo span.ml-auto {
-  font-size: 14px;
-  color: var(--letra);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.recibo .text-text-4 {
-  color: var(--aux);
-}
 .fechar-recibo {
   position: absolute;
   top: 10px;
@@ -1699,65 +1319,6 @@ section[aria-label='Hoje'] {
   height: 17px;
   accent-color: var(--color-accent);
 }
-@media (max-width: 480px) {
-  .recibo {
-    gap: 12px;
-    padding-inline: 16px;
-  }
-  .recibo button.press {
-    height: auto;
-    min-height: 44px;
-    padding: 9px 12px;
-  }
-}
-/* Miniaturas autônomas nos produtos à venda. Sem movimento enquanto se escolhe. */
-.embalagem {
-  width: 42px;
-  height: 46px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.embalagem svg {
-  max-width: 100%;
-  max-height: 100%;
-  width: 100%;
-  height: 100%;
-  padding: 2px;
-}
-.a-caminho {
-  position: fixed;
-  z-index: 65;
-  pointer-events: none;
-  overflow: hidden;
-}
-@media (min-width: 640px) {
-  .embalagem:not(.a-caminho) {
-    width: 100%;
-    height: 78px;
-    margin-bottom: 9px;
-  }
-  button:has(> .embalagem) {
-    padding: 10px;
-    min-height: 193px;
-    position: relative;
-  }
-  button:has(> .embalagem) > span:last-child:not(.embalagem) {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    background: var(--papel);
-    color: var(--letra);
-    font-size: 11px;
-    padding: 3px 6px;
-    border-radius: 6px;
-  }
-  button:has(> .embalagem) > p {
-    font-size: 15px;
-  }
-}
-
 .identidade > span:not(.retrato) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1768,7 +1329,6 @@ section[aria-label='Hoje'] {
 .pessoa h3,
 .detalhe dd,
 .detalhe .observacao,
-.seguinte,
 .cliente-hora {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1792,19 +1352,6 @@ section[aria-label='Hoje'] {
 }
 .barra .pesquisar {
   min-width: 0;
-}
-.hoje-itens dt {
-  overflow-wrap: anywhere;
-}
-html.dark .entrada form button[type='submit'],
-html.dark .proximos-passos a:not(:first-child) {
-  background: #6844bd;
-}
-html.dark .barra .avisos:hover {
-  color: #dcd2ee;
-}
-html.dark .recibo button.bg-green {
-  color: #132b1f;
 }
 .detalhe dd {
   text-align: right;
@@ -1830,10 +1377,6 @@ html.dark .recibo button.bg-green {
   }
 }
 @media (max-width: 639px) {
-  .legenda-dia span {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
   .janela {
     max-height: calc(
       100dvh - env(safe-area-inset-top, 0px) -

@@ -31,6 +31,7 @@ import { ptBR } from 'date-fns/locale';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
+import { ObservacoesDoHorario, servicosDoHorario } from '@/components/observacoes/LeituraObservacao';
 import { supabase } from '@/lib/supabase';
 import type { AgendamentoStatus } from '@/types';
 import {
@@ -95,7 +96,7 @@ function useAgendamentoDetalhe(id: string, modoComanda: boolean) {
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone, email),
           profissional:users!agendamentos_profissional_id_fkey(id, nome, foto_url),
           servico:servicos(id, nome, duracao_minutos, categoria, preco),
-          agendamento_servicos(ordem, servico:servicos(nome))
+          agendamento_servicos(ordem, servico:servicos(id, nome))
         `)
         .eq('id', id)
         .single();
@@ -153,7 +154,7 @@ function useComandaDetalhe(comandaId: string | null, agendamentoId: string | nul
         supabase.from('agendamentos')
           .select(`id, data_hora_inicio, valor,
             servico:servicos(nome),
-            agendamento_servicos(ordem, servico:servicos(nome)),
+            agendamento_servicos(ordem, servico:servicos(id, nome)),
             profissional:users!agendamentos_profissional_id_fkey(nome)`)
           .eq('comanda_id', comandaId!)
           .order('data_hora_inicio'),
@@ -640,13 +641,18 @@ function AgendamentoDetalhe() {
             {/* Quando foi agendado e quando a comanda fechou (Brasília) */}
             {ag.created_at && (
               <InfoRow icon={<Clock size={13} color={C.primaryTexto} strokeWidth={2} />} label="Registro"
-                value={[rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(detalhe?.fechadaAt)].filter(Boolean).join('\n')} />
-            )}
-            {ag.observacao && (
-              <InfoRow icon={<FileText size={13} color={C.primaryTexto} strokeWidth={2} />} label="Observação" value={ag.observacao} last />
+                value={[rotuloAgendadoEm(ag.created_at), rotuloComandaFechadaEm(detalhe?.fechadaAt)].filter(Boolean).join('\n')} last />
             )}
           </View>
         </MotiView>
+
+        {/* ── Observações: o recado deste horário e o que está anotado por procedimento (115) ── */}
+        {!!(ag.cliente?.id ?? ag.cliente_id) && (
+          <View style={{ marginHorizontal: 24, marginBottom: 14 }}>
+            <ObservacoesDoHorario cliente={{ id: ag.cliente?.id ?? ag.cliente_id, nome: ag.cliente?.nome ?? 'Cliente' }} recado={ag.observacao}
+              servicoIds={estaCancelado || ag.status === 'faltou' ? [] : servicosDoHorario(ag)} />
+          </View>
+        )}
 
         {/* ── Comanda: o que foi feito, fechamento e pagamento ── */}
         <SecoesComanda detalhe={detalhe} />

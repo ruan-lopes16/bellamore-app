@@ -19,7 +19,7 @@ const r = (x: number, y: number, width: number, height: number, rx = 0, preenchi
   ({ tag: 'rect', x, y, width, height, rx, preenchido });
 const c = (cx: number, cy: number, raio: number, preenchido = false): Peca => ({ tag: 'circle', cx, cy, r: raio, preenchido });
 
-/** Pares fixos (fundo claro e traço escuro), iguais nos temas claro e escuro. */
+/** Pares fixos do tema claro (fundo pastel e traço escuro). No escuro o web mistura a cor ao painel (web/lib/cores.ts). */
 export const CORES_ICONE = [
   { chave: 'rosa',     rotulo: 'Rosa',     fundo: '#fae4ec', cor: '#b24063' },
   { chave: 'magenta',  rotulo: 'Magenta',  fundo: '#f8e4f7', cor: '#963c91' },

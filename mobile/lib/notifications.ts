@@ -210,6 +210,6 @@ export async function agendarLembretesLocais(
 }
 
 /** Rota que abre ao tocar numa notificação push: a mesma regra dos avisos (`rotaDoAviso`). */
-export function rotaParaNotificacao(tipo: string | undefined, area: AreaApp): string {
-  return rotaDoAviso(tipo, 'app', area);
+export function rotaParaNotificacao(tipo: string | undefined, area: AreaApp, agendamentoId?: string): string {
+  return rotaDoAviso(tipo, 'app', area, agendamentoId);
 }

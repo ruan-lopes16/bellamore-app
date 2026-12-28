@@ -74,7 +74,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="flex-1 h-10 rounded-xl text-sm font-semibold transition disabled:opacity-50"
+            className="flex-auto px-3 h-10 rounded-xl text-sm font-semibold transition disabled:opacity-50"
             style={{
               background: 'var(--color-bg2)',
               border:     '1px solid var(--color-border)',
@@ -87,7 +87,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="flex-1 h-10 rounded-xl text-sm font-bold text-white transition disabled:opacity-50"
+            className="flex-auto px-3 h-10 rounded-xl text-sm font-bold text-on-solid transition disabled:opacity-50"
             style={{ background: btnBg }}
           >
             {loading ? 'Aguarde...' : confirmLabel}

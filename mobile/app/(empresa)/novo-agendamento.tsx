@@ -26,6 +26,8 @@ import { format } from 'date-fns';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
+import { ObservacoesDoHorario } from '@/components/observacoes/LeituraObservacao';
+import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { useProfissionais } from '@/hooks/useAgenda';
 import { useServicosEmpresa } from '@/hooks/useServicosEmpresa';
 import { useClientes } from '@/hooks/useClientes';
@@ -436,6 +438,7 @@ function NovoAgendamento() {
   // A7: o pacote só vale se cobrir TODOS os serviços escolhidos. Sem serviço escolhido ainda, todos
   // aparecem (escolher o pacote preenche os serviços). O pacote já vinculado na edição (e o vendido
   // agora) nunca some nem é desvinculado em silêncio.
+  const { disponivel: temObsPorServico } = useModelosObs();
   const servicoIdsForm = linhas.map((l) => l.servico_id).filter(Boolean) as string[];
   const pacoteFixoId = (id: string) => id === (agEdit?.pacote_cliente_id ?? '') || id === pacoteVendido?.id;
   const { elegiveis: pacotesCobrem, temParcial: pacoteTemParcial } =
@@ -1141,6 +1144,12 @@ function NovoAgendamento() {
               </Text>
             </View>
           )}
+          {/* O que já está anotado desta cliente nos serviços escolhidos (115) */}
+          {clienteSelecionado && servicoIdsForm.length > 0 && (
+            <View style={{ marginTop: 14 }}>
+              <ObservacoesDoHorario soAviso cliente={clienteSelecionado} servicoIds={servicoIdsForm} />
+            </View>
+          )}
         </Secao>
 
         {/* ── 4. Profissional ── */}
@@ -1465,7 +1474,7 @@ function NovoAgendamento() {
         )}
 
         {/* ── 7. Observação ── */}
-        <Secao numero={8} titulo="Observação (opcional)">
+        <Secao numero={8} titulo={temObsPorServico ? 'Só para este horário (opcional)' : 'Observação (opcional)'}>
           <View style={{
             backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
             borderRadius: 14, paddingHorizontal: 14, paddingTop: 12,

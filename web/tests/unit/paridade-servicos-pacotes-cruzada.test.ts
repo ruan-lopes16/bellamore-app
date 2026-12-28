@@ -280,7 +280,9 @@ describe('Pacotes: mesmas abas e mesmos filtros', () => {
   // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" abre a tela de serviços.
   it('web e app: Serviços, Pacotes, Vendidos, Relatório e os filtros Todos, Ativos, Concluídos, Expirados, A cobrar', () => {
     const esperado = [
-      'servicos:Serviços', 'catalogo:Pacotes', 'vendidos:Pacotes vendidos', 'relatorio:Relatório',
+      'servicos:Serviços', 'catalogo:Pacotes', 'vendidos:Pacotes vendidos',
+      // "Observações" (115) abre a tela de Serviços no web e a tela própria no app.
+      'observacoes:Observações', 'relatorio:Relatório',
       'todos:Todos', 'ativo:Ativos', 'concluido:Concluídos', 'expirado:Expirados', 'a_cobrar:A cobrar',
     ];
     expect(abas('web/app/(app)/pacotes/page.tsx')).toEqual(esperado);

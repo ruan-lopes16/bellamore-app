@@ -35,6 +35,8 @@ import {
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
+import { servicosDoHorario } from '@/components/observacoes/LeituraObservacao';
+import { LembreteDaComanda, ObservacaoAoFechar } from '@/components/observacoes/NaComanda';
 import { podeMexerNoAgendamento } from '@shared/agendamentos';
 import { mensagemErroBanco } from '@shared/erros';
 import { supabase } from '@/lib/supabase';
@@ -138,6 +140,8 @@ type AgDia = {
   desconto_rateado?: number | string | null;
   comanda_id: string | null;
   pacote_cliente_id: string | null;
+  /** O recado "só para este horário". */
+  observacao?: string | null;
   cliente:      { id: string; nome: string; telefone?: string } | null;
   profissional: { id: string; nome: string } | null;
   servico:      { id: string; nome: string; preco: number }    | null;
@@ -349,6 +353,8 @@ function NovaComandaScreen() {
   const configCarregadaRef = useRef(false);
   const [fechando, setFechando] = useState(false);
   const [sucessoData, setSucessoData] = useState<{
+    /** Cliente cadastrada e serviços feitos, para o convite de anotar (115). */
+    clienteId?: string; servicoIds: string[];
     nome: string; valor: number; telefone?: string;
     splits: Split[]; itensCount: number;
     itens: { descricao: string; quantidade: number; valor: number }[];
@@ -1388,6 +1394,8 @@ function NovaComandaScreen() {
     setComandaExistenteId(null);
     setProximoCliente(null);
     setSucessoData({
+      clienteId: clienteSel.id !== '__sem__' ? clienteSel.id : undefined,
+      servicoIds: [...new Set(itens.map(i => i.servico_id).filter((id): id is string => !!id))],
       nome: clienteSel.nome, valor: total, telefone: clienteSel.telefone,
       splits: splitsDoSucesso(),
       itensCount: itens.length,
@@ -1488,6 +1496,8 @@ function NovaComandaScreen() {
     carregarDia();
     setProximoCliente(proximoClienteAberto(clienteSel.chave));
     setSucessoData({
+      clienteId: clienteSel.id !== '__sem__' ? clienteSel.id : undefined,
+      servicoIds: [...new Set(itens.map(i => i.servico_id).filter((id): id is string => !!id))],
       nome: clienteSel.nome, valor: total, telefone: clienteSel.telefone,
       // Cortesia automática (total R$ 0 sem pagamento — a linha que montarPagamentos grava)
       // aparece como "Cortesia R$ 0,00" em vez de uma lista vazia.
@@ -1851,6 +1861,13 @@ function NovaComandaScreen() {
               </View>
             )}
           </MotiView>
+
+          {sucessoData.clienteId && sucessoData.servicoIds.length > 0 && (
+            <View style={{ width: '100%', marginTop: 20 }}>
+              <ObservacaoAoFechar cliente={{ id: sucessoData.clienteId, nome: sucessoData.nome }} servicoIds={sucessoData.servicoIds}
+                aoEditar={() => definirAvanco(false)} />
+            </View>
+          )}
 
           {sucessoData.telefone && (
             <TouchableOpacity
@@ -2219,6 +2236,10 @@ function NovaComandaScreen() {
         </View>
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 20 }}>
+          {clienteSel && clienteSel.id !== '__sem__' && !comandaExistenteId && clienteSel.agendamentos.length > 0 && (
+            <LembreteDaComanda cliente={clienteSel} servicoIds={clienteSel.agendamentos.flatMap(servicosDoHorario)}
+              recado={clienteSel.agendamentos.map(a => a.observacao?.trim()).filter(Boolean).join('. ')} />
+          )}
 
           {/* ── 110: dia e hora dos atendimentos e histórico (comanda fechada) ── */}
           {emEdicao && Object.keys(datasTexto).length > 0 && (

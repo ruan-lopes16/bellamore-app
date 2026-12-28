@@ -7,12 +7,13 @@
  * - Semana de domingo a sábado (`diasDaSemana`) em todas as visões.
  * - "Todas as profissionais" (`TODAS`, de `@shared/agenda-grade`) só vale com `agenda.ver_equipe`.
  */
-import { diasDaSemana, type Janela } from '@shared/agenda';
+import { conflitosDeHorario, diasDaSemana, horariosDoDia, instanteBRT, type Janela } from '@shared/agenda';
+import { bloqueioEmConflito } from '@shared/bloqueios';
 import { TODAS, ehBloqueioGeral, recortarAoDia, type FiltroProfissional } from '@shared/agenda-grade';
 import { chaveDiaBRT, chaveDiaExibido, horaBRT, instanteMs, limitesDias, somarDias } from '@shared/periodos';
 
 /** Pixels por hora na timeline. */
-export const TL_HOUR_H = 72;
+export const TL_HOUR_H = 84;
 /** Pixels por minuto na timeline. */
 export const TL_MIN_H = TL_HOUR_H / 60;
 
@@ -46,7 +47,7 @@ export function alturaDaJanela(j: Janela): number {
 }
 
 /** Minutos desde 00:00 (Brasília) de `chaveDia`, limitados a 0..1440. */
-function minutosNoDia(iso: string, chaveDia: string): number {
+export function minutosNoDia(iso: string, chaveDia: string): number {
   const m = (instanteMs(iso) - limitesMsDoDia(chaveDia).ini) / 60000;
   return Math.min(1440, Math.max(0, m));
 }
@@ -218,4 +219,90 @@ export function bloqueioQueAtravessa<B extends BloqLike>(
 /** Minutos do dia → "HH:mm" (para abrir o agendamento no começo do intervalo livre). */
 export function horaDosMinutos(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}
+
+/** Expediente de referência de uma profissional, usado só para o tamanho da barra de ocupação. */
+const EXPEDIENTE_MIN = 7 * 60;
+
+/** Quanto do dia já está ocupado (0 a 1), para as barras da faixa da semana. */
+export function ocupacaoDoDia(minutos: number, profissionais: number): number {
+  return Math.min(1, Math.max(0, minutos / (Math.max(1, profissionais) * EXPEDIENTE_MIN)));
+}
+
+/** Passo do arrastar, das setas e do clique na grade. */
+export const PASSO_MIN = 15;
+
+/** Destino de um atendimento que está sendo movido: dia, profissional e minuto do dia em que começa. */
+export type AlvoMover = { dia: string; profId: string; ini: number };
+
+type AgDoMover = {
+  id: string; data_hora_inicio: string; data_hora_fim: string; status: string;
+  cliente?: { nome: string } | null; profissional?: { id: string } | null;
+};
+type BloqDoMover = Parameters<typeof bloqueioEmConflito>[0][number];
+
+/** O que impede o atendimento de ir para o destino. As mesmas regras do formulário (`conflitosDeHorario` e bloqueio). */
+export type Impedimento =
+  | { tipo: 'atendimento'; cliente: string | null; hora: string }
+  | { tipo: 'bloqueio'; motivo: string | null };
+
+/** Começo e fim (ISO) do atendimento no destino, com a duração que ele já tem. */
+export function periodoNoAlvo(alvo: AlvoMover, duracaoMin: number): { inicioIso: string; fimIso: string } {
+  const inicioIso = instanteBRT(alvo.dia, horaDosMinutos(alvo.ini));
+  return { inicioIso, fimIso: new Date(instanteMs(inicioIso) + duracaoMin * 60000).toISOString() };
+}
+
+export function impedimentoParaMover(
+  id: string, duracaoMin: number, alvo: AlvoMover, ags: AgDoMover[], bloqueios: readonly BloqDoMover[],
+): Impedimento | null {
+  const { inicioIso, fimIso } = periodoNoAlvo(alvo, duracaoMin);
+  const bloqueio = bloqueioEmConflito(bloqueios, alvo.profId, inicioIso, fimIso);
+  if (bloqueio) return { tipo: 'bloqueio', motivo: (bloqueio as { motivo?: string | null }).motivo ?? null };
+  const [choque] = conflitosDeHorario(
+    { profissional_id: alvo.profId, inicioIso, fimIso },
+    ags.map((a) => ({
+      id: a.id, profissional_id: a.profissional?.id ?? '', inicio: a.data_hora_inicio, fim: a.data_hora_fim,
+      status: a.status, cliente_nome: a.cliente?.nome ?? null,
+    })),
+    id,
+  );
+  return choque ? { tipo: 'atendimento', cliente: choque.cliente_nome, hora: horaBRT(choque.inicio) } : null;
+}
+
+/**
+ * Próximo horário aceito na direção da seta, pulando os ocupados. `null` quando não há lugar até o
+ * fim da janela (ou quando a coluna ao lado está ocupada nesse horário).
+ */
+export function proximoAlvo(
+  alvo: AlvoMover, passoMin: number, duracaoMin: number, janela: Janela, livre: (a: AlvoMover) => boolean,
+): AlvoMover | null {
+  for (let ini = alvo.ini + passoMin; ini >= janela.ini * 60 && ini + duracaoMin <= janela.fim * 60; ini += passoMin) {
+    const a = { ...alvo, ini };
+    if (livre(a)) return a;
+  }
+  return null;
+}
+
+/** Janela das sugestões de horário do formulário: comercial, sem impedir de digitar outra hora. */
+const JANELA_SUGESTOES: Janela = { ini: 8, fim: 20 };
+
+/**
+ * Horários em que cabe o atendimento inteiro, de meia em meia hora, para sugerir no formulário.
+ * No dia de hoje, só do próximo em diante.
+ */
+export function horariosLivres(
+  dia: string, profId: string, duracaoMin: number, ags: AgDoMover[], bloqueios: readonly BloqDoMover[],
+  agoraMs: number, ignorarId = '',
+): string[] {
+  return horariosDoDia(JANELA_SUGESTOES, 30).filter((hora) => {
+    const alvo = { dia, profId, ini: Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3)) };
+    return alvo.ini + duracaoMin <= JANELA_SUGESTOES.fim * 60
+      && instanteMs(instanteBRT(dia, hora)) >= agoraMs
+      && !impedimentoParaMover(ignorarId, duracaoMin, alvo, ags, bloqueios);
+  });
+}
+
+/** "%_ul__%" para "Julia": aceita acento no banco (o `ilike` diferencia); a conferência exata é da `casaBusca`. */
+export function padraoSemAcento(texto: string): string {
+  return `%${texto.replace(/[aeioucn]/g, '_').replace(/[^a-z0-9_ ]/g, '_')}%`;
 }

@@ -71,7 +71,7 @@ export function VisaoGeralFinanceiro({ empresaId }: { empresaId: string }) {
           const on = a.ini === ini && a.fim === fim;
           return (
             <button key={a.key} type="button" aria-pressed={on} onClick={() => { setIni(a.ini); setFim(a.fim); }}
-              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${on ? 'text-white' : 'text-text-3 hover:text-text'}`}
+              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${on ? 'text-on-solid' : 'text-text-3 hover:text-text'}`}
               style={on ? { background: 'var(--color-primary)' } : undefined}>
               {a.rotulo}
             </button>

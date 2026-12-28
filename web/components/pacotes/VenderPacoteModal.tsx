@@ -273,7 +273,7 @@ export function VenderPacoteModal({
             <>
               <p className="text-xs font-semibold text-amber mt-2">{sucesso.aviso}</p>
               <button onClick={() => onVendido(sucesso)}
-                className="mt-2 h-10 px-5 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition">
+                className="mt-2 h-10 px-5 rounded-xl bg-primary text-on-solid text-sm font-bold hover:opacity-90 transition">
                 Entendi
               </button>
             </>
@@ -349,7 +349,7 @@ export function VenderPacoteModal({
                     {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
                       <button key={modo} type="button" aria-pressed={descontoModo === modo}
                         onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                        className={`h-10 px-3 text-xs font-bold transition ${descontoModo === modo ? 'bg-primary text-white' : 'bg-surface text-text-3 hover:text-text'}`}>
+                        className={`h-10 px-3 text-xs font-bold transition ${descontoModo === modo ? 'bg-primary text-on-solid' : 'bg-surface text-text-3 hover:text-text'}`}>
                         {rotulo}
                       </button>
                     ))}
@@ -366,12 +366,12 @@ export function VenderPacoteModal({
               <label className={labelCls}>Cobrança</label>
               <div className={`grid gap-2 ${tem096 !== false ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <button type="button" onClick={() => setCobranca('agora')}
-                  className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'agora' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
+                  className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'agora' ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
                   Cobrar agora
                 </button>
                 {tem096 !== false && (
                   <button type="button" onClick={() => { setCobranca('comanda'); setSplits([]); }}
-                    className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'comanda' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
+                    className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'comanda' ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
                     Cobrar na comanda
                   </button>
                 )}
@@ -440,7 +440,7 @@ export function VenderPacoteModal({
             <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
             <button type="button" onClick={vender}
               disabled={salvando || !!motivoBloqueio || (cobranca === 'agora' && !configPronta)}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-50">
+              className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-50">
               {salvando ? 'Salvando...' : textoBotaoVenderPacote(cobranca, resumo.total)}
             </button>
           </div>

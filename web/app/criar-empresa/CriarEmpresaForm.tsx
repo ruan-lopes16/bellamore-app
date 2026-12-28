@@ -102,7 +102,7 @@ export default function CriarEmpresaForm({ banner }: { banner?: React.ReactNode 
 
             <button
               type="submit" disabled={loading || !nome.trim()}
-              className="h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50 mt-1"
+              className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50 mt-1"
             >
               {loading ? 'Criando...' : 'Criar estúdio'}
             </button>

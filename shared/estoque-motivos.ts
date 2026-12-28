@@ -76,6 +76,18 @@ export function motivoDaSaida(m: MovimentoParaMotivo): MotivoSaida | 'sem_motivo
   return 'sem_motivo';
 }
 
+/** Filtros de Movimentações: pelo tipo ou por para onde a saída foi (os mesmos botões de Hoje). */
+export type FiltroMovimento = 'todos' | 'entrada' | 'saida' | 'venda' | 'uso' | 'perda';
+
+/** O movimento aparece neste filtro? Saída sem motivo, devolução e "outro" só aparecem em Saídas. */
+export function movimentoNoFiltro(m: MovimentoParaMotivo, filtro: FiltroMovimento): boolean {
+  if (filtro === 'todos') return true;
+  if (filtro === 'entrada' || filtro === 'saida') return m.tipo === filtro;
+  if (m.tipo !== 'saida') return false;
+  const motivo = motivoDaSaida(m);
+  return MOTIVOS_SAIDA.some(x => x.key === motivo && x.grupo === filtro);
+}
+
 /** Custo do movimento: o gravado na hora; antes da 112, quantidade × custo atual do produto. */
 export function custoDoMovimento(m: MovimentoParaMotivo): number {
   const v = m.valor_custo ?? m.quantidade * (Number(m.produto?.preco_custo) || 0);

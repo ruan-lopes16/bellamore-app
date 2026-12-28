@@ -1,21 +1,22 @@
 'use client';
 
 /** Aba "Hoje" do Estoque: o que aconteceu (quatro botões), o que falta comprar e o que mexeu por último. */
+import { useState } from 'react';
 import Link from 'next/link';
-import { PackageMinus, PackagePlus, ShoppingBag, Trash2 } from 'lucide-react';
-import { Sk } from '@/components/Skeleton';
+import { ArrowRight, CircleCheck, Hand, PackageMinus, PackagePlus, PackageSearch, ShoppingBag } from 'lucide-react';
+import { Vazio } from '@/components/Vazio';
 import { formatarQuantidadeBR, statusEstoque } from '@shared/estoque';
 import { sugestaoCompra } from '@shared/estoque-compra';
-import { rotuloDataHoraBRT } from '@shared/periodos';
 import type { MovimentoEstoque, ProdutoEstoque } from '@shared/estoque-consultas';
+import { Desenho, ErroDeCarga, LinhaMovimento, LinhasCarregando, Nivel } from './pecas';
 
-const PAINEL = 'rounded-[10px] border border-border bg-surface';
-const ACAO = 'press flex items-center gap-3 p-3.5 text-left hover:bg-bg transition rounded-[10px] border border-border bg-surface';
+/** Quantos produtos em falta aparecem antes de "Ver todos". */
+const FALTA_A_VISTA = 6;
 
-export function HojeEstoque({ loading, alertas, semProdutos, movimentos, loadingMov, erroMov, compras, podeVender, onComprar, onSaida, onEntrada, onVerMovimentos }: {
+export function HojeEstoque({ loading, produtos, alertas, movimentos, loadingMov, erroMov, compras, podeVender, onComprar, onSaida, onEntrada, onVerMovimentos, onTentarMov }: {
   loading: boolean;
+  produtos: Map<string, ProdutoEstoque>;
   alertas: ProdutoEstoque[];
-  semProdutos: boolean;
   movimentos: MovimentoEstoque[];
   loadingMov: boolean;
   erroMov: string;
@@ -26,103 +27,89 @@ export function HojeEstoque({ loading, alertas, semProdutos, movimentos, loading
   onSaida: (grupo: 'uso' | 'perda') => void;
   onEntrada: () => void;
   onVerMovimentos: () => void;
+  onTentarMov: () => void;
 }) {
+  const [todos, setTodos] = useState(false);
   const falta = [...alertas].sort((a, b) =>
     Number(statusEstoque(b.estoque_atual, b.estoque_minimo) === 'critico') - Number(statusEstoque(a.estoque_atual, a.estoque_minimo) === 'critico')
     || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const conteudo = (Icone: typeof ShoppingBag, titulo: string, apoio: string, cor: string) => (
+  const aVista = todos ? falta : falta.slice(0, FALTA_A_VISTA);
+  const conteudo = (Icone: typeof ShoppingBag, titulo: string, apoio: string, cor = '') => (
     <>
-      <span className="w-10 h-10 rounded-[10px] flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-primary-soft)', color: cor }}>
-        <Icone size={18} strokeWidth={1.9}/>
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[14.5px] font-semibold text-text">{titulo}</span>
-        <span className="block text-[12.5px] text-text-3">{apoio}</span>
-      </span>
+      <span aria-hidden className={`pc-icone ${cor}`}><Icone size={22} strokeWidth={1.8}/></span>
+      <span><b>{titulo}</b><small>{apoio}</small></span>
     </>
   );
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-label="O que aconteceu?">
-        <h2 className="text-[15px] font-semibold text-text mb-2.5">O que aconteceu?</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button type="button" className={ACAO} disabled={loading} onClick={() => (compras ? onComprar([]) : onEntrada())}>
-            {conteudo(PackagePlus, 'Comprei', compras ? 'Chegou produto: quantidade e quanto pagou' : 'Chegou produto', 'var(--color-green)')}
-          </button>
-          <button type="button" className={ACAO} disabled={loading} onClick={() => onSaida('uso')}>
-            {conteudo(PackageMinus, 'Usei', 'Atendimento, limpeza, teste, uso pessoal', 'var(--color-primary)')}
-          </button>
-          {podeVender && (
-            <Link href="/vendas" className={ACAO}>
-              {conteudo(ShoppingBag, 'Vendi', 'Abre Vendas: recebe e baixa o estoque', 'var(--color-primary)')}
-            </Link>
-          )}
-          <button type="button" className={ACAO} disabled={loading} onClick={() => onSaida('perda')}>
-            {conteudo(Trash2, 'Perdi ou venceu', 'Venceu, quebrou, estragou ou sumiu', 'var(--color-rose)')}
-          </button>
-        </div>
+    <>
+      <section aria-label="O que aconteceu?" className={`es-acoes ${podeVender ? '' : 'tres'}`}>
+        <button type="button" data-item className="es-acao" disabled={loading} onClick={() => (compras ? onComprar([]) : onEntrada())}>
+          {conteudo(PackagePlus, 'Comprei', compras ? 'Quantidade e quanto pagou' : 'Chegou produto', 'verde')}
+        </button>
+        <button type="button" data-item className="es-acao" disabled={loading} onClick={() => onSaida('uso')}>
+          {conteudo(Hand, 'Usei', 'Atendimento, limpeza, teste')}
+        </button>
+        {podeVender && (
+          <Link href="/vendas" data-item className="es-acao">
+            {conteudo(ShoppingBag, 'Vendi', 'Abre a tela de Vendas')}
+          </Link>
+        )}
+        <button type="button" data-item className="es-acao" disabled={loading} onClick={() => onSaida('perda')}>
+          {conteudo(PackageMinus, 'Perdi ou venceu', 'Venceu, quebrou ou sumiu', 'rosa')}
+        </button>
       </section>
 
-      <section aria-label="Precisa comprar">
-        <div className="flex items-center justify-between gap-3 mb-2.5">
-          <h2 className="text-[15px] font-semibold text-text">Precisa comprar</h2>
-          {compras && falta.length > 1 && (
-            <button type="button" onClick={() => onComprar(falta)} className="text-[13px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
-              Comprei a lista toda
-            </button>
-          )}
-        </div>
-        {loading ? <div className={`${PAINEL} p-4 flex flex-col gap-3`}>{[1, 2, 3].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-          : falta.length === 0 ? (
-            <p className={`${PAINEL} px-4 py-5 text-[13.5px] text-text-3`}>
-              {semProdutos ? 'Nenhum produto cadastrado ainda. Toque em "Comprei" ou cadastre na aba Produtos.' : 'Nada abaixo do mínimo. Está tudo em dia.'}
-            </p>
-          ) : (
-            <ul className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
-              {falta.map(p => (
-                <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[13.5px] font-semibold text-text break-words">{p.nome}</span>
-                    <span className="block text-[12.5px]" style={{ color: 'var(--color-rose)' }}>
-                      {p.estoque_atual <= 0 ? 'Acabou' : `Restam ${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
-                      <span className="text-text-3"> · compre {formatarQuantidadeBR(sugestaoCompra(p))} {p.unidade}</span>
-                    </span>
-                  </span>
-                  {compras && (
-                    <button type="button" onClick={() => onComprar([p])} aria-label={`Comprei ${p.nome}`}
-                      className="h-9 px-3 rounded-lg border border-border text-[13px] font-medium text-text-2 hover:bg-bg transition">Comprei</button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-      </section>
+      <div className="es-duas">
+        <section className="pc-painel" aria-label="Precisa comprar">
+          <div className="pc-topo">
+            <h2>Precisa comprar</h2>
+            {compras && falta.length > 1 && <button type="button" className="pc-link" onClick={() => onComprar(falta)}>Comprei a lista toda</button>}
+          </div>
+          {loading ? <LinhasCarregando/>
+            : falta.length === 0 ? (
+              produtos.size === 0
+                ? <Vazio icone={PackageSearch} titulo="Nenhum produto cadastrado ainda">Toque em Comprei ou cadastre na aba Produtos.</Vazio>
+                : <Vazio icone={CircleCheck} titulo="Está tudo em dia">Nenhum produto abaixo do mínimo.</Vazio>
+            ) : <>
+              <ul className="pc-lista">
+                {aVista.map(p => {
+                  const acabou = p.estoque_atual <= 0;
+                  return (
+                    <li key={p.id} className="pc-linha">
+                      <Desenho produto={p}/>
+                      <span className="pc-meio es-falta">
+                        <b>{p.nome}</b>
+                        <Nivel atual={p.estoque_atual} minimo={p.estoque_minimo}/>
+                        <small>
+                          <span className={acabou ? 'rosa' : 'ambar'}>{acabou ? 'Acabou' : `Restam ${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}</span>
+                          , compre {formatarQuantidadeBR(sugestaoCompra(p))} {p.unidade}
+                        </small>
+                      </span>
+                      {compras && <button type="button" className="cmd-botao pequeno" onClick={() => onComprar([p])} aria-label={`Comprei ${p.nome}`}>Comprei</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {falta.length > FALTA_A_VISTA && (
+                <div className="pc-rodape">
+                  <span>{falta.length} produtos</span>
+                  <button type="button" className="pc-link" aria-expanded={todos} onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : 'Ver todos'}</button>
+                </div>
+              )}
+            </>}
+        </section>
 
-      <section aria-label="Últimas movimentações">
-        <div className="flex items-center justify-between gap-3 mb-2.5">
-          <h2 className="text-[15px] font-semibold text-text">Últimas do mês</h2>
-          <button type="button" onClick={onVerMovimentos} className="text-[13px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>Ver todas</button>
-        </div>
-        {loadingMov || loading ? <div className={`${PAINEL} p-4 flex flex-col gap-3`}>{[1, 2, 3].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-          : erroMov ? <p role="alert" className={`${PAINEL} px-4 py-5 text-[13.5px]`} style={{ color: 'var(--color-rose)' }}>{erroMov}</p>
-          : movimentos.length === 0 ? <p className={`${PAINEL} px-4 py-5 text-[13.5px] text-text-3`}>Nenhuma movimentação neste mês.</p>
-          : (
-            <ul className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
-              {movimentos.slice(0, 5).map(m => (
-                <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[13.5px] font-semibold text-text break-words">{m.produto?.nome ?? '—'}</span>
-                    <span className="block text-[12px] text-text-3 break-words">{rotuloDataHoraBRT(m.created_at)} · {m.agendamento_id ? 'Via comanda' : (m.motivo || 'Registro manual')}</span>
-                  </span>
-                  <span className="text-[13.5px] font-semibold whitespace-nowrap tabular-nums"
-                    style={{ color: m.tipo === 'entrada' ? 'var(--color-green)' : m.tipo === 'ajuste' ? 'var(--color-primary)' : 'var(--color-rose)' }}>
-                    {m.tipo === 'entrada' ? '+' : m.tipo === 'ajuste' ? '=' : '−'}{formatarQuantidadeBR(m.quantidade)} {m.produto?.unidade ?? ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-      </section>
-    </div>
+        <section className="pc-painel" aria-label="Últimas movimentações">
+          <div className="pc-topo">
+            <h2>Últimas do mês</h2>
+            <button type="button" className="pc-link" onClick={onVerMovimentos}>Ver todas<ArrowRight size={16}/></button>
+          </div>
+          {loadingMov || loading ? <LinhasCarregando n={5}/>
+            : erroMov ? <div className="pc-corpo"><ErroDeCarga tentar={onTentarMov}>{erroMov}</ErroDeCarga></div>
+            : movimentos.length === 0 ? <Vazio icone={PackageSearch} titulo="Nenhuma movimentação neste mês">Compras, usos e vendas aparecem aqui.</Vazio>
+            : <ul className="pc-lista">{movimentos.slice(0, 5).map(m => <LinhaMovimento key={m.id} m={m} produto={produtos.get(m.produto_id)}/>)}</ul>}
+        </section>
+      </div>
+    </>
   );
 }

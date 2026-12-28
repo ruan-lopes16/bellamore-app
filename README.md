@@ -22,9 +22,17 @@ Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barr
 | Buscar uma tela, serviço ou cliente | **Ctrl+K** ou **⌘K**, digite e pressione **Enter** |
 | Criar um agendamento | **Alt+Shift+A** ou **Ctrl+K** seguido de **Enter** com a busca vazia |
 | Abrir a Comanda | **Alt+Shift+C** |
-| Buscar na fila da Comanda | **Alt+Shift+B**, digite o nome, escolha o atendimento com as setas e pressione **Enter** |
-| Escolher a forma de pagamento | **Alt+Shift+P**, depois as setas e **Enter** |
-| Revisar o total | **Alt+Shift+R** |
+| Dia, Semana ou Mês, na Agenda e na Comanda | **D**, **S** ou **M** |
+| Período anterior, próximo ou hoje, na Agenda e na Comanda | **[**, **]** ou **H** |
+| Buscar na Agenda ou na Comanda | **/** (na Comanda, também **Alt+Shift+B**) |
+| Mudar o atendimento de horário ou de profissional | **Shift** e as setas, com o atendimento em foco |
+| Escolher a forma de pagamento | **1** a **5**, ou **Alt+Shift+P** e as setas |
+| Ir para o botão de fechar a comanda | **F** ou **Alt+Shift+R** |
+| Buscar em Clientes, Vendas ou Estoque | **/**, e **↓** para entrar na lista |
+| Nova cliente, venda ou produto | **N** (na ficha da cliente, novo horário) |
+| Editar o cadastro, na ficha da cliente | **E** (**Esc** volta para a lista) |
+| Escolher a forma de pagamento e ir para **Finalizar venda** | **1** a **5** e **F** |
+| Comprei, Usei, Perdi ou venceu, no Estoque | **C**, **U** ou **P** |
 
 Na **Agenda**, as setas do calendário mudam o dia ou a semana. Na [grade diária](prototipo/previas/app-grade-teclado.png), **↑** e **↓** percorrem intervalos de 15 minutos e **←** e **→** mudam a profissional. **Page Up** e **Page Down** movem o horário em uma hora. Pressione **Enter** para abrir o horário. Confira os dados e ative **Agendar**. Um horário passado exige uma segunda confirmação.
 
@@ -304,6 +312,9 @@ Dropdown com busca em tempo real. Substitui o `<select>` nativo em todos os form
 - `onMouseDown + preventDefault` nas opções evita que o `onBlur` feche antes do clique registrar
 - Suporte a teclado (fechar com Escape via blur)
 
+### Peças das telas em lista (`app/pecas.css`)
+`Gaveta` (painel lateral no computador, de baixo no celular), `MenuSuspenso` (menu preso ao botão), `Vazio` (lista vazia com ação) e `SeletorMes`. Teclas de uma letra da tela: `useAtalhos` (`lib/useAtalhos.ts`); setas em listas e grades: `percorrerItens` com `data-item` e `data-busca` (`lib/atalhosTeclado.ts`).
+
 ### `Skeleton` (`components/Skeleton.tsx`)
 Sistema de loading states com animação shimmer.
 
@@ -335,6 +346,16 @@ O CSS do shimmer está em `globals.css`:
   border-radius: 0.5rem;
 }
 ```
+
+### Cores nos dois temas (`globals.css` + `lib/cores.ts`)
+As cores saem dos tokens `--color-*`: o `@theme` é o claro e o bloco `.dark` é o escuro (ameixa).
+
+- **Texto ou ícone sobre cor cheia:** use `text-on-solid` (branco no claro, ameixa no escuro), nunca `text-white`: no escuro as cores cheias são claras.
+- **Opção marcada dentro de um seletor:** `--color-raised`.
+- **Cor cadastrada** (categoria, forma de pagamento, produto): `fundoNoTema(cor, fundoClaro)`, `tintaNoTema(cor)` para texto e ícone, `pontoNoTema(cor)` para pontos e amostras. No claro elas devolvem o valor exato do cadastro.
+- **PIX:** `<IconePix />` (`components/IconePix.tsx`), o símbolo oficial.
+
+`tests/unit/tema-escuro.test.ts` confere o contraste e essas regras.
 
 ### `Sidebar` (`components/Sidebar.tsx`)
 Navegação lateral fixa. Define os links de navegação em um array `NAV` — para adicionar uma nova página, basta adicionar um item ao array.
@@ -462,6 +483,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `112_estoque_compras_e_motivos.sql` | Compras de estoque com despesa e custo médio, motivo e custo de cada saída (aplicar depois da 111) |
 | `113_trava_acesso_e_ultimos_logins.sql` | Registro de logins, permissão "Ver últimos acessos" e travas de vínculo e permissão no banco (aplicar depois da 112) |
 | `114_icone_produto.sql` | Ícone e cor do produto no PDV: `produtos.icone` e `icone_cor` (aplicar depois da 113) |
+| `115_observacoes_atendimento.sql` | Observações por cliente e serviço, campos por categoria ou serviço, fotos e antecedência do aviso (aplicar depois da 114) |
 
 ---
 
@@ -474,8 +496,14 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Máscaras de input: telefone, CNPJ, CPF, CEP
 - ✅ Feedbacks visuais (erros inline, estados de loading nos botões)
 
+### Início (web)
+- ✅ Próxima cliente, linha do dia com uma faixa por profissional (ou em lista) e "Para resolver": comanda esquecida, bloqueio a aprovar, conta a pagar e outros avisos, cada um com a ação ao lado
+- ✅ Receita do mês comparada com o mesmo trecho do mês anterior e projeção do fechamento (`variacaoMesmoTrecho` e `projecaoDoMes`, em `shared/dashboard.ts`)
+
 ### Agenda
 - ✅ Visão semanal e mensal
+- ✅ Web: mudar o atendimento de horário ou de profissional arrastando ou com **Shift** e as setas, com "Desfazer". Horário ocupado ou bloqueado é recusado (`agenda/useMover.tsx` e `agenda/arrastar.ts`)
+- ✅ Web: busca na agenda inteira e horários livres no formulário de agendamento
 - ✅ Semana em colunas por dia, com uma faixa por profissional (no celular, um dia por vez)
 - ✅ Lista com checkboxes para escolher quais profissionais ver no Dia, na Semana e no Mês (com `agenda.ver_equipe`)
 - ✅ Edição de bloqueio no web e no app: quem aprova edita qualquer um; a profissional, só o próprio pedido pendente (migration 111)
@@ -489,6 +517,12 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Perfil completo com abas: Info | Histórico | Anamnese
 - ✅ Histórico de agendamentos com lazy loading
 - ✅ Novo agendamento diretamente do perfil do cliente
+- ✅ Web: ordem por última visita ou nome, último serviço na lista e aviso de telefone repetido no cadastro
+- ✅ Web: na ficha, ritmo de retorno (visitas numa linha do tempo e quando ela costuma voltar) e próximo horário (`shared/clientes-ficha.ts`)
+
+### Vendas (web)
+- ✅ Vitrine com carrinho fixo ao lado (no celular, numa gaveta), pagamento com um toque e recibo com envio por WhatsApp
+- ✅ Histórico por dia, com a venda aberta ao lado e reenvio do recibo
 
 ### Financeiro
 - ✅ KPIs: Faturamento Bruto, Comissões, Faturamento Líquido, Gastos, Lucro Real
@@ -503,6 +537,13 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Tocar numa profissional abre bruto, comissão e serviços feitos (`comissoesPorProfissional`: `bruto` e `servicos`, com o extra da comanda e sem contar ajuste), com o pago e o que falta
 - ✅ "Ver histórico": comissões uma a uma, com filtro e busca (no web em `/comissoes?historico=<id>`; exportar leva só as dela)
 
+### Comanda (web)
+- ✅ Lista por Dia, Semana ou Mês, em "A fechar" e "Fechadas"; o recibo se monta ao lado enquanto os itens entram
+- ✅ Um campo só para adicionar serviço, produto ou pacote, com os mais lançados à mão (`shared/comanda-sugestoes.ts`)
+- ✅ Pagamento com um toque, divisão em duas formas e troco (`shared/comanda-pagamento.ts`). O valor posto pela tela acompanha o total; o digitado não muda
+- ✅ "Sem horário": comanda de quem não tem atendimento marcado, cadastrada ou não
+- ✅ Comanda fechada abre só para leitura; "Corrigir comanda" libera a edição para quem tem a permissão
+
 ### Comanda e saldo da cliente (109)
 - ✅ Repasse opcional da taxa da maquininha por pagamento no cartão: a cliente paga o acréscimo, o salão recebe o valor cheio; o acréscimo (`pagamentos.acrescimo_taxa`) não entra no faturamento nem na comissão
 - ✅ Troco da comanda pode virar saldo da cliente (crédito com `comanda_origem_id`, refeito ao editar a comanda, nunca abaixo do que já foi usado)
@@ -512,6 +553,13 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 ### Ícones do PDV (114)
 
 - ✅ Estoque → produto "Para venda (PDV)": escolha de desenho e cor, no web e no app. "Automático" volta para o desenho pelo nome. Desenhos e cores ficam em `shared/icone-produto.ts`, e as telas usam `IconeProduto`.
+
+### Observações de atendimento (115)
+- ✅ Uma observação por cliente e procedimento: tintura e proporção, tempo de ação, modelo e mapping de cílios, foto e outros campos, mais o que está "Em andamento" (onde, lado, motivo, prazo)
+- ✅ Serviços e pacotes → Observações: a equipe monta os campos por categoria ou por serviço, e um serviço pode usar a observação de outro
+- ✅ Aparece ao agendar, no atendimento, na comanda, na ficha (com histórico) e no aviso antes do horário, no web e no app
+- ✅ Configurações → Notificações: a dona escolhe a antecedência (15, 30, 60 ou 120 min) e se a observação vai no aviso
+- Detalhes em [docs/observacoes-atendimento.md](docs/observacoes-atendimento.md)
 
 ### Acesso e segurança (113)
 - ✅ Trava de sessão no web e no app (`shared/trava-sessao.ts`): confere login, vínculo e permissões ao abrir, ao voltar para a tela e a cada minuto. Sem login ou desativada, os dados saem da tela; sem internet, só avisa
@@ -525,7 +573,8 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Movimentações de entrada e saída, com motivo obrigatório na saída
 - ✅ Dinheiro: parado em produtos, compras pagas, a pagar, ganho com revenda e gasto por motivo
 - ✅ Receita de insumos por serviço (cadastro; a baixa automática ainda não existe)
-- ✅ Banner de alerta para produtos abaixo do mínimo
+- ✅ Alerta para produtos abaixo do mínimo, com a contagem na aba Hoje
+- ✅ Web: barra de nível com o mínimo marcado (`nivelEstoque`), ficha do produto numa gaveta e Movimentações por dia, com filtro por vendas, uso e perdas (`movimentoNoFiltro`)
 
 ---
 

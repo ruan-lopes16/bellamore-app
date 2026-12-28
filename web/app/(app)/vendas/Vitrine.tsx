@@ -7,16 +7,16 @@ export function Embalagem({ produto }: { produto: ProdutoComIcone }) {
   return <IconeProduto produto={produto} className="embalagem"/>;
 }
 
-/** Mesmo espaço da linha no celular e do cartão em telas maiores. */
+/** Mesmo espaço dos cartões da vitrine. */
 export function CarregandoProdutos() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5">
-      {[1,2,3,4,5,6,7,8].map(i => <Sk key={i} className="h-[61px] sm:h-[193px] rounded-[10px]" />)}
+    <div className="vd-vitrine">
+      {[1,2,3,4,5,6,7,8].map(i => <Sk key={i} className="h-[186px] rounded-2xl" />)}
     </div>
   );
 }
 
-export const prefereMenosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefereMenosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** O carrinho já recebeu a unidade quando o próximo quadro mede o botão móvel ou o título lateral. */
 export function indicarCarrinho(botao: HTMLElement) {

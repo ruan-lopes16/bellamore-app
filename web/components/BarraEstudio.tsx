@@ -206,14 +206,46 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
             <div><dt>Abrir Comanda</dt><dd><kbd>Alt + Shift + C</kbd></dd></div>
             <div><dt>Ver estes atalhos</dt><dd><kbd>?</kbd></dd></div>
           </dl>
+          <h3>Na Agenda</h3>
+          <dl>
+            <div><dt>Ver Dia, Semana ou Mês</dt><dd><kbd>D</kbd> <kbd>S</kbd> <kbd>M</kbd></dd></div>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Voltar para hoje</dt><dd><kbd>H</kbd></dd></div>
+            <div><dt>Buscar na agenda</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Mudar o atendimento de horário</dt><dd><kbd>Shift</kbd> + setas</dd></div>
+          </dl>
           <h3>Na Comanda</h3>
           <dl>
-            <div><dt>Buscar cliente</dt><dd><kbd>Alt + Shift + B</kbd></dd></div>
-            <div><dt>Escolher pagamento</dt><dd><kbd>Alt + Shift + P</kbd></dd></div>
-            <div><dt>Revisar total</dt><dd><kbd>Alt + Shift + R</kbd></dd></div>
+            <div><dt>Ver Dia, Semana ou Mês</dt><dd><kbd>D</kbd> <kbd>S</kbd> <kbd>M</kbd></dd></div>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Voltar para hoje</dt><dd><kbd>H</kbd></dd></div>
+            <div><dt>Buscar cliente</dt><dd><kbd>/</kbd> ou <kbd>Alt + Shift + B</kbd></dd></div>
+            <div><dt>Forma de pagamento</dt><dd><kbd>1</kbd> a <kbd>5</kbd>, ou <kbd>Alt + Shift + P</kbd></dd></div>
+            <div><dt>Ir para o botão de fechar</dt><dd><kbd>F</kbd> ou <kbd>Alt + Shift + R</kbd></dd></div>
+          </dl>
+          <h3>Em Clientes</h3>
+          <dl>
+            <div><dt>Buscar cliente</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Nova cliente, ou novo horário na ficha</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Editar o cadastro, na ficha</dt><dd><kbd>E</kbd></dd></div>
+            <div><dt>Voltar para a lista</dt><dd><kbd>Esc</kbd></dd></div>
+          </dl>
+          <h3>Em Vendas</h3>
+          <dl>
+            <div><dt>Buscar produto</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Forma de pagamento</dt><dd><kbd>1</kbd> a <kbd>5</kbd></dd></div>
+            <div><dt>Ir para o botão de finalizar</dt><dd><kbd>F</kbd></dd></div>
+            <div><dt>Nova venda</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Período anterior ou próximo, no histórico</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+          </dl>
+          <h3>No Estoque</h3>
+          <dl>
+            <div><dt>Comprei, Usei, Perdi ou venceu</dt><dd><kbd>C</kbd> <kbd>U</kbd> <kbd>P</kbd></dd></div>
+            <div><dt>Novo produto</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar produto</dt><dd><kbd>/</kbd></dd></div>
           </dl>
           <p>Use Tab para avançar e Shift + Tab para voltar. Nas listas, use as setas e confirme com Enter. Esc fecha a lista ou janela atual.</p>
-          <p>Revise o total antes de pressionar Enter no botão de fechamento.</p>
+          <p>Revise o total antes de pressionar Enter no botão de fechar a comanda ou de finalizar a venda.</p>
         </Janela>
       )}
       {menu === 'perfil' && (

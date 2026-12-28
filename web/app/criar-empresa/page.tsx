@@ -37,7 +37,7 @@ export default async function CriarEmpresaPage() {
             Confira a conexão e tente de novo.
           </p>
           <Link href="/criar-empresa" prefetch={false} className="press inline-flex items-center justify-center h-10 px-5 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--color-primary)', color: '#fff' }}>
+            style={{ background: 'var(--color-primary)', color: 'var(--color-on-solid)' }}>
             Tentar de novo
           </Link>
         </div>

@@ -110,7 +110,7 @@ export function FinanceMonthCalendar({
                 data-outside-month={c.foraDoMes ? 'true' : undefined}
                 className={`relative min-h-11 min-w-11 flex items-center justify-center rounded-xl text-sm font-bold transition
                   ${c.destacado
-                    ? 'bg-primary text-white shadow-sm'
+                    ? 'bg-primary text-on-solid shadow-sm'
                     : !c.foraDoMes
                       ? 'text-text-2'
                       : 'text-text-4 opacity-60'}`}

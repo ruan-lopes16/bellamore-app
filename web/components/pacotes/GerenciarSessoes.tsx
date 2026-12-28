@@ -248,7 +248,7 @@ export function GerenciarSessoes({
                   <input value={edObs} onChange={e => setEdObs(e.target.value)} placeholder="Observação" className={inputCls}/>
                   <div className="flex gap-2">
                     <button onClick={() => setEditId(null)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                    <button onClick={salvarEdicao} disabled={busy} className="flex-1 h-8 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Salvar</button>
+                    <button onClick={salvarEdicao} disabled={busy} className="flex-1 h-8 rounded-lg bg-primary text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Salvar</button>
                   </div>
                 </div>
               ) : (
@@ -281,7 +281,7 @@ export function GerenciarSessoes({
               <input value={novaObs} onChange={e => setNovaObs(e.target.value)} placeholder="Observação (opcional)" className={inputCls}/>
               <div className="flex gap-2">
                 <button onClick={() => setAddOpen(false)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                <button onClick={addAvulsa} disabled={busy} className="flex-1 h-8 rounded-lg bg-green text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Adicionar</button>
+                <button onClick={addAvulsa} disabled={busy} className="flex-1 h-8 rounded-lg bg-green text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Adicionar</button>
               </div>
             </div>
           ) : podeLancarAvulsa ? (
@@ -309,7 +309,7 @@ export function GerenciarSessoes({
               )}
               <div className="flex gap-2">
                 <button onClick={() => setVincOpen(false)} className="flex-1 h-8 rounded-lg border border-border text-text-2 text-xs font-semibold hover:bg-surface transition">Cancelar</button>
-                <button onClick={vincularAtendimento} disabled={busy || candidatos.length === 0} className="flex-1 h-8 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Vincular</button>
+                <button onClick={vincularAtendimento} disabled={busy || candidatos.length === 0} className="flex-1 h-8 rounded-lg bg-primary text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">Vincular</button>
               </div>
             </div>
           ) : (

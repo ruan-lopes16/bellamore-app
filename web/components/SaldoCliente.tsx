@@ -8,7 +8,7 @@
 import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { Wallet, Plus, X } from 'lucide-react';
+import { Info, Plus, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { Secret } from '@/components/privacy';
@@ -27,8 +27,12 @@ import {
 
 const supabase = createClient();
 
-const INPUT = 'w-full h-10 px-3 text-sm rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition';
 const dataBR = (iso: string) => format(new Date(iso), 'dd/MM/yyyy');
+
+/** Movimentos do extrato à vista ao abrir a ficha. */
+const LINHAS = 4;
+/** Valores que as pessoas mais deixam pagos. */
+const SUGESTOES = [30, 50, 100, 150];
 
 type Modal = null | 'adicionar' | { ajustar: CreditoCliente };
 
@@ -45,6 +49,8 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
   const [erro, setErro] = useState('');
   const [versao, setVersao] = useState(0);
   const [modal, setModal] = useState<Modal>(null);
+  /** Extrato longo: começa pelos últimos movimentos. */
+  const [tudo, setTudo] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -64,69 +70,62 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
   function gravou() { setModal(null); setVersao(v => v + 1); onMudou?.(); }
 
   return (
-    <section className="rounded-[10px] border border-border bg-surface">
-      <div className="px-4 pt-3.5 pb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[14.5px] font-semibold text-text">Saldo</h2>
-        <button type="button" onClick={() => setModal('adicionar')}
-          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">
-          <Plus size={13} strokeWidth={2.2}/> Adicionar saldo
-        </button>
+    <section className="pc-painel">
+      <div className="pc-topo">
+        <h2>Saldo</h2>
+        <button type="button" onClick={() => setModal('adicionar')} aria-label="Adicionar saldo" className="cmd-botao pequeno"><Plus size={15}/>Adicionar</button>
       </div>
       {creditos === null ? (
-        <div className="px-4 pb-4"><Sk className="h-10 w-full"/></div>
+        <div className="pc-corpo"><Sk className="h-10 w-full"/></div>
       ) : erro ? (
-        <div className="px-4 pb-4 text-[12.5px] text-rose" role="alert">
+        <div className="pc-corpo text-[13.5px] text-rose" role="alert">
           {erro}{' '}
           <button type="button" className="font-semibold underline" onClick={() => setVersao(v => v + 1)}>Tentar de novo</button>
         </div>
       ) : (
         <>
-          <div className="px-4 pb-3">
-            <p className="text-[22px] font-semibold text-text tabular-nums flex items-center gap-2">
-              <Wallet size={18} strokeWidth={2} className="text-text-3"/><Secret>{formatarMoeda(disponivel)}</Secret>
+          <div className="pc-corpo">
+            <p className={`text-[27px] font-bold tracking-[-0.035em] leading-tight ${disponivel > 0 ? 'text-green' : 'text-text'}`}>
+              <Secret>{formatarMoeda(disponivel)}</Secret>
             </p>
             {vencePrimeiro && (
-              <p className="text-[12px] text-text-3">
+              <p className="text-[13.5px] text-text-3 mt-0.5">
                 Vence em {dataBR(vencePrimeiro.expira_em!)}: <Secret>{formatarMoeda(vencePrimeiro.restante)}</Secret>
               </p>
             )}
-            {extrato.length === 0 && <p className="text-[13px] text-text-4">Sem saldo.</p>}
+            {extrato.length === 0 && <p className="text-[13.5px] text-text-3 mt-0.5">Sem saldo. O que ela pagar adiantado aparece aqui.</p>}
           </div>
-          {extrato.length > 0 && (
-            <div className="divide-y divide-[var(--color-border-soft)] border-t border-[var(--color-border-soft)]">
-              {extrato.map(m => {
-                const credito = m.tipo === 'credito' ? restantePorCredito.get(m.id) : undefined;
-                const positivo = m.tipo === 'credito';
-                return (
-                  <div key={m.id} className="px-4 py-2.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-text break-words">{tituloMovimento(m)}</p>
-                      <p className="text-[12px] text-text-3 break-words">
-                        {dataBR(dataMovimento(m))}
-                        {m.observacao ? ` · ${m.observacao}` : ''}
-                        {credito?.vencido && credito.restante > 0 ? ' · Vencido' : ''}
-                        {credito?.expira_em && !credito.vencido ? ` · vale até ${dataBR(credito.expira_em)}` : ''}
-                      </p>
-                      {podeAjustar && credito && credito.restante > 0 && (
-                        <button type="button" onClick={() => setModal({ ajustar: credito })}
-                          className="text-[12px] font-semibold text-text-2 underline hover:text-primary">
-                          Devolver ou corrigir
-                        </button>
-                      )}
-                    </div>
-                    <span className={`text-[13px] font-semibold tabular-nums ${positivo ? 'text-green' : 'text-text-2'}`}>
-                      <Secret>{`${positivo ? '+' : '−'} ${formatarMoeda(m.valor)}`}</Secret>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+          {(tudo ? extrato : extrato.slice(0, LINHAS)).map(m => {
+            const credito = m.tipo === 'credito' ? restantePorCredito.get(m.id) : undefined;
+            const positivo = m.tipo === 'credito';
+            return (
+              <div key={m.id} className="pc-linha border-t border-[var(--color-border-soft)]">
+                <div className="pc-meio">
+                  <b>{tituloMovimento(m)}</b>
+                  <small>
+                    {dataBR(dataMovimento(m))}
+                    {m.observacao ? ` · ${m.observacao}` : ''}
+                    {credito?.vencido && credito.restante > 0 ? ' · Vencido' : ''}
+                    {credito?.expira_em && !credito.vencido ? ` · vale até ${dataBR(credito.expira_em)}` : ''}
+                  </small>
+                  {podeAjustar && credito && credito.restante > 0 && (
+                    <button type="button" onClick={() => setModal({ ajustar: credito })} className="pc-link justify-self-start !min-h-[30px] !text-[13px]">
+                      Devolver ou corrigir
+                    </button>
+                  )}
+                </div>
+                <span className={`pc-valor${positivo ? ' entrou' : ''}`}><Secret>{`${positivo ? '+' : '−'} ${formatarMoeda(m.valor)}`}</Secret></span>
+              </div>
+            );
+          })}
+          {extrato.length > LINHAS && !tudo && (
+            <button type="button" className="cmd-mais" onClick={() => setTudo(true)}>Ver todos os {extrato.length} movimentos</button>
           )}
         </>
       )}
 
       {modal === 'adicionar' && (
-        <ModalAdicionar empresaId={empresaId} clienteId={clienteId} onFechar={() => setModal(null)} onGravou={gravou}/>
+        <ModalAdicionar empresaId={empresaId} clienteId={clienteId} disponivel={disponivel} onFechar={() => setModal(null)} onGravou={gravou}/>
       )}
       {modal && modal !== 'adicionar' && (
         <ModalAjustar empresaId={empresaId} clienteId={clienteId} credito={modal.ajustar}
@@ -140,10 +139,10 @@ function Moldura({ titulo, onFechar, children }: { titulo: string; onFechar: () 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={onFechar}>
       <ModalTeclado aoFechar={onFechar} role="dialog" aria-modal="true" aria-label={titulo} onClick={e => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+        className="w-full sm:max-w-md bg-surface rounded-t-[20px] sm:rounded-[18px] p-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[16px] font-semibold text-text">{titulo}</h3>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="text-text-3 hover:text-text"><X size={18}/></button>
+          <h3 className="text-[19px] font-bold tracking-[-0.02em] text-text">{titulo}</h3>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="cmd-icone"><X size={18}/></button>
         </div>
         {children}
       </ModalTeclado>
@@ -151,8 +150,8 @@ function Moldura({ titulo, onFechar, children }: { titulo: string; onFechar: () 
   );
 }
 
-function ModalAdicionar({ empresaId, clienteId, onFechar, onGravou }: {
-  empresaId: string; clienteId: string; onFechar: () => void; onGravou: () => void;
+function ModalAdicionar({ empresaId, clienteId, disponivel, onFechar, onGravou }: {
+  empresaId: string; clienteId: string; disponivel: number; onFechar: () => void; onGravou: () => void;
 }) {
   const [valor, setValor] = useState('');
   const [metodo, setMetodo] = useState<MetodoCredito | null>(null);
@@ -193,37 +192,40 @@ function ModalAdicionar({ empresaId, clienteId, onFechar, onGravou }: {
 
   return (
     <Moldura titulo="Adicionar saldo" onFechar={onFechar}>
-      <label className="text-[12.5px] font-medium text-text-2">Valor pago
-        <div className="relative mt-1">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
-          <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" className={`${INPUT} pl-9`}/>
-        </div>
-      </label>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Forma de pagamento">
-        {METODOS_ADIANTADO.map(m => (
-          <button key={m.key} type="button" aria-pressed={metodo === m.key}
-            onClick={() => setMetodo(metodo === m.key ? null : (m.key as MetodoCredito))}
-            className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold border transition ${
-              metodo === m.key ? 'bg-primary text-white border-primary' : 'bg-bg text-text-2 border-border hover:border-primary/40'}`}>
-            {m.label}
-          </button>
+      <div className="pc-filtros !mx-0 !px-0" role="group" aria-label="Valores rápidos">
+        {SUGESTOES.map(v => (
+          <button key={v} type="button" aria-pressed={parseValorBR(valor) === v} onClick={() => setValor(`${v},00`)}>R$ {v}</button>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-[13px] text-text-2">
-        <input type="checkbox" checked={naoExpira} onChange={e => setNaoExpira(e.target.checked)} className="w-4 h-4 accent-primary"/>
+      <label className="pc-campo">Valor pago
+        <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" data-foco-inicial/>
+      </label>
+      <div className="pc-campo" role="group" aria-label="Forma de pagamento">Como ela pagou
+        <div className="pc-filtros !mx-0 !px-0 !flex-wrap">
+          {METODOS_ADIANTADO.map(m => (
+            <button key={m.key} type="button" aria-pressed={metodo === m.key} onClick={() => setMetodo(metodo === m.key ? null : (m.key as MetodoCredito))}>{m.label}</button>
+          ))}
+        </div>
+      </div>
+      <label className="pc-marcar">
+        <input type="checkbox" checked={naoExpira} onChange={e => setNaoExpira(e.target.checked)}/>
         Não expira
       </label>
       {!naoExpira && (
-        <label className="text-[12.5px] font-medium text-text-2">Validade (dias)
-          <input value={dias} onChange={e => setDias(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={`${INPUT} mt-1 w-28`}/>
+        <label className="pc-campo">Validade (dias)
+          <input value={dias} onChange={e => setDias(e.target.value.replace(/\D/g, ''))} inputMode="numeric"/>
         </label>
       )}
-      <label className="text-[12.5px] font-medium text-text-2">Observação (opcional)
-        <input value={obs} onChange={e => setObs(e.target.value)} className={`${INPUT} mt-1`}/>
+      <label className="pc-campo"><span>Observação <i>(opcional)</i></span>
+        <input value={obs} onChange={e => setObs(e.target.value)} placeholder="Pagamento adiantado"/>
       </label>
-      {erro && <p role="alert" className="text-[12.5px] text-rose">{erro}</p>}
-      <button type="button" onClick={salvar} disabled={salvando}
-        className="h-10 rounded-lg bg-primary text-white text-sm font-semibold disabled:opacity-60">
+      {parseValorBR(valor) > 0 && (
+        <p className="pc-nota marca"><Info size={17}/><span>
+          O saldo passa de <Secret>{formatarMoeda(disponivel)}</Secret> para <Secret>{formatarMoeda(disponivel + parseValorBR(valor))}</Secret>. Entra no faturamento de hoje.
+        </span></p>
+      )}
+      {erro && <p role="alert" className="pc-nota rosa">{erro}</p>}
+      <button type="button" onClick={salvar} disabled={salvando} className="cmd-botao cheio !min-h-[46px]">
         {salvando ? 'Salvando' : 'Adicionar'}
       </button>
     </Moldura>
@@ -255,22 +257,18 @@ function ModalAjustar({ empresaId, clienteId, credito, onFechar, onGravou }: {
 
   return (
     <Moldura titulo="Devolver ou corrigir" onFechar={onFechar}>
-      <p className="text-[12.5px] text-text-3">
-        Resta <Secret>{formatarMoeda(credito.restante)}</Secret> deste crédito.
-        O valor sai do saldo e do faturamento de hoje. A devolução do dinheiro à cliente é feita por fora.
+      <p className="pc-nota">
+        <span>Resta <Secret>{formatarMoeda(credito.restante)}</Secret> deste crédito.
+        O valor sai do saldo e do faturamento de hoje. A devolução do dinheiro à cliente é feita por fora.</span>
       </p>
-      <label className="text-[12.5px] font-medium text-text-2">Valor
-        <div className="relative mt-1">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
-          <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" className={`${INPUT} pl-9`}/>
-        </div>
+      <label className="pc-campo">Valor
+        <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal"/>
       </label>
-      <label className="text-[12.5px] font-medium text-text-2">Motivo
-        <input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: devolvido em dinheiro" className={`${INPUT} mt-1`}/>
+      <label className="pc-campo">Motivo
+        <input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: devolvido em dinheiro"/>
       </label>
-      {erro && <p role="alert" className="text-[12.5px] text-rose">{erro}</p>}
-      <button type="button" onClick={salvar} disabled={salvando}
-        className="h-10 rounded-lg bg-primary text-white text-sm font-semibold disabled:opacity-60">
+      {erro && <p role="alert" className="pc-nota rosa">{erro}</p>}
+      <button type="button" onClick={salvar} disabled={salvando} className="cmd-botao cheio !min-h-[46px]">
         {salvando ? 'Salvando' : 'Confirmar'}
       </button>
     </Moldura>

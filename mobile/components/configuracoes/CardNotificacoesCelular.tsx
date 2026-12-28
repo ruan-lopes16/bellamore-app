@@ -9,6 +9,9 @@ import { Bell } from 'lucide-react-native';
 import { useAuthStore } from '@/stores/authStore';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
+import { usePermissoes } from '@/lib/permissions';
+import { ConfigAvisoHorario, useConfigAviso } from '@/components/observacoes/ConfigAvisoHorario';
+import { fraseDoAviso } from '@shared/observacoes-consultas';
 import {
   ativarNotificacoes, statusPermissaoNotificacoes, erroRegistroPush, resultadoRegistroPush,
 } from '@/lib/notifications';
@@ -17,14 +20,17 @@ import type { ResultadoRegistroPush } from '@shared/lembretes-locais';
 
 type Permissao = Awaited<ReturnType<typeof statusPermissaoNotificacoes>>;
 
+/** O detalhe do lembrete vem de `fraseDoAviso`: a dona escolhe quanto tempo antes (115). */
 const PREFERENCIAS: { campo: PreferenciaNotificacao; titulo: string; detalhe: string }[] = [
   { campo: 'notif_resumo_diario', titulo: 'Resumo do dia', detalhe: '1x por dia, às 07:00' },
-  { campo: 'notif_lembrete_atendimento', titulo: 'Lembrete de atendimento', detalhe: '30 min antes de cada atendimento' },
+  { campo: 'notif_lembrete_atendimento', titulo: 'Lembrete de atendimento', detalhe: '' },
 ];
 
 export function CardNotificacoesCelular() {
   const { C } = useTema();
   const { user, empresaAtiva } = useAuthStore();
+  const { pode } = usePermissoes();
+  const aviso = useConfigAviso(empresaAtiva?.id);
   const [permissao, setPermissao] = useState<Permissao | null>(null);
   const [resultado, setResultado] = useState<ResultadoRegistroPush | null>(resultadoRegistroPush());
   const [erro, setErro] = useState<string | null>(erroRegistroPush());
@@ -140,7 +146,7 @@ export function CardNotificacoesCelular() {
           />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{p.titulo}</Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>{p.detalhe}</Text>
+            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3 }}>{p.detalhe || fraseDoAviso(aviso.config)}</Text>
           </View>
           {gravando === p.campo && <ActivityIndicator size="small" color={C.accent} />}
         </TouchableOpacity>
@@ -149,6 +155,12 @@ export function CardNotificacoesCelular() {
         <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: msgPref.ok ? C.greenTexto : C.redTexto }}>
           {msgPref.texto}
         </Text>
+      )}
+      {pode('dona') && empresaAtiva && aviso.config && (
+        <ConfigAvisoHorario empresaId={empresaAtiva.id} config={aviso.config} aoMudar={aviso.setConfig} />
+      )}
+      {pode('dona') && !!aviso.erro && (
+        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.redTexto }}>{aviso.erro}</Text>
       )}
     </View>
   );

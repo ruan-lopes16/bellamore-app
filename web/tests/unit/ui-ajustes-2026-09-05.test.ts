@@ -76,11 +76,11 @@ describe('Relatórios — skeleton único compartilhado', () => {
 // ── 2. Timeline da Agenda (web) — horário de término ─────────
 
 describe('Timeline (web) — bloco mostra início–fim', () => {
-  const src = read('app/(app)/agenda/page.tsx');
-  it('o rótulo de hora do bloco concatena data_hora_inicio e data_hora_fim', () => {
-    expect(src).toMatch(
-      /\{horaBRT\(ag\.data_hora_inicio\)\}–\{horaBRT\(ag\.data_hora_fim\)\}/,
-    );
+  const src = read('app/(app)/agenda/CartaoDia.tsx');
+  it('o rótulo de hora do bloco mostra data_hora_inicio e data_hora_fim', () => {
+    expect(src).toContain('const inicio = horaBRT(ag.data_hora_inicio);');
+    expect(src).toContain('const fim = horaBRT(ag.data_hora_fim);');
+    expect(src).toContain('`${inicio} a ${fim}`');
   });
 });
 

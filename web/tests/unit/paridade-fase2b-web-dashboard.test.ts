@@ -13,9 +13,11 @@ describe('web Dashboard com as regras únicas', () => {
     for (const t of ['.limit(3000)', 'differenceInDays', 'cutoff45', 'todayMidnight']) expect(page).not.toContain(t);
   });
   it('alerta de comandas não fechadas e link de comissões para /comissoes', () => {
-    expect(page).toMatch(/comandas? não fechadas?/);
-    expect(page).toContain('href="/comanda"');
-    expect(page).toContain('href="/comissoes"');
+    expect(page).toContain('<ParaResolver');
+    const resolver = ler('web/app/(app)/dashboard/ParaResolver.tsx');
+    expect(resolver).toMatch(/comandas? não fechadas?/);
+    expect(resolver).toContain('href="/comanda"');
+    expect(resolver).toContain('href="/comissoes"');
   });
   it('Sidebar com os mesmos filtros e o dia de Brasília', () => {
     // Os filtros (comandas não fechadas, despesas vencendo, dia de Brasília) vêm de carregarContagensSino.

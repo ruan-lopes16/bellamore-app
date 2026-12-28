@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import { fraseDoAviso } from '@shared/observacoes-consultas';
 import { SENHA_MINIMA } from '@shared/senha';
 import { MENSAGEM_EMAIL_CONFIRMACAO } from '@shared/configuracoes-empresa';
 import { TEXTOS_NOTIFICACOES } from '@shared/notificacoes';
@@ -46,7 +47,6 @@ describe('Configurações: textos exatos nas duas plataformas', () => {
     'Resumo do dia',
     '1x por dia, às 07:00',
     'Lembrete de atendimento',
-    '30 min antes de cada atendimento',
     'Minha agenda abre em',
     'Minha agenda',
     'Todas as profissionais',
@@ -64,6 +64,12 @@ describe('Configurações: textos exatos nas duas plataformas', () => {
       expect(app).toContain(t);
     });
   }
+
+  it('antecedência do aviso: a frase de shared nas duas (a dona escolhe o tempo, 115)', () => {
+    expect(fraseDoAviso(null)).toBe('30 min antes de cada atendimento');
+    expect(fraseDoAviso({ antecedencia: 60, comObservacao: true })).toBe('1 hora antes de cada atendimento');
+    for (const tela of [web, app]) expect(tela).toContain('fraseDoAviso(');
+  });
 
   it('aviso da troca de e-mail: a constante de shared, com o texto da spec, nas duas', () => {
     expect(MENSAGEM_EMAIL_CONFIRMACAO).toBe('Enviamos um link de confirmação para o novo e-mail.');

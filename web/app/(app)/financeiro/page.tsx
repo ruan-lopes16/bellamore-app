@@ -15,6 +15,7 @@ import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { BarraBusca } from '@/components/BarraBusca';
+import { IconePix } from '@/components/IconePix';
 import { filtrarPorBusca } from '@shared/busca';
 import {
   Plus,
@@ -94,7 +95,7 @@ const PERIODICIDADES = [
 ] as const;
 
 const METODO_CFG: Record<string, { label: string; icon: React.ElementType; bg: string; cor: string }> = {
-  pix:      { label: 'PIX / Transferência', icon: Layers,     bg: '#EEF2FF', cor: '#4F46E5' },
+  pix:      { label: 'PIX / Transferência', icon: IconePix,     bg: '#EEF2FF', cor: '#4F46E5' },
   dinheiro: { label: 'Dinheiro',            icon: Banknote,   bg: '#F0FDF4', cor: '#16A34A' },
   credito:  { label: 'Crédito',             icon: CreditCard, bg: '#FEF3C7', cor: '#D97706' },
   debito:   { label: 'Débito',              icon: CreditCard, bg: '#FDF2F8', cor: '#9D174D' },
@@ -215,7 +216,7 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
                 <button key={c} type="button" onClick={() => setCategoria(c === categoria ? '' : c)}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                     categoria === c
-                      ? 'bg-primary text-white border-primary'
+                      ? 'bg-primary text-on-solid border-primary'
                       : 'bg-bg border-border text-text-3 hover:border-accent'
                   }`}>{c}</button>
               ))}
@@ -233,7 +234,7 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
                 className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
-                {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
+                {recorrente && <Check size={12} strokeWidth={3} className="text-on-solid"/>}
               </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
@@ -312,7 +313,7 @@ function NovaDespesaModal({ empresaId, onClose, onSalvo }: {
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !descricao.trim() || (valorCalculadoPreview === null && !valor)}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+              className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
               {salvando ? 'Salvando...' : 'Registrar'}
             </button>
           </div>
@@ -396,11 +397,11 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
             <label className={labelClass}>Tipo</label>
             <div className="flex gap-2">
               <button type="button" disabled={!!editando} onClick={() => setTipo('emprestimo')}
-                className={`${chipBase} ${tipo === 'emprestimo' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3'} disabled:opacity-60`}>
+                className={`${chipBase} ${tipo === 'emprestimo' ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3'} disabled:opacity-60`}>
                 Empréstimo<span className="block font-normal opacity-80">ela devolve</span>
               </button>
               <button type="button" disabled={!!editando} onClick={() => setTipo('retirada')}
-                className={`${chipBase} ${tipo === 'retirada' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3'} disabled:opacity-60`}>
+                className={`${chipBase} ${tipo === 'retirada' ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3'} disabled:opacity-60`}>
                 Retirada<span className="block font-normal opacity-80">não devolve</span>
               </button>
             </div>
@@ -445,11 +446,11 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
             <div className="border-t border-border pt-4 flex flex-col gap-3">
               <div className="flex gap-2">
                 <button type="button" onClick={() => setParcelado(false)}
-                  className={`${chipBase} ${!parcelado ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3'}`}>
+                  className={`${chipBase} ${!parcelado ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3'}`}>
                   Devolução avulsa
                 </button>
                 <button type="button" onClick={() => setParcelado(true)}
-                  className={`${chipBase} ${parcelado ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3'}`}>
+                  className={`${chipBase} ${parcelado ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3'}`}>
                   Em parcelas
                 </button>
               </div>
@@ -485,7 +486,7 @@ function RetiradaModal({ empresaId, editando, onClose, onSalvo }: {
               Cancelar
             </button>
             <button type="submit" disabled={salvando}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+              className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
               {salvando ? 'Salvando...' : 'Salvar'}
             </button>
           </div>
@@ -560,7 +561,7 @@ function DevolucaoModal({ retirada, saldo, empresaId, onClose, onSalvo }: {
         {erro && <p className="text-red text-sm mb-2">{erro}</p>}
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-green text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-green text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
             {salvando ? 'Salvando...' : 'Confirmar'}
           </button>
         </div>
@@ -601,7 +602,7 @@ function ConverterModal({ retirada, saldo, onClose, onSalvo }: {
         {erro && <p className="text-red text-sm mb-2">{erro}</p>}
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
             {salvando ? 'Convertendo...' : 'Converter'}
           </button>
         </div>
@@ -639,7 +640,7 @@ function ExcluirRetiradaModal({ retirada, onClose, onSalvo }: {
         {erro && <p className="text-red text-sm mb-2">{erro}</p>}
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-red text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+          <button onClick={confirmar} disabled={salvando} className="flex-1 h-10 rounded-xl bg-red text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
             {salvando ? 'Excluindo...' : 'Excluir'}
           </button>
         </div>
@@ -701,7 +702,7 @@ function MarcarPagoModal({ despesa, onClose, onSalvo }: {
             Cancelar
           </button>
           <button onClick={confirmar} disabled={salvando}
-            className="flex-1 h-10 rounded-xl bg-green text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+            className="flex-1 h-10 rounded-xl bg-green text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
             {salvando ? 'Salvando...' : 'Confirmar'}
           </button>
         </div>
@@ -756,7 +757,7 @@ function ConfirmarPagamentoTaxaModal({ titulo, clienteNome, valor, onClose, onCo
             Cancelar
           </button>
           <button onClick={confirmar} disabled={salvando}
-            className="flex-1 h-10 rounded-xl bg-green text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
+            className="flex-1 h-10 rounded-xl bg-green text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-60">
             {salvando ? 'Salvando...' : 'Confirmar'}
           </button>
         </div>
@@ -926,7 +927,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
                 <button key={c} type="button" onClick={() => setCategoria(c === categoria ? '' : c)}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                     categoria === c
-                      ? 'bg-primary text-white border-primary'
+                      ? 'bg-primary text-on-solid border-primary'
                       : 'bg-bg border-border text-text-3 hover:border-accent'
                   }`}>{c}</button>
               ))}
@@ -944,7 +945,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
                 className={`w-5 h-5 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
                   recorrente ? 'bg-primary border-primary' : 'border-border bg-bg'
                 }`}>
-                {recorrente && <Check size={12} strokeWidth={3} className="text-white"/>}
+                {recorrente && <Check size={12} strokeWidth={3} className="text-on-solid"/>}
               </span>
               <span className="flex items-center gap-2 text-sm font-semibold text-text-2">
                 <RefreshCw size={14} strokeWidth={2} className={recorrente ? 'text-primary' : 'text-text-4'}/>
@@ -1037,7 +1038,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
                 <button type="button" onClick={() => setConfirmDelete(false)}
                   className="px-3 h-8 rounded-lg border border-border text-xs text-text-2 hover:bg-bg transition">Cancelar</button>
                 <button type="button" onClick={excluir} disabled={excluindo || (despesa.recorrente && !serieExc)}
-                  className="px-3 h-8 rounded-lg bg-red text-white text-xs font-bold hover:opacity-90 transition disabled:opacity-50">
+                  className="px-3 h-8 rounded-lg bg-red text-on-solid text-xs font-bold hover:opacity-90 transition disabled:opacity-50">
                   {excluindo ? 'Excluindo...' : 'Excluir'}
                 </button>
               </div>
@@ -1055,7 +1056,7 @@ function EditarDespesaModal({ despesa, onClose, onSalvo }: {
               Cancelar
             </button>
             <button type="submit" disabled={salvando || !descricao.trim() || (valorCalculadoPreview === null && !valor)}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+              className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
               {salvando ? 'Salvando...' : 'Salvar alterações'}
             </button>
           </div>
@@ -1080,7 +1081,7 @@ function SeletorVisao({ visao, onChange }: { visao: 'mes' | 'geral'; onChange: (
     <div className="hidden lg:inline-flex h-10 p-1 mb-3 rounded-lg border border-border bg-surface" role="group" aria-label="Visão do financeiro">
       {([['mes', 'Mês'], ['geral', 'Geral']] as const).map(([k, rotulo]) => (
         <button key={k} type="button" aria-pressed={visao === k} onClick={() => onChange(k)}
-          className={`px-4 rounded-md text-[13px] font-medium whitespace-nowrap transition ${visao === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
+          className={`px-4 rounded-md text-[13px] font-medium whitespace-nowrap transition ${visao === k ? 'text-on-solid' : 'text-text-3 hover:text-text'}`}
           style={visao === k ? { background: 'var(--color-primary)' } : undefined}>
           {rotulo}
         </button>
@@ -1648,7 +1649,7 @@ export default function FinanceiroPage() {
             <div className="flex items-center gap-3">
               {podeDespesas && (
                 <button onClick={() => setModalDespesa(true)}
-                  className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-white text-[12.5px] font-semibold"
+                  className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-on-solid text-[12.5px] font-semibold"
                   style={{ background: 'var(--color-primary)' }}>
                   <Plus size={13} strokeWidth={2.5}/> Nova
                 </button>
@@ -1790,7 +1791,7 @@ export default function FinanceiroPage() {
               </div>
               <button
                 onClick={() => setModalRetirada(true)}
-                className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-white text-[12.5px] font-semibold flex-shrink-0"
+                className="press flex items-center gap-1.5 px-3 h-8 rounded-lg text-on-solid text-[12.5px] font-semibold flex-shrink-0"
                 style={{ background: 'var(--color-primary)' }}>
                 <Plus size={12}/> Registrar
               </button>

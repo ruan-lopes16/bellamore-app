@@ -18,6 +18,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
+import { useAtualizarObs, useModelosObs } from '@/components/observacoes/useObservacoes';
 import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
 import {
   resolverCategoriaServico, bgDaCor, ALL_CATEGORIAS,
@@ -147,6 +148,8 @@ function Servicos() {
   const [busca, setBusca] = useState('');
   const [filtroCat, setFiltroCat] = useState('todos');
   const podeGerenciar = pode('servicos.gerenciar');
+  const { disponivel: temObs } = useModelosObs();
+  const atualizarObs = useAtualizarObs();
   const { servico } = useLocalSearchParams<{ servico?: string }>();
   // O destino recebe só o ID. O nome vem do catálogo da empresa ativa.
   useEffect(() => {
@@ -198,6 +201,7 @@ function Servicos() {
     // Mesma gravação do cadastro: linhas conferidas e erro traduzido (mensagemErroBanco).
     const err = await definirAtivoServico(s.id, !s.ativo);
     if (err) { Alert.alert('Não foi possível alterar o serviço', err); return; }
+    void atualizarObs.modelos();
     qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
     qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
   }
@@ -265,12 +269,13 @@ function Servicos() {
               { key: 'servicos', label: 'Serviços' },
               { key: 'catalogo', label: 'Pacotes' },
               { key: 'vendidos', label: 'Pacotes vendidos' },
+              ...(podeGerenciar && temObs ? [{ key: 'observacoes', label: 'Observações' }] : []),
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active="servicos"
             onChange={(k) => {
               if (k === 'servicos') return;
-              router.replace((k === 'catalogo' ? '/(empresa)/pacotes' : `/(empresa)/pacotes?aba=${k}`) as any);
+              router.replace((k === 'catalogo' ? '/(empresa)/pacotes' : k === 'observacoes' ? '/(empresa)/observacoes-servicos' : `/(empresa)/pacotes?aba=${k}`) as any);
             }}
           />
         </FaixaTopo>
@@ -399,10 +404,12 @@ function Servicos() {
           onClose={() => setCategoriaEditor(null)}
           onSalva={() => {
             setCategoriaEditor(null);
+            void atualizarObs.modelos();
             qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
           }}
           onExcluida={() => {
             setCategoriaEditor(null);
+            void atualizarObs.modelos();
             qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
             qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
           }}

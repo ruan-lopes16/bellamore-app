@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { CategoriaIconCustom } from '@/components/CategoriaIcon';
 import { CATEGORIA_PALETA, CATEGORIA_ICONES, type CategoriaCustom } from '@shared/categorias';
+import { fundoNoTema, pontoNoTema, tintaNoTema } from '@/lib/cores';
 
 const supabase = createClient();
 
@@ -87,8 +88,8 @@ export function CategoriaEditorModal({
           <div className="flex flex-wrap gap-1.5">
             {CATEGORIA_PALETA.map(p => (
               <button key={p.cor} type="button" onClick={() => setCor(p.cor)} aria-label={`Cor ${p.cor}`} aria-pressed={cor === p.cor}
-                className="w-8 h-8 rounded-full border-2" style={{ background: p.bg, borderColor: cor === p.cor ? p.cor : 'transparent' }}>
-                <span className="block w-3.5 h-3.5 rounded-full mx-auto" style={{ background: p.cor }} />
+                className="w-8 h-8 rounded-full border-2" style={{ background: fundoNoTema(p.cor, p.bg), borderColor: cor === p.cor ? tintaNoTema(p.cor) : 'transparent' }}>
+                <span className="block w-3.5 h-3.5 rounded-full mx-auto" style={{ background: pontoNoTema(p.cor) }} />
               </button>
             ))}
           </div>
@@ -112,7 +113,7 @@ export function CategoriaEditorModal({
               <span>{usos > 0 ? `${usos} serviço(s) usam esta categoria e ficarão sem categoria.` : 'Excluir esta categoria?'}</span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setConfirmarExclusao(false)} className="flex-1 h-9 rounded-lg border border-border bg-surface text-text-2 text-sm font-semibold">Cancelar</button>
-                <button type="button" onClick={excluir} disabled={busy} className="flex-1 h-9 rounded-lg bg-red text-white text-sm font-bold disabled:opacity-50">Excluir</button>
+                <button type="button" onClick={excluir} disabled={busy} className="flex-1 h-9 rounded-lg bg-red text-on-solid text-sm font-bold disabled:opacity-50">Excluir</button>
               </div>
             </div>
           ) : (
@@ -123,7 +124,7 @@ export function CategoriaEditorModal({
         )}
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-          <button type="button" onClick={salvar} disabled={busy} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold disabled:opacity-50">
+          <button type="button" onClick={salvar} disabled={busy} className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold disabled:opacity-50">
             {busy ? 'Salvando...' : 'Salvar'}
           </button>
         </div>

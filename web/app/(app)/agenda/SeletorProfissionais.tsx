@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { alternarProfissional, type SelecaoProfissionais } from '@shared/agenda-grade';
+import { Retrato } from '@/components/Retrato';
 
 const caixa = 'w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed';
 const linha = 'flex items-center gap-2.5 min-h-10 px-2.5 rounded-md text-[13.5px] cursor-pointer select-none transition-colors hover:bg-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent';
@@ -14,7 +15,7 @@ const linha = 'flex items-center gap-2.5 min-h-10 px-2.5 rounded-md text-[13.5px
  * profissionais" deixa só `padraoId` (a própria pessoa, ou a primeira da lista).
  */
 export function SeletorProfissionais({ profissionais, selecao, padraoId, onMudar }: {
-  profissionais: { id: string; nome: string }[];
+  profissionais: { id: string; nome: string; foto_url?: string | null }[];
   selecao: SelecaoProfissionais;
   padraoId: string;
   onMudar: (s: SelecaoProfissionais) => void;
@@ -46,6 +47,7 @@ export function SeletorProfissionais({ profissionais, selecao, padraoId, onMudar
       <button ref={botao} type="button" onClick={() => setAberto(a => !a)}
         aria-expanded={aberto} aria-label={`Profissionais na agenda: ${resumo}`}
         className={`w-full min-h-10 rounded-xl border bg-surface shadow-sm text-sm px-3.5 flex items-center gap-2 transition ${aberto ? 'border-accent ring-2 ring-accent/20' : 'border-border'}`}>
+        <span className="pilha-retratos" aria-hidden>{marcadas.slice(0, 4).map(p => <Retrato key={p.id} nome={p.nome} src={p.foto_url} tam={24} equipe/>)}</span>
         <span className="flex-1 truncate text-left text-text font-medium">{resumo}</span>
         <ChevronDown size={14} strokeWidth={2} className={`text-text-4 flex-shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden/>
       </button>
@@ -67,6 +69,7 @@ export function SeletorProfissionais({ profissionais, selecao, padraoId, onMudar
                 title={ultima ? 'Marque outra profissional antes de desmarcar esta' : undefined}>
                 <input type="checkbox" className={caixa} style={{ accentColor: 'var(--color-primary)' }} checked={marcada} disabled={ultima}
                   onChange={() => onMudar(alternarProfissional(selecao, p.id, ids))}/>
+                <Retrato nome={p.nome} src={p.foto_url} tam={28} equipe/>
                 <span className="flex-1 min-w-0 truncate">{p.nome}</span>
               </label>
             );

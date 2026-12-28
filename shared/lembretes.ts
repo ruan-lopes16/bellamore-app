@@ -3,64 +3,70 @@
  * Funções puras do motor de lembretes de atendimento. Sem I/O — o chamador
  * (a rota /api/cron/lembretes) faz as queries e os envios de push.
  *
- * Cadência: 1 push único, 30 min antes de cada atendimento.
+ * Cadência: 1 push único antes de cada atendimento, com a antecedência que a empresa escolheu
+ * (`empresas.aviso_antecedencia_min`, 30 min por padrão) e a observação da cliente (migration 115).
  * O resumo diário (nº de agendamentos, despesas, estoque) é de outra rota
  * (/api/cron/resumo-diario) e não usa este módulo.
  */
 import { formatarMoeda } from './moeda';
+import { horaBRT, instanteMs } from './periodos';
 
 export type AgLembrete = {
   id: string;
   profissional_id: string;
-  /** ISO com offset — ex.: "2026-09-04T17:30:00-03:00" */
+  /** Instante com offset. A hora do texto sai sempre em Brasília. */
   data_hora_inicio: string;
   cliente_nome: string | null;
   /** Serviço(s) do atendimento OU nome do pacote, já resolvido pelo chamador. */
   descricao_servico: string | null;
+  /** Quando o aviso saiu, seja qual for a antecedência (o nome da coluna é de antes da 115). */
   lembrete_30min_em: string | null;
 };
 
-/** Quantos minutos antes do atendimento o push dispara. */
+/** Antecedência quando a empresa não escolheu outra (ou sem a 115). */
 export const ALVO_MIN = 30;
-/** Folga pra cada lado do alvo (cobre o cron rodando a cada 5 min). */
+/** Folga depois do alvo (cobre o cron rodando a cada 5 min). */
 export const FOLGA_MIN = 5;
-
-/** HH:mm de um ISO com offset, sem depender do timezone da máquina. */
-function hhmm(iso: string): string {
-  const m = iso.match(/T(\d{2}):(\d{2})/);
-  return m ? `${m[1]}:${m[2]}` : '--:--';
-}
+/** Horário marcado em cima da hora ainda recebe aviso, desde que falte pelo menos isto. */
+export const MINIMO_MIN = 10;
 
 /**
  * Atendimentos que devem receber o push agora:
  * - ainda não avisados (`lembrete_30min_em` nulo)
- * - `data_hora_inicio` cai na faixa [30 - folga, 30 + folga] minutos à frente
- * - nunca depois do horário de início
+ * - já dentro da antecedência (com a folga), inclusive os marcados em cima da hora
+ * - nunca com menos de `MINIMO_MIN` minutos nem depois do início
  * O chamador já filtrou por status (agendado/confirmado) e empresa.
  */
-export function selecionarLembrete(ags: AgLembrete[], agora: Date): AgLembrete[] {
+export function selecionarLembrete<T extends AgLembrete>(ags: T[], agora: Date, antecedencia: number = ALVO_MIN): T[] {
   const nowMs = agora.getTime();
-  const minMs = nowMs + (ALVO_MIN - FOLGA_MIN) * 60_000;
-  const maxMs = nowMs + (ALVO_MIN + FOLGA_MIN) * 60_000;
+  const minMs = nowMs + MINIMO_MIN * 60_000;
+  const maxMs = nowMs + (antecedencia + FOLGA_MIN) * 60_000;
   return ags.filter(a => {
     if (a.lembrete_30min_em) return false;
-    const t = new Date(a.data_hora_inicio).getTime();
-    if (Number.isNaN(t)) return false;
-    if (t < nowMs) return false; // já começou
-    return t >= minMs && t <= maxMs;
+    const t = instanteMs(a.data_hora_inicio);
+    return !Number.isNaN(t) && t >= minMs && t <= maxMs;
   });
 }
 
-/** Corpo do push de um lembrete de atendimento. Ex.: "Lazara · Design com tintura · 17:30" */
-export function corpoLembrete(ag: AgLembrete): string {
-  const cli = ag.cliente_nome ?? 'Cliente';
-  const serv = ag.descricao_servico ?? 'Atendimento';
-  return `${cli} · ${serv} · ${hhmm(ag.data_hora_inicio)}`;
+/** "em 30 min", "em 1 hora", "em 1h30". Arredonda para o minuto cheio mais perto. */
+export function faltaPara(inicio: string, agora: Date): string {
+  const m = Math.max(1, Math.round((instanteMs(inicio) - agora.getTime()) / 60_000));
+  if (m < 60) return `em ${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `em ${h}h${String(r).padStart(2, '0')}` : `em ${h} ${h === 1 ? 'hora' : 'horas'}`;
 }
 
-/** Título do push de lembrete de atendimento. */
-export function tituloLembrete(): string {
-  return 'Atendimento em 30 minutos';
+/** Título do push: "Marina Alves às 11:30". */
+export function tituloLembrete(ag: AgLembrete): string {
+  return `${ag.cliente_nome ?? 'Cliente'} às ${horaBRT(ag.data_hora_inicio)}`;
+}
+
+/**
+ * Corpo do push: serviço e quanto falta, depois as linhas da observação (o que está em andamento
+ * antes, porque o celular corta textos longos).
+ */
+export function corpoLembrete(ag: AgLembrete, agora: Date, observacao: string[] = []): string {
+  return [`${ag.descricao_servico ?? 'Atendimento'}, ${faltaPara(ag.data_hora_inicio, agora)}`, ...observacao].join('\n');
 }
 
 /** IDs de usuário que recebem o push de um agendamento: o profissional + owners/gestores. */

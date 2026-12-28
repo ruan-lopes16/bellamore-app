@@ -208,13 +208,13 @@ export default function ComissoesGestorView() {
     <div className="bm-page">
       {/* Toast */}
       {toast && (
-        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-green text-on-solid text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
           <CircleCheck size={15} strokeWidth={3}/>{toast}
         </div>
       )}
 
       {toastErro && (
-        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center pointer-events-none">
+        <div className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red text-on-solid text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center pointer-events-none">
           {toastErro}
         </div>
       )}
@@ -225,7 +225,7 @@ export default function ComissoesGestorView() {
           {PERIODOS_COMISSAO.map(p => (
             <button key={p.key} type="button" aria-pressed={periodo === p.key}
               onClick={() => { setPeriodo(p.key); setDeslocamento(0); }}
-              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${periodo === p.key ? 'text-white' : 'text-text-3 hover:text-text'}`}
+              className={`px-3 rounded-md text-[13px] font-medium whitespace-nowrap transition ${periodo === p.key ? 'text-on-solid' : 'text-text-3 hover:text-text'}`}
               style={periodo === p.key ? { background: 'var(--color-primary)' } : undefined}>
               {p.label}
             </button>
@@ -243,7 +243,7 @@ export default function ComissoesGestorView() {
               return (
                 <button key={d} onClick={() => !fut && setDeslocamento(diasEntre(hoje, d))} disabled={fut}
                   aria-pressed={sel} aria-label={rotuloDataBR(d)}
-                  className={`h-8 px-2 w-[64px] text-center tabular-nums rounded-md text-[12.5px] font-medium whitespace-nowrap transition disabled:opacity-30 flex-shrink-0 ${sel ? 'text-white' : d === hoje ? 'text-primary' : 'text-text-2 hover:text-text'}`}
+                  className={`h-8 px-2 w-[64px] text-center tabular-nums rounded-md text-[12.5px] font-medium whitespace-nowrap transition disabled:opacity-30 flex-shrink-0 ${sel ? 'text-on-solid' : d === hoje ? 'text-primary' : 'text-text-2 hover:text-text'}`}
                   style={sel ? { background: 'var(--color-primary)' } : undefined}>
                   {DIAS_SEMANA_ABREV[diaDaSemana(d)]} {Number(d.slice(8, 10))}
                 </button>
@@ -308,7 +308,7 @@ export default function ComissoesGestorView() {
             <div className="flex gap-1.5 mr-auto">
               {FILTROS_COMISSAO.map(f => (
                 <button key={f.key} type="button" onClick={() => setFiltro(f.key)} aria-pressed={filtro === f.key}
-                  className={`h-8 px-3 rounded-full text-[12.5px] font-medium border transition ${filtro === f.key ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'}`}
+                  className={`h-8 px-3 rounded-full text-[12.5px] font-medium border transition ${filtro === f.key ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'}`}
                   style={filtro === f.key ? { background: 'var(--color-primary)' } : undefined}>
                   {f.label}
                 </button>
@@ -458,7 +458,7 @@ export default function ComissoesGestorView() {
               </div>
               <button onClick={() => marcarPago(prof.profissionalId)}
                 disabled={salvando}
-                className="press h-11 w-full rounded-lg text-white text-[14px] font-semibold disabled:opacity-50"
+                className="press h-11 w-full rounded-lg text-on-solid text-[14px] font-semibold disabled:opacity-50"
                 style={{ background: 'var(--color-primary)' }}>
                 {salvando ? 'Salvando...' : 'Confirmar pagamento'}
               </button>
@@ -502,7 +502,7 @@ function ResumoProfissional({ prof, podePagar, onPagar, onHistorico }: {
       <div className="mt-3.5 flex flex-wrap gap-2">
         {prof.pendente > 0 && podePagar && (
           <button type="button" onClick={onPagar}
-            className="press h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold" style={{ background: 'var(--color-primary)' }}>
+            className="press h-10 px-4 rounded-lg text-on-solid text-[13.5px] font-semibold" style={{ background: 'var(--color-primary)' }}>
             Pagar <Secret>{fmtBRL(prof.pendente)}</Secret>
           </button>
         )}

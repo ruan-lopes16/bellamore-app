@@ -163,7 +163,7 @@ export default function ComissoesProfissionalView() {
           <button key={f.key} onClick={() => setFiltro(f.key)}
             className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
               filtro === f.key
-                ? 'bg-primary text-white border-primary'
+                ? 'bg-primary text-on-solid border-primary'
                 : 'bg-surface text-text-3 border-border hover:border-accent/40'
             }`}>
             {f.label}

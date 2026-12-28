@@ -138,7 +138,7 @@ export default function AceitarConvitePage() {
 
               <button
                 type="submit" disabled={salvando}
-                className="h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
+                className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
               >
                 {salvando ? 'Ativando conta...' : 'Ativar minha conta'}
               </button>
@@ -152,7 +152,7 @@ export default function AceitarConvitePage() {
               </p>
               <button
                 onClick={() => router.push(rotaInicial(role))}
-                className="w-full h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition"
+                className="w-full h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition"
               >
                 Continuar
               </button>

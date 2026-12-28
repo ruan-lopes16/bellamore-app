@@ -38,6 +38,7 @@ import { contatosCliente, precisaConfirmarStatus, rotuloAgendadoEm, rotuloComand
 import { mensagemErroBanco } from '@shared/erros';
 import { invalidarAgenda } from '@shared/agenda-consultas';
 import { BotoesStatus } from '@/components/atendimento/BotoesStatus';
+import { ObservacoesDoHorario, servicosDoHorario } from '@/components/observacoes/LeituraObservacao';
 import { AvaliacaoAtendimento } from '@/components/atendimento/AvaliacaoAtendimento';
 
 // ── Constantes ───────────────────────────────────────────────
@@ -85,6 +86,7 @@ function useAgendamento(id: string) {
           *,
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
           servico:servicos(id, nome, duracao_minutos, categoria, preco),
+          agendamento_servicos(ordem, servico:servicos(id, nome)),
           empresa:empresas(nome)
         `)
         .eq('id', id)
@@ -354,6 +356,14 @@ function AgendamentoProfissional() {
             ))}
           </View>
         </MotiView>
+
+        {/* ── Observações: o recado deste horário e o que está anotado por procedimento (115) ── */}
+        {!!(ag.cliente?.id ?? ag.cliente_id) && (
+          <View style={{ marginHorizontal: 24, marginTop: 14, marginBottom: 14 }}>
+            <ObservacoesDoHorario cliente={{ id: ag.cliente?.id ?? ag.cliente_id, nome: ag.cliente?.nome ?? 'Cliente' }} recado={ag.observacao}
+              servicoIds={estaCancelado || estaFaltou ? [] : servicosDoHorario(ag)} />
+          </View>
+        )}
 
         {/* ── Minha comissão ── */}
         {estaConcluido && (

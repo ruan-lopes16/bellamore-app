@@ -32,6 +32,7 @@ import {
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
+import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { supabase } from '@/lib/supabase';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import {
@@ -621,6 +622,7 @@ function Pacotes() {
   const insets = useSafeAreaInsets();
   const { empresaAtiva } = useAuthStore();
   const { pode, isOwner, papel } = usePermissoes();
+  const { disponivel: temObs } = useModelosObs();
   const empresaId = empresaAtiva?.id;
   const podeGerenciarCatalogo = pode('pacotes.gerenciar');
   const podeVender = pode('pacotes.vender');
@@ -824,11 +826,13 @@ function Pacotes() {
               { key: 'servicos', label: 'Serviços' },
               { key: 'catalogo', label: 'Pacotes' },
               { key: 'vendidos', label: 'Pacotes vendidos' },
+              ...(pode('servicos.gerenciar') && temObs ? [{ key: 'observacoes', label: 'Observações' }] : []),
               { key: 'relatorio', label: 'Relatório' },
             ]}
             active={aba}
             onChange={(k) => {
               if (k === 'servicos') { router.replace('/(empresa)/servicos' as any); return; }
+              if (k === 'observacoes') { router.replace('/(empresa)/observacoes-servicos' as any); return; }
               setAba(k as typeof aba); setAbertoId(null);
             }}
           />

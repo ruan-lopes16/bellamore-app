@@ -57,16 +57,21 @@ describe('modais ancorados no viewport dinamico', () => {
   it('preserva as alturas originais, agora em dvh', () => {
     const agenda = read('app/(app)/agenda/page.tsx');
     expect(agenda).toContain('max-h-[90dvh]');
-    // O modal mobile de Detalhes subiu de 85dvh para 88dvh (mais respiro para a
-    // lista de status inline) — continua em dvh, que é o que este teste protege.
-    expect(agenda).toContain('max-h-[88dvh]');
-    expect(agenda).toContain("maxHeight: '62dvh'");
+    // Detalhes (gaveta no celular) e a grade do dia têm a altura na folha da Agenda,
+    // sempre em dvh, que é o que este teste protege.
+    const folha = read('app/agenda.css');
+    expect(folha).toMatch(/\.gaveta-ag-caixa \{[^}]*max-height: calc\(100dvh/);
+    expect(folha).toMatch(/\.agenda-rolagem \{[^}]*height: max\(\d+px, calc\(100dvh/);
+    expect(folha).not.toMatch(/\d+vh/);
 
     expect(read('app/(app)/financeiro/page.tsx')).toContain('max-h-[90dvh]');
+    // Gaveta comum: altura na folha das peças.
+    expect(read('app/pecas.css')).toMatch(/max-height: calc\(100dvh/);
     expect(read('components/pacotes/PacoteForm.tsx')).toContain('max-h-[94dvh]');
 
-    const vendas = read('app/(app)/vendas/page.tsx');
-    // Redesign Fichário (2026-12): carrinho preso ao lado da grade, com altura em dvh.
-    expect(vendas).toContain('lg:max-h-[calc(100dvh-48px)]');
+    // Carrinho preso ao lado da vitrine, com altura em dvh para o Finalizar ficar sempre à vista.
+    const vendas = read('app/vendas.css');
+    expect(vendas).toMatch(/\.vd-carrinho\.ao-lado \{[^}]*max-height: max\(\d+px, calc\(100dvh/);
+    expect(vendas).not.toMatch(/\d+vh/);
   });
 });

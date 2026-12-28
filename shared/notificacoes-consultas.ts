@@ -21,6 +21,7 @@ import type { ContagensSino } from './notificacoes';
 import type { ClienteAniversario, ComandaNaoFechadaRow } from './dashboard';
 import { hojeBRT, limitesDias } from './periodos';
 import type { PodeFn } from './permissoes';
+import { semMigration115 } from './observacoes-consultas';
 
 /** Aviso salvo em `notificacoes`. */
 export type AvisoRow = {
@@ -30,6 +31,8 @@ export type AvisoRow = {
   mensagem: string | null;
   lida: boolean;
   created_at: string;
+  /** Atendimento que o aviso abre (migration 115). */
+  agendamento_id?: string | null;
 };
 
 /** Avisos por página da tela (web e app). */
@@ -49,11 +52,14 @@ export async function carregarAvisos(
 ): Promise<{ avisos: AvisoRow[]; temMais: boolean }> {
   const pagina = Math.max(0, Math.floor(opcoes.pagina ?? 0));
   const de = pagina * TAMANHO_PAGINA_AVISOS;
-  let q = db.from('notificacoes').select(COLUNAS_AVISO).eq('empresa_id', empresaId).eq('user_id', userId);
-  if (opcoes.soNaoLidas) q = q.eq('lida', false);
-  // Uma linha a mais que a página: só para saber se há próxima.
-  const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(de, de + TAMANHO_PAGINA_AVISOS);
+  const buscar = (colunas: string) => {
+    let q = db.from('notificacoes').select(colunas).eq('empresa_id', empresaId).eq('user_id', userId);
+    if (opcoes.soNaoLidas) q = q.eq('lida', false);
+    // Uma linha a mais que a página: só para saber se há próxima.
+    return q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(de, de + TAMANHO_PAGINA_AVISOS);
+  };
+  let { data, error } = await buscar(`${COLUNAS_AVISO}, agendamento_id`);
+  if (semMigration115(error)) ({ data, error } = await buscar(COLUNAS_AVISO));
   if (error) throw new Error(mensagemErroBanco(error, 'carregar os avisos'));
   const linhas = ((data ?? []) as AvisoRow[]).map(a => ({ ...a, lida: a.lida === true }));
   return { avisos: linhas.slice(0, TAMANHO_PAGINA_AVISOS), temMais: linhas.length > TAMANHO_PAGINA_AVISOS };

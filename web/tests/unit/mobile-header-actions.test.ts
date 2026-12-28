@@ -38,7 +38,10 @@ describe('mobile header actions', () => {
     expect(agenda).toContain('whitespace-nowrap');
   });
 
-  it('aligns the Comanda view selector to the right edge of its title row', () => {
-    expect(read('app/(app)/comanda/page.tsx')).toContain('bm-comanda-view-toggle');
+  it('a Comanda usa o cabeçalho padrão e troca a visão (Dia, Semana, Mês) no topo da lista', () => {
+    const comanda = read('app/(app)/comanda/page.tsx');
+    expect(comanda).toContain('<CabecalhoTela');
+    expect(comanda).toContain('<ListaComandas');
+    expect(read('app/(app)/comanda/ListaComandas.tsx')).toContain('bm-comanda-view-toggle');
   });
 });

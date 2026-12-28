@@ -86,9 +86,17 @@ const DESTINO_DO_TIPO: Record<TipoNotificacao, DestinoAlerta> = {
   login_trocado: { tela: 'notificacoes' },
 };
 
-/** Rota que abre ao tocar num aviso (ou na notificação push). Tipo desconhecido → tela de Notificações. */
-export function rotaDoAviso(tipo: string | null | undefined, plataforma: Plataforma, area: AreaApp = 'empresa'): string {
+/**
+ * Rota que abre ao tocar num aviso (ou na notificação push). Tipo desconhecido → tela de Notificações.
+ * Com `agendamentoId` (aviso antes do horário, 115), abre direto o atendimento.
+ */
+export function rotaDoAviso(
+  tipo: string | null | undefined, plataforma: Plataforma, area: AreaApp = 'empresa', agendamentoId?: string | null,
+): string {
   const t = tipoNotificacao(tipo);
+  if (t === 'agendamento' && agendamentoId) {
+    return plataforma === 'web' ? `/agenda?atendimento=${agendamentoId}` : `/(${area})/agendamento/${agendamentoId}`;
+  }
   return rotaDoDestino(t ? DESTINO_DO_TIPO[t] : { tela: 'notificacoes' }, plataforma, area);
 }
 

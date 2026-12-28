@@ -142,11 +142,11 @@ export function PacoteForm({
             <label className={labelCls}>Tipo de pacote</label>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={servicosTravados} onClick={() => setControlaSessoes(true)}
-                className={`h-10 rounded-xl text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${controlaSessoes ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
+                className={`h-10 rounded-xl text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${controlaSessoes ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
                 Com sessões
               </button>
               <button type="button" disabled={servicosTravados} onClick={() => setControlaSessoes(false)}
-                className={`h-10 rounded-xl text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${!controlaSessoes ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
+                className={`h-10 rounded-xl text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${!controlaSessoes ? 'bg-primary text-on-solid border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
                 Combo
               </button>
             </div>
@@ -241,7 +241,7 @@ export function PacoteForm({
         <div className="p-5 border-t border-border flex-shrink-0 flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
           <button type="button" onClick={() => salvar()} disabled={salvando}
-            className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-50">
+            className="flex-1 h-10 rounded-xl bg-primary text-on-solid text-sm font-bold hover:opacity-90 transition disabled:opacity-50">
             {salvando ? 'Salvando...' : pacote ? 'Salvar' : 'Criar pacote'}
           </button>
         </div>

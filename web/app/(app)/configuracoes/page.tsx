@@ -4,6 +4,8 @@ import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
+import { ConfigAvisoHorario, useConfigAviso } from '@/components/observacoes/ConfigAvisoHorario';
+import { fraseDoAviso } from '@shared/observacoes-consultas';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
@@ -99,7 +101,7 @@ type PermissaoPush = 'default' | 'granted' | 'denied' | 'sem-suporte';
  * fora de um gesto direto do usuário é negado silenciosamente, sem popup
  * nenhum (é por isso que não roda automático em lugar nenhum do app).
  */
-function StatusPushDispositivo() {
+function StatusPushDispositivo({ frase }: { frase: string }) {
   const [permissao, setPermissao] = useState<PermissaoPush>('sem-suporte');
   const [ativando,  setAtivando]  = useState(false);
 
@@ -137,14 +139,14 @@ function StatusPushDispositivo() {
               : 'Ativar notificações'}
           </p>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 2 }}>
-            {permissao === 'granted' ? 'Você recebe o resumo do dia e um aviso 30 min antes de cada atendimento.'
+            {permissao === 'granted' ? `Você recebe o resumo do dia e um aviso ${frase}.`
               : permissao === 'denied' ? 'Ative em Ajustes do aparelho > Notificações > Bellamore (não dá para pedir de novo por aqui).'
-              : 'Receba o resumo do dia e um aviso 30 min antes de cada atendimento, direto na tela do celular.'}
+              : `Receba o resumo do dia e um aviso ${frase}, direto na tela do celular.`}
           </p>
         </div>
         {permissao === 'default' && (
           <button type="button" onClick={ativar} disabled={ativando}
-            className="press flex-shrink-0 h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-60"
+            className="press flex-shrink-0 h-9 px-4 rounded-lg text-on-solid text-xs font-bold transition disabled:opacity-60"
             style={{ background: 'var(--color-primary)' }}>
             {ativando ? 'Ativando…' : 'Ativar'}
           </button>
@@ -161,7 +163,7 @@ function ToggleLinha({ label, desc, checked, onToggle }: {
     <div className="flex items-center gap-3">
       <button type="button" onClick={() => onToggle(!checked)}
         className={`relative w-10 h-5 rounded-full transition flex-shrink-0 cursor-pointer ${checked ? 'bg-primary' : 'bg-border'}`}>
-        <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`}/>
+        <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${checked ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 600, color: 'var(--color-ink)' }}>{label}</p>
@@ -219,7 +221,7 @@ function CardAgendaAbreEm({ empresaId, userId }: { empresaId: string; userId: st
           <button key={o.v} type="button" onClick={() => escolher(o.v)} disabled={salvando || (!carregada && !msg)}
             className="press h-10 px-4 rounded-lg border text-sm font-semibold transition disabled:opacity-50"
             style={valor === o.v
-              ? { background: 'var(--color-primary)', color: '#fff', borderColor: 'var(--color-primary)' }
+              ? { background: 'var(--color-primary)', color: 'var(--color-on-solid)', borderColor: 'var(--color-primary)' }
               : { background: 'var(--color-surface)', color: 'var(--color-ink2)', borderColor: 'var(--color-border)' }}>
             {o.label}
           </button>
@@ -236,19 +238,24 @@ function CardAgendaAbreEm({ empresaId, userId }: { empresaId: string; userId: st
  * Card único de Notificações: status/ativação neste aparelho + preferência por tipo (independente de
  * dono/gestora/profissional). Antes eram 2 cards com o mesmo assunto; o app já usava um só.
  */
-function CardPreferenciasNotificacao({ notifResumo, notifLembrete, onChange }: {
-  notifResumo: boolean; notifLembrete: boolean;
+function CardPreferenciasNotificacao({ empresaId, dona, notifResumo, notifLembrete, onChange }: {
+  empresaId: string; dona: boolean; notifResumo: boolean; notifLembrete: boolean;
   onChange: (campo: 'notif_resumo_diario' | 'notif_lembrete_atendimento', valor: boolean) => void;
 }) {
+  // Antecedência e observação no aviso (115): valem para o estúdio todo, então só a dona muda.
+  const aviso = useConfigAviso(empresaId);
+  const frase = fraseDoAviso(aviso.config);
   return (
     <SectionCard title="Notificações" icon={Bell} color="accent">
-      <StatusPushDispositivo />
+      <StatusPushDispositivo frase={frase} />
       <div className="flex flex-col gap-4">
         <ToggleLinha label="Resumo do dia" desc="1x por dia, às 07:00"
           checked={notifResumo} onToggle={v => onChange('notif_resumo_diario', v)}/>
-        <ToggleLinha label="Lembrete de atendimento" desc="30 min antes de cada atendimento"
+        <ToggleLinha label="Lembrete de atendimento" desc={frase}
           checked={notifLembrete} onToggle={v => onChange('notif_lembrete_atendimento', v)}/>
       </div>
+      {aviso.erro && <p role="alert" className="obs-erro">{aviso.erro}</p>}
+      {dona && aviso.config && <ConfigAvisoHorario empresaId={empresaId} config={aviso.config} aoMudar={aviso.setConfig}/>}
     </SectionCard>
   );
 }
@@ -746,7 +753,7 @@ function ConfiguracoesConteudo() {
     <div className="bm-page">
       <ParametroDeEntrada parametro="conta" abrir={valor => { if (valor === 'perfil') abrirSecao('perfil'); }} />
       {toast && (
-        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-white px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
+        <div className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-green text-on-solid px-5 py-3 rounded-[10px] shadow-lg font-semibold text-sm">
           <Check size={16} strokeWidth={2.5}/> {toast}
         </div>
       )}
@@ -958,7 +965,7 @@ function ConfiguracoesConteudo() {
                 onClick={() => podeEditarTaxa && setTaxaAtiva(v => !v)}
                 disabled={!podeEditarTaxa}
                 className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${taxaAtiva ? 'bg-primary' : 'bg-border'} ${!podeEditarTaxa ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
-                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${taxaAtiva ? 'left-[22px]' : 'left-0.5'}`}/>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${taxaAtiva ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
               </button>
               <span className="text-sm text-text font-semibold">Cobrar taxa automaticamente</span>
             </div>
@@ -1023,7 +1030,7 @@ function ConfiguracoesConteudo() {
                 onClick={() => podeEditarTaxa && setReservaAtiva(v => !v)}
                 disabled={!podeEditarTaxa}
                 className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${reservaAtiva ? 'bg-primary' : 'bg-border'} ${!podeEditarTaxa ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
-                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${reservaAtiva ? 'left-[22px]' : 'left-0.5'}`}/>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${reservaAtiva ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
               </button>
               <span className="text-sm text-text font-semibold">Sugerir taxa de reserva ao agendar</span>
             </div>
@@ -1068,7 +1075,7 @@ function ConfiguracoesConteudo() {
                 onClick={() => podeEditarTaxa && setSaldoExpiraAtivo(v => !v)}
                 disabled={!podeEditarTaxa}
                 className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${saldoExpiraAtivo ? 'bg-primary' : 'bg-border'} ${!podeEditarTaxa ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
-                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${saldoExpiraAtivo ? 'left-[22px]' : 'left-0.5'}`}/>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${saldoExpiraAtivo ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
               </button>
               <span className="text-sm text-text font-semibold">Saldo de cliente expira?</span>
             </div>
@@ -1140,7 +1147,7 @@ function ConfiguracoesConteudo() {
                       onClick={() => isOwner && setHorarioDia(key, 'aberto', !h.aberto)}
                       disabled={!isOwner}
                       className={`relative w-10 h-5 rounded-full transition flex-shrink-0 ${h.aberto ? 'bg-primary' : 'bg-border'} ${!isOwner ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
-                      <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${h.aberto ? 'left-[22px]' : 'left-0.5'}`}/>
+                      <span className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all ${h.aberto ? 'left-[22px] bg-on-solid' : 'left-0.5 bg-white'}`}/>
                     </button>
                     <span className={`text-sm w-20 sm:w-32 flex-shrink-0 ${h.aberto ? 'text-text font-semibold' : 'text-text-4'}`}>{label}</span>
                     {h.aberto ? (
@@ -1174,7 +1181,7 @@ function ConfiguracoesConteudo() {
           {(isOwner || podeEditarTaxa) && secao !== 'cartoes' && (
             <div className="pb-6">
               <button type="submit" disabled={salvando || uploadando}
-                className="press h-10 rounded-lg bg-primary text-white font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
+                className="press h-10 rounded-lg bg-primary text-on-solid font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
                 <Check size={16} strokeWidth={2.5}/> {salvando ? 'Salvando...' : 'Salvar configurações'}
               </button>
             </div>
@@ -1279,7 +1286,7 @@ function ConfiguracoesConteudo() {
                     </button>
                     <button type="button" onClick={solicitarMudancaEmail}
                       disabled={enviandoLink || !novoEmail || !novoEmailConf}
-                      className="press h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                      className="press h-9 px-4 rounded-lg text-on-solid text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
                       style={{ background: 'var(--color-primary)' }}>
                       {enviandoLink && <Loader2 size={12} className="animate-spin"/>}
                       {enviandoLink ? 'Enviando...' : 'Enviar link de confirmação'}
@@ -1309,7 +1316,7 @@ function ConfiguracoesConteudo() {
             )}
             <div>
               <button type="button" onClick={trocarSenha} disabled={trocandoSenha || !novaSenha || !novaSenhaConf}
-                className="press h-9 px-4 rounded-lg text-white text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                className="press h-9 px-4 rounded-lg text-on-solid text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
                 style={{ background: 'var(--color-primary)' }}>
                 {trocandoSenha && <Loader2 size={12} className="animate-spin"/>}
                 {trocandoSenha ? 'Trocando...' : 'Trocar senha'}
@@ -1320,7 +1327,7 @@ function ConfiguracoesConteudo() {
           </>)}
 
           {secao === 'notificacoes' && (
-            <CardPreferenciasNotificacao notifResumo={notifResumo} notifLembrete={notifLembrete} onChange={alterarPrefNotif}/>
+            <CardPreferenciasNotificacao empresaId={empresaId ?? ''} dona={isOwner} notifResumo={notifResumo} notifLembrete={notifLembrete} onChange={alterarPrefNotif}/>
           )}
 
           {secao === 'aparencia' && (<>
@@ -1331,7 +1338,7 @@ function ConfiguracoesConteudo() {
                 return (
                   <button key={label} type="button" onClick={() => { if (!on) toggleDark(); }} aria-pressed={on}
                     className={`flex-1 sm:flex-none sm:w-36 h-10 rounded-lg border inline-flex items-center justify-center gap-2 text-[13.5px] font-medium transition ${
-                      on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:bg-bg'
+                      on ? 'text-on-solid border-transparent' : 'bg-surface border-border text-text-2 hover:bg-bg'
                     }`}
                     style={on ? { background: 'var(--color-primary)' } : undefined}>
                     <Icone size={15}/> {label}
@@ -1353,7 +1360,7 @@ function ConfiguracoesConteudo() {
           {secao === 'perfil' && (
           <div className="pb-6">
             <button type="submit" disabled={salvando}
-              className="press h-10 rounded-lg bg-primary text-white font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
+              className="press h-10 rounded-lg bg-primary text-on-solid font-semibold text-[13.5px] transition disabled:opacity-50 flex items-center justify-center gap-2 px-5">
               <Check size={16} strokeWidth={2.5}/> {salvando ? 'Salvando...' : 'Salvar perfil'}
             </button>
           </div>

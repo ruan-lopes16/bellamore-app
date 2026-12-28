@@ -87,7 +87,9 @@ describe('janela do dia na timeline', () => {
 describe('posição na timeline (nenhum card cortado)', () => {
   const j = { ini: 6, fim: 21 };
   it('topo e altura em Brasília, relativos ao início da janela', () => {
-    expect(posicaoNaTimeline(brt(DIA, '06:30'), brt(DIA, '07:30'), DIA, j, 26)).toEqual({ top: 36, height: 72 });
+    const p = posicaoNaTimeline(brt(DIA, '06:30'), brt(DIA, '07:30'), DIA, j, 26);
+    expect(p.top).toBeCloseTo(TL_HOUR_H / 2);
+    expect(p.height).toBeCloseTo(TL_HOUR_H);
   });
   it('card curto no fim da janela sobe para caber', () => {
     const p = posicaoNaTimeline(brt(DIA, '20:50'), brt(DIA, '21:00'), DIA, j, 26);
@@ -109,7 +111,7 @@ describe('clique e linha de agora', () => {
     expect(horaDoClique(-10, { ini: 6, fim: 21 })).toBe('06:00');
   });
   it('linha de agora só no próprio dia e dentro da janela', () => {
-    expect(topoAgora(brt(DIA, '08:00'), DIA, { ini: 7, fim: 21 })).toBe(72);
+    expect(topoAgora(brt(DIA, '08:00'), DIA, { ini: 7, fim: 21 })).toBe(TL_HOUR_H);
     expect(topoAgora(brt('2026-10-20', '08:00'), DIA, { ini: 7, fim: 21 })).toBeNull();
     expect(topoAgora(brt(DIA, '22:00'), DIA, { ini: 7, fim: 21 })).toBeNull();
   });
@@ -233,7 +235,7 @@ describe('página: seletor, carga e bloqueios em Semana e Mês', () => {
 
 describe('revisão da Task 7', () => {
   it('Timeline: cabeçalho dos nomes dentro da mesma área rolável das colunas (rolagem horizontal alinhada em "Todas")', () => {
-    const i = agenda.indexOf('ref={scrollRef}');
+    const i = agenda.indexOf('ref={prenderGrade}');
     const cab = agenda.indexOf('Cabeçalho com nomes dos profissionais');
     expect(i).toBeGreaterThan(0);
     expect(cab).toBeGreaterThan(i);

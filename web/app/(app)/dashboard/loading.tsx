@@ -2,8 +2,8 @@ import { Sk } from '@/components/Skeleton';
 
 /**
  * Skeleton do Início — espelha o layout real de `page.tsx`:
- * cabeçalho na faixa (dia + saudação; mês, olho e Agendar) + painel da Receita com a meta e o gráfico +
- * painel Hoje + faixa de números do mês + Agenda de hoje / Pendências.
+ * cabeçalho na faixa (dia + saudação; mês, olho e Agendar) + a próxima cliente e a linha do dia +
+ * painel da Receita com a meta e o gráfico + "Para resolver" + faixa de números do mês.
  *
  * "Contatar esta semana" fica de fora de propósito — some com frequência e desenhá-lo causaria
  * o pulo inverso.
@@ -26,8 +26,32 @@ export default function DashboardLoading() {
         </div>
       </div>
 
-      {/* Receita (com Meta do mês e gráfico) + Hoje */}
-      <div className="grid grid-cols-1 sm:grid-cols-[1.7fr_minmax(240px,1fr)] lg:grid-cols-3 gap-4 mb-4">
+      {/* O dia: próxima cliente + uma linha por profissional */}
+      <div className="dia">
+        <div className="dia-proxima">
+          <div className="dia-cliente">
+            <Sk className="size-16 rounded-full" />
+            <div>
+              <Sk className="h-3.5 w-36 mb-2" />
+              <Sk className="h-6 w-44 mb-2" />
+              <Sk className="h-3.5 w-28" />
+            </div>
+          </div>
+          <Sk className="h-[46px] w-full sm:w-40 rounded-xl" />
+        </div>
+        <div className="px-4 sm:px-6 pt-4 pb-5">
+          <Sk className="h-4 w-full max-w-72 mb-5" />
+          {['ml-[4%] w-1/4', 'ml-[22%] w-1/5', 'ml-[48%] w-1/4'].map(posicao => (
+            <div key={posicao} className="h-[65px] flex items-center gap-3 border-t border-[var(--color-border-soft)]">
+              <Sk className="size-[30px] rounded-full" />
+              <div className="flex-1"><Sk className={`h-8 rounded-full ${posicao}`} /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Receita (com Meta do mês e gráfico) + Para resolver */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <div className={`${PAINEL} lg:col-span-2 p-4 lg:p-5`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -41,23 +65,19 @@ export default function DashboardLoading() {
               <Sk className="h-3 w-32" />
             </div>
           </div>
-          <Sk className="h-[108px] sm:h-36 w-full mt-4 rounded-md" />
+          <Sk className="h-[164px] sm:h-[188px] w-full mt-4 rounded-md" />
           <Sk className="h-3 w-full mt-2" />
           <Sk className="h-3 w-36 mt-3" />
         </div>
-        <div className={`${PAINEL} flex flex-col px-4`}>
-          <div className="h-[53px] flex items-center justify-between">
-            <Sk className="h-4 w-28" />
-            <Sk className="h-3 w-12" />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-3 flex-1 max-sm:order-last">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="flex max-sm:flex-col sm:items-center sm:justify-between gap-2 py-3">
-                <Sk className="h-3.5 w-full max-w-28" /><Sk className="h-5 w-14" />
-              </div>
-            ))}
-          </div>
-          <Sk className="h-20 w-full rounded-lg mb-3" />
+        <div className={PAINEL}>
+          <div className="px-5 pt-4 pb-2"><Sk className="h-4 w-28" /></div>
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="flex items-center gap-3 px-5 py-3">
+              <Sk className="size-9 rounded-[11px]" />
+              <div className="flex-1"><Sk className="h-3.5 w-full max-w-36 mb-1.5" /><Sk className="h-3 w-full max-w-24" /></div>
+              <Sk className="h-9 w-16 rounded-[9px]" />
+            </div>
+          ))}
         </div>
       </div>
 
@@ -68,24 +88,6 @@ export default function DashboardLoading() {
           <div key={i} className="p-4" style={{ background: 'var(--color-surface)' }}>
             <Sk className="h-3 w-20 mb-2" />
             <Sk className="h-5 w-24" />
-          </div>
-        ))}
-      </div>
-
-      {/* Agenda de hoje + Pendências */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {[2, 1].map((span, k) => (
-          <div key={k} className={`${PAINEL} ${span === 2 ? 'lg:col-span-2' : ''}`}>
-            <div className="h-12 px-5 flex items-center" style={{ borderBottom: '1px solid var(--color-border-soft)' }}>
-              <Sk className="h-3.5 w-28" />
-            </div>
-            {[1, 2, 3].map(i => (
-              <div key={i} className="flex items-center gap-4 px-5 py-3.5">
-                {span === 2 && <><Sk className="h-4 w-10" /><Sk className="max-sm:hidden size-9 rounded-full" /></>}
-                <div className="flex-1"><Sk className="h-3.5 w-full max-w-36 mb-1.5" /><Sk className="h-3 w-full max-w-24" /></div>
-                {span === 2 && <Sk className="h-6 w-16 rounded-md" />}
-              </div>
-            ))}
           </div>
         ))}
       </div>

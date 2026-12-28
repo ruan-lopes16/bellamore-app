@@ -9,6 +9,7 @@ import {
   CATEGORIA_PALETA, CATEGORIA_ICONES, bgDaCor,
   type CategoriaCustom, type CategoriaServico,
 } from '@shared/categorias';
+import { fundoNoTema, pontoNoTema, tintaNoTema } from '@/lib/cores';
 
 const supabase = createClient();
 
@@ -71,12 +72,12 @@ export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, on
             <button key={k} type="button" onClick={() => onSelect(k, null)}
               className={chipBase}
               style={{
-                backgroundColor: ativo ? CATEGORIA_BG[k] : undefined,
-                borderColor: ativo ? CATEGORIA_COR[k] : undefined,
-                color: ativo ? CATEGORIA_COR[k] : undefined,
+                backgroundColor: ativo ? fundoNoTema(CATEGORIA_COR[k], CATEGORIA_BG[k]) : undefined,
+                borderColor: ativo ? tintaNoTema(CATEGORIA_COR[k]) : 'var(--color-border)',
+                color: ativo ? tintaNoTema(CATEGORIA_COR[k]) : undefined,
               }}
               data-inactive={!ativo || undefined}>
-              <CategoriaIcon categoria={k} size={12} color={ativo ? CATEGORIA_COR[k] : undefined}
+              <CategoriaIcon categoria={k} size={12}
                 className={!ativo ? 'text-text-4' : ''} />
               <span className={!ativo ? 'text-text-3' : ''}>{CATEGORIA_LABEL[k]}</span>
             </button>
@@ -88,12 +89,12 @@ export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, on
             <button key={c.id} type="button" onClick={() => onSelect(null, c.id)}
               className={chipBase}
               style={{
-                backgroundColor: ativo ? bgDaCor(c.cor) : undefined,
-                borderColor: ativo ? c.cor : undefined,
-                color: ativo ? c.cor : undefined,
+                backgroundColor: ativo ? fundoNoTema(c.cor, bgDaCor(c.cor)) : undefined,
+                borderColor: ativo ? tintaNoTema(c.cor) : 'var(--color-border)',
+                color: ativo ? tintaNoTema(c.cor) : undefined,
               }}
               data-inactive={!ativo || undefined}>
-              <CategoriaIconCustom name={c.icone} size={12} color={ativo ? c.cor : undefined}
+              <CategoriaIconCustom name={c.icone} size={12}
                 className={!ativo ? 'text-text-4' : ''} />
               <span className={!ativo ? 'text-text-3' : ''}>{c.nome}</span>
             </button>
@@ -117,8 +118,8 @@ export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, on
             {CATEGORIA_PALETA.map((p) => (
               <button key={p.cor} type="button" onClick={() => setCor(p.cor)}
                 className="w-7 h-7 rounded-full border-2 transition"
-                style={{ background: p.bg, borderColor: cor === p.cor ? p.cor : 'transparent' }}>
-                <span className="block w-3 h-3 rounded-full mx-auto" style={{ background: p.cor }} />
+                style={{ background: fundoNoTema(p.cor, p.bg), borderColor: cor === p.cor ? tintaNoTema(p.cor) : 'transparent' }}>
+                <span className="block w-3 h-3 rounded-full mx-auto" style={{ background: pontoNoTema(p.cor) }} />
               </button>
             ))}
           </div>
@@ -133,7 +134,7 @@ export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, on
           </div>
           {erro && <p className="text-red text-xs">{erro}</p>}
           <button type="button" onClick={criar} disabled={salvando}
-            className="h-9 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+            className="h-9 rounded-lg bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
             {salvando ? 'Salvando...' : 'Salvar categoria'}
           </button>
         </div>

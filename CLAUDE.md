@@ -63,7 +63,9 @@
 - Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido. O nome do estúdio nunca é cortado (quebra em linhas), o botão de recolher fica no topo, e a barra de cima vai de ponta a ponta, com o perfil na borda direita (2026-12-26).
 - Comissões (gestão): entra nos 3 números e na lista fechada; tocar na profissional mostra bruto, comissão e serviços feitos (cada serviço conta, inclusive o extra da comanda); as comissões uma a uma ficam em "Ver histórico" (2026-12-26).
 - Trava de acesso: sem login, vínculo ativo ou permissão, nada abre nem grava (web, app e banco). Últimos 5 logins ficam na Equipe: a dona sempre vê; a gestora só com a permissão extra "Ver últimos acessos", desligada por padrão (2026-12-26).
+- Modo escuro do web segue o protótipo aprovado (tons de ameixa), e o PIX usa o símbolo oficial, nunca o raio. O redesenho das telas entra em etapas, cada uma com o aval do dono (2026-12-27).
 - Ícone do produto no PDV: escolhido por produto (desenho e cor), no web e no app; sem escolha, sai do nome (2026-12-26).
+- Observações de atendimento: uma por cliente e procedimento, com campos montados por categoria ou serviço; aparecem ao agendar e no aviso antes do horário. Anotar exige `clientes.editar`; montar os campos, `servicos.gerenciar`; antecedência e observação no aviso, só a dona (2026-12-27).
 
 ---
 
@@ -225,3 +227,34 @@
 - O ícone aparece em Vendas e no cadastro do produto. Produto criado pelo "Comprei" nasce no automático; a escolha é feita ao editar.
 - Na Comanda os produtos continuam numa lista só de nomes.
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos.
+
+### 2026-12-27 — Modo escuro e símbolo do PIX no web (etapa 1 do protótipo)
+- O app do celular continua com as cores antigas no escuro e com o ícone de PIX errado no Financeiro (etapa 6).
+- Item inativo ou já lido fica esmaecido de propósito, abaixo de 4,5:1 nos dois temas.
+- Conferido no navegador com dados fictícios (claro, escuro, computador, tablet e celular), sem aparelho de verdade nem Safari.
+
+### 2026-12-27 — Início, Agenda e Comanda no web (etapa 2 do protótipo)
+- Sem migration. O app do celular não mudou: ele ainda compara a receita com o mês anterior inteiro (etapa 6).
+- Comanda sem horário com produto, fechada por profissional sem permissão de estoque ou vendas: o banco recusa a baixa (F3, já existia).
+- Trocar de dia com uma comanda aberta descarta o que não foi salvo (já era assim); pelo teclado, a troca fica desligada enquanto ela está aberta.
+- Ficaram fora do protótipo, de propósito: a frase de comissão e o avanço da meta na tela de comanda fechada.
+- `html` e `body` usam `overflow-x: clip`: com `hidden`, nenhum `position: sticky` funcionava. Não voltar para `hidden`.
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Clientes, Vendas e Estoque no web (etapa 3 do protótipo)
+- Sem migration. O app do celular não mudou (etapa 6).
+- Ritmo de retorno usa a média entre as visitas concluídas; média fora de 7 a 119 dias não gera previsão, e serviço extra ou venda avulsa não contam como visita.
+- Aviso de telefone repetido no cadastro da cliente é só aviso, e compara apenas com as clientes que a pessoa pode ver.
+- Na ficha em edição, Esc não descarta o que foi digitado: use "Cancelar".
+- "Comprei a lista toda" traz os produtos sem quantidade: a sugestão de compra aparece só na lista de Hoje.
+- Em Vendas, F leva ao botão "Finalizar venda"; quem registra é o Enter, como na Comanda.
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Observações de atendimento (115)
+- A 115 precisa ser aplicada depois da 114. Em banco sem ela, as telas escondem as observações, a nota do horário segue como antes e o aviso sai 30 min antes, sem observação.
+- Horário marcado com menos de 10 minutos de antecedência não recebe aviso.
+- O texto da observação aparece na tela bloqueada do celular; a dona pode desligar em Configurações → Notificações.
+- As fotos de uma cliente excluída continuam no Storage.
+- No app, a foto vem só da galeria e vai comprimida, sem reduzir as dimensões. O texto da permissão de fotos mudou no `app.json` e só vale num build novo.
+- `mobile/app.json` aponta para `./assets/icon.png`, `splash.png`, `adaptive-icon.png` e `favicon.png`, que não estão no repositório (já era assim).
+- Web conferido no navegador com dados fictícios (claro, escuro, computador, tablet e celular). O app foi conferido numa prévia no navegador, nos dois temas, não em aparelho; o envio do aviso foi coberto por testes, sem push de verdade.

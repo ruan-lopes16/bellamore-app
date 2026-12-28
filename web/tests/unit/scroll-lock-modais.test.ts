@@ -21,7 +21,10 @@ const modaisAutonomos: [string, string[]][] = [
   ['app/(app)/clientes/page.tsx',      ['NovoClienteModal']],
   ['app/(app)/clientes/[id]/page.tsx', ['NovoAgModal']],
   ['app/(app)/equipe/page.tsx',        ['NovoProfModal', 'EditInfoModal', 'PainelProf']],
-  ['app/(app)/estoque/page.tsx',       ['ProdutoModal', 'MovModal']],
+  ['app/(app)/estoque/ProdutoModal.tsx',   ['ProdutoModal']],
+  ['app/(app)/estoque/MovimentoModal.tsx', ['MovimentoModal']],
+  ['app/(app)/estoque/CompraModal.tsx',    ['CompraModal']],
+  ['app/(app)/estoque/UnidadesModal.tsx',  ['UnidadesModal']],
   ['app/(app)/financeiro/page.tsx',    ['NovaDespesaModal', 'MarcarPagoModal', 'EditarDespesaModal', 'ConfirmarPagamentoTaxaModal']],
   ['components/pacotes/PacoteForm.tsx',        ['PacoteForm']],
   ['components/pacotes/VenderPacoteModal.tsx', ['VenderPacoteModal']],
@@ -49,8 +52,6 @@ describe('trava de scroll nos modais embutidos', () => {
     expect(read('components/Sidebar.tsx'))
       .toContain('useScrollLock(maisAberto, { apenasMobile: true })');
 
-    expect(read('app/(app)/clientes/[id]/page.tsx'))
-      .toContain('useScrollLock(modalRemover)');
     expect(read('app/(app)/comissoes/ComissoesGestorView.tsx'))
       .toContain('useScrollLock(!!pagando)');
     // ConfirmDialog faz `if (!open) return null` — o hook fica acima do early
@@ -64,12 +65,15 @@ describe('trava de scroll nos modais embutidos', () => {
     // de pagamento das taxas) + 5 embutidos da entrega de zoom, mais o
     // DetalheAtendimentoModal do historico da cliente.
     const porArquivo: Record<string, number> = {
-      'app/(app)/agenda/page.tsx':                   6, // + Detalhes da lista do dia (Task 10) e da Semana em faixas
+      'app/(app)/agenda/page.tsx':                   6, // + Detalhes em gaveta (Semana e lista do Mês) e Bloqueios pendentes
       'app/(app)/clientes/page.tsx':                 1,
-      'app/(app)/clientes/[id]/page.tsx':            3,
+      'app/(app)/clientes/[id]/page.tsx':            2, // remover cliente virou ConfirmDialog, que tem a própria trava
       'app/(app)/comissoes/ComissoesGestorView.tsx': 1,
       'app/(app)/equipe/page.tsx':                   3, // + painel da profissional (redesign 2026-12)
-      'app/(app)/estoque/page.tsx':                  2,
+      'app/(app)/estoque/ProdutoModal.tsx':          1, // etapa 3 do protótipo: cada gaveta no próprio arquivo
+      'app/(app)/estoque/MovimentoModal.tsx':        1,
+      'app/(app)/estoque/CompraModal.tsx':           1,
+      'app/(app)/estoque/UnidadesModal.tsx':         1,
       'app/(app)/financeiro/page.tsx':               8,
       'components/pacotes/PacoteForm.tsx':           1, // pacotes: modais extraídos da página (Task 5)
       'components/pacotes/VenderPacoteModal.tsx':    1,

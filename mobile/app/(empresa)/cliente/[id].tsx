@@ -32,6 +32,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { SecretText } from '@/components/Secret';
 import { OlhoPadrao } from '@/components/CabecalhoTela';
 import { usePermissoes } from '@/lib/permissions';
+import { ObservacoesDaCliente, useContagemObs } from '@/components/observacoes/ObservacoesDaCliente';
+import { proximoHorario } from '@shared/clientes-ficha';
 import { SaldoCliente } from '@/components/SaldoCliente';
 import { podeArquivarCliente, podeEditarAnamnese, opcoesRemoverCliente } from '@shared/permissoes';
 import {
@@ -54,8 +56,8 @@ const statusConfig = (C: Paleta): Record<string, { label: string; bg: string; co
 });
 
 /** Abas do perfil (redesign Fichário): Histórico primeiro. */
-type Aba = 'historico' | 'dados' | 'anamnese';
-const ROTULO_ABA: Record<Aba, string> = { historico: 'Histórico', dados: 'Dados', anamnese: 'Anamnese' };
+type Aba = 'historico' | 'observacoes' | 'dados' | 'anamnese';
+const ROTULO_ABA: Record<Aba, string> = { historico: 'Histórico', observacoes: 'Observações', dados: 'Dados', anamnese: 'Anamnese' };
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -204,6 +206,7 @@ function ClientePerfil() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [aba, setAba] = useState<Aba>('historico');
+  const totalObs = useContagemObs(id);
   const qc = useQueryClient();
   const permissoes = usePermissoes();
   const { pode } = permissoes;
@@ -552,16 +555,16 @@ function ClientePerfil() {
 
         {/* ── Abas ── */}
         <View style={painel}>
-          <View style={{ flexDirection: 'row', gap: 20, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            {(['historico', 'dados', 'anamnese'] as Aba[]).filter((a) => a !== 'anamnese' || pode('anamnese.ver')).map((a) => (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderBottomWidth: 1, borderBottomColor: C.border }} contentContainerStyle={{ gap: 20, paddingHorizontal: 14 }}>
+            {(['historico', 'observacoes', 'dados', 'anamnese'] as Aba[]).filter((a) => (a === 'anamnese' ? pode('anamnese.ver') : a !== 'observacoes' || totalObs !== null)).map((a) => (
               <TouchableOpacity key={a} onPress={() => setAba(a)} accessibilityRole="tab" accessibilityState={{ selected: aba === a }}
                 style={{ height: 42, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: aba === a ? C.primary : 'transparent', marginBottom: -1 }}>
                 <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: aba === a ? C.text : C.text3 }}>
-                  {ROTULO_ABA[a]}
+                  {ROTULO_ABA[a]}{a === 'observacoes' && !!totalObs && <Text style={{ color: C.text3 }}>  {totalObs}</Text>}
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </ScrollView>
 
           {/* Aba: Histórico (lista única por data, fonte única de shared) */}
           {aba === 'historico' && (
@@ -583,6 +586,15 @@ function ClientePerfil() {
                 <LinhaHistorico key={`${item.tipo}-${item.id}`} item={item} ultima={i === cliente.historico.length - 1} />
               ))
             )
+          )}
+
+          {/* Aba: Observações por procedimento (115) */}
+          {aba === 'observacoes' && totalObs !== null && (
+            <View style={{ padding: 12 }}>
+              <ObservacoesDaCliente cliente={{ id: cliente.id, nome: cliente.nome }}
+                proximo={proximoHorario(cliente.historico, Date.now())?.servicos.split(' + ')}
+                feitos={cliente.historico.flatMap((i) => (i.tipo === 'atendimento' ? i.servicos.split(' + ') : []))} />
+            </View>
           )}
 
           {/* Aba: Dados cadastrais */}

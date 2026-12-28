@@ -9,9 +9,11 @@ describe('Clientes web: lista com segmentos únicos', () => {
   it('usa as funções de shared em vez de regra local', () => {
     expect(pagina).toContain('@shared/clientes-segmentos');
     expect(pagina).toContain('@shared/clientes-consultas');
-    for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes', 'ROTULO_FILTRO', 'ROTULO_SEGMENTO']) {
+    for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes', 'ROTULO_FILTRO', 'COR_TAG_CLIENTE']) {
       expect(pagina).toContain(f);
     }
+    // O texto da etiqueta sai de tagsDaLinha (shared), e a cor é achada pelo mesmo rótulo.
+    expect(readFileSync(join(process.cwd(), 'app/(app)/clientes/corTagCliente.ts'), 'utf8')).toContain('ROTULO_SEGMENTO');
     expect(pagina).not.toMatch(/limit\(5000\)/);
     expect(pagina).not.toMatch(/visitaMap|segmentoAtivo|loadingVisitas/);
     expect(pagina).not.toMatch(/key: 'segmentos'/);

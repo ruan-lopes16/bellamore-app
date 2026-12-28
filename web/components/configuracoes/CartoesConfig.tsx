@@ -496,7 +496,7 @@ export function CartoesConfig({ empresaId }: { empresaId: string }) {
             <div className="p-5 border-t border-border flex justify-end gap-2 flex-shrink-0">
               <button type="button" onClick={fecharEditor} disabled={ocupado} className={btnSec}>Cancelar</button>
               <button type="button" onClick={salvarEditor} disabled={ocupado}
-                className="h-9 px-4 rounded-xl bg-primary text-white text-sm font-bold disabled:opacity-50 inline-flex items-center gap-2">
+                className="h-9 px-4 rounded-xl bg-primary text-on-solid text-sm font-bold disabled:opacity-50 inline-flex items-center gap-2">
                 {ocupado && <Loader2 size={14} className="animate-spin"/>} Salvar
               </button>
             </div>

@@ -10,8 +10,8 @@ describe('agenda web — cancelado oculto', () => {
   it('filtra cancelado nas duas queries de agendamentos (dia e mês)', () => {
     // fetchDia: filtro dentro da própria query de agendamentos do dia.
     expect(src).toMatch(/from\('agendamentos'\)[\s\S]{0,800}\.neq\('status', 'cancelado'\)/);
-    // fetchMes: filtro na query de contagem por dia.
-    expect(src).toMatch(/select\('id, data_hora_inicio'\)[\s\S]{0,200}\.neq\('status', 'cancelado'\)/);
+    // fetchMes: filtro na query dos itens do calendário.
+    expect(src).toMatch(/select\(`id, data_hora_inicio, status,[\s\S]{0,500}\.neq\('status', 'cancelado'\)/);
     // backstop: exatamente essas duas ocorrências, nada a mais.
     const ocorrencias = src.match(/\.neq\('status', 'cancelado'\)/g) ?? [];
     expect(ocorrencias.length).toBe(2);
@@ -41,8 +41,10 @@ describe('agenda web — cancelado oculto', () => {
   });
 
   it('mantém "faltou" visível e riscado na timeline', () => {
-    // A expressão `inativo` continua reconhecendo faltou.
-    expect(src).toMatch(/ag\.status === 'faltou'/);
+    const cartao = readWeb('app/(app)/agenda/CartaoDia.tsx');
+    expect(cartao).toMatch(/const falta = ag\.status === 'faltou'/);
+    expect(cartao).toContain("falta && 'falta'");
+    expect(readWeb('app/agenda.css')).toMatch(/\.cartao-dia\.falta b \{\s*text-decoration: line-through;/);
   });
 });
 

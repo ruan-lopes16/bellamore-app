@@ -179,7 +179,7 @@ export default function NotificacoesPage() {
   /** Abrir um aviso marca como lido e leva para a tela dele (aviso sem tela própria só marca). */
   function abrirAviso(a: AvisoRow) {
     if (!a.lida) marcarUma(a.id);
-    if (avisoTemRota(a.tipo, 'web')) router.push(rotaDoAviso(a.tipo, 'web'));
+    if (avisoTemRota(a.tipo, 'web')) router.push(rotaDoAviso(a.tipo, 'web', undefined, a.agendamento_id));
   }
 
   const { agendamentos: alertasAg, outros: outrosAlertas } = separarAlertas(alertas ?? []);
@@ -226,7 +226,7 @@ export default function NotificacoesPage() {
         <div className="flex items-baseline justify-between pb-3 mb-2">
           <h2 style={rotuloSecao}>{T.secaoAlertas}</h2>
           {alertas && alertas.length > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: urgentes > 0 ? 'var(--color-rose)' : 'var(--color-amber-soft)', color: urgentes > 0 ? '#fff' : 'var(--color-amber)' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: urgentes > 0 ? 'var(--color-rose)' : 'var(--color-amber-soft)', color: urgentes > 0 ? 'var(--color-on-solid)' : 'var(--color-amber)' }}>
               {alertas.length}
             </span>
           )}
@@ -317,7 +317,7 @@ export default function NotificacoesPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2">
           <div className="flex items-baseline gap-2">
             <h2 style={rotuloSecao}>{T.secaoAvisos}</h2>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'var(--color-primary)', color: '#fff' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'var(--color-primary)', color: 'var(--color-on-solid)' }}>
               {rotuloNaoLidas(naoLidas)}
             </span>
           </div>
@@ -326,7 +326,7 @@ export default function NotificacoesPage() {
               <button key={k} type="button" role="tab" aria-selected={filtro === k} tabIndex={filtro === k ? 0 : -1} onClick={() => setFiltro(k)}
                 className="press h-8 px-3 rounded-lg text-xs font-bold"
                 style={filtro === k
-                  ? { background: 'var(--color-surface)', color: 'var(--color-primary)', boxShadow: '0 1px 3px rgba(44,23,80,0.1)' }
+                  ? { background: 'var(--color-raised)', color: 'var(--color-primary)', boxShadow: '0 1px 3px rgba(44,23,80,0.1)' }
                   : { background: 'transparent', color: 'var(--color-ink3)' }}>
                 {rotulo}
               </button>
@@ -372,7 +372,7 @@ export default function NotificacoesPage() {
                       </span>
                     </div>
                     {visual && <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: v!.fg, marginTop: 2 }}>{visual.rotulo}</p>}
-                    {n.mensagem && <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 3 }}>{n.mensagem}</p>}
+                    {n.mensagem && <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 3, whiteSpace: 'pre-line' }}>{n.mensagem}</p>}
                   </button>
                   {!n.lida && (
                     <button onClick={() => marcarUma(n.id)} title={T.marcarUma} aria-label={T.marcarUma}

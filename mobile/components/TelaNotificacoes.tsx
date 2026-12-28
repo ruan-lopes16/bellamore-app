@@ -213,7 +213,7 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
 
   async function abrirAviso(a: AvisoRow) {
     if (!a.lida) await marcar(a.id);
-    if (avisoTemRota(a.tipo, 'app', area)) router.push(rotaDoAviso(a.tipo, 'app', area) as any);
+    if (avisoTemRota(a.tipo, 'app', area)) router.push(rotaDoAviso(a.tipo, 'app', area, a.agendamento_id) as any);
   }
 
   async function marcarTodasComoLidas() {

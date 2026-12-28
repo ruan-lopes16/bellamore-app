@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import {
   CORES_ICONE, DESENHOS_PRODUTO, visualProduto, type EscolhaIcone, type Peca, type ProdutoComIcone,
 } from '@shared/icone-produto';
+import { fundoNoTema, pontoNoTema, tintaNoTema } from '@/lib/cores';
 
 function Pecas({ pecas }: { pecas: Peca[] }) {
   return pecas.map((peca, i) => {
@@ -20,7 +21,7 @@ export function IconeProduto({ produto, className, style }: {
   const { pecas, cores } = visualProduto(produto);
   return (
     <span aria-hidden="true" className={className}
-      style={{ background: cores?.fundo ?? 'var(--color-primary-soft)', color: cores?.cor ?? 'var(--color-accent)', ...style }}>
+      style={{ background: cores ? fundoNoTema(cores.cor, cores.fundo) : 'var(--color-primary-soft)', color: cores ? tintaNoTema(cores.cor) : 'var(--color-accent)', ...style }}>
       <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor"
         strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <Pecas pecas={pecas}/>
@@ -65,7 +66,7 @@ export function SeletorIconeProduto({ nome, valor, onChange }: {
         {CORES_ICONE.map(x => (
           <button key={x.chave} type="button" title={x.rotulo} aria-label={`Cor ${x.rotulo.toLowerCase()}`}
             aria-pressed={chaveCor === x.chave} onClick={() => onChange({ ...valor, icone_cor: x.chave })}
-            className={`w-7 h-7 rounded-full transition ${anel(chaveCor === x.chave)}`} style={{ background: x.cor }}/>
+            className={`w-7 h-7 rounded-full transition ${anel(chaveCor === x.chave)}`} style={{ background: pontoNoTema(x.cor) }}/>
         ))}
       </div>
     </div>

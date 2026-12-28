@@ -107,7 +107,7 @@ export default function RedefinirSenhaPage() {
 
               <button
                 type="submit" disabled={salvando}
-                className="h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
+                className="h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-60 mt-1"
               >
                 {salvando ? 'Salvando...' : 'Salvar nova senha'}
               </button>
@@ -119,7 +119,7 @@ export default function RedefinirSenhaPage() {
               <p className="text-text-2 text-sm mb-5">Sua senha foi redefinida com sucesso. Entre novamente para continuar.</p>
               <button
                 onClick={() => router.push('/login')}
-                className="w-full h-11 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition"
+                className="w-full h-11 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition"
               >
                 Ir para o login
               </button>

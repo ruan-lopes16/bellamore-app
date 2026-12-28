@@ -36,11 +36,14 @@ describe('A3 — modal de agendamento sem scroll horizontal', () => {
 
 describe('A4 — modal Detalhes com status inline', () => {
   const src = read('app/(app)/agenda/page.tsx');
-  it('AgCard aceita a prop statusInline', () => {
-    expect(src).toContain('statusInline');
+  it('o painel do atendimento troca o status sem abrir outra lista', () => {
+    const painel = read('app/(app)/agenda/DetalheAtendimento.tsx');
+    expect(painel).toContain('className="atd-seg"');
+    expect(painel).toContain('statusPermitidos(');
   });
-  it('o modal mobile de Detalhes passa statusInline', () => {
-    expect(src).toMatch(/AgCard ag=\{agSel\} empresaId=\{empresaId\} statusInline/);
+  it('a gaveta do celular e o painel do computador mostram o mesmo conteúdo', () => {
+    expect(src).toMatch(/<ModalDetalhe apenasMobile .*>\{detalhe\(agSel\)\}<\/ModalDetalhe>/);
+    expect(src.match(/\{detalhe\(agSel\)\}/g)).toHaveLength(2);
   });
 });
 
@@ -168,11 +171,11 @@ describe('D — menu inferior troca Financeiro por Comanda', () => {
 
 // ── E. Lembretes / Notificações ──────────────────────────────
 
-describe('E2 — rota de lembretes por atendimento (30 min)', () => {
+describe('E2 — rota de lembretes por atendimento (30 min, ou o que a dona escolher)', () => {
   const src = read('lib/push/cron-lembretes.ts');
-  it('importa de @shared/lembretes e chama selecionarLembrete sem janela', () => {
+  it('importa de @shared/lembretes e chama selecionarLembrete com a antecedência da empresa', () => {
     expect(src).toContain("from '@shared/lembretes'");
-    expect(src).toContain('selecionarLembrete(((agsRaw ?? []) as any[]).map(mapAg), agora)');
+    expect(src).toContain('selecionarLembrete(((agsRaw ?? []) as any[]).map(mapAg), agora, empresa.antecedencia)');
   });
   it('marca a coluna nova após enviar', () => {
     expect(src).toContain('lembrete_30min_em');
@@ -214,7 +217,7 @@ describe('E-push — ativação do push vive em Configurações, não flutuante 
     const c = read('app/(app)/configuracoes/page.tsx');
     expect(c).toContain('function StatusPushDispositivo');
     // Um card só com status + preferências (antes eram 2 cards com o mesmo assunto).
-    expect(c).toMatch(/<SectionCard title="Notificações" icon=\{Bell\} color="accent">\s*<StatusPushDispositivo \/>/);
+    expect(c).toMatch(/<SectionCard title="Notificações" icon=\{Bell\} color="accent">\s*<StatusPushDispositivo frase=\{frase\} \/>/);
     expect(c).not.toContain('Preferências de notificação"');
   });
   it('notificacoes/page.tsx não tem mais o card (mudou para Configurações)', () => {

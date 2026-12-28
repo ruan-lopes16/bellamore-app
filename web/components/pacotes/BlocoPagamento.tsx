@@ -7,18 +7,19 @@
  * configuração (shared/taxas-cartao.ts). Taxa nunca inventada: sem linha cadastrada, avisa e o
  * pagamento é gravado sem taxa. Usado pela venda de pacote ("Cobrar agora").
  */
-import { Banknote, Zap, CreditCard, Gift, X, AlertCircle } from 'lucide-react';
+import { Banknote, CreditCard, Gift, X, AlertCircle } from 'lucide-react';
 import {
   fmtTaxa, valorLiquido, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, parcelasDisponiveis, type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { taxaDoSplit, parseValorBR } from '@shared/comanda-fechamento';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
+import { IconePix } from '@/components/IconePix';
 
 /** Pagamento na tela (valor como texto). */
 export type SplitTela = { metodo: string; valor: string; bandeira?: string; parcelas?: number; maquininhaId?: string | null };
 
 export const METODOS_PAG = [
-  { id: 'pix',      label: 'PIX',      icon: Zap        },
+  { id: 'pix',      label: 'PIX',      icon: IconePix   },
   { id: 'dinheiro', label: 'Dinheiro', icon: Banknote   },
   { id: 'credito',  label: 'Crédito',  icon: CreditCard },
   { id: 'debito',   label: 'Débito',   icon: CreditCard },
