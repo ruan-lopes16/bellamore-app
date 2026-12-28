@@ -25,7 +25,7 @@ vi.mock('@/lib/supabase/client', () => ({
       const proxima = () => consulta;
       const consulta = Object.assign(resposta, {
         eq: proxima, in: proxima, order: proxima, select: proxima, gte: proxima, lte: proxima, lt: proxima,
-        gt: proxima, neq: proxima, range: proxima, not: proxima, single: async () => ({ data: null }),
+        gt: proxima, neq: proxima, range: proxima, not: proxima, single: async () => ({ data: tabelas[tabela]?.[0] ?? null }),
         insert: (valor: unknown) => { inserir(tabela, valor); return resposta; },
       });
       return consulta;
@@ -57,6 +57,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   delete tabelas.agendamentos;
+  delete tabelas.empresas;
   window.history.replaceState(null, '', '/');
   inserir.mockClear();
 });
@@ -126,6 +127,39 @@ describe('Agenda por teclado', () => {
     expect(agendar).not.toHaveBeenCalled();
     await user.keyboard('{Enter}');
     expect(agendar).toHaveBeenCalledWith({ dia: '2026-03-02', hora: '09:45', profId: 'bea' });
+  });
+
+  it('acompanha o total até a edição manual da taxa ou do adiantamento e respeita valor vazio e zero', async () => {
+    tabelas.empresas = [{ taxa_reserva_ativa: true, taxa_reserva_modo: 'percentual', taxa_reserva_valor: 20 }];
+    window.history.replaceState(null, '', '/agenda?novo=1');
+    const user = userEvent.setup();
+    render(<AgendaPage />);
+    const modal = within(await screen.findByRole('dialog', { name: 'Novo agendamento' }));
+    await user.keyboard('julia{Enter}{Tab}pes{Enter}');
+    const preco = modal.getByLabelText('Valor do serviço');
+    const taxa = await modal.findByLabelText('Valor da taxa de reserva');
+    expect(taxa).toHaveValue('14');
+    fireEvent.change(preco, { target: { value: '100' } });
+    expect(taxa).toHaveValue('20');
+    await user.clear(taxa);
+    fireEvent.change(preco, { target: { value: '120' } });
+    expect(taxa).toHaveValue('');
+    await user.type(taxa, '0');
+    const pagou = modal.getByRole('checkbox', { name: 'Cliente pagou adiantado?' });
+    pagou.focus();
+    await user.keyboard(' ');
+    const adiantado = modal.getByLabelText('Valor pago adiantado');
+    expect(adiantado).toHaveValue('120,00');
+    fireEvent.change(preco, { target: { value: '125' } });
+    expect(adiantado).toHaveValue('125,00');
+    fireEvent.change(adiantado, { target: { value: '30' } });
+    fireEvent.change(preco, { target: { value: '150' } });
+    expect(adiantado).toHaveValue('30');
+    fireEvent.click(pagou);
+    expect(modal.getByLabelText('Valor da taxa de reserva')).toHaveValue('0');
+    fireEvent.click(pagou);
+    expect(modal.getByLabelText('Valor pago adiantado')).toHaveValue('150,00');
+    expect(inserir).not.toHaveBeenCalled();
   });
 
   it('em caso de conflito, Escape volta à edição do horário sem apagar as escolhas', async () => {

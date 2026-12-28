@@ -235,22 +235,25 @@ export default function ClientesPage() {
   const podeCadastrar = pode('clientes.cadastrar');
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo) return;
         if (!user) { setErroCarga('Sessão expirada. Entre de novo.'); return; }
-        // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-        const membro = { empresa_id: empresaAtiva.empresaId };
-        setEmpresaId(membro.empresa_id);
-        setBase(await carregarBaseClientes(supabase, membro.empresa_id));
+        setEmpresaId(empresaAtiva.empresaId);
+        const dados = await carregarBaseClientes(supabase, empresaAtiva.empresaId);
+        if (ativo) { setBase(dados); setErroCarga(''); }
       } catch (e) {
-        setErroCarga(mensagemErroBanco(e as { message?: string }, 'carregar as clientes'));
+        if (ativo) setErroCarga(mensagemErroBanco(e as { message?: string }, 'carregar as clientes'));
       }
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   // Nova busca, filtro ou ordem voltam para o começo da lista.
-  useEffect(() => { setLimite(PASSO_LISTA); }, [busca, filtro, ordem]);
+  function buscar(texto: string) { setBusca(texto); setLimite(PASSO_LISTA); }
+  function filtrar(novo: FiltroClientes) { setFiltro(novo); setLimite(PASSO_LISTA); }
 
   useAtalhos({
     '/': () => campoBusca.current?.focus(),
@@ -289,7 +292,7 @@ export default function ClientesPage() {
     <div className="bm-page" onKeyDown={e => percorrerItens(e)}>
       {/* "Situação da carteira" dos Relatórios: abre já no grupo pedido. */}
       <Suspense fallback={null}>
-        <ParametroDeEntrada parametro="filtro" abrir={f => { const pedido = FILTROS_CLIENTES.find(x => x === f); if (pedido) setFiltro(pedido); }}/>
+        <ParametroDeEntrada parametro="filtro" abrir={f => { const pedido = FILTROS_CLIENTES.find(x => x === f); if (pedido) filtrar(pedido); }}/>
       </Suspense>
       {/* Header (padrão do dono, 2026-12): olho e Exportar no canto; busca, ordem e "+ Nova cliente" na linha 2. */}
       <CabecalhoTela titulo="Clientes" apoio={contagem ? `${contagem.todas} ${contagem.todas === 1 ? 'cliente ativa' : 'clientes ativas'}` : undefined} acoesTopo={
@@ -302,16 +305,16 @@ export default function ClientesPage() {
       }>
         <div className="ag-busca pc-busca relative sm:max-w-md">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 pointer-events-none" strokeWidth={2}/>
-          <input ref={campoBusca} data-busca type="search" value={busca} onChange={e => setBusca(e.target.value)}
+          <input ref={campoBusca} data-busca type="search" value={busca} onChange={e => buscar(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Escape' && busca) { e.preventDefault(); setBusca(''); }
+              if (e.key === 'Escape' && busca) { e.preventDefault(); buscar(''); }
               else if (e.key === 'Enter' && termo && visiveis[0] && !e.nativeEvent.isComposing) router.push(`/clientes/${visiveis[0].id}`);
             }}
             placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar cliente"
             className="w-full pl-9 pr-3 border border-border bg-surface text-[14px] text-text placeholder:text-text-3 focus:outline-none focus:border-accent transition"/>
           <kbd aria-hidden>/</kbd>
         </div>
-        <select className="pc-ordem" aria-label="Ordenar a lista" value={ordem} disabled={filtro === 'aniversariantes'} onChange={e => setOrdem(e.target.value as OrdemClientes)}>
+        <select className="pc-ordem" aria-label="Ordenar a lista" value={ordem} disabled={filtro === 'aniversariantes'} onChange={e => { setOrdem(e.target.value as OrdemClientes); setLimite(PASSO_LISTA); }}>
           <option value="recente">Última visita</option>
           <option value="nome">Nome, de A a Z</option>
         </select>
@@ -331,12 +334,12 @@ export default function ClientesPage() {
         {filtros.filter(f => FILTROS_A_VISTA.includes(f.key))
           .sort((a, b) => FILTROS_A_VISTA.indexOf(a.key) - FILTROS_A_VISTA.indexOf(b.key))
           .map(({ key, label, n }) => (
-            <button key={key} type="button" aria-pressed={filtro === key} onClick={() => setFiltro(key)}>
+            <button key={key} type="button" aria-pressed={filtro === key} onClick={() => filtrar(key)}>
               {label}<small>{n ?? '—'}</small>
             </button>
           ))}
         <MenuSuspenso rotulo="Mais filtros" aria-pressed={!!outroAtivo}
-          itens={outros.map(({ key, label, n }) => ({ chave: key, rotulo: label, valor: n ?? '—', marcado: filtro === key, aoEscolher: () => setFiltro(key) }))}>
+          itens={outros.map(({ key, label, n }) => ({ chave: key, rotulo: label, valor: n ?? '—', marcado: filtro === key, aoEscolher: () => filtrar(key) }))}>
           {outroAtivo ? <>{outroAtivo.label}<small>{outroAtivo.n ?? '—'}</small></> : 'Mais filtros'}<ChevronDown size={15}/>
         </MenuSuspenso>
       </div>
@@ -359,7 +362,7 @@ export default function ClientesPage() {
               <button type="button" className="cmd-botao cheio" onClick={() => setCadastro(termo)}>Cadastrar “{termo}”</button>
             )}>
               {filtro !== 'todas' ? `A busca vale só para ${ROTULO_FILTRO[filtro]}.` : 'Confira a grafia ou cadastre uma cliente nova.'}
-              {filtro !== 'todas' && <> <button type="button" className="font-semibold underline" onClick={() => setFiltro('todas')}>Buscar em todas</button></>}
+              {filtro !== 'todas' && <> <button type="button" className="font-semibold underline" onClick={() => filtrar('todas')}>Buscar em todas</button></>}
             </Vazio>
           ) : filtro === 'todas' ? (
             <Vazio icone={Users} titulo={textoListaVazia(filtro, busca)} acao={podeCadastrar && (

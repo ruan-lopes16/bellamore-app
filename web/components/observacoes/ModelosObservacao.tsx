@@ -36,6 +36,7 @@ type Escolha = { categoria: string; servico: string | null };
 type Remocao = { campo: CampoObs; anotadas: number | null };
 
 const minuscula = (t: string) => t.toLowerCase();
+const novoAviso = (a: Omit<AvisoDeTela, 'chave'>): AvisoDeTela => ({ ...a, chave: Date.now() });
 
 export function ModelosObservacao({ categorias, servicoInicial }: { categorias: CategoriaDosModelos[]; servicoInicial?: string | null }) {
   const { empresaId, modelos, servicos: todos, carregando, erro, recarregar } = useModelosObs();
@@ -82,18 +83,18 @@ export function ModelosObservacao({ categorias, servicoInicial }: { categorias: 
     try {
       const base = await salvarModeloObs(createClient(), { empresaId: empresaId!, alvo, campos, usa: opcoes.usa ?? null, base: versao });
       const { desfazer } = opcoes;
-      setAviso({
-        chave: Date.now(), texto,
+      setAviso(novoAviso({
+        texto,
         desfazer: desfazer && (() => {
           salvarModeloObs(createClient(), { empresaId: empresaId!, alvo, campos: desfazer, usa: null, base })
-            .catch(e => setAviso({ chave: Date.now(), texto: (e as Error).message, erro: true }))
+            .catch(e => setAviso(novoAviso({ texto: (e as Error).message, erro: true })))
             .finally(() => void atualizarModelos());
         }),
-      });
+      }));
       if (opcoes.usa !== undefined) void atualizarObservacoes();
       return true;
     } catch (e) {
-      setAviso({ chave: Date.now(), texto: (e as Error).message, erro: true });
+      setAviso(novoAviso({ texto: (e as Error).message, erro: true }));
       return false;
     } finally {
       await atualizarModelos().catch(() => {});

@@ -19,7 +19,7 @@ import { IconePix } from '@/components/IconePix';
 import { filtrarPorBusca } from '@shared/busca';
 import {
   Plus,
-  CheckCircle2, AlertTriangle, Ban, X, Layers, Banknote, CreditCard, Gift,
+  CheckCircle2, AlertTriangle, Ban, X, Banknote, CreditCard, Gift,
   RefreshCw, Check, Pencil, Trash2,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
@@ -32,7 +32,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { avancarComEnter } from '@/lib/formNav';
 import { KpisFinanceiroSkeleton, GraficosDespesasSkeleton } from './FinanceiroSkeleton';
-import { format, addMonths, subMonths, isSameMonth } from 'date-fns';
+import { format, addMonths, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { buildDespesaPagamentoUpdate, formatValorMonetarioInput, parseValorMonetario, diasParaVencimento, progressoVencimento, calcularRecorrenciaAtePorParcelas, clampParcelaAtual, calcularParcelaDerivada, dividirValorCompra, recorrentesParaLancarNoMes, planejarExclusaoRecorrencia, fimDoMesAnterior, chaveDespesa, montarLancamentosRecorrentes, textoRecorrentesPendentes, textoLancamentoRecorrentes, type DespesaRecorrenteTemplate } from '@shared/despesas';
 import { carregarHistoricoRecorrentesMensais, lancarRecorrentesMensais, carregarChavesPuladas, pularMesRecorrente, encerrarSerieRecorrente, carregarSerieRecorrente, excluirRecorrencia } from '@shared/despesas-consultas';
@@ -1156,112 +1156,118 @@ export default function FinanceiroPage() {
   const [lancandoRec,           setLancandoRec]           = useState(false);
   const [editarDespesa,         setEditarDespesa]         = useState<Despesa | null>(null);
 
-  const isHoje = isSameMonth(mesRef, new Date());
-
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId };
-      if (membro) {
-        setEmpresaId(membro.empresa_id);
-      }
+      if (ativo && user) setEmpresaId(empresaAtiva.empresaId);
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
+
+  // Uma gravação atualiza o mês que continua visível, inclusive se a pessoa já mudou de mês.
+  const [revisao, setRevisao] = useState(0);
+  function recarregar() {
+    setLoading(true);
+    setErroCarga(null);
+    setRevisao(n => n + 1);
+  }
+
+  function trocarMes(passo: number) {
+    setLoading(true);
+    setErroCarga(null);
+    setMesRef(m => addMonths(m, passo));
+  }
 
   useEffect(() => {
     if (!empresaId) return;
-    carregar(empresaId, mesRef);
-  }, [empresaId, mesRef, isOwner]);
-
-  async function carregar(empId: string, mes: Date) {
     const req = ++reqRef.current;
-    setLoading(true);
-    const chave   = chaveDoMesExibido(mes);
-    const periodo = limitesMes(chave);
-    const chaves6 = Array.from({ length: 6 }, (_, i) => somarMeses(chave, i - 5));
-    const ini = periodo.startIso;
-    const fim = periodo.endIso;
-    setErroCarga(null);
+    async function carregar(empId: string, mes: Date) {
+      const chave   = chaveDoMesExibido(mes);
+      const periodo = limitesMes(chave);
+      const chaves6 = Array.from({ length: 6 }, (_, i) => somarMeses(chave, i - 5));
+      const ini = periodo.startIso;
+      const fim = periodo.endIso;
 
-    try {
-      const [dados, despLista, recMesAnt, taxasLista, reservaLista, retiradasDados, chavesPuladas] = await Promise.all([
-        // KPIs do mês, do mês anterior e dos 6 meses do gráfico — uma busca só.
-        carregarDadosFinanceiros(supabase, empId, uniaoLimites(limitesMes(chaves6[0]), periodo)),
-        // Lista de despesas do mês (pendentes + pagas)
-        supabase.from('despesas').select('*')
-          .eq('empresa_id', empId)
-          .or(filtroDespesasDoMes(periodo))
-          .order('status').order('data_vencimento'),
-        // Histórico das recorrentes mensais (paginado, regra única de shared)
-        carregarHistoricoRecorrentesMensais(supabase, empId, periodo.startDate),
-        // Lista de taxas de cancelamento do mês (pendentes + pagas)
-        supabase.from('taxas_cancelamento')
-          .select('*, cliente:clientes(nome)')
-          .eq('empresa_id', empId)
-          .neq('status', 'cancelada')
-          .gte('created_at', ini).lte('created_at', fim)
-          .order('status').order('created_at'),
-        // Lista de taxas de reserva do mês. 'cancelada' fica de fora: é o estado
-        // terminal das taxas encerradas pelo trigger quando o atendimento acontece
-        // (migration 061) — não é cobrança nem dívida.
-        supabase.from('taxas_reserva')
-          .select('*, cliente:clientes(nome)')
-          .eq('empresa_id', empId)
-          .neq('status', 'cancelada')
-          .gte('created_at', ini).lte('created_at', fim)
-          .order('status').order('created_at'),
-        // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
-        isOwner
-          ? carregarRetiradas(supabase, empId)
-          : Promise.resolve({ rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
-        // Séries marcadas "pular" neste mês (erro de carga aborta: sem isso o banner sugeriria de novo).
-        carregarChavesPuladas(supabase, empId, periodo.startDate),
-      ]);
+      try {
+        const [dados, despLista, recMesAnt, taxasLista, reservaLista, retiradasDados, chavesPuladas] = await Promise.all([
+          // KPIs do mês, do mês anterior e dos 6 meses do gráfico — uma busca só.
+          carregarDadosFinanceiros(supabase, empId, uniaoLimites(limitesMes(chaves6[0]), periodo)),
+          // Lista de despesas do mês (pendentes + pagas)
+          supabase.from('despesas').select('*')
+            .eq('empresa_id', empId)
+            .or(filtroDespesasDoMes(periodo))
+            .order('status').order('data_vencimento'),
+          // Histórico das recorrentes mensais (paginado, regra única de shared)
+          carregarHistoricoRecorrentesMensais(supabase, empId, periodo.startDate),
+          // Lista de taxas de cancelamento do mês (pendentes + pagas)
+          supabase.from('taxas_cancelamento')
+            .select('*, cliente:clientes(nome)')
+            .eq('empresa_id', empId)
+            .neq('status', 'cancelada')
+            .gte('created_at', ini).lte('created_at', fim)
+            .order('status').order('created_at'),
+          // Lista de taxas de reserva do mês. 'cancelada' fica de fora: é o estado
+          // terminal das taxas encerradas pelo trigger quando o atendimento acontece
+          // (migration 061) — não é cobrança nem dívida.
+          supabase.from('taxas_reserva')
+            .select('*, cliente:clientes(nome)')
+            .eq('empresa_id', empId)
+            .neq('status', 'cancelada')
+            .gte('created_at', ini).lte('created_at', fim)
+            .order('status').order('created_at'),
+          // Retiradas/empréstimos da dona — só o owner enxerga (RLS + guarda de UI).
+          isOwner
+            ? carregarRetiradas(supabase, empId)
+            : Promise.resolve({ rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
+          // Séries marcadas "pular" neste mês (erro de carga aborta: sem isso o banner sugeriria de novo).
+          carregarChavesPuladas(supabase, empId, periodo.startDate),
+        ]);
 
-      if (req !== reqRef.current) return;   // resposta velha: outra carga já começou
+        if (req !== reqRef.current) return;   // resposta velha: outra carga já começou
 
-      // Erro em qualquer consulta direta aborta a carga: sem isso, despesas do mês
-      // viram [] e o auto-lançamento proporia duplicar todas as recorrentes.
-      for (const r of [despLista, taxasLista, reservaLista]) {
-        if (r.error) throw r.error;
+        // Erro em qualquer consulta direta aborta a carga: sem isso, despesas do mês
+        // viram [] e o auto-lançamento proporia duplicar todas as recorrentes.
+        for (const r of [despLista, taxasLista, reservaLista]) {
+          if (r.error) throw r.error;
+        }
+
+        const doMes = recortarDados(dados, periodo);
+        setKpis(calcularKpisFinanceiros(dados, periodo));
+        setKpisAnt(calcularKpisFinanceiros(dados, limitesMes(somarMeses(chave, -1))));
+        setTopServicos(rankingAtendimentos(doMes.agendamentos, 'servico', doMes.servicosExtras).slice(0, 5)
+          .map(s => ({ nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual) })));
+        setMetodos(resumoMetodosPagamento(doMes.pagamentos));
+        setEvolucao(evolucaoMensal(dados, chaves6)
+          .map(p => ({ mes: p.rotulo, receita: p.bruto, comissoes: p.comissoes, gastos: p.despesas })));
+        setTaxasCancelamento((taxasLista.data ?? []) as TaxaCancelamento[]);
+        setTaxasReserva((reservaLista.data ?? []) as TaxaReserva[]);
+        setDespesas((despLista.data ?? []) as Despesa[]);
+
+        // Auto-lançamento: regra única (shared/despesas). Só chega aqui se a lista
+        // de despesas do mês veio sem erro — com erro, nada é proposto.
+        const todasMensais = recMesAnt;
+        setRecorrentesParaLancar(recorrentesParaLancarNoMes(todasMensais, (despLista.data ?? []) as Despesa[], periodo.startDate, chavesPuladas));
+        setHistoricoMensal(todasMensais);
+
+        setRetiradasTodas(retiradasDados.rows as RetiradaSocia[]);
+        setRetiradasDevs(retiradasDados.devs as RetiradaSociaDevolucao[]);
+      } catch (e) {
+        if (req !== reqRef.current) return;
+        // Não deixa números do mês anterior na tela: zera tudo que depende do mês.
+        setKpis(KPIS_ZERADOS); setKpisAnt(KPIS_ZERADOS);
+        setTopServicos([]); setMetodos([]); setEvolucao([]);
+        setDespesas([]); setTaxasCancelamento([]); setTaxasReserva([]);
+        setRecorrentesParaLancar([]); setHistoricoMensal([]);
+        setRetiradasTodas([]); setRetiradasDevs([]);
+        setErroCarga((e as Error).message || 'erro desconhecido');
       }
-
-      const doMes = recortarDados(dados, periodo);
-      setKpis(calcularKpisFinanceiros(dados, periodo));
-      setKpisAnt(calcularKpisFinanceiros(dados, limitesMes(somarMeses(chave, -1))));
-      setTopServicos(rankingAtendimentos(doMes.agendamentos, 'servico', doMes.servicosExtras).slice(0, 5)
-        .map(s => ({ nome: s.nome, quantidade: s.quantidade, receita: s.receita, percentual: Math.round(s.percentual) })));
-      setMetodos(resumoMetodosPagamento(doMes.pagamentos));
-      setEvolucao(evolucaoMensal(dados, chaves6)
-        .map(p => ({ mes: p.rotulo, receita: p.bruto, comissoes: p.comissoes, gastos: p.despesas })));
-      setTaxasCancelamento((taxasLista.data ?? []) as TaxaCancelamento[]);
-      setTaxasReserva((reservaLista.data ?? []) as TaxaReserva[]);
-      setDespesas((despLista.data ?? []) as Despesa[]);
-
-      // Auto-lançamento: regra única (shared/despesas). Só chega aqui se a lista
-      // de despesas do mês veio sem erro — com erro, nada é proposto.
-      const todasMensais = recMesAnt;
-      setRecorrentesParaLancar(recorrentesParaLancarNoMes(todasMensais, (despLista.data ?? []) as Despesa[], periodo.startDate, chavesPuladas));
-      setHistoricoMensal(todasMensais);
-
-      setRetiradasTodas(retiradasDados.rows as RetiradaSocia[]);
-      setRetiradasDevs(retiradasDados.devs as RetiradaSociaDevolucao[]);
-    } catch (e) {
-      if (req !== reqRef.current) return;
-      // Não deixa números do mês anterior na tela: zera tudo que depende do mês.
-      setKpis(KPIS_ZERADOS); setKpisAnt(KPIS_ZERADOS);
-      setTopServicos([]); setMetodos([]); setEvolucao([]);
-      setDespesas([]); setTaxasCancelamento([]); setTaxasReserva([]);
-      setRecorrentesParaLancar([]); setHistoricoMensal([]);
-      setRetiradasTodas([]); setRetiradasDevs([]);
-      setErroCarga((e as Error).message || 'erro desconhecido');
+      if (req === reqRef.current) setLoading(false);
     }
-    if (req === reqRef.current) setLoading(false);
-  }
 
-  function recarregar() { if (empresaId) carregar(empresaId, mesRef); }
+    void carregar(empresaId, mesRef);
+    return () => { reqRef.current += 1; };
+  }, [empresaId, mesRef, isOwner, revisao]);
 
   /**
    * "Pagar" direto (padrão do dono, 2026-12): marca a despesa como paga hoje (Brasília) com o valor
@@ -1351,7 +1357,7 @@ export default function FinanceiroPage() {
       return;
     }
     setConfirmarTaxaCanc(null);
-    if (empresaId) await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   /**
@@ -1372,7 +1378,7 @@ export default function FinanceiroPage() {
       alert('Você não tem permissão para dispensar esta taxa. Peça a um gestor.');
       return;
     }
-    await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   async function marcarReservaPaga(taxa: TaxaReserva, metodo: string | null) {
@@ -1390,7 +1396,7 @@ export default function FinanceiroPage() {
       return;
     }
     setConfirmarTaxaReserva(null);
-    if (empresaId) await carregar(empresaId, mesRef);
+    recarregar();
   }
 
   // Números do mês — todos de calcularKpisFinanceiros (mesmos do mobile/Dashboard/Relatórios).
@@ -1438,8 +1444,8 @@ export default function FinanceiroPage() {
         isOpen={calendarioAberto}
         isNextDisabled={false}
         onToggle={() => setCalendarioAberto(open => !open)}
-        onPreviousMonth={() => setMesRef(m => subMonths(m, 1))}
-        onNextMonth={() => setMesRef(m => addMonths(m, 1))}
+        onPreviousMonth={() => trocarMes(-1)}
+        onNextMonth={() => trocarMes(1)}
         acoes={
           <ExportButton
             disabled={loading || !!erroCarga}
