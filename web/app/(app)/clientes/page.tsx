@@ -15,7 +15,7 @@ import { maskPhone } from '@/lib/masks';
 import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, erroEmailCliente, serializarEndereco } from '@shared/clientes';
 import {
   contarFiltros, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia, dataUltimaVisita,
-  ROTULO_FILTRO, ROTULO_SEGMENTO, FILTROS_CLIENTES,
+  ROTULO_FILTRO, FILTROS_CLIENTES,
   type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
@@ -86,7 +86,7 @@ function NovoClienteModal({ empresaId, onClose }: {
     if (!sucesso) return;
     const t = setTimeout(() => router.push(`/clientes/${sucesso.id}?aba=anamnese&editar=1`), 900);
     return () => clearTimeout(t);
-  }, [sucesso]);
+  }, [sucesso, router]);
 
   if (sucesso) {
     return (
@@ -242,22 +242,21 @@ export default function ClientesPage() {
   const hojeChave = hojeBRT();
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo) return;
         if (!user) { setErroCarga('Sessão expirada. Entre de novo.'); return; }
-        // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-        const membro = { empresa_id: empresaAtiva.empresaId };
-        setEmpresaId(membro.empresa_id);
-        setBase(await carregarBaseClientes(supabase, membro.empresa_id));
+        setEmpresaId(empresaAtiva.empresaId);
+        const dados = await carregarBaseClientes(supabase, empresaAtiva.empresaId);
+        if (ativo) { setBase(dados); setErroCarga(''); }
       } catch (e) {
-        setErroCarga(mensagemErroBanco(e as { message?: string }, 'carregar as clientes'));
+        if (ativo) setErroCarga(mensagemErroBanco(e as { message?: string }, 'carregar as clientes'));
       }
     })();
-  }, []);
-
-  // Nova busca ou novo filtro voltam para o começo da lista.
-  useEffect(() => { setLimite(PASSO_LISTA); }, [busca, filtro]);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   const agregados = useMemo(
     () => (base ? agregarClientes(base.atendimentos, base.extras, base.vendas) : new Map<string, Agregado>()),
@@ -291,7 +290,7 @@ export default function ClientesPage() {
       }>
         <div className="relative flex-1 min-w-[220px] sm:max-w-md">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none" strokeWidth={2}/>
-          <input value={busca} onChange={e => setBusca(e.target.value)}
+          <input value={busca} onChange={e => { setBusca(e.target.value); setLimite(PASSO_LISTA); }}
             placeholder="Buscar por nome, telefone ou e-mail"
             className="w-full h-10 pl-9 pr-3 rounded-lg border border-border bg-surface text-[13.5px] text-text placeholder:text-text-4 focus:outline-none focus:border-accent transition"/>
         </div>
@@ -311,7 +310,8 @@ export default function ClientesPage() {
         {filtros.map(({ key, label, n }) => {
           const on = filtro === key;
           return (
-            <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setFiltro(key)}
+            <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
+              onClick={() => { if (!on) { setFiltro(key); setLimite(PASSO_LISTA); } }}
               className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
                 on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
               }`}

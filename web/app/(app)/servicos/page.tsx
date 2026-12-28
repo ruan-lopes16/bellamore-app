@@ -2,7 +2,7 @@
 
 import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Suspense, useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useEffectEvent } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { Plus, Clock, X, Trash2, Package2, ChevronRight, Pencil } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
@@ -129,8 +129,10 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
   const [insumosOriginais, setInsumosOriginais] = useState<string[]>([]);
   // Em edição, só deixa salvar depois de carregar os insumos (senão a sincronização apagaria a receita).
   const [insumosCarregados, setInsumosCarregados] = useState(!editando);
+  const servicoId = editando?.id;
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       // Busca produtos da empresa para o select
       // Paginado (o PostgREST corta em 1000 linhas); erro de qualquer página avisa e não deixa lista parcial calada.
@@ -141,14 +143,16 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
         if (r.error) errProds = r.error;
         return r;
       });
+      if (!ativo) return;
       if (errProds) setErro(mensagemErroBanco(errProds, 'carregar os produtos'));
       setProdutos(prods);
 
       // Busca insumos já vinculados (só no modo editar)
-      if (editando) {
+      if (servicoId) {
         const { data: ins, error: errInsCarga } = await supabase.from('servico_produtos')
           .select(SELECT_INSUMOS_SERVICO)
-          .eq('servico_id', editando.id);
+          .eq('servico_id', servicoId);
+        if (!ativo) return;
         if (errInsCarga) {
           setErro(mensagemErroBanco(errInsCarga, 'carregar os insumos do serviço') + ' Feche e abra o serviço de novo para editar.');
           return;
@@ -159,7 +163,8 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
         setInsumosCarregados(true);
       }
     })();
-  }, [empresaId, editando?.id]);
+    return () => { ativo = false; };
+  }, [empresaId, servicoId]);
 
   function adicionarInsumo(prodId: string) {
     if (!prodId || insumos.find(i => i.produto_id === prodId)) return;
@@ -229,9 +234,10 @@ function ServicoModal({ empresaId, state, customs, onClose, onSalvo, onCustomCri
     setSucesso(salvo);
   }
 
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(() => onSalvo(sucesso), 1300);
+    const t = setTimeout(() => concluir(sucesso), 1300);
     return () => clearTimeout(t);
   }, [sucesso]);
 
@@ -675,9 +681,10 @@ export default function ServicosPage() {
   const podeGerenciar = pode('servicos.gerenciar');
 
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
       const membro = { empresa_id: empresaAtiva.empresaId };
       setEmpresaId(membro.empresa_id);
@@ -687,6 +694,7 @@ export default function ServicosPage() {
         supabase.from('categorias_servico').select('*')
           .eq('empresa_id', membro.empresa_id).order('nome'),
       ]);
+      if (!ativo) return;
       if (errServs || errCats) {
         // Sem a lista certa, nunca mostra zeros nem "Nenhum serviço" (e categorias faltando
         // jogariam serviços de categoria personalizada no grupo errado).
@@ -696,12 +704,14 @@ export default function ServicosPage() {
         setLoading(false);
         return;
       }
+      setErroCarga('');
       setServicos((servs ?? []) as Servico[]);
       const catsList = (cats ?? []) as CategoriaCustom[];
       setCategorias(catsList);
       setLoading(false);
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId]);
 
   async function excluirServico(s: Servico) {
     if (!empresaId) return;

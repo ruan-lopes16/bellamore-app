@@ -39,12 +39,12 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { Fragment, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { Retrato } from '@/components/Retrato';
 import { AtalhoAtendimento, AvancoRecibo } from './FluxoAtendimento';
 import { useTecladoComanda } from './useTecladoComanda';
 import {
-  Clock, User, Plus, Trash2, X, Check, ChevronRight, ChevronLeft,
+  User, Trash2, X, Check, ChevronRight, ChevronLeft,
   Banknote, Zap, CreditCard, Gift, Receipt, Tag, Pencil,
   AlertCircle, Share2, Info, ArrowRight, Wallet,
 } from 'lucide-react';
@@ -75,6 +75,7 @@ import {
   linhasConferemComValor, descricaoLinhasAgrupadas, type ComandaSoExtras,
 } from '@shared/comanda';
 import { resumoCabecalhoComanda } from '@shared/comanda-cabecalho';
+import type { ItemComandaCru, PagamentoCru } from '@shared/atendimento-detalhe';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { novoUuid } from '@shared/uuid';
 import { podeFiltrarPorProfissional, filtrarCartoesPorProfissional, filtrarBacklogPorProfissional, carregarProfissionaisDoBacklog } from '@shared/comanda-filtro-profissional';
@@ -120,6 +121,12 @@ const supabase = createClient();
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 type AgServicoDia = { id: string; servico: { id: string; nome: string } | null; valor: number; duracao_minutos: number; ordem: number };
+type ExtraGravado = ItemComandaCru & {
+  servico_id: string | null; produto_id: string | null; pacote_id: string | null; profissional_id: string | null;
+};
+type PagamentoGravado = PagamentoCru & {
+  created_at: string | null; maquininha_id?: string | null; acrescimo_taxa?: number | null;
+};
 type AgDia = {
   id: string;
   data_hora_inicio: string;
@@ -239,7 +246,12 @@ const AVISO_COMANDA_PARCIAL = 'A comanda foi criada mas não terminou de gravar 
 // ── Componente principal ──────────────────────────────────────
 
 export default function ComandaPage() {
-  const empresaAtiva = useEmpresaAtiva();
+  const { empresaId } = useEmpresaAtiva();
+  return <ComandasDaEmpresa key={empresaId} empresaAtivaId={empresaId} />;
+}
+
+/** A troca de empresa descarta o rascunho, a fila e as taxas do vínculo anterior. */
+function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
   const { pode } = usePermissoes();
   const podeFechar       = pode('comanda.fechar');
   const podeDesconto     = pode('comanda.desconto');
@@ -309,10 +321,10 @@ export default function ComandaPage() {
   const [backlog, setBacklog] = useState<{ id: string; data: Date; profissional_id?: string | null }[]>([]);
   // Filtro "Profissional" (só para quem vê todas): só filtra o que aparece, nada de cálculo/gravação
   const verTodas = podeFiltrarPorProfissional(pode('agenda.ver_equipe'), pode('agenda.gerenciar_outras'));
-  const [profFiltro, setProfFiltro] = useState('');
-  useEffect(() => {
-    try { setProfFiltro(localStorage.getItem('comanda.filtroProfissional') ?? ''); } catch { /* sem storage */ }
-  }, []);
+  const [profFiltro, setProfFiltro] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    try { return localStorage.getItem('comanda.filtroProfissional') ?? ''; } catch { return ''; }
+  });
   function escolherProfFiltro(v: string) {
     setProfFiltro(v);
     try { localStorage.setItem('comanda.filtroProfissional', v); } catch { /* sem storage */ }
@@ -327,7 +339,7 @@ export default function ComandaPage() {
 
   // Comanda em aberto
   const [clienteSel, setClienteSel] = useState<ClienteComanda | null>(null);
-  const [itens,      setItens]      = useState<ComandaItem[]>([]);
+  const [itensLancados, setItens] = useState<ComandaItem[]>([]);
   // Itens que a pessoa acabou de adicionar entram abrindo a linha; os removidos saem fechando.
   const uidsNovos = useRef<Set<string>>(new Set());
   const [saindoUids, setSaindoUids] = useState<string[]>([]);
@@ -377,44 +389,55 @@ export default function ComandaPage() {
 
   // ── Carregar empresaId
   useEffect(() => {
+    let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!ativo || !user) return;
       setMeuUserId(user.id);
       // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) {
-        setEmpresaId(data.empresa_id);
-        try {
-          carregarRegrasSaldo(supabase, data.empresa_id).then(setRegrasSaldo);
-          setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
-        } catch (e) {
-          // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
-          // todo cartão fica "Taxa não cadastrada" e é gravado sem taxa (configIndisponivel).
-          setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
-          setConfig(configIndisponivel());
-        } finally {
-          setConfigPronta(true);
-        }
+      setEmpresaId(empresaAtivaId);
+      try {
+        carregarRegrasSaldo(supabase, empresaAtivaId).then(regras => {
+          if (ativo) setRegrasSaldo(regras);
+        });
+        const cartoes = await carregarConfigCartoes(supabase, empresaAtivaId);
+        if (ativo) setConfig(cartoes);
+      } catch (e) {
+        if (!ativo) return;
+        // Taxa nunca inventada: nada das taxas antigas da 084 nem do padrão — sem configuração,
+        // todo cartão fica "Taxa não cadastrada" e é gravado sem taxa (configIndisponivel).
+        setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
+        setConfig(configIndisponivel());
+      } finally {
+        if (ativo) setConfigPronta(true);
       }
     })();
-  }, []);
+    return () => { ativo = false; };
+  }, [empresaAtivaId]);
 
   // Dia da comanda (AAAA-MM-DD): a validade do pacote vale no dia do atendimento, não "hoje"
   const diaComanda = chaveDiaExibido(dataComanda);
 
-  // Pacotes ativos do cliente selecionado — pra oferecer vínculo com sessão
-  useEffect(() => {
-    if (!clienteSel || clienteSel.id === '__sem__' || !empresaId) {
-      setPacotesClienteAtivos([]); setEstadoPacotes('ok'); return;
+  /** Limpa os vínculos disponíveis já na abertura da ficha ou na tentativa de recarga. */
+  function prepararPacotes(cliente: ClienteComanda) {
+    setPacotesClienteAtivos([]);
+    if (cliente.id === '__sem__') {
+      setEstadoPacotes('ok');
+      return;
     }
+    setEstadoPacotes('carregando');
+    setRecargaPacotes(n => n + 1);
+  }
+
+  // Pacotes ativos do cliente selecionado — pra oferecer vínculo com sessão
+  const clienteIdPacotes = clienteSel?.id;
+  useEffect(() => {
+    if (!clienteIdPacotes || clienteIdPacotes === '__sem__' || !empresaId) return;
     // Carga única (paginada, inclui os "a cobrar") e regra única de elegibilidade, no dia de Brasília.
     // Enquanto carrega (ou se falhou), atendimento com vínculo bloqueia o fechamento
     // (bloqueioCargaPacotes): não se sabe ainda se o pacote cobre o atendimento zerado.
     let vivo = true;
-    setPacotesClienteAtivos([]);
-    setEstadoPacotes('carregando');
-    carregarCandidatosVinculo(supabase, empresaId, clienteSel.id)
+    carregarCandidatosVinculo(supabase, empresaId, clienteIdPacotes)
       .then(rows => {
         if (!vivo) return;
         setPacotesClienteAtivos(calcularPacotesAtivosCliente(rows, diaComanda));
@@ -427,16 +450,15 @@ export default function ComandaPage() {
         setErro(mensagemErroBanco(e as { code?: string; message?: string }, 'carregar os pacotes da cliente'));
       });
     return () => { vivo = false; };
-  }, [clienteSel?.id, empresaId, recargaPacotes, diaComanda]);
+  }, [clienteIdPacotes, empresaId, recargaPacotes, diaComanda]);
 
   // ── Carregar dados do dia selecionado
-  useEffect(() => {
-    if (!empresaId) return;
-    // Só a resposta da carga mais recente pode alterar o estado (troca rápida de dia), igual ao
-    // `reqDiaRef` do app. Conferido depois de CADA await, antes de qualquer set*.
-    const req = ++reqDiaRef.current;
-    // Abertura de comanda fechada ainda em voo não pode reabrir a tela depois da troca de dia.
+  /** Invalida a leitura anterior no mesmo evento que muda a data exibida. */
+  function mudarDia(data: Date) {
+    if (data === dataComanda) return;
+    reqDiaRef.current++;
     aberturaRef.current++;
+    setDataComanda(data);
     // A lista do dia anterior some na hora: nunca aparece sob o rótulo do novo dia.
     setLoading(true);
     setClienteSel(null);
@@ -447,6 +469,13 @@ export default function ComandaPage() {
     setTaxasReservaPagas([]);
     setErroTaxasReserva(null);
     setRecarregandoTaxas(false);
+  }
+
+  useEffect(() => {
+    if (!empresaId) return;
+    // Só a resposta da carga mais recente pode alterar o estado (troca rápida de dia), igual ao
+    // `reqDiaRef` do app. Conferido depois de CADA await, antes de qualquer set*.
+    const req = ++reqDiaRef.current;
     Promise.all([
       // Agendamentos do dia (exceto cancelados)
       consultarAgendamentosDoDia(empresaId, dataComanda),
@@ -498,13 +527,17 @@ export default function ComandaPage() {
       setAgDia(agsDoDia);
       setServicos((rServs.data ?? []) as { id: string; nome: string; preco: number }[]);
       setProdutos((rProds.data ?? []) as { id: string; nome: string; preco_venda: number }[]);
-      setMembros((rMembros.data ?? []).map((m: any) => ({
-        id: m.user_id, nome: m.users?.nome ?? 'Profissional',
-      })));
+      setMembros((rMembros.data ?? []).map((m: { user_id: string; users: { nome: string } | { nome: string }[] | null }) => {
+        const usuario = Array.isArray(m.users) ? m.users[0] : m.users;
+        return { id: m.user_id, nome: usuario?.nome ?? 'Profissional' };
+      }));
       setPacotesCat((rPacotes.data ?? []) as { id: string; nome: string; preco: number; validade_dias: number | null }[]);
       setTaxasReservaPagas((rTaxasReserva.data ?? []) as { agendamento_id: string; valor: number }[]);
       setLoading(false);
     });
+    return () => {
+      if (reqDiaRef.current === req) reqDiaRef.current = req + 1;
+    };
   }, [empresaId, dataComanda]);
 
   /** Agendamentos de um dia (exceto cancelados/faltas), com cliente, profissional e serviços. */
@@ -585,58 +618,59 @@ export default function ComandaPage() {
   // passada), sem comanda_id, que não foram cancelados/faltaram. Cobre tanto
   // quem esqueceu de fechar quanto o atalho "Marcar como concluído" do app
   // mobile, que muda o status sem nunca gerar a comanda.
-  const fetchBacklog = useCallback(async (empId: string) => {
-    try {
-      const agora = new Date().toISOString();
-      const rows = await carregarBacklogComandas(supabase, empId, agora);
-      // Profissional de cada atendimento do backlog (só para o filtro; falha não derruba o aviso)
-      const profs = await carregarProfissionaisDoBacklog(supabase, empId, agora).catch(() => new Map<string, string | null>());
-      setBacklog(rows.map(r => ({ id: r.id, data: parseISO(r.data_hora_inicio), profissional_id: profs.get(r.id) ?? null })));
-    } catch {
-      setBacklog([]);
-    }
-  }, []);
-
+  const [recargaBacklog, setRecargaBacklog] = useState(0);
+  function fetchBacklog() {
+    setRecargaBacklog(n => n + 1);
+  }
   useEffect(() => {
     if (!empresaId) return;
-    fetchBacklog(empresaId);
-  }, [empresaId, fetchBacklog]);
+    let ativo = true;
+    const agora = new Date().toISOString();
+    carregarBacklogComandas(supabase, empresaId, agora).then(async rows => {
+      if (!ativo) return;
+      // Profissional de cada atendimento do backlog (só para o filtro; falha não derruba o aviso)
+      const profs = await carregarProfissionaisDoBacklog(supabase, empresaId, agora).catch(() => new Map<string, string | null>());
+      if (ativo) setBacklog(rows.map(r => ({ id: r.id, data: parseISO(r.data_hora_inicio), profissional_id: profs.get(r.id) ?? null })));
+    }).catch(() => { if (ativo) setBacklog([]); });
+    return () => { ativo = false; };
+  }, [empresaId, recargaBacklog]);
 
   // Contagem por dia para a visão mensal
-  const fetchMes = useCallback(async (mes: Date, empId: string) => {
-    const { data: rows } = await supabase
-      .from('agendamentos')
-      .select('data_hora_inicio')
-      .eq('empresa_id', empId)
-      .not('status', 'in', '("cancelado","faltou")')
-      .gte('data_hora_inicio', startOfMonth(mes).toISOString())
-      .lte('data_hora_inicio', endOfMonth(mes).toISOString());
-    const map = new Map<string, number>();
-    ((rows ?? []) as { data_hora_inicio: string }[]).forEach(r => {
-      const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
-      map.set(k, (map.get(k) ?? 0) + 1);
-    });
-    setAgsMes(map);
-  }, []);
-
   useEffect(() => {
     if (!empresaId || view !== 'mes') return;
-    fetchMes(dataComanda, empresaId);
-  }, [view, dataComanda, empresaId, fetchMes]);
+    let ativo = true;
+    (async () => {
+      const { data: rows } = await supabase
+        .from('agendamentos')
+        .select('data_hora_inicio')
+        .eq('empresa_id', empresaId)
+        .not('status', 'in', '("cancelado","faltou")')
+        .gte('data_hora_inicio', startOfMonth(dataComanda).toISOString())
+        .lte('data_hora_inicio', endOfMonth(dataComanda).toISOString());
+      if (!ativo) return;
+      const map = new Map<string, number>();
+      for (const r of rows ?? []) {
+        const k = format(parseISO(r.data_hora_inicio), 'yyyy-MM-dd');
+        map.set(k, (map.get(k) ?? 0) + 1);
+      }
+      setAgsMes(map);
+    })();
+    return () => { ativo = false; };
+  }, [view, dataComanda, empresaId]);
 
   // ── Navegação
   /** Move a seleção um dia por vez; realoca a faixa da semana quando o dia sai da semana visível */
   function navDia(dir: number) {
     const novaData = addDays(dataComanda, dir);
-    setDataComanda(novaData);
+    mudarDia(novaData);
     if (!semana.some(s => isSameDay(s, novaData)))
       setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(novaData, { weekStartsOn: 0 }), i)));
   }
   function navMes(dir: number) {
-    setDataComanda(d => dir > 0 ? addMonths(d, 1) : subMonths(d, 1));
+    mudarDia(dir > 0 ? addMonths(dataComanda, 1) : subMonths(dataComanda, 1));
   }
   function selecionarDia(d: Date) {
-    setDataComanda(d);
+    mudarDia(d);
     setView('semana');
     if (!semana.some(s => isSameDay(s, d)))
       setSemana(Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(d, { weekStartsOn: 0 }), i)));
@@ -719,6 +753,7 @@ export default function ComandaPage() {
   // ── Abrir comanda para um cliente (nova)
   function abrirComanda(cliente: ClienteComanda) {
     if (sucesso) voltarParaLista();
+    prepararPacotes(cliente);
     setClienteSel(cliente);
     setComandaExistenteId(null);
     const abertura = ++aberturaRef.current;
@@ -832,6 +867,7 @@ export default function ComandaPage() {
     const comandaId = cliente.comandaId;
     if (!comandaId) { abrirComanda(cliente); return; }
 
+    prepararPacotes(cliente);
     setClienteSel(cliente);
     setComandaExistenteId(comandaId);
     setErro(''); setDescontoEntrada(''); setDescontoModo('valor'); setSplits([]); setItens([]); setItensOriginais([]); setCargaFalhou(false);
@@ -909,16 +945,16 @@ export default function ComandaPage() {
       return;
     }
     const cmd = rCmd.data as { desconto: number | null; desconto_reserva: number | null } | null;
-    const extraItems = rItens.data;
-    const pags = rPags.data;
+    const extraItems: ExtraGravado[] = rItens.data ?? [];
+    const pags: PagamentoGravado[] = rPags.data ?? [];
 
     // `comandas.desconto` guarda manual + taxa de reserva; reabre só a parte manual, em R$.
     const descontoManual = Math.max(Number(cmd?.desconto ?? 0) - Number(cmd?.desconto_reserva ?? 0), 0);
     setDescontoEntrada(descontoManual > 0 ? descontoManual.toFixed(2).replace('.', ',') : '');
 
-    const extras: ComandaItem[] = (extraItems ?? []).map((item: any) => ({
-      uid: uid(), tipo: item.tipo as 'servico' | 'produto' | 'pacote',
-      item_id: item.id as string,
+    const extras: ComandaItem[] = extraItems.map(item => ({
+      uid: uid(), tipo: item.tipo,
+      item_id: item.id,
       descricao: item.descricao ?? '—',
       valor: item.valor_unit, quantidade: item.quantidade,
       servico_id: item.servico_id ?? undefined,
@@ -947,9 +983,9 @@ export default function ComandaPage() {
 
     setItens([...agItems, ...extras]);
     // O saldo que esta comanda já usou volta ao disponível na edição (editar_comanda_v2 devolve e reconsome).
-    setSaldoDestaComanda(Math.round((pags ?? []).filter((p: any) => p.metodo === 'saldo')
-      .reduce((s: number, p: any) => s + Number(p.valor), 0) * 100) / 100);
-    setSplits((pags ?? []).map((p: any) => ({
+    setSaldoDestaComanda(Math.round(pags.filter(p => p.metodo === 'saldo')
+      .reduce((s, p) => s + Number(p.valor), 0) * 100) / 100);
+    setSplits(pags.map(p => ({
       metodo:   p.metodo,
       valor:    Number(p.valor).toFixed(2).replace('.', ','),
       bandeira: p.bandeira ?? undefined,
@@ -1207,7 +1243,8 @@ export default function ComandaPage() {
   function resolverPendente(cartao: string) {
     setPendentes(prev => {
       if (!(cartao in prev)) return prev;
-      const { [cartao]: _resolvida, ...resto } = prev;
+      const resto = { ...prev };
+      delete resto[cartao];
       return resto;
     });
   }
@@ -1232,7 +1269,7 @@ export default function ComandaPage() {
         setComandaExistenteId(null);
         setToast(AVISO_COMANDA_JA_GRAVADA);
         recarregarDia();
-        if (empresaId) fetchBacklog(empresaId);
+        fetchBacklog();
       }
     } catch (e) {
       setErro(e instanceof Error && e.message ? e.message : 'Não foi possível conferir a comanda.');
@@ -1253,7 +1290,7 @@ export default function ComandaPage() {
     setClienteSel(null);
     setComandaExistenteId(null);
     setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
-    if (empresaId) fetchBacklog(empresaId);
+    fetchBacklog();
   }
 
   // ── Itens: adicionar/remover
@@ -1333,22 +1370,15 @@ export default function ComandaPage() {
   // leitura) e só com o pacote na lista carregada — fora dela não dá para saber a cobertura.
   const atendimentosPacoteParcial = comandaExistenteId
     ? []
-    : vinculosPacoteSemCobertura(itens, pacoteLinks, pacotesClienteAtivos);
+    : vinculosPacoteSemCobertura(itensLancados, pacoteLinks, pacotesClienteAtivos);
+  const itens = atendimentosPacoteParcial.length
+    ? restaurarValoresAtendimentos(itensLancados, atendimentosPacoteParcial)
+    : itensLancados;
   // Lista de pacotes ainda carregando (ou com erro) e atendimento vinculado: não dá para saber a
   // cobertura — bloqueia também, para nunca fechar um atendimento zerado às cegas.
   const bloqueioCargaPacote = comandaExistenteId ? null : bloqueioCargaPacotes(estadoPacotes, itens, pacoteLinks);
   const bloqueioPacoteParcial = bloqueioCargaPacote
     ?? (atendimentosPacoteParcial.length > 0 ? MOTIVO_FECHAR_PACOTE_PARCIAL : null);
-  useEffect(() => {
-    if (comandaExistenteId) return;
-    setItens(prev => {
-      const ids = vinculosPacoteSemCobertura(prev, pacoteLinks, pacotesClienteAtivos);
-      if (ids.length === 0) return prev;
-      const novo = restaurarValoresAtendimentos(prev, ids);
-      return novo.every((x, k) => x === prev[k]) ? prev : novo;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pacotesClienteAtivos, pacoteLinks, comandaExistenteId, agDia]);
 
   // Mesma leitura de valor dos pagamentos (parseValorBR): '1.234,56' não vira 1,234.
   // Texto sem nenhum dígito mantém o valor anterior; '0' zera de propósito.
@@ -1393,9 +1423,13 @@ export default function ComandaPage() {
   // 109: só os tipos de item liberados nas Configurações (o banco confere de novo).
   const limiteTiposSaldo = limiteSaldoComanda(itens, descontoN + descontoReservaAplicado, totalAntesDoSaldo, regrasSaldo);
   const tetoSaldo = saldoParaUsar(saldoUsavel, limiteTiposSaldo);
-  // Split de saldo automático (o primeiro): recalcula com o total enquanto a pessoa não mexeu no
-  // valor; mexido, só desce até o teto (nunca vira troco). Mantém id/data do pagamento reaberto.
-  useEffect(() => {
+  // Ajusta o saldo antes de exibir o novo total. Registra os limites da última conferência
+  // para não desfazer valores digitados nem aumentar um saldo manual já limitado antes.
+  const [limitesConferidos, setLimitesConferidos] = useState({ tetoSaldo, totalAntesDoSaldo, saldoEditado, podeUsarSaldo });
+  if (!Object.is(limitesConferidos.tetoSaldo, tetoSaldo) ||
+    !Object.is(limitesConferidos.totalAntesDoSaldo, totalAntesDoSaldo) ||
+    limitesConferidos.saldoEditado !== saldoEditado || limitesConferidos.podeUsarSaldo !== podeUsarSaldo) {
+    setLimitesConferidos({ tetoSaldo, totalAntesDoSaldo, saldoEditado, podeUsarSaldo });
     setSplits(atual => {
       const idx = atual.findIndex(s => s.metodo === 'saldo');
       const semSaldo = atual.filter(s => s.metodo !== 'saldo');
@@ -1417,7 +1451,7 @@ export default function ComandaPage() {
       if (existente && existente.valor === campo && idx === 0) return atual;
       return [{ ...(existente ?? {}), metodo: 'saldo', valor: campo }, ...semSaldo];
     });
-  }, [tetoSaldo, saldoEditado, podeUsarSaldo]);
+  }
 
   // Splits já convertidos em número (aceita '10,50', '10.50', '1.234,56', 'R$ 10,00')
   const splitsNumericos = splits.map(s => ({ ...s, valor: parseValorBR(s.valor) }));
@@ -1793,7 +1827,7 @@ export default function ComandaPage() {
     setProximoCliente(proximoClienteAberto(clienteSel.chave)?.chave ?? null);
     setClienteSel(null);
     setSucesso({ nome: nomeCliente, valor: total, telefone: telefoneCliente, itens: reciboItens, splits: reciboSplits, desconto: reciboDesconto, descontoReserva: reciboDescontoReserva, data: new Date() });
-    if (empresaId) fetchBacklog(empresaId);
+    fetchBacklog();
   }
 
   // ── Render ────────────────────────────────────────────────────
@@ -1851,7 +1885,7 @@ export default function ComandaPage() {
                 <ChevronLeft size={14}/>
               </button>
               <div className="flex gap-0.5 flex-1 justify-between">
-                {semana.map((d, i) => {
+                {semana.map(d => {
                   const sel = isSameDay(d, dataComanda);
                   const hj  = chaveDiaExibido(d) === hojeBRT();
                   return (
@@ -2870,7 +2904,7 @@ export default function ComandaPage() {
                   <div className="mt-2 text-center">
                     <p className={`text-xs font-semibold ${estadoPacotes === 'carregando' && bloqueioCargaPacote ? 'text-text-3' : 'text-red'}`}>{bloqueioPacoteParcial}</p>
                     {bloqueioCargaPacote && estadoPacotes === 'erro' && (
-                      <button type="button" onClick={() => setRecargaPacotes(n => n + 1)}
+                      <button type="button" onClick={() => prepararPacotes(clienteSel)}
                         className="mt-1 text-xs font-bold text-primary underline">
                         Tentar de novo
                       </button>

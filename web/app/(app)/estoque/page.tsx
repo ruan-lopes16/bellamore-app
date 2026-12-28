@@ -33,10 +33,10 @@
 
 import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Plus, Package2, DollarSign,
+  Package2, DollarSign,
   Search, Edit3, X, ArrowUp, ArrowDown, ChevronDown,
   CalendarDays, Check, Trash2, Ruler,
 } from 'lucide-react';
@@ -513,11 +513,12 @@ function MovModal({ produto: produtoInicial, produtos, tipoInicial = 'entrada', 
     }
   }
 
+  const concluir = useEffectEvent(onSalvo);
   useEffect(() => {
     if (!sucesso || !produto) return;
-    const t = setTimeout(() => onSalvo(produto, sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
+    const t = setTimeout(() => concluir(produto, sucesso.novoEstoque, sucesso.tipo, sucesso.qtd), 1300);
     return () => clearTimeout(t);
-  }, [sucesso]);
+  }, [sucesso, produto]);
 
   if (sucesso && produto) {
     const cor = sucesso.tipo === 'entrada' ? 'var(--color-green)' : 'var(--color-red)';
@@ -753,35 +754,6 @@ export default function EstoquePage() {
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 3000); }
 
-  // ── Carga inicial ─────────────────────────────────────────────
-  async function carregarInicial() {
-    setLoading(true); setErroCarga('');
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const membro = { empresa_id: empresaAtiva.empresaId };
-      if (!membro) return;
-      setEmpresaId(membro.empresa_id);
-      carregarMovimentos(membro.empresa_id, mesMov);
-      const [prods, un, comprasOk] = await Promise.all([
-        carregarProdutosEstoque(supabase, membro.empresa_id),
-        carregarUnidadesVisiveis(supabase, membro.empresa_id),
-        carregarComprasDisponiveis(supabase, membro.empresa_id),
-      ]);
-      setCompras(comprasOk);
-      setProdutos(prods);
-      setVisiveis(un.unidades);
-      setUnidadesDisponivel(un.disponivel);
-    } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { carregarInicial(); }, []);
-
   // ── Busca movimentações (a aba Hoje usa as do mês atual) ───────
   async function carregarMovimentos(empId: string, mes: string) {
     const req = ++reqMov.current;
@@ -799,6 +771,38 @@ export default function EstoquePage() {
       if (req === reqMov.current) setLoadingMov(false);
     }
   }
+
+  // A troca de mês atualiza apenas as movimentações, sem buscar o catálogo inteiro.
+  const [tentativa, setTentativa] = useState(0);
+  const iniciarMovimentos = useEffectEvent((id: string) => carregarMovimentos(id, mesMov));
+  useEffect(() => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function carregarInicial() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo || !user) return;
+        setEmpresaId(id);
+        void iniciarMovimentos(id);
+        const [prods, un, comprasOk] = await Promise.all([
+          carregarProdutosEstoque(supabase, id),
+          carregarUnidadesVisiveis(supabase, id),
+          carregarComprasDisponiveis(supabase, id),
+        ]);
+        if (!ativo) return;
+        setCompras(comprasOk);
+        setProdutos(prods);
+        setVisiveis(un.unidades);
+        setUnidadesDisponivel(un.disponivel);
+      } catch (e) {
+        if (ativo) setErroCarga(e instanceof Error ? e.message : 'Não foi possível carregar o estoque.');
+      } finally {
+        if (ativo) setLoading(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; reqMov.current += 1; };
+  }, [empresaAtiva.empresaId, tentativa]);
 
   function abrirAbaMovimentacoes() {
     setAba('movimentacoes');
@@ -975,7 +979,7 @@ export default function EstoquePage() {
       {erroCarga && (
         <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3 mb-4" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)' }}>
           <p className="flex-1 min-w-0 text-[13.5px] font-medium" style={{ color: 'var(--color-rose)' }}>{erroCarga}</p>
-          <button onClick={carregarInicial}
+          <button onClick={() => { setErroCarga(''); setLoading(true); setTentativa(n => n + 1); }}
             className="text-[13px] font-semibold hover:underline whitespace-nowrap flex-shrink-0" style={{ color: 'var(--color-rose)' }}>
             Tentar de novo
           </button>

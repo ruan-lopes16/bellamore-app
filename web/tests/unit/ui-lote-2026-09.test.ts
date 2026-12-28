@@ -40,7 +40,7 @@ describe('A4 — modal Detalhes com status inline', () => {
     expect(src).toContain('statusInline');
   });
   it('o modal mobile de Detalhes passa statusInline', () => {
-    expect(src).toMatch(/AgCard ag=\{agSel\} empresaId=\{empresaId\} statusInline/);
+    expect(src).toMatch(/<ModalDetalhe apenasMobile[^\n]*>\s*<AgCard ag=\{agSel\} statusInline\b/);
   });
 });
 

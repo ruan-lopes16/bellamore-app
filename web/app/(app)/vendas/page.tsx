@@ -32,6 +32,7 @@ import {
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoVendas, linhasVendas } from '@shared/exportacao/vendas';
 import { createClient } from '@/lib/supabase/client';
+import type { PostgrestResponse } from '@supabase/supabase-js';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import type { Cliente as ClienteBase } from '@/types';
 import { Sk } from '@/components/Skeleton';
@@ -173,35 +174,13 @@ export default function VendasPage() {
 
   // Histórico: vendas do dia escolhido (chave 'yyyy-MM-dd' em Brasília)
   const [diaHist,       setDiaHist]       = useState<string>(() => hojeBRT());
-  const [vendas,        setVendas]        = useState<VendaHistorico[]>([]);
-  const [loadingVendas, setLoadingVendas] = useState(false);
-  const [erroVendas,    setErroVendas]    = useState<string | null>(null);
+  const [vendas, setVendas] = useState<VendaHistorico[]>([]);
+  const [erroVendas, setErroVendas] = useState<string | null>(null);
+  const [diaConsultado, setDiaConsultado] = useState<string | null>(null);
+  // Trocar a data oculta o resultado antigo de imediato. Reabrir o mesmo dia preserva a lista.
+  const loadingVendas = mostrarSpinnerHistorico(diaConsultado, diaHist);
   // Contador de requisição: troca rápida de dia nunca mostra as vendas de outro dia
   const reqVendasRef = useRef(0);
-  // Último dia carregado com sucesso: recarregar o mesmo dia não mostra o spinner de novo.
-  const diaVendasCarregadoRef = useRef<string | null>(null);
-
-  // ── Carregar empresa
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Empresa ativa resolvida no servidor (cookie validado), nunca uma empresa qualquer de empresa_membros.
-      const data = { empresa_id: empresaAtiva.empresaId };
-      if (data) {
-        setEmpresaId(data.empresa_id);
-        try {
-          setConfig(await carregarConfigCartoes(supabase, data.empresa_id));
-        } catch (e) {
-          // Taxa nunca inventada: sem configuração, todo cartão é gravado sem taxa (com aviso).
-          setErro(`${mensagemErroBanco(e as { code?: string; message?: string }, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
-          setConfig(configIndisponivel());
-        } finally {
-          setConfigPronta(true);
-        }
-      }
-    })();
-  }, []);
 
   // ── Carregar produtos + clientes
   const carregar = useCallback(async (empId: string) => {
@@ -229,14 +208,36 @@ export default function VendasPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { if (empresaId) carregar(empresaId); }, [empresaId, carregar]);
+  // A sessão válida libera as duas consultas em paralelo para a empresa resolvida no servidor.
+  useEffect(() => {
+    let ativo = true;
+    const id = empresaAtiva.empresaId;
+    async function iniciar() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!ativo || !user) return;
+      setEmpresaId(id);
+      void carregar(id);
+      try {
+        const taxas = await carregarConfigCartoes(supabase, id);
+        if (ativo) setConfig(taxas);
+      } catch (e) {
+        if (!ativo) return;
+        // Taxa nunca inventada: sem configuração, todo cartão é gravado sem taxa (com aviso).
+        setErro(`${mensagemErroBanco(e instanceof Error ? e : null, 'carregar as taxas dos cartões')} ${AVISO_CARTOES_SEM_TAXA}`);
+        setConfig(configIndisponivel());
+      } finally {
+        if (ativo) setConfigPronta(true);
+      }
+    }
+    void iniciar();
+    return () => { ativo = false; };
+  }, [empresaAtiva.empresaId, carregar]);
 
   // ── Vendas do dia escolhido (limites do dia em Brasília, igual ao app)
   const carregarVendas = useCallback(async (empId: string, dia: string) => {
     const req = ++reqVendasRef.current;
     const { startIso, endIso } = limitesDias(dia, dia);
-    if (mostrarSpinnerHistorico(diaVendasCarregadoRef.current, dia)) setLoadingVendas(true);
-    const { data, error } = await supabase
+    const { data, error }: PostgrestResponse<VendaHistorico> = await supabase
       .from('vendas')
       .select(`
         id, created_at, valor_total, desconto, valor_final,
@@ -248,10 +249,10 @@ export default function VendasPage() {
       .gte('created_at', startIso).lte('created_at', endIso)
       .order('created_at', { ascending: false });
     if (req !== reqVendasRef.current) return; // resposta de um dia que já não está na tela
-    if (error) { setErroVendas(mensagemErroBanco(error, 'carregar as vendas')); setVendas([]); diaVendasCarregadoRef.current = null; }
-    else { setErroVendas(null); setVendas((data ?? []) as unknown as VendaHistorico[]); diaVendasCarregadoRef.current = dia; }
-    setLoadingVendas(false);
-  }, []);
+    setVendas(data ?? []);
+    setErroVendas(error ? mensagemErroBanco(error, 'carregar as vendas') : null);
+    setDiaConsultado(dia);
+  }, [setDiaConsultado]);
 
   useEffect(() => {
     if (aba === 'historico' && empresaId) carregarVendas(empresaId, diaHist);
@@ -409,7 +410,11 @@ export default function VendasPage() {
         acoesTopo={
           <div role="tablist" aria-label="Vendas" className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface">
             {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
-              <button key={k} type="button" role="tab" aria-selected={aba === k} tabIndex={aba === k ? 0 : -1} onClick={() => setAba(k)}
+              <button key={k} type="button" role="tab" aria-selected={aba === k} tabIndex={aba === k ? 0 : -1}
+                onClick={() => {
+                  if (k !== aba && erroVendas) setDiaConsultado(null);
+                  setAba(k);
+                }}
                 className={`px-3 rounded-md text-[13px] font-medium transition ${aba === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
                 style={aba === k ? { background: 'var(--color-primary)' } : undefined}>
                 {rot}
@@ -928,7 +933,11 @@ export default function VendasPage() {
             <div role="alert" className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-red-soft)' }}>
               <AlertCircle size={14} className="text-red flex-shrink-0"/>
               <p className="text-[13px] text-red flex-1">{erroVendas}</p>
-              <button onClick={() => { if (empresaId) carregarVendas(empresaId, diaHist); }}
+              <button onClick={() => {
+                if (!empresaId) return;
+                setDiaConsultado(null);
+                void carregarVendas(empresaId, diaHist);
+              }}
                 className="text-[12.5px] font-semibold text-primary underline flex-shrink-0">
                 Tentar de novo
               </button>
