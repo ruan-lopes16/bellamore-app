@@ -19,13 +19,13 @@ describe('B11: Excluir pacote vendido pela regra única', () => {
 describe('C9: saldo do pacote pelo texto único (sem "ilimitado" fixo)', () => {
   it.each([
     'web/app/(app)/comanda/page.tsx', 'web/app/(app)/agenda/page.tsx',
-    'mobile/app/(empresa)/nova-comanda.tsx', 'mobile/app/(empresa)/novo-agendamento.tsx',
+    'mobile/app/(empresa)/nova-comanda.tsx', 'mobile/components/agenda/PacoteDoHorario.tsx',
   ])('%s', (f) => {
     const s = ler(f);
     expect(s).toContain('p.saldoTexto');
     expect(s).not.toContain("p.restantes == null ? 'ilimitado'");
   });
-  it.each(['web/app/(app)/pacotes/page.tsx', 'mobile/app/(empresa)/pacotes.tsx'])('%s', (f) => {
+  it.each(['web/app/(app)/pacotes/VendidoGaveta.tsx', 'mobile/components/pacotes/VendidoGaveta.tsx'])('%s', (f) => {
     expect(ler(f)).toContain('resumoSaldoPacote(');
   });
 });

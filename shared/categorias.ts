@@ -1,3 +1,11 @@
+/**
+ * Categorias dos serviços. As de `SUGESTOES_CATEGORIA` são só sugestões: cada empresa fica com as que
+ * escolheu ou criou, em `categorias_servico`, todas com editar e excluir (migration 118). Em banco sem a
+ * 118, `servicos.categoria` ainda guarda a chave da sugestão e `resolverCategoriaServico` a entende.
+ * 'outros' não é categoria: é o serviço sem categoria.
+ */
+import { compararNome } from './busca';
+
 export type CategoriaServico =
   | 'cilios' | 'sobrancelhas' | 'depilacao' | 'unhas'
   | 'pele' | 'dermaplaning' | 'maquiagem' | 'outros';
@@ -32,13 +40,16 @@ export const CATEGORIA_LABEL: Record<CategoriaServico, string> = {
   pele:         'Pele',
   dermaplaning: 'Dermaplaning',
   maquiagem:    'Maquiagem',
-  outros:       'Outros',
+  outros:       'Sem categoria',
 };
 
 export const ALL_CATEGORIAS: CategoriaServico[] = [
   'cilios', 'sobrancelhas', 'depilacao', 'unhas',
   'pele', 'dermaplaning', 'maquiagem', 'outros',
 ];
+
+/** O que a tela oferece para começar. Nome e cor iguais aos da migration 118 (conferido em teste). */
+export const SUGESTOES_CATEGORIA = ALL_CATEGORIAS.filter(k => k !== 'outros');
 
 export type SvgElement =
   | { type: 'path'; d: string }
@@ -99,7 +110,10 @@ export type CategoriaCustom = {
   empresa_id: string;
   nome: string;
   cor: string;
+  /** Nome lucide de `CATEGORIA_ICONES` ou chave de um desenho de `CATEGORIA_SVG`. */
   icone: string;
+  /** De qual sugestão veio (118). Mantém os campos prontos das observações mesmo com outro nome. */
+  origem?: string | null;
 };
 
 /** Paleta curada — cor = traço/texto; bg = fundo suave do chip. Ordem fixa. */
@@ -122,6 +136,42 @@ export const CATEGORIA_ICONES = [
   'Wand', 'Droplet', 'Sun', 'Hand', 'Smile', 'Leaf',
 ] as const;
 
+/** Tudo que se pode escolher no editor: os desenhos das sugestões e os ícones prontos. */
+export const ICONES_CATEGORIA: readonly string[] = [...SUGESTOES_CATEGORIA, ...CATEGORIA_ICONES];
+/** O ícone gravado é um dos desenhos próprios (cílios, unhas...), e não um nome lucide. */
+export const ehDesenhoCategoria = (icone: string): icone is CategoriaServico => Object.prototype.hasOwnProperty.call(CATEGORIA_SVG, icone);
+
+/** Nome igual para o banco: sem espaços nas pontas e sem diferenciar maiúsculas. */
+const mesmoNome = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const nomeDeCategoriaRepetido = (nome: string, customs: CategoriaCustom[], idAtual?: string): boolean =>
+  customs.some(c => c.id !== idAtual && mesmoNome(c.nome, nome));
+
+/** Sugestões que a empresa ainda não tem, nem com outro nome. */
+export const sugestoesRestantes = (customs: CategoriaCustom[]): CategoriaServico[] =>
+  SUGESTOES_CATEGORIA.filter(k => !customs.some(c => c.origem === k || mesmoNome(c.nome, CATEGORIA_LABEL[k])));
+
+export type GrupoCategoria = {
+  chave: string; label: string; cor: string;
+  /** Categoria da empresa. Sem ele: chave de antes da 118 ou "Sem categoria". */
+  categoriaId?: string;
+  origem?: string | null;
+};
+
+/** Categorias na ordem das telas: as da empresa de A a Z; "Sem categoria" por último, só se houver serviço nela. */
+export function gruposDeCategoria(
+  customs: CategoriaCustom[], servicos: { categoria?: string | null; categoria_id?: string | null }[],
+): GrupoCategoria[] {
+  const grupos: GrupoCategoria[] = customs.map(c => ({ chave: c.id, label: c.nome, cor: c.cor, categoriaId: c.id, origem: c.origem }));
+  const semLinha = new Map<string, GrupoCategoria>();
+  for (const s of servicos) {
+    const r = resolverCategoriaServico(s.categoria, s.categoria_id, customs);
+    if (r.tipo !== 'custom') semLinha.set(r.chave, { chave: r.chave, label: r.label, cor: r.cor, origem: r.chave });
+  }
+  const sem = semLinha.get('outros');
+  semLinha.delete('outros');
+  return [...[...grupos, ...semLinha.values()].sort((a, b) => compararNome(a.label, b.label)), ...(sem ? [sem] : [])];
+}
+
 /** bg correspondente a uma cor da paleta; cinza se a cor não estiver na paleta. */
 export function bgDaCor(cor: string): string {
   return CATEGORIA_PALETA.find((p) => p.cor === cor)?.bg ?? '#F3F4F6';
@@ -141,9 +191,9 @@ const _CHAVES_BUILTIN = new Set<string>(ALL_CATEGORIAS);
 
 /**
  * Resolve a aparência da categoria de um serviço.
- * Prioridade: categoria_id (personalizada) → categoria (built-in) → Outros.
+ * Prioridade: categoria_id (da empresa) → categoria (chave de antes da 118) → sem categoria.
  * Um categoria_id que não bate com nenhuma custom da lista (categoria apagada)
- * cai em Outros.
+ * cai em sem categoria.
  */
 export function resolverCategoriaServico(
   categoria: string | null | undefined,

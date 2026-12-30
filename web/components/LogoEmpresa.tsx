@@ -12,7 +12,7 @@ export function LogoEmpresa({ nome, logoUrl, tamanho = 40 }: { nome: string; log
           style={{ width: tamanho, height: tamanho, borderRadius: 12, objectFit: 'cover', flexShrink: 0, background: 'var(--color-surface)', border: '1px solid var(--color-border-soft)' }} />
       ) : (
         <span aria-hidden className="flex items-center justify-center"
-          style={{ width: tamanho, height: tamanho, borderRadius: 12, background: 'var(--color-primary)', color: '#fff', fontFamily: 'var(--font-sans)', fontSize: Math.round(tamanho * 0.4), fontWeight: 700, flexShrink: 0 }}>
+          style={{ width: tamanho, height: tamanho, borderRadius: 12, background: 'var(--color-primary)', color: 'var(--color-on-solid)', fontFamily: 'var(--font-sans)', fontSize: Math.round(tamanho * 0.4), fontWeight: 700, flexShrink: 0 }}>
           {iniciais}
         </span>
       )}

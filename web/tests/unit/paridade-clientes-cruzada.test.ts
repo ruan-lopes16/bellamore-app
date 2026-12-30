@@ -160,14 +160,22 @@ describe('Paridade Clientes: mesmos textos nas duas plataformas', () => {
 
   it('perfil: textos fixos do histórico, dos erros e da exclusão iguais nas duas', () => {
     const textos = [
-      'Sessão de pacote', 'Serviço extra da comanda', 'Venda avulsa',
+      'Venda avulsa',
       'Não foi possível carregar o histórico', 'Não foi possível carregar a cliente.', 'Cliente não encontrada.',
       'Excluir permanentemente', 'Apaga para sempre — só é possível sem histórico',
-      'Some das listas, mas o histórico é mantido', 'Remover cliente', 'Arquivar',
+      'Some das listas, mas o histórico é mantido', 'Arquivar',
     ];
+    // No web, Arquivar e Excluir ficam no menu "Mais ações", sem a janela "Remover cliente" no meio.
+    expect(lado('app perfil')).toContain('Remover cliente');
+    expect(lado('web perfil')).toContain('Mais ações');
     for (const t of textos) {
       expect(lado('web perfil'), `web: ${t}`).toContain(t);
       expect(lado('app perfil'), `app: ${t}`).toContain(t);
+    }
+    // No web estes dois entram no meio da linha ("12/12 às 10:00, serviço extra da comanda").
+    for (const t of ['sessão de pacote', 'serviço extra da comanda']) {
+      expect(lado('web perfil').toLowerCase(), `web: ${t}`).toContain(t);
+      expect(lado('app perfil').toLowerCase(), `app: ${t}`).toContain(t);
     }
   });
 
@@ -194,6 +202,6 @@ describe('Paridade Clientes: mesmos textos nas duas plataformas', () => {
   });
 
   it('edição do app: telefone obrigatório com "*", como no web', () => {
-    expect(ler(APP_EDITAR)).toContain('label="Telefone / WhatsApp *"');
+    expect(ler(APP_EDITAR)).toContain('titulo="Telefone / WhatsApp" obrigatorio');
   });
 });

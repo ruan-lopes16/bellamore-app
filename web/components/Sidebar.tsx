@@ -62,7 +62,7 @@ const useLayoutEffectSeguro = typeof window === 'undefined' ? useEffect : useLay
 function Contador({ n, cor, max = 99, title }: { n: number; cor: string; max?: number; title?: string }) {
   return (
     <span title={title}
-      className="bm-rail-contador ml-auto text-[10.5px] font-bold text-white px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
+      className="bm-rail-contador ml-auto text-[10.5px] font-bold text-on-solid px-1.5 py-[3px] rounded-[5px] min-w-[18px] text-center leading-none tabular-nums"
       style={{ background: cor }}>
       {n > max ? `${max}+` : n}
     </span>
@@ -272,7 +272,7 @@ export default function Sidebar({
               aria-label={recolhido ? 'Expandir menu' : 'Recolher menu'} title={recolhido ? undefined : 'Recolher menu'}
               {...comDica('Expandir menu')}
               className="bm-rail-item bm-rail-recolher flex items-center justify-center flex-shrink-0 w-9 h-9 rounded-lg">
-              {recolhido ? <PanelLeftOpen size={18} strokeWidth={1.8} /> : <PanelLeftClose size={18} strokeWidth={1.8} />}
+              {recolhido ? <PanelLeftOpen size={18} strokeWidth={2} /> : <PanelLeftClose size={18} strokeWidth={2} />}
             </button>
           </div>
           {vinculos.length >= 2 && (
@@ -307,7 +307,7 @@ export default function Sidebar({
           <button onClick={sair} {...comDica('Sair')}
             className="bm-rail-item flex items-center gap-2.5 pl-3 pr-3 h-9 text-[13.5px] font-medium rounded-lg w-full text-left"
             style={{ color: 'var(--color-rail-muted)' }}>
-            <LogOut size={16} strokeWidth={1.8} />
+            <LogOut size={16} strokeWidth={2} />
             <span className="bm-rail-rotulo truncate">Sair</span>
           </button>
         </div>
@@ -378,7 +378,7 @@ export default function Sidebar({
               <button onClick={fecharMais} aria-label="Fechar"
                 className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(255,255,255,.1)' }}>
-                <X size={16} style={{ color: '#fff' }} strokeWidth={2.2}/>
+                <X size={16} style={{ color: '#fff' }} strokeWidth={2}/>
               </button>
             </div>
             {/* Fundo da gaveta: ameixa em cima (sem fio claro na borda arredondada) e claro embaixo, para o
@@ -417,7 +417,7 @@ export default function Sidebar({
                       <button onClick={() => { setMaisAberto(false); sair(); }}
                         className="w-full flex items-center gap-3 px-4 min-h-12 py-2.5 press text-left"
                         style={linha(itens.length)}>
-                        <LogOut size={18} strokeWidth={1.8} style={{ color: 'var(--color-rose)' }}/>
+                        <LogOut size={18} strokeWidth={2} style={{ color: 'var(--color-rose)' }}/>
                         <span className="text-[14px] font-medium" style={{ color: 'var(--color-rose)' }}>Sair</span>
                       </button>
                     )}

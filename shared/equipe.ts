@@ -196,3 +196,6 @@ export function quandoHistoricoEquipe(iso: string): string {
   const d = new Date(t - 3 * 3600_000);
   return `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dois(d.getUTCHours())}:${dois(d.getUTCMinutes())}`;
 }
+
+/** 45.5 → "45,5" */
+export const textoPercentual = (n: number) => String(n).replace('.', ',');

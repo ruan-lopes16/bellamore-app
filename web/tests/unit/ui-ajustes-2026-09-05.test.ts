@@ -60,13 +60,13 @@ describe('Financeiro — skeleton único compartilhado', () => {
 
 describe('Relatórios — skeleton único compartilhado', () => {
   const comp = read('app/(app)/relatorios/RelatoriosSkeleton.tsx');
-  it('exporta KpiCardSkeleton, reutilizado pelo KpiCard do page.tsx', () => {
-    expect(comp).toContain('export function KpiCardSkeleton');
-    expect(read('app/(app)/relatorios/page.tsx')).toContain('if (loading) return <KpiCardSkeleton />;');
+  it('exporta o esqueleto dos números, reutilizado pela faixa de números das abas', () => {
+    expect(comp).toContain('export function NumerosRelatorioSkeleton');
+    expect(read('app/(app)/relatorios/pecas.tsx')).toContain('if (carregando) return <NumerosRelatorioSkeleton');
   });
-  it('a grade de KPIs do skeleton é a real (md:grid-cols-4, não md:grid-cols-3)', () => {
-    expect(comp).toContain('grid grid-cols-2 md:grid-cols-4');
-    expect(comp).not.toContain('md:grid-cols-3');
+  it('a faixa de números do skeleton é a real (mesmas classes)', () => {
+    expect(comp).toContain('pc-numeros rel-numeros');
+    expect(read('app/(app)/relatorios/pecas.tsx')).toContain('pc-numeros rel-numeros');
   });
   it('loading.tsx delega para o mesmo componente', () => {
     expect(read('app/(app)/relatorios/loading.tsx')).toContain("from './RelatoriosSkeleton'");
@@ -76,11 +76,11 @@ describe('Relatórios — skeleton único compartilhado', () => {
 // ── 2. Timeline da Agenda (web) — horário de término ─────────
 
 describe('Timeline (web) — bloco mostra início–fim', () => {
-  const src = read('app/(app)/agenda/page.tsx');
-  it('o rótulo de hora do bloco concatena data_hora_inicio e data_hora_fim', () => {
-    expect(src).toMatch(
-      /\{horaBRT\(ag\.data_hora_inicio\)\}–\{horaBRT\(ag\.data_hora_fim\)\}/,
-    );
+  const src = read('app/(app)/agenda/CartaoDia.tsx');
+  it('o rótulo de hora do bloco mostra data_hora_inicio e data_hora_fim', () => {
+    expect(src).toContain('const inicio = horaBRT(ag.data_hora_inicio);');
+    expect(src).toContain('const fim = horaBRT(ag.data_hora_fim);');
+    expect(src).toContain('`${inicio} a ${fim}`');
   });
 });
 
@@ -136,7 +136,7 @@ describe('Modal Novo/Editar agendamento (web) — não recortado pelo <main>', (
   });
   it('painel usa flex-col + área rolável interna (sem overflow-y-auto direto no painel)', () => {
     const trecho = src.slice(src.indexOf('function NovoAgModal'), src.indexOf('// ── Timeline do dia'));
-    expect(trecho).toContain('max-h-[90dvh] flex flex-col overflow-hidden');
+    expect(trecho).toContain('max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] flex flex-col overflow-hidden');
     expect(trecho).toContain('flex-1 min-w-0 overflow-y-auto overflow-x-hidden');
   });
 });

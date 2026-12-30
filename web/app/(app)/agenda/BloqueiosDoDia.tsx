@@ -64,7 +64,7 @@ export function BloqueiosDoDia({ bloqueios, chaveDia, nomeProfissional, meuUserI
                 onClick={() => onEditar(b)}
                 className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface transition"
                 title="Editar bloqueio" aria-label="Editar bloqueio">
-                <Pencil size={13} strokeWidth={2.25} style={{ color: 'var(--color-rose)' }}/>
+                <Pencil size={13} strokeWidth={2} style={{ color: 'var(--color-rose)' }}/>
               </button>
             )}
             {podeRemover && (
@@ -72,7 +72,7 @@ export function BloqueiosDoDia({ bloqueios, chaveDia, nomeProfissional, meuUserI
                 onClick={() => onPedirRemover(b)}
                 className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface transition"
                 title="Remover bloqueio">
-                <X size={13} strokeWidth={2.5} style={{ color: 'var(--color-rose)' }}/>
+                <X size={13} strokeWidth={2} style={{ color: 'var(--color-rose)' }}/>
               </button>
             )}
           </div>

@@ -29,6 +29,15 @@ export function statusEstoque(atual: number, minimo: number): StatusEstoque {
   return 'ok';
 }
 
+/**
+ * Quanto a barra de nível preenche, de 0 a 100: o mínimo fica a um terço da largura, então a barra
+ * cheia é três vezes o mínimo. Sem mínimo não há com o que comparar: `null` (a tela esconde a barra).
+ */
+export function nivelEstoque(atual: number, minimo: number): number | null {
+  if (!(minimo > 0)) return null;
+  return Math.max(0, Math.min(100, (atual / (minimo * 3)) * 100));
+}
+
 const ROTULOS_STATUS: Record<StatusEstoque, string> = { ok: 'OK', baixo: 'Baixo', critico: 'Zerado' };
 
 /** Rótulo do status de estoque (igual nas telas e na exportação). */

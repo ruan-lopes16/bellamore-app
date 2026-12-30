@@ -16,8 +16,8 @@ export function BarraBusca({ valor, onChange, placeholder, style }: {
   const { C } = useTema();
   return (
     <View style={[{ position: 'relative' }, style]}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
-        <Search size={16} color={C.text4} strokeWidth={1.8} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 13, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
+        <Search size={18} color={C.text3} strokeWidth={2} />
       </View>
       <TextInput
         value={valor}
@@ -30,16 +30,16 @@ export function BarraBusca({ valor, onChange, placeholder, style }: {
         style={{
           backgroundColor: C.surface,
           borderWidth: 1, borderColor: C.border,
-          borderRadius: 14, paddingVertical: 12,
-          paddingLeft: 42, paddingRight: 40,
-          fontFamily: 'PlusJakartaSans_400Regular',
-          fontSize: 13, color: C.text,
+          borderRadius: 12, minHeight: 44, paddingVertical: 9,
+          paddingLeft: 40, paddingRight: 40,
+          fontFamily: 'Schibsted_400Regular',
+          fontSize: 15, color: C.text,
         }}
       />
       {valor.length > 0 && (
         <Pressable onPress={() => onChange('')} accessibilityLabel="Limpar busca" hitSlop={10}
           style={{ position: 'absolute', right: 10, top: 0, bottom: 0, justifyContent: 'center' }}>
-          <X size={15} color={C.text3} strokeWidth={2} />
+          <X size={17} color={C.text3} strokeWidth={2} />
         </Pressable>
       )}
     </View>

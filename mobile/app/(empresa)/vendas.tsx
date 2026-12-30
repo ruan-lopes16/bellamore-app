@@ -3,7 +3,8 @@
  * Vendas avulsas no app — o mesmo PDV do web (web/app/(app)/vendas/page.tsx).
  *
  * ## Abas
- * - Nova venda : produtos de venda → carrinho → cliente (opcional) → desconto → pagamento → finalizar
+ * - Vender     : produtos de venda em cartões; o carrinho abre numa gaveta com cliente (opcional),
+ *                desconto, pagamento e "Finalizar venda"
  * - Histórico  : vendas do dia escolhido (em Brasília), com cliente, itens, pagamentos e total
  *
  * ## Regras (as mesmas do web e da comanda)
@@ -18,37 +19,35 @@
  *   tudo trava (itens, cliente, desconto, pagamentos, "Limpar") e só a MESMA venda repete a chave
  *   (chaveDaTentativa) — "Recarregar" e "Nova venda" conferem no banco antes (tentativaFoiGravada).
  */
-import { useState, useMemo, useCallback, useRef } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert,
-  StatusBar, KeyboardAvoidingView, Platform, Linking,
-} from 'react-native';
+import { useState, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { Alert, Linking, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
-import { entrada } from '@/lib/movimento';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft, ChevronRight, Check, X, Trash2, Plus, Minus, Search, Package,
-  AlertCircle, Send, History, User,
+  AlertCircle, Check, ChevronLeft, ChevronRight, History, Lock, Minus, Package, Plus, Search, Send, ShoppingBag, Trash2, User, X,
 } from 'lucide-react-native';
-import {
-  useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { Toque } from '@/components/Toque';
+import { entrada } from '@/lib/movimento';
 
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
 import SuccessCheck from '@/components/SuccessCheck';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
+import { SecretText } from '@/components/Secret';
+import { Gaveta } from '@/components/Gaveta';
+import { BarraBusca } from '@/components/BarraBusca';
+import { AvisoTela } from '@/components/Formulario';
+import { Atalho, Botao, BotaoIcone, Campo, CampoTexto, F, Filtros, Linha, Painel, QuadroIcone, Retrato, TituloPainel, Vazio } from '@/components/Pecas';
 import { ArcoCarrinho, useVitrine } from '@/components/Vitrine';
 import { IconeProduto } from '@/components/IconeProduto';
-import { casaBusca } from '@shared/busca';
+import { casaBusca, filtrarPorBusca } from '@shared/busca';
 import { dataDoDia } from '@shared/agenda-grade';
-import { statusEstoque, formatarQuantidadeBR } from '@shared/estoque';
+import { statusEstoque, formatarQuantidadeBR, rotuloCategoriaProduto } from '@shared/estoque';
 import { BotaoExportar } from '@/components/BotaoExportar';
-import { CabecalhoTela, FaixaTopo } from '@/components/CabecalhoTela';
+import { AbasFaixa, CabecalhoTela, FaixaTopo, OlhoPadrao } from '@/components/CabecalhoTela';
 import { definicaoVendas, linhasVendas } from '@shared/exportacao/vendas';
 import PagamentosEditor, { METODOS_PAGAMENTO, type SplitEditavel } from '@/components/comanda/PagamentosEditor';
 import { calcularDesconto, resumoComanda, parseValorBR, type ModoDesconto } from '@shared/comanda-fechamento';
@@ -94,11 +93,6 @@ type Sucesso = {
   avisoEstoque: string | null;
 };
 
-const fonte = (peso: '400' | '500' | '600' | '700') => ({
-  '400': 'PlusJakartaSans_400Regular', '500': 'PlusJakartaSans_500Medium',
-  '600': 'PlusJakartaSans_600SemiBold', '700': 'PlusJakartaSans_700Bold',
-}[peso]);
-
 /** Rótulo de um pagamento no histórico: método + bandeira cadastrada + parcelas (igual ao web). */
 function rotuloPagamento(config: ConfigCartoes, p: { metodo: string; bandeira?: string | null; parcelas?: number | null }): string {
   const metodo = METODOS_PAGAMENTO.find(m => m.key === p.metodo)?.label ?? p.metodo;
@@ -133,8 +127,6 @@ function VendasScreen() {
   const [config, setConfig] = useState<ConfigCartoes>(() => configIndisponivel());
 
   const vitrine = useVitrine();
-  const rolagem = useRef<ScrollView>(null);
-  const topoCarrinho = useRef(0);
 
   // Catálogo
   const [produtos, setProdutos] = useState<Produto[]>([]);
@@ -142,6 +134,8 @@ function VendasScreen() {
   const [loading, setLoading] = useState(true);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [categoria, setCategoria] = useState('todos');
+  const [carrinhoAberto, setCarrinhoAberto] = useState(false);
   const avisoCartoesRef = useRef(false);
   // Vira true no primeiro sucesso: uma falha passageira na recarga não troca a config boa por configIndisponivel().
   const configCarregadaRef = useRef(false);
@@ -178,9 +172,6 @@ function VendasScreen() {
   // Contador de requisição do catálogo: só a resposta mais recente atualiza a tela.
   const reqCarregarRef = useRef(0);
 
-  const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  });
 
   // ── Produtos de venda + clientes + configuração de cartões (mesma consulta do web)
   const carregar = useCallback(async () => {
@@ -258,10 +249,15 @@ function VendasScreen() {
   }, [aba, carregarVendas, podeVendas]));
 
   // ── Filtros locais
+  const categorias = useMemo(
+    () => [...new Set(produtos.map(p => p.categoria).filter((c): c is string => !!c))]
+      .sort((a, b) => rotuloCategoriaProduto(a).localeCompare(rotuloCategoriaProduto(b), 'pt-BR')),
+    [produtos],
+  );
   const produtosFiltrados = useMemo(() => {
-    if (!busca.trim()) return produtos;
-    return produtos.filter(p => casaBusca(busca, p.nome, p.categoria));
-  }, [produtos, busca]);
+    const daCategoria = categoria === 'todos' ? produtos : produtos.filter(p => p.categoria === categoria);
+    return filtrarPorBusca(daCategoria, busca, p => [p.nome, p.categoria, rotuloCategoriaProduto(p.categoria ?? '')]);
+  }, [produtos, busca, categoria]);
   const clienteSel = clientes.find(c => c.id === clienteId) ?? null;
   const clientesFiltrados = useMemo(() => {
     const q = buscaCliente.trim().toLowerCase();
@@ -345,6 +341,7 @@ function VendasScreen() {
         avisoEstoque: r.avisoEstoque,
       });
       limparVenda();
+      setCarrinhoAberto(false);
       invalidarFinanceiro(qc);
       invalidarEstoque();
       carregar(); // atualiza o estoque nos cards
@@ -371,7 +368,6 @@ function VendasScreen() {
     }
   }
 
-  if (!fontsLoaded) return null;
 
   // Permissões ainda carregando: não mostrar "Sem permissão" por um instante.
   if (!permissoesCarregadas) {
@@ -390,14 +386,7 @@ function VendasScreen() {
   // ── Sem permissão (ex.: deep link)
   if (!podeVendas) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-        <Text style={{ fontFamily: fonte('600'), fontSize: 20, color: C.text3, textAlign: 'center' }}>
-          Sem permissão para registrar e ver vendas avulsas
-        </Text>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
-          <Text style={{ fontFamily: fonte('700'), fontSize: 13, color: '#fff' }}>Voltar</Text>
-        </TouchableOpacity>
-      </View>
+      <AvisoTela titulo="Vendas" icone={Lock} texto="Sem permissão para registrar e ver vendas avulsas" voltar={() => router.back()} />
     );
   }
 
@@ -407,55 +396,39 @@ function VendasScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: C.surface, paddingTop: insets.top }}>
         <BarraDeStatus />
-        <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 24, paddingBottom: insets.bottom + 32 }}>
-          <View style={{ alignSelf: 'flex-end' }}>
-            <PrivacyToggle color={C.text2} bg={C.bg} borderColor={C.border} size={44} redondo />
-          </View>
+        <View style={{ position: 'absolute', top: insets.top + 8, right: 16, zIndex: 2 }}><OlhoPadrao /></View>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingTop: 56, paddingBottom: 24 }}>
           <SuccessCheck size={84} />
-          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(200)}>
-            <Text style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 16 }}>Venda finalizada</Text>
-            <SecretText style={{ fontFamily: fonte('600'), fontSize: 22, color: C.text, textAlign: 'center', marginTop: 4 }}>{formatarMoeda(s.total)}</SecretText>
-            <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3, textAlign: 'center', marginTop: 2 }}>
-              {s.cliente ? s.cliente.nome : 'Venda avulsa'}
-            </Text>
+          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(200)} style={{ marginTop: 16 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: F.forte, fontSize: 22, letterSpacing: -0.4, color: C.text, textAlign: 'center' }}>Venda finalizada</Text>
+            <SecretText style={{ fontFamily: F.forte, fontSize: 34, letterSpacing: -1, color: C.text, textAlign: 'center', marginTop: 4 }}>{formatarMoeda(s.total)}</SecretText>
           </MotiView>
 
-          <View style={{ width: '100%', maxWidth: 340, marginTop: 20, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14, gap: 6 }}>
-            <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.text3 }}>Itens</Text>
-            {s.itens.map((i, idx) => (
-              <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text, flex: 1 }}>{i.descricao} × {i.quantidade}</Text>
-                <SecretText style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{formatarMoeda(i.valor * i.quantidade)}</SecretText>
-              </View>
-            ))}
-            {s.desconto > 0 && (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.greenTexto }}>Desconto</Text>
-                <SecretText style={{ fontFamily: fonte('600'), fontSize: 13, color: C.greenTexto }}>− {formatarMoeda(s.desconto)}</SecretText>
-              </View>
-            )}
-            <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.text3, marginTop: 8 }}>Pagamento</Text>
-            {s.splits.map((sp, idx) => {
-              const m = METODOS_PAGAMENTO.find(x => x.key === sp.metodo) ?? METODOS_PAGAMENTO[0];
-              return (
-                <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: m.bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, gap: 8 }}>
-                  <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: m.cor, flex: 1 }}>{rotuloPagamento(config, sp)}</Text>
-                  <SecretText style={{ fontFamily: fonte('500'), fontSize: 12, color: m.cor }}>{formatarMoeda(parseValorBR(sp.valor))}</SecretText>
-                </View>
-              );
-            })}
-          </View>
+          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(260)} style={{ width: '100%', gap: 14, marginTop: 22 }}>
+            <Painel>
+              <Linha primeira antes={s.cliente ? <Retrato nome={s.cliente.nome} /> : <QuadroIcone icone={ShoppingBag} />}
+                titulo={s.cliente ? s.cliente.nome : 'Venda avulsa'} apoio={s.cliente?.telefone ?? undefined} />
+              {s.itens.map((i, idx) => (
+                <Linha key={idx} titulo={`${i.descricao} × ${i.quantidade}`} depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(i.valor * i.quantidade)}</SecretText>} />
+              ))}
+              {s.desconto > 0 && (
+                <Linha titulo="Desconto" depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.greenTexto }}>− {formatarMoeda(s.desconto)}</SecretText>} />
+              )}
+            </Painel>
+            <Painel>
+              <TituloPainel titulo="Pagamento" />
+              {s.splits.map((sp, idx) => (
+                <Linha key={idx} primeira={idx === 0} antes={<QuadroIcone icone={(METODOS_PAGAMENTO.find(x => x.key === sp.metodo) ?? METODOS_PAGAMENTO[1]).icone} />}
+                  titulo={rotuloPagamento(config, sp)} depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(parseValorBR(sp.valor))}</SecretText>} />
+              ))}
+            </Painel>
+            {s.avisoEstoque && <Aviso texto={s.avisoEstoque} />}
+          </MotiView>
 
-          {s.avisoEstoque && (
-            <View style={{ width: '100%', maxWidth: 340, marginTop: 12, flexDirection: 'row', gap: 8, backgroundColor: C.amberSoft, borderRadius: 12, padding: 12 }}>
-              <AlertCircle size={16} color={C.amberTexto} />
-              <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.amberTexto, flex: 1 }}>{s.avisoEstoque}</Text>
-            </View>
-          )}
-
-          {!!s.cliente?.telefone && (
-            <TouchableOpacity
-              onPress={() => {
+          <View style={{ width: '100%', gap: 10, marginTop: 22 }}>
+            <Botao cheio icone={Plus} texto="Nova venda" onPress={() => setSucesso(null)} />
+            {!!s.cliente?.telefone && (
+              <Botao icone={Send} texto="Enviar recibo por WhatsApp" onPress={() => {
                 const texto = gerarTextoRecibo({
                   tipo: 'compra',
                   nome: s.cliente!.nome, valor: s.total, dataIso: s.dataIso, itens: s.itens,
@@ -465,18 +438,9 @@ function VendasScreen() {
                 });
                 Linking.openURL(linkWhatsAppRecibo(s.cliente!.telefone!, texto))
                   .catch(() => Alert.alert('WhatsApp', 'Não foi possível abrir o WhatsApp.'));
-              }}
-              activeOpacity={0.8}
-              style={{ marginTop: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 24, paddingVertical: 12, minWidth: 240, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Send size={15} color={C.text2} />
-              <Text style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text2 }}>Enviar recibo por WhatsApp</Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity onPress={() => setSucesso(null)} activeOpacity={0.8}
-            style={{ marginTop: 12, backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 32, paddingVertical: 13, minWidth: 240, alignItems: 'center' }}>
-            <Text style={{ fontFamily: fonte('700'), fontSize: 14, color: '#fff' }}>Nova venda</Text>
-          </TouchableOpacity>
+              }} />
+            )}
+          </View>
         </ScrollView>
       </View>
     );
@@ -487,382 +451,308 @@ function VendasScreen() {
   const rotuloItens = `${qtdItens} ${qtdItens === 1 ? 'item' : 'itens'}`;
   const ehHoje = chaveDia === hojeBRT();
 
+  const totalDoDia = vendas.reduce((soma, v) => soma + Math.round(Number(v.valor_final) * 100), 0) / 100;
+  const historicoPronto = !loadingVendas && !erroVendas;
+  const passo = (rotulo: string, Icone: typeof Plus, onPress: () => void, off: boolean) => (
+    <Toque onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
+      style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}>
+      <Icone size={15} color={C.text2} strokeWidth={2} />
+    </Toque>
+  );
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View ref={vitrine.tela} collapsable={false} style={{ flex: 1, backgroundColor: C.bg }}>
-        <BarraDeStatus />
-        {/* Header padrão na faixa roxa (com voltar, pois Vendas abre por cima do menu) */}
-        <FaixaTopo marginBottom={10}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-            <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar"
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-              <ChevronLeft size={20} color="#fff" />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}>
-              <CabecalhoTela rotulo="Caixa" titulo="Vendas" />
-            </View>
-          </View>
-        </FaixaTopo>
-        <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 3 }}>
-            {([['nova', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
-              <TouchableOpacity key={k} onPress={() => setAba(k)} accessibilityRole="tab" accessibilityState={{ selected: aba === k }}
-                style={{ flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: aba === k ? C.primary : 'transparent' }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13.5, color: aba === k ? '#fff' : C.text3 }}>{rot}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+    <View ref={vitrine.tela} collapsable={false} style={{ flex: 1, backgroundColor: C.bg }}>
+      <FaixaTopo marginBottom={0}>
+        {/* Com voltar: Vendas abre por cima do menu */}
+        <CabecalhoTela rotulo="Caixa" titulo="Vendas" voltar={() => router.back()}
+          acoesTopo={aba === 'historico' ? (
+            // Mesma exportação do web (shared/exportacao/vendas.ts), com as vendas do dia
+            <BotaoExportar
+              redondo
+              disabled={!historicoPronto || vendas.length === 0}
+              definicao={definicaoVendas()}
+              getLinhas={() => linhasVendas(vendas, m => METODOS_PAGAMENTO.find(x => x.key === m)?.label ?? m)}
+            />
+          ) : undefined}>
+          {aba === 'nova' && <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar produto" style={{ width: '100%' }} />}
+        </CabecalhoTela>
+        <AbasFaixa tabs={[{ key: 'nova', label: 'Vender', icone: ShoppingBag }, { key: 'historico', label: 'Histórico', icone: History }]}
+          active={aba} onChange={k => setAba(k as typeof aba)} />
+      </FaixaTopo>
 
-        {aba === 'nova' ? (
-          <>
-            {/* Folga só do tamanho do rodapé fixo (Finalizar + aviso), sem rolagem à toa. */}
-            <ScrollView ref={rolagem} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120, gap: 16 }} keyboardShouldPersistTaps="handled">
-              {erroCarga && (
-                <TouchableOpacity onPress={carregar} style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
-                  <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto }}>{erroCarga} — toque para tentar de novo.</Text>
-                </TouchableOpacity>
-              )}
-
-              {/* ── Produtos: busca + lista num painel; estoque em rosa quando está acabando ── */}
-              <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 10, paddingHorizontal: 12, height: 44, borderWidth: 1, borderColor: C.border }}>
-                  <Search size={15} color={C.text4} />
-                  <TextInput value={busca} onChangeText={setBusca} placeholder="Buscar produto" placeholderTextColor={C.text4}
-                    style={{ flex: 1, marginLeft: 8, fontFamily: fonte('500'), fontSize: 15, color: C.text }} />
-                </View>
-                {loading ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} w="48.5%" h={96} r={10} />)}
-                  </View>
-                ) : produtosFiltrados.length === 0 ? (
-                  <View style={{ alignItems: 'center', paddingVertical: 24, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border }}>
-                    <Package size={22} color={C.text4} />
-                    <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text3, marginTop: 6 }}>
-                      {busca ? 'Nenhum produto encontrado' : 'Nenhum produto de venda cadastrado'}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-                    {produtosFiltrados.map((p, idx) => {
-                      const noCart = cart.find(i => i.produtoId === p.id);
-                      const semEstoque = p.estoque_atual <= 0;
-                      const acabando = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0) !== 'ok';
-                      return (
-                        <TouchableOpacity key={p.id} onPress={e => {
-                          setCart(prev => adicionarAoCarrinho(prev, p));
-                          vitrine.enviar(e, p);
-                        }}
-                          accessibilityRole="button"
-                          accessibilityLabel={p.nome + (semEstoque ? ', sem estoque' : (noCart ? ', ' + noCart.quantidade + ' no carrinho' : ', adicionar ao carrinho'))}
-                          disabled={semEstoque || travada || (noCart?.quantidade ?? 0) >= p.estoque_atual} activeOpacity={0.7}
-                          style={{
-                            flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11,
-                            borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg, opacity: semEstoque ? 0.5 : 1,
-                          }}>
-                          <IconeProduto produto={p} />
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{p.nome}</Text>
-                            <Text style={{ fontFamily: fonte(acabando ? '500' : '400'), fontSize: 12, color: acabando ? C.rose : C.text3 }}>
-                              {semEstoque ? 'Sem estoque' : `${formatarQuantidadeBR(p.estoque_atual)} em estoque`}
-                            </Text>
-                          </View>
-                          <SecretText style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>{formatarMoeda(p.preco_venda)}</SecretText>
-                          <View style={{
-                            width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
-                            backgroundColor: noCart ? C.primary : C.surface, borderWidth: noCart ? 0 : 1, borderColor: C.border,
-                          }}>
-                            {noCart
-                              ? <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: '#fff' }}>{noCart.quantidade}</Text>
-                              : <Plus size={14} color={C.text2} />}
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-
-              {/* ── Carrinho ── */}
-              <View onLayout={e => { topoCarrinho.current = e.nativeEvent.layout.y; }} style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <Text style={{ fontFamily: fonte('600'), fontSize: 14.5, color: C.text }}>
-                    Carrinho<Text style={{ fontFamily: fonte('400'), fontSize: 12.5, color: C.text3 }}>  {rotuloItens}</Text>
-                  </Text>
-                  {cart.length > 0 && !travada && (
-                    <TouchableOpacity onPress={() => setCart([])}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.text4 }}>Limpar</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-                {cart.length === 0 ? (
-                  <Text style={{ fontFamily: fonte('400'), fontSize: 13, color: C.text4, textAlign: 'center', paddingVertical: 12 }}>
-                    Toque nos produtos para adicionar
-                  </Text>
-                ) : cart.map((item, idx) => (
-                  <View key={item.produtoId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{item.nome}</Text>
-                      <SecretText style={{ fontFamily: fonte('400'), fontSize: 11, color: C.text3 }}>{formatarMoeda(item.precoUnitario)} / {item.unidade}</SecretText>
-                    </View>
-                    <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
-                      disabled={travada}
-                      style={{ width: 30, height: 30, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: travada ? 0.3 : 1 }}>
-                      {item.quantidade > 1 ? <Minus size={12} color={C.text2} /> : <Trash2 size={12} color={C.text2} />}
-                    </TouchableOpacity>
-                    <Text style={{ width: 24, textAlign: 'center', fontFamily: fonte('700'), fontSize: 14, color: C.text }}>{item.quantidade}</Text>
-                    <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1))}
-                      disabled={travada || item.quantidade >= item.estoqueAtual}
-                      style={{ width: 30, height: 30, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: travada || item.quantidade >= item.estoqueAtual ? 0.3 : 1 }}>
-                      <Plus size={12} color={C.text2} />
-                    </TouchableOpacity>
-                    <SecretText style={{ width: 76, textAlign: 'right', fontFamily: fonte('700'), fontSize: 13, color: C.text }} numberOfLines={1} adjustsFontSizeToFit>
-                      {formatarMoeda(item.precoUnitario * item.quantidade)}
-                    </SecretText>
-                    <TouchableOpacity onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))} disabled={travada}
-                      style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', opacity: travada ? 0.3 : 1 }}>
-                      <X size={13} color={C.text4} />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-
-              {/* ── Cliente (opcional) ── */}
-              <View>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 12.5, color: C.text3, marginBottom: 6 }}>Cliente (opcional)</Text>
-                <View pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}>
-                {clienteSel ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, height: 46 }}>
-                    <User size={16} color={C.text3} />
-                    <Text style={{ flex: 1, fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{clienteSel.nome}</Text>
-                    {!travada && (
-                      <TouchableOpacity onPress={() => { setClienteId(''); setBuscaCliente(''); }}>
-                        <X size={16} color={C.text4} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                ) : (
-                  <>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14, height: 46 }}>
-                      <Search size={15} color={C.text4} />
-                      <TextInput value={buscaCliente} onChangeText={setBuscaCliente} editable={!travada}
-                        placeholder="Sem cliente — buscar por nome ou telefone" placeholderTextColor={C.text4}
-                        style={{ flex: 1, marginLeft: 8, fontFamily: fonte('500'), fontSize: 14, color: C.text }} />
-                    </View>
-                    {clientesFiltrados.length > 0 && (
-                      <View style={{ marginTop: 6, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-                        {clientesFiltrados.map((c, idx) => (
-                          <TouchableOpacity key={c.id} onPress={() => { setClienteId(c.id); setBuscaCliente(''); }}
-                            style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.border }}>
-                            <Text style={{ fontFamily: fonte('600'), fontSize: 13, color: C.text }}>{c.nome}</Text>
-                            {!!c.telefone && <Text style={{ fontFamily: fonte('400'), fontSize: 11, color: C.text4 }}>{c.telefone}</Text>}
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </>
-                )}
-                </View>
-              </View>
-
-              {/* ── Desconto (mesma permissão da comanda: comanda.desconto) ── */}
-              {podeDesconto && (
-              <View pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 12.5, color: C.text3, marginBottom: 6 }}>Desconto</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 10, paddingHorizontal: 14, height: 46, borderWidth: 1, borderColor: erroDesconto ? C.redTexto : C.border }}>
-                  <Text style={{ flex: 1, fontFamily: fonte('400'), fontSize: 14, color: C.text2 }}>Valor</Text>
-                  {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
-                  <View style={{ flexDirection: 'row', borderRadius: 8, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginRight: 8 }}>
-                    {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => {
-                      const ativo = descontoModo === modo;
-                      return (
-                        <TouchableOpacity key={modo}
-                          onPress={() => { if (!ativo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                          accessibilityRole="button" accessibilityState={{ selected: ativo }}
-                          style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: ativo ? C.primary : C.surface }}>
-                          <Text style={{ fontFamily: fonte('700'), fontSize: 12, color: ativo ? '#fff' : C.text3 }}>{rotulo}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  <TextInput value={descontoEntrada} onChangeText={setDescontoEntrada}
-                    keyboardType="decimal-pad" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} placeholderTextColor={C.text4}
-                    style={{ width: 64, fontFamily: fonte('600'), fontSize: 14, color: C.text, textAlign: 'right' }} />
-                  <Text style={{ fontFamily: fonte('700'), fontSize: 12, color: C.text3, marginLeft: 4 }}>{descontoModo === 'percentual' ? '%' : 'R$'}</Text>
-                </View>
-                {erroDesconto && (
-                  <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto, marginTop: 6 }}>{erroDesconto}</Text>
-                )}
-              </View>
-              )}
-
-              {/* ── Resumo ── */}
-              {descontoN > 0 && (
-              <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-                {descontoN > 0 && (
-                  <>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: C.border }}>
-                      <Text style={{ fontFamily: fonte('400'), fontSize: 14, color: C.text2 }}>Subtotal</Text>
-                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(subtotal)}</SecretText>
-                    </View>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 }}>
-                      <Text style={{ fontFamily: fonte('400'), fontSize: 14, color: C.text2 }}>
-                        Desconto{descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}
-                      </Text>
-                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.redTexto }}>− {formatarMoeda(descontoN)}</SecretText>
-                    </View>
-                  </>
-                )}
-              </View>
-              )}
-
-              {/* ── Pagamento (mesmo bloco da comanda; chip Cortesia só com comanda.desconto, igual à comanda) ── */}
-              <PagamentosEditor
-                splits={splits} setSplits={setSplits} config={config}
-                resumo={{ recebido, falta, troco }}
-                permitirCortesia={podeDesconto} desabilitado={travada}
-              />
-
-              {!!erro && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
-                  <AlertCircle size={15} color={C.redTexto} />
-                  <Text style={{ flex: 1, fontFamily: fonte('500'), fontSize: 13, color: C.redTexto }}>{erro}</Text>
-                </View>
-              )}
-
-              {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade — igual ao web */}
-              {travada && (
-                <View style={{ backgroundColor: C.amberSoft, borderRadius: 12, padding: 12, gap: 8 }}>
-                  <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.amberTexto }}>
-                    {pendente
-                      ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
-                      : 'Esta venda já foi registrada. Confira em Financeiro.'}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 16 }}>
-                    {pendente && (
-                      <TouchableOpacity onPress={() => conferirPendente(false)} disabled={conferindo} style={{ opacity: conferindo ? 0.5 : 1 }}>
-                        <Text style={{ fontFamily: fonte('700'), fontSize: 12, color: C.primaryTexto, textDecorationLine: 'underline' }}>
-                          {conferindo ? 'Conferindo...' : 'Recarregar'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity onPress={novaVenda} disabled={conferindo} style={{ opacity: conferindo ? 0.5 : 1 }}>
-                      <Text style={{ fontFamily: fonte('700'), fontSize: 12, color: C.primaryTexto, textDecorationLine: 'underline' }}>Nova venda</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </ScrollView>
-
-            {/* Footer — Finalizar venda */}
-            <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: insets.bottom + 12, paddingTop: 12, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.border }}>
-              {cart.length > 0 && !travada && resumo.motivo && (
-                <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: erroDesconto ? C.redTexto : C.amberTexto, textAlign: 'center', marginBottom: 8 }}>
-                  {resumo.motivo}
-                </Text>
-              )}
-              {cart.length > 0 && !travada && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
-                <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text4, textAlign: 'center', marginBottom: 8 }}>
-                  Total R$ 0 — será registrado como Cortesia
-                </Text>
-              )}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View ref={vitrine.destino} collapsable={false} style={{ minWidth: 0, flexShrink: 1 }}>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Ver carrinho, ' + rotuloItens}
-                    onPress={() => rolagem.current?.scrollTo({ y: Math.max(0, topoCarrinho.current - 12), animated: !vitrine.reduzir })}
-                    style={{ minHeight: 44, justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: fonte('500'), fontSize: 12, color: C.primaryTexto }}>Carrinho · {rotuloItens}</Text>
-                    <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonte('600'), fontSize: 20, color: C.text, letterSpacing: -0.3 }}>{formatarMoeda(total)}</SecretText>
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity onPress={finalizar} disabled={botaoDesabilitado} activeOpacity={0.8}
-                  style={{ flex: 1, height: 48, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, opacity: botaoDesabilitado ? 0.45 : 1 }}>
-                  {finalizando ? <ActivityIndicator color="#fff" /> : (
-                    <>
-                      <Check size={17} color="#fff" strokeWidth={2.5} />
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 15, color: '#fff' }}>Finalizar venda</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-            {vitrine.trajeto && <ArcoCarrinho key={vitrine.trajeto.id} trajeto={vitrine.trajeto} />}
-          </>
-        ) : (
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 10 }}>
-            {/* Seletor de dia */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 4 }}>
-              <TouchableOpacity onPress={() => setDia(d => somarDiasData(d, -1))} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-                <ChevronLeft size={18} color={C.text2} />
-              </TouchableOpacity>
-              <View style={{ flex: 1, alignItems: 'center' }}>
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13.5, color: C.text }}>{ehHoje ? `Hoje, ${rotuloDiaExtenso(chaveDia)}` : rotuloDiaExtenso(chaveDia)}</Text>
-              </View>
-              <TouchableOpacity onPress={() => setDia(d => somarDiasData(d, 1))} disabled={ehHoje}
-                style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: ehHoje ? 0.3 : 1 }}>
-                <ChevronRight size={18} color={C.text2} />
-              </TouchableOpacity>
-            </View>
-
-            {!loadingVendas && !erroVendas && vendas.length > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
-                <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.text3, textAlign: 'right' }}>
-                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · <SecretText>{formatarMoeda(vendas.reduce((s, v) => s + Math.round(Number(v.valor_final) * 100), 0) / 100)}</SecretText>
-                </Text>
-                {/* Mesma exportação do web (shared/exportacao/vendas.ts), com as vendas do dia */}
-                <BotaoExportar
-                  disabled={loadingVendas || !!erroVendas}
-                  definicao={definicaoVendas()}
-                  getLinhas={() => linhasVendas(vendas, m => METODOS_PAGAMENTO.find(x => x.key === m)?.label ?? m)}
-                  cor={C.text2}
-                />
-              </View>
+      {aba === 'nova' ? (
+        <>
+          <ScrollView contentContainerStyle={{ paddingVertical: 14, gap: 12 }} keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={false} onRefresh={carregar} tintColor={C.accent} />}>
+            {erroCarga && (
+              <Toque onPress={carregar} accessibilityRole="button" style={{ marginHorizontal: 16, backgroundColor: C.redSoft, borderRadius: 13, padding: 14 }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.redTexto }}>{erroCarga} Toque para tentar de novo.</Text>
+              </Toque>
             )}
-
-            {loadingVendas ? (
-              <SkLista linhas={5} style={{ marginHorizontal: 0 }} />
-            ) : erroVendas ? (
-              <TouchableOpacity onPress={carregarVendas} style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
-                <Text style={{ fontFamily: fonte('600'), fontSize: 12, color: C.redTexto }}>{erroVendas} — toque para tentar de novo.</Text>
-              </TouchableOpacity>
-            ) : vendas.length === 0 ? (
-              <View style={{ alignItems: 'center', paddingVertical: 40 }}>
-                <History size={24} color={C.text4} />
-                <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text3, marginTop: 8 }}>Nenhuma venda neste dia.</Text>
-                <TouchableOpacity onPress={() => setAba('nova')} style={{ marginTop: 14, backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 }}>
-                  <Text style={{ fontFamily: fonte('700'), fontSize: 13, color: '#fff' }}>Nova venda</Text>
-                </TouchableOpacity>
+            {categorias.length > 1 && (
+              <Filtros ativo={categoria} onChange={setCategoria}
+                itens={[{ key: 'todos', label: 'Todos' }, ...categorias.map(c => ({ key: c, label: rotuloCategoriaProduto(c) }))]} />
+            )}
+            {loading ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 }}>
+                {[1, 2, 3, 4, 5, 6].map(i => <Sk key={i} w="48.4%" h={148} r={16} />)}
               </View>
+            ) : produtosFiltrados.length === 0 ? (
+              <Painel style={{ marginHorizontal: 16 }}>
+                <Vazio icone={busca || categoria !== 'todos' ? Search : Package}
+                  titulo={busca || categoria !== 'todos' ? 'Nenhum produto encontrado' : 'Nenhum produto de venda cadastrado'}
+                  acao={busca || categoria !== 'todos' ? <Botao texto="Ver todos" onPress={() => { setBusca(''); setCategoria('todos'); }} /> : undefined} />
+              </Painel>
             ) : (
-              <View style={{ backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-                {vendas.map((v, idx) => (
-                  <View key={v.id} style={{ paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', gap: 12, borderTopWidth: idx === 0 ? 0 : 1, borderColor: C.bg }}>
-                    <Text style={{ fontFamily: fonte('500'), fontSize: 13, color: C.text2, width: 42 }}>{horaBRT(v.created_at)}</Text>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontFamily: fonte('600'), fontSize: 13.5, color: C.text }}>
-                        {v.cliente ? v.cliente.nome : 'Venda avulsa'}
-                      </Text>
-                      <Text style={{ fontFamily: fonte('400'), fontSize: 12, color: C.text3, marginTop: 1 }} numberOfLines={2}>
-                        {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(' · ')}
-                      </Text>
-                      <Text style={{ fontFamily: fonte('400'), fontSize: 11.5, color: C.text3, marginTop: 2 }}>
-                        <SecretText>{v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${formatarMoeda(p.valor)}`).join(' · ')}</SecretText>
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <SecretText style={{ fontFamily: fonte('600'), fontSize: 14, color: C.text }}>{formatarMoeda(v.valor_final)}</SecretText>
-                      {Number(v.desconto) > 0 && (
-                        <SecretText style={{ fontFamily: fonte('400'), fontSize: 11.5, color: C.text4, textDecorationLine: 'line-through' }}>{formatarMoeda(v.valor_total)}</SecretText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 }}>
+                {produtosFiltrados.map(p => {
+                  const noCart = cart.find(i => i.produtoId === p.id);
+                  const semEstoque = p.estoque_atual <= 0;
+                  const acabando = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0) !== 'ok';
+                  const saldo = `${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`;
+                  return (
+                    <Toque key={p.id} onPress={e => {
+                      setCart(prev => adicionarAoCarrinho(prev, p));
+                      vitrine.enviar(e, p);
+                    }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${p.nome}, ${formatarMoeda(p.preco_venda)}, ${semEstoque ? 'sem estoque' : noCart ? `${noCart.quantidade} no carrinho` : 'adicionar ao carrinho'}`}
+                      disabled={semEstoque || travada || (noCart?.quantidade ?? 0) >= p.estoque_atual}
+                      style={{
+                        width: '48.4%', flexGrow: 1, maxWidth: '50%', padding: 12, gap: 8, borderRadius: 16, backgroundColor: C.surface,
+                        borderWidth: noCart ? 1.5 : 1, borderColor: noCart ? C.accent : C.border, opacity: semEstoque ? 0.55 : 1,
+                      }}>
+                      <View style={{ alignItems: 'center' }}><IconeProduto produto={p} largura={76} altura={70} /></View>
+                      <Text style={{ fontFamily: F.semi, fontSize: 14.5, lineHeight: 19, color: C.text }}>{p.nome}</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, marginTop: 'auto' }}>
+                        <SecretText style={{ fontFamily: F.forte, fontSize: 15, color: C.text }}>{formatarMoeda(p.preco_venda)}</SecretText>
+                        <Text style={{ fontFamily: acabando ? F.semi : F.normal, fontSize: 13, color: semEstoque ? C.rose : acabando ? C.amberTexto : C.text3 }}>
+                          {semEstoque ? 'Sem estoque' : acabando ? `Restam ${saldo}` : saldo}
+                        </Text>
+                      </View>
+                      {noCart && (
+                        <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 28, height: 28, paddingHorizontal: 7, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primary }}>
+                          <Text style={{ fontFamily: F.forte, fontSize: 14, color: C.sobre }}>{noCart.quantidade}</Text>
+                        </View>
                       )}
-                    </View>
-                  </View>
-                ))}
+                    </Toque>
+                  );
+                })}
               </View>
             )}
           </ScrollView>
-        )}
+
+          {/* Pé: o carrinho e o total, sempre à vista */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border }}>
+            <View ref={vitrine.destino} collapsable={false} style={{ flex: 1, minWidth: 0 }} accessibilityLiveRegion="polite">
+              <Text style={{ fontFamily: F.medio, fontSize: 13, color: C.text3 }}>{qtdItens === 0 ? 'Carrinho vazio' : `Carrinho, ${rotuloItens}`}</Text>
+              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: F.forte, fontSize: 21, color: C.text, letterSpacing: -0.4 }}>{formatarMoeda(total)}</SecretText>
+            </View>
+            <Botao cheio icone={ShoppingBag} texto={travada ? 'Conferir venda' : 'Ver carrinho'} rotulo={`Ver carrinho, ${rotuloItens}`}
+              onPress={() => setCarrinhoAberto(true)} disabled={cart.length === 0 && !travada} />
+          </View>
+          {vitrine.trajeto && <ArcoCarrinho key={vitrine.trajeto.id} trajeto={vitrine.trajeto} />}
+
+          <Gaveta visivel={carrinhoAberto} aoFechar={() => setCarrinhoAberto(false)} titulo="Carrinho" apoio={qtdItens === 0 ? 'Vazio' : rotuloItens} corpo={{ padding: 16, gap: 14 }}
+            pe={
+              <>
+                {cart.length > 0 && !travada && resumo.motivo && (
+                  <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.semi, fontSize: 13.5, color: erroDesconto ? C.redTexto : C.amberTexto, textAlign: 'center' }}>
+                    {resumo.motivo}
+                  </Text>
+                )}
+                {cart.length > 0 && !travada && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
+                  <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, textAlign: 'center' }}>
+                    Total R$ 0: será registrado como Cortesia
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={{ fontFamily: F.medio, fontSize: 13, color: C.text3 }}>Total</Text>
+                    <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: F.forte, fontSize: 21, letterSpacing: -0.4, color: C.text }}>{formatarMoeda(total)}</SecretText>
+                  </View>
+                  <Botao cheio flex={1} icone={finalizando ? undefined : Check} texto={finalizando ? 'Finalizando…' : 'Finalizar venda'} onPress={finalizar} disabled={botaoDesabilitado} />
+                </View>
+              </>
+            }>
+            {/* ── Itens ── */}
+            <Painel>
+              <TituloPainel titulo="Itens" acao={cart.length > 0 && !travada ? <Atalho icone={Trash2} texto="Limpar" onPress={() => setCart([])} /> : undefined} />
+              {cart.length === 0 ? (
+                <Vazio icone={ShoppingBag} titulo="Carrinho vazio" texto="Toque nos produtos para adicionar" acao={<Botao texto="Escolher produtos" onPress={() => setCarrinhoAberto(false)} />} />
+              ) : cart.map((item, idx) => (
+                <View key={item.produtoId} style={{ paddingLeft: 16, paddingRight: 6, paddingTop: 10, paddingBottom: 8, gap: 4, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: C.linha }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{item.nome}</Text>
+                      <SecretText style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{formatarMoeda(item.precoUnitario)} por {item.unidade}</SecretText>
+                    </View>
+                    <BotaoIcone icone={X} rotulo={`Tirar ${item.nome}`} onPress={() => setCart(prev => alterarQuantidade(prev, item.produtoId, 0))} disabled={travada} />
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.border, borderRadius: 11 }}>
+                      {passo(item.quantidade > 1 ? 'Menos um' : `Tirar ${item.nome}`, item.quantidade > 1 ? Minus : Trash2, () => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1)), travada)}
+                      <Text accessibilityLiveRegion="polite" style={{ minWidth: 26, textAlign: 'center', fontFamily: F.forte, fontSize: 15, color: C.text }}>{item.quantidade}</Text>
+                      {passo('Mais um', Plus, () => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1)), travada || item.quantidade >= item.estoqueAtual)}
+                    </View>
+                    <SecretText style={{ fontFamily: F.forte, fontSize: 15.5, color: C.text }}>{formatarMoeda(item.precoUnitario * item.quantidade)}</SecretText>
+                  </View>
+                </View>
+              ))}
+            </Painel>
+
+            {/* ── Cliente (opcional) ── */}
+            <View pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}>
+              <Campo titulo="Cliente (opcional)">
+                {clienteSel ? (
+                  <Painel>
+                    <Linha primeira antes={<Retrato nome={clienteSel.nome} />} titulo={clienteSel.nome} apoio={clienteSel.telefone ?? undefined}
+                      depois={travada ? undefined : <BotaoIcone icone={X} rotulo="Tirar a cliente" onPress={() => { setClienteId(''); setBuscaCliente(''); }} />} />
+                  </Painel>
+                ) : (
+                  <>
+                    <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Nome ou telefone" />
+                    {clientesFiltrados.length > 0 && (
+                      <Painel>
+                        {clientesFiltrados.map((c, idx) => (
+                          <Linha key={c.id} primeira={idx === 0} antes={<Retrato nome={c.nome} />} titulo={c.nome} apoio={c.telefone ?? undefined}
+                            onPress={() => { setClienteId(c.id); setBuscaCliente(''); }} />
+                        ))}
+                      </Painel>
+                    )}
+                    {!!buscaCliente.trim() && clientesFiltrados.length === 0 && (
+                      <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>Nenhuma cliente encontrada. A venda sai sem cliente.</Text>
+                    )}
+                  </>
+                )}
+              </Campo>
+            </View>
+
+            {/* ── Desconto (mesma permissão da comanda: comanda.desconto) ── */}
+            {podeDesconto && (
+              <View pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}>
+                <Campo titulo="Desconto">
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {/* Trocar o modo limpa o valor para não reinterpretar o número */}
+                    <View style={{ flexDirection: 'row', borderRadius: 11, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
+                      {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => {
+                        const ativo = descontoModo === modo;
+                        return (
+                          <Toque key={modo}
+                            onPress={() => { if (!ativo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
+                            accessibilityRole="button" accessibilityState={{ selected: ativo }} accessibilityLabel={modo === 'percentual' ? 'Desconto em porcentagem' : 'Desconto em reais'}
+                            style={{ minWidth: 48, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? C.primarySoft : C.surface }}>
+                            <Text style={{ fontFamily: F.forte, fontSize: 14, color: ativo ? C.primaryTexto : C.text3 }}>{rotulo}</Text>
+                          </Toque>
+                        );
+                      })}
+                    </View>
+                    <CampoTexto flex={1} accessibilityLabel="Desconto" value={descontoEntrada} onChangeText={setDescontoEntrada}
+                      keyboardType="decimal-pad" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} />
+                  </View>
+                  {erroDesconto && <Text accessibilityRole="alert" style={{ fontFamily: F.semi, fontSize: 13.5, color: C.redTexto }}>{erroDesconto}</Text>}
+                </Campo>
+              </View>
+            )}
+
+            {/* ── Resumo ── */}
+            {descontoN > 0 && (
+              <Painel>
+                <Linha primeira titulo="Subtotal" depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{formatarMoeda(subtotal)}</SecretText>} />
+                <Linha titulo={`Desconto${descontoModo === 'percentual' ? ` ${String(descontoEntradaN).replace('.', ',')}%` : ''}`}
+                  depois={<SecretText style={{ fontFamily: F.semi, fontSize: 15, color: C.greenTexto }}>− {formatarMoeda(descontoN)}</SecretText>} />
+              </Painel>
+            )}
+
+            {/* ── Pagamento (mesmo bloco da comanda; chip Cortesia só com comanda.desconto, igual à comanda) ── */}
+            <PagamentosEditor
+              splits={splits} setSplits={setSplits} config={config}
+              resumo={{ recebido, falta, troco }}
+              permitirCortesia={podeDesconto} desabilitado={travada}
+            />
+
+            {!!erro && (
+              <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.redSoft, borderRadius: 13, padding: 14 }}>
+                <AlertCircle size={18} color={C.redTexto} />
+                <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 14, lineHeight: 20, color: C.redTexto }}>{erro}</Text>
+              </View>
+            )}
+
+            {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade — igual ao web */}
+            {travada && (
+              <Aviso texto={pendente
+                ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
+                : 'Esta venda já foi registrada. Confira em Financeiro.'}>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                  {pendente && <Botao texto={conferindo ? 'Conferindo...' : 'Recarregar'} onPress={() => conferirPendente(false)} disabled={conferindo} />}
+                  <Botao texto="Nova venda" onPress={novaVenda} disabled={conferindo} />
+                </View>
+              </Aviso>
+            )}
+          </Gaveta>
+        </>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={carregarVendas} tintColor={C.accent} />}>
+          <Painel style={{ flexDirection: 'row', alignItems: 'center', padding: 4 }}>
+            <BotaoIcone icone={ChevronLeft} rotulo="Dia anterior" onPress={() => setDia(d => somarDiasData(d, -1))} />
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.text }}>{ehHoje ? `Hoje, ${rotuloDiaExtenso(chaveDia)}` : rotuloDiaExtenso(chaveDia)}</Text>
+              {historicoPronto && vendas.length > 0 && (
+                <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
+                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'}, <SecretText style={{ fontFamily: F.semi, color: C.text2 }}>{formatarMoeda(totalDoDia)}</SecretText>
+                </Text>
+              )}
+            </View>
+            <BotaoIcone icone={ChevronRight} rotulo="Dia seguinte" onPress={() => setDia(d => somarDiasData(d, 1))} disabled={ehHoje} />
+          </Painel>
+
+          {loadingVendas ? (
+            <SkLista linhas={5} style={{ marginHorizontal: 0 }} />
+          ) : erroVendas ? (
+            <Toque onPress={carregarVendas} accessibilityRole="button" style={{ backgroundColor: C.redSoft, borderRadius: 13, padding: 14 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.redTexto }}>{erroVendas} Toque para tentar de novo.</Text>
+            </Toque>
+          ) : vendas.length === 0 ? (
+            <Painel><Vazio icone={History} titulo="Nenhuma venda neste dia." acao={<Botao cheio icone={Plus} texto="Nova venda" onPress={() => setAba('nova')} />} /></Painel>
+          ) : (
+            <Painel>
+              {vendas.map((v, idx) => (
+                <Linha key={v.id} primeira={idx === 0} antes={v.cliente ? <Retrato nome={v.cliente.nome} /> : <QuadroIcone icone={User} tom="neutro" />}
+                  titulo={v.cliente ? v.cliente.nome : 'Venda avulsa'}
+                  apoio={`${horaBRT(v.created_at)}, ${v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(', ')}`}
+                  depois={
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <SecretText style={{ fontFamily: F.forte, fontSize: 15, color: C.text }}>{formatarMoeda(v.valor_final)}</SecretText>
+                      {Number(v.desconto) > 0 && (
+                        <SecretText style={{ fontFamily: F.normal, fontSize: 13, color: C.text3, textDecorationLine: 'line-through' }}>{formatarMoeda(v.valor_total)}</SecretText>
+                      )}
+                    </View>
+                  }>
+                  <SecretText style={{ fontFamily: F.normal, fontSize: 13, color: C.text3, marginTop: 2 }}>
+                    {v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${formatarMoeda(p.valor)}`).join(', ')}
+                  </SecretText>
+                </Linha>
+              ))}
+            </Painel>
+          )}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+/** Aviso que pede conferência, em âmbar. */
+function Aviso({ texto, children }: { texto: string; children?: ReactNode }) {
+  const { C } = useTema();
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, backgroundColor: C.amberSoft, borderRadius: 13, padding: 14 }}>
+      <AlertCircle size={18} color={C.amberTexto} style={{ marginTop: 1 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: F.semi, fontSize: 14, lineHeight: 20, color: C.amberTexto }}>{texto}</Text>
+        {children}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

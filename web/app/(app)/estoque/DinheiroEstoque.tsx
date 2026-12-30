@@ -3,26 +3,30 @@
 /** Aba "Dinheiro" do Estoque (exige `financeiro.ver`): quanto está parado, quanto foi pago, o que falta e para onde foi. */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ArrowRight, CircleCheck, PackageSearch } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Sk } from '@/components/Skeleton';
 import { Secret } from '@/components/privacy';
-import { SeletorMes } from '@/components/SeletorMes';
+import { Vazio } from '@/components/Vazio';
 import { formatarMoeda } from '@shared/moeda';
 import { GRUPOS_MOTIVO } from '@shared/estoque-motivos';
-import { carregarDinheiroEstoque, type DinheiroEstoque as Dados } from '@shared/estoque-consultas';
-import { chaveMesBRT, hojeBRT, rotuloDataBR, rotuloMesAno, somarMeses } from '@shared/periodos';
+import { carregarDinheiroEstoque, type DinheiroEstoque as Dados, type ProdutoEstoque } from '@shared/estoque-consultas';
+import { hojeBRT, rotuloDataBR } from '@shared/periodos';
+import { Desenho, ErroDeCarga, LinhasCarregando, textoSaldo } from './pecas';
 
 const supabase = createClient();
-const PAINEL = 'rounded-[10px] border border-border bg-surface';
+const A_VISTA = 6;
 
-export function DinheiroEstoque({ empresaId, valorParado, versao }: {
+export function DinheiroEstoque({ empresaId, mes, produtos, valorParado, versao }: {
   empresaId: string;
+  /** 'AAAA-MM' escolhido no cabeçalho. */
+  mes: string;
+  produtos: ProdutoEstoque[];
   /** Valor do estoque a preço de custo; null enquanto carrega ou com erro. */
   valorParado: number | null;
   /** Muda a cada gravação do Estoque: refaz a consulta. */
   versao: number;
 }) {
-  const [mes, setMes] = useState(() => chaveMesBRT(new Date()));
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
@@ -38,101 +42,100 @@ export function DinheiroEstoque({ empresaId, valorParado, versao }: {
 
   const hoje = hojeBRT();
   const lucro = dados ? dados.vendas - dados.custoVendido : 0;
-  const cartoes: { rotulo: string; valor: number | null; apoio: string }[] = [
+  const cartoes: { rotulo: string; valor: number | null; apoio: string; cor?: string }[] = [
     { rotulo: 'Parado em produtos', valor: valorParado, apoio: 'O que tem hoje, a preço de custo' },
     { rotulo: 'Compras pagas', valor: dados?.pagas ?? null, apoio: 'Saiu do caixa neste mês' },
-    { rotulo: 'Falta pagar', valor: dados?.aPagar ?? null, apoio: 'Todas as contas de produtos em aberto' },
-    { rotulo: 'Ganho com revenda', valor: dados ? lucro : null, apoio: dados ? `Vendeu ${formatarMoeda(dados.vendas)}, custou ${formatarMoeda(dados.custoVendido)}` : '' },
+    { rotulo: 'Falta pagar', valor: dados?.aPagar ?? null, apoio: 'Todas as contas de produtos em aberto', cor: dados?.aPagar ? 'ambar' : '' },
+    { rotulo: 'Ganho com revenda', valor: dados ? lucro : null, apoio: dados ? `Vendeu ${formatarMoeda(dados.vendas)}, custou ${formatarMoeda(dados.custoVendido)}` : '', cor: lucro > 0 ? 'verde' : '' },
   ];
   const maior = Math.max(1, ...(dados?.motivos.map(m => m.custo) ?? []));
+  const parados = produtos.map(p => ({ p, valor: Math.max(p.estoque_atual, 0) * p.preco_custo }))
+    .filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex">
-      <SeletorMes rotulo={rotuloMesAno(mes)} onAnterior={() => setMes(m => somarMeses(m, -1))}
-        onSeguinte={mes >= chaveMesBRT(new Date()) ? null : () => setMes(m => somarMeses(m, 1))}/>
-      </div>
-      {erro && (
-        <div role="alert" className="flex items-center gap-3 rounded-[10px] px-4 py-3" style={{ background: 'var(--color-rose-soft)', color: 'var(--color-rose)' }}>
-          <p className="flex-1 text-[13.5px] font-medium">{erro}</p>
-          <button onClick={() => setTentativa(t => t + 1)} className="text-[13px] font-semibold hover:underline whitespace-nowrap">Tentar de novo</button>
-        </div>
-      )}
-      <div className={`${PAINEL} grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`}>
+    <>
+      {erro && <ErroDeCarga tentar={() => setTentativa(t => t + 1)}>{erro}</ErroDeCarga>}
+      <div className="pc-numeros">
         {cartoes.map(c => (
-          <div key={c.rotulo} className="p-4">
-            <p className="text-[12.5px] text-text-3">{c.rotulo}</p>
-            {c.valor === null
-              ? (erro ? <p className="text-[20px] font-semibold text-text-4">—</p> : <Sk className="h-6 w-28 my-1"/>)
-              : <p className="text-[20px] font-semibold text-text tabular-nums"><Secret>{formatarMoeda(c.valor)}</Secret></p>}
-            <p className="text-[12px] text-text-3"><Secret>{c.apoio}</Secret></p>
+          <div key={c.rotulo} className={c.cor}>
+            <span>{c.rotulo}</span>
+            {c.valor === null ? (erro ? <b>—</b> : <Sk className="my-1 h-6 w-28"/>) : <b><Secret>{formatarMoeda(c.valor)}</Secret></b>}
+            <small><Secret>{c.apoio}</Secret></small>
           </div>
         ))}
       </div>
 
       {!erro && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-          <section aria-label="Para onde foi">
-            <h2 className="text-[15px] font-semibold text-text mb-1">Para onde foi, sem ser venda</h2>
-            <p className="text-[12.5px] text-text-3 mb-2.5">A preço de custo. É só para acompanhar: o gasto já entrou no lucro quando a compra foi paga.</p>
-            {!dados ? <div className={`${PAINEL} p-4 flex flex-col gap-3`}>{[1, 2, 3].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-              : dados.motivos.length === 0 ? <p className={`${PAINEL} px-4 py-5 text-[13.5px] text-text-3`}>Nenhuma saída neste mês.</p>
-              : (
-                <div className={`${PAINEL} p-4 flex flex-col gap-4`}>
-                  {GRUPOS_MOTIVO.filter(g => dados.motivos.some(m => m.grupo === g.key)).map(g => {
-                    const lista = dados.motivos.filter(m => m.grupo === g.key);
-                    return (
-                      <div key={g.key} className="flex flex-col gap-2.5">
-                        <p className="flex justify-between text-[13px] font-semibold text-text">
-                          <span>{g.rotulo}</span><span className="tabular-nums"><Secret>{formatarMoeda(lista.reduce((s, m) => s + m.custo, 0))}</Secret></span>
-                        </p>
-                        {lista.map(m => (
-                          <div key={m.key}>
-                            <p className="flex justify-between gap-3 text-[13px] text-text-2">
-                              <span>{m.rotulo} <span className="text-text-3">({m.saidas})</span></span>
-                              <span className="tabular-nums"><Secret>{formatarMoeda(m.custo)}</Secret></span>
-                            </p>
-                            <div className="h-1.5 rounded-full bg-bg mt-1" aria-hidden>
-                              <div className="h-full rounded-full" style={{ width: `${(m.custo / maior) * 100}%`, background: g.key === 'perda' ? 'var(--color-rose)' : 'var(--color-primary)' }}/>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-          </section>
-
-          <section aria-label="Contas de produtos">
-            <div className="flex items-center justify-between gap-3 mb-2.5">
-              <h2 className="text-[15px] font-semibold text-text">Contas de produtos a pagar</h2>
-              <Link href="/financeiro" className="text-[13px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>Abrir Financeiro</Link>
+        <div className="es-duas">
+          <section className="pc-painel" aria-label="Contas de produtos">
+            <div className="pc-topo">
+              <h2>Contas de produtos a pagar</h2>
+              <Link href="/financeiro" className="pc-link">Abrir Financeiro<ArrowRight size={16}/></Link>
             </div>
-            {!dados ? <div className={`${PAINEL} p-4 flex flex-col gap-3`}>{[1, 2, 3].map(i => <Sk key={i} className="h-4 w-full"/>)}</div>
-              : dados.proximas.length === 0 ? <p className={`${PAINEL} px-4 py-5 text-[13.5px] text-text-3`}>Nada a pagar.</p>
+            {!dados ? <LinhasCarregando n={3}/>
+              : dados.proximas.length === 0 ? <Vazio icone={CircleCheck} titulo="Nada a pagar">As compras a prazo aparecem aqui.</Vazio>
               : (
-                <ul className={`${PAINEL} divide-y divide-[var(--color-border-soft)]`}>
-                  {dados.proximas.slice(0, 6).map(d => {
+                <ul className="pc-lista">
+                  {dados.proximas.slice(0, A_VISTA).map(d => {
                     const atrasada = !!d.vencimento && d.vencimento < hoje;
                     return (
-                      <li key={d.id} className="flex items-center gap-3 px-4 py-3">
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-[13.5px] font-medium text-text break-words">{d.descricao}{d.parcela && ` (${d.parcela})`}</span>
-                          <span className="block text-[12px]" style={{ color: atrasada ? 'var(--color-rose)' : 'var(--color-ink3)' }}>
-                            {d.vencimento ? `${atrasada ? 'Venceu' : 'Vence'} em ${rotuloDataBR(d.vencimento)}` : 'Sem vencimento'}
-                          </span>
+                      <li key={d.id} className="pc-linha">
+                        <span className="pc-meio">
+                          <b>{d.descricao}{d.parcela && ` (${d.parcela})`}</b>
+                          <small className={atrasada ? 'rosa' : ''}>{d.vencimento ? `${atrasada ? 'Venceu' : 'Vence'} em ${rotuloDataBR(d.vencimento)}` : 'Sem vencimento'}</small>
                         </span>
-                        <span className="text-[13.5px] font-semibold tabular-nums whitespace-nowrap"><Secret>{formatarMoeda(d.valor)}</Secret></span>
+                        <span className="pc-valor"><Secret>{formatarMoeda(d.valor)}</Secret></span>
                       </li>
                     );
                   })}
-                  {dados.proximas.length > 6 && <li className="px-4 py-3 text-[12.5px] text-text-3">E mais {dados.proximas.length - 6} no Financeiro.</li>}
                 </ul>
+              )}
+            {dados && dados.proximas.length > A_VISTA && <div className="pc-rodape">E mais {dados.proximas.length - A_VISTA} no Financeiro.</div>}
+          </section>
+
+          <section className="pc-painel" aria-label="Para onde foi">
+            <div className="pc-topo"><h2>Para onde foi, sem ser venda</h2></div>
+            {!dados ? <LinhasCarregando n={3}/>
+              : dados.motivos.length === 0 ? <Vazio icone={PackageSearch} titulo="Nenhuma saída neste mês">O que for usado, vencer ou sumir aparece aqui.</Vazio>
+              : (
+                <div className="pc-corpo es-motivo">
+                  {GRUPOS_MOTIVO.filter(g => dados.motivos.some(m => m.grupo === g.key)).map(g => {
+                    const lista = dados.motivos.filter(m => m.grupo === g.key);
+                    return (
+                      <section key={g.key} aria-label={g.rotulo}>
+                        <h3><span>{g.rotulo}</span><Secret>{formatarMoeda(lista.reduce((s, m) => s + m.custo, 0))}</Secret></h3>
+                        <ul className="es-ranking">
+                          {lista.map(m => (
+                            <li key={m.key}>
+                              <span><span>{m.rotulo} <small>({m.saidas})</small></span><Secret>{formatarMoeda(m.custo)}</Secret></span>
+                              <i aria-hidden className={g.key === 'perda' ? 'rosa' : ''} style={{ '--parte': `${(m.custo / maior) * 100}%` } as React.CSSProperties}/>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                  <p>A preço de custo. É só para acompanhar: o gasto já entrou no lucro quando a compra foi paga.</p>
+                </div>
               )}
           </section>
         </div>
       )}
-    </div>
+
+      {parados.length > 0 && (
+        <section className="pc-painel mt-4" aria-label="Onde o dinheiro está parado">
+          <div className="pc-topo"><h2>Onde o dinheiro está parado</h2></div>
+          <ul className="pc-corpo es-ranking com-desenho">
+            {parados.slice(0, A_VISTA).map(({ p, valor }) => (
+              <li key={p.id}>
+                <Desenho produto={p} tam={36}/>
+                <span><span>{p.nome} <small>{textoSaldo(p)}</small></span><Secret>{formatarMoeda(valor)}</Secret></span>
+                <i aria-hidden style={{ '--parte': `${(valor / parados[0].valor) * 100}%` } as React.CSSProperties}/>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

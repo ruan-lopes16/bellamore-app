@@ -36,7 +36,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
   usePathname: () => '/agenda',
 }));
-vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ empresaId: 'empresa-teste' }) }));
+vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ empresaId: 'empresa-teste' }), useEmpresaAtivaOuNada: () => null }));
 vi.mock('@/components/PermissoesProvider', () => ({ usePermissoes: () => ({ pode: (p: string) => p !== 'agenda.aprovar_bloqueios' }) }));
 vi.mock('@/components/ExportButton', () => ({ ExportButton: () => null }));
 vi.mock('@/components/privacy', () => ({ PrivacyToggle: () => null }));

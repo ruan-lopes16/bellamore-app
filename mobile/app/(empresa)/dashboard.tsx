@@ -1,97 +1,45 @@
-import { BuscaGlobal } from '@/components/BuscaGlobal';
-import { ProximoHorario } from '@/components/ProximoHorario';
-import { filaDoDia } from '@/lib/navegacaoEstudio';
-import { useRelogio } from '@/hooks/useRelogio';
-import { dataDoDia } from '@shared/agenda-grade';
-import { hojeBRT } from '@shared/periodos';
-import { useCallback, useState } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity,
-  RefreshControl, Platform, ActivityIndicator, StatusBar,
-} from 'react-native';
+/**
+ * Início da gestão: o próximo horário, o dia do estúdio, a receita do mês, o que precisa ser resolvido
+ * e com quem falar. Mesma ordem e mesmas regras do web no celular.
+ */
+import { useCallback, useState, type ReactNode } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
-import { entrada } from '@/lib/movimento';
 import {
-  Bell, Calendar, FileText, User, DollarSign,
-  TrendingUp, AlertTriangle, ChevronRight, Receipt,
-  Home, BarChart2, Users, MoreHorizontal, TrendingDown,
-  UserMinus, Cake, CalendarPlus,
+  Banknote, Cake, Calendar, CalendarPlus, ChevronRight, Package, Percent, Receipt, TrendingDown, TrendingUp, UserMinus, UserPlus,
 } from 'lucide-react-native';
-import {
-  useFonts,
-  Fraunces_400Regular,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-import { useAuthStore } from '@/stores/authStore';
-import { SecretText, PrivacyToggle } from '@/components/Secret';
-import { useDashboard } from '@/hooks/useDashboard';
-import { useSino } from '@/hooks/useNotificacoes';
-import { usePermissoes } from '@/lib/permissions';
+import { cartoesKpiDashboard, rotuloProgressoMeta } from '@shared/dashboard';
+import { dataDoDia } from '@shared/agenda-grade';
+import { faturamentoPrevistoDia } from '@shared/kpis-financeiros';
+import { formatarMoeda } from '@shared/moeda';
+import { hojeBRT, horaBRT, rotuloDataHoraBRT, rotuloMesAno, somarMeses } from '@shared/periodos';
+import { primeiroNome, saudacao } from '@shared/saudacao';
+import { BotaoCriar, CabecalhoTela, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
+import { Sk } from '@/components/Esqueleto';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
+import { Atalho, F, Linha, Numeros, Painel, QuadroIcone, Retrato, SeloSituacao, TituloPainel, Vazio, type Numero } from '@/components/Pecas';
+import { ProximoHorario } from '@/components/ProximoHorario';
+import { SecretText } from '@/components/Secret';
 import { SeletorMes } from '@/components/SeletorMes';
-import { rotuloMesAno, horaBRT, rotuloDataHoraBRT, somarMeses } from '@shared/periodos';
-import { cartoesKpiDashboard, rotuloProgressoMeta } from '@shared/dashboard';
-import { formatarMoeda } from '@shared/moeda';
-import { saudacao, primeiroNome } from '@shared/saudacao';
-import { BarraDeStatus, comTemaDoUsuario, useTema } from '@/lib/tema';
-import { COR_FAIXA } from '@/components/CabecalhoTela';
-import { Sk } from '@/components/Esqueleto';
+import { Toque } from '@/components/Toque';
+import { useDashboard } from '@/hooks/useDashboard';
+import { useRelogio } from '@/hooks/useRelogio';
+import { entrada } from '@/lib/movimento';
+import { filaDoDia } from '@/lib/navegacaoEstudio';
+import { usePermissoes } from '@/lib/permissions';
+import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { useAuthStore } from '@/stores/authStore';
 
-// ── Helpers ─────────────────────────────────────────────────
-
-function iniciaisNome(nome: string) {
-  return nome
-    .split(' ')
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase();
-}
-
-const AVATAR_COLORS = [
-  ['#7C3AED', '#A855F7'],
-  ['#B45309', '#D97706'],
-  ['#065F46', '#10B981'],
-  ['#9D174D', '#EC4899'],
-  ['#1D4ED8', '#60A5FA'],
-  ['#7C2D12', '#EA580C'],
-];
-
-function avatarColors(nome: string): [string, string] {
-  const idx = nome.charCodeAt(0) % AVATAR_COLORS.length;
-  return AVATAR_COLORS[idx] as [string, string];
-}
-
-const STATUS_CONFIG = {
-  agendado:   { label: 'Agendado',   bg: '#F3EFFE', text: '#7C3AED' },
-  confirmado: { label: 'Confirmado', bg: '#EAFAF5', text: '#0D7E5F' },
-  concluido:  { label: 'Concluído',  bg: '#EAFAF5', text: '#0D7E5F' },
-  cancelado:  { label: 'Cancelado',  bg: '#FEF2F2', text: '#DC2626' },
-  faltou:     { label: 'Faltou',     bg: '#FEF3E2', text: '#B45309' },
-};
-
-// ── Constantes de cor ────────────────────────────────────────
-
-
-// ── Componente principal ─────────────────────────────────────
+/** Quantos horários em aberto a lista do dia mostra antes de "Ver todos". */
+const NA_LISTA = 4;
 
 function Dashboard() {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
   const { user, empresaAtiva } = useAuthStore();
   const { pode } = usePermissoes();
   const podeVerEstoque = pode('estoque.acessar');
@@ -100,1040 +48,294 @@ function Dashboard() {
   const [mesSolicitado, setMesSolicitado] = useState<string | null>(null);
 
   const {
-    nav,
-    kpisMes,
-    kpisAnt,
-    sparkline,
-    sparklineAnterior,
-    diasDoMes,
-    meta,
-    metaValor,
-    metaPronta,
-    isOwner,
-    retiradasMes,
-    emprestimosAbertos,
-    despesasVencendo,
-    reconquista,
-    aniversariantes,
-    hojePronto,
-    agendamentosHoje,
-    receitaHoje,
-    receitaMes,
-    variacaoReceitaMes,
-    comissoesPendentes,
-    estoqueBaixo,
-    comandasNaoFechadas,
-    financeiroPronto,
-    comissoesPendentesPronto,
-    mesDosNumeros,
-    trocaMes,
-    agendadas,
-    receitaPrevista,
-    isLoading,
-    isError,
-    erro,
-    refetch,
+    nav, kpisMes, kpisAnt, sparkline, sparklineAnterior, diasDoMes, meta, metaValor, metaPronta, isOwner,
+    retiradasMes, emprestimosAbertos, despesasVencendo, reconquista, aniversariantes, hojePronto, agendamentosHoje,
+    receitaHoje, receitaMes, variacaoReceitaMes, comissoesPendentes, estoqueBaixo, comandasNaoFechadas, financeiroPronto,
+    comissoesPendentesPronto, mesDosNumeros, trocaMes, agendadas, receitaPrevista, isLoading, isError, erro, refetch,
   } = useDashboard(mesSolicitado, { podeVerFinanceiro, podeFecharComanda });
   // Troca de mês em curso: números do mês anterior esmaecidos até os novos chegarem.
   const opacidadeMes = trocaMes.atualizando ? 0.45 : 1;
 
-  // Sino = avisos não lidos + alertas que pedem ação (contagemSino, igual ao web). null = sem número.
-  const countNotifNaoLidas = useSino() ?? 0;
-
-  const [fontsLoaded] = useFonts({
-    Fraunces_400Regular,
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
-
   const agora = useRelogio();
   const hoje = dataDoDia(hojeBRT(agora));
+  const dia = format(hoje, "EEEE',' d 'de' MMMM", { locale: ptBR });
   const [mostrarTudo, mostrar] = useState(false);
   const fila = filaDoDia(agendamentosHoje, agora.getTime(), mostrarTudo);
-  const dataFormatada = format(hoje, "EEEE',' d 'de' MMMM", { locale: ptBR });
-  const dataCapitalizada = dataFormatada.charAt(0).toUpperCase() + dataFormatada.slice(1);
+  const lista = mostrarTudo ? fila.visiveis : fila.visiveis.slice(0, NA_LISTA);
+  const concluidos = agendamentosHoje.filter(a => a.status === 'concluido').length;
+  const marcadoHoje = faturamentoPrevistoDia(agendamentosHoje);
 
   const onRefresh = useCallback(() => { refetch(); }, [refetch]);
+  const abrir = (rota: string) => router.push(`/(empresa)/${rota}` as never);
 
-  if (!fontsLoaded) return null;
-
-  const cartoesMes = cartoesKpiDashboard(kpisMes, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt: formatarMoeda });
-
-  // ── RENDER ──────────────────────────────────────────────────
-  return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BarraDeStatus comFundo />
-      <StatusBar barStyle="light-content" backgroundColor={COR_FAIXA} />
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />
-        }
-      >
-        {/* ── Header ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: -8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada()}
-          style={{
-            // Faixa roxa do topo (redesign Fichário, 2026-12)
-            backgroundColor: COR_FAIXA,
-            paddingTop: insets.top + 12,
-            paddingHorizontal: 16,
-            paddingBottom: 14,
-            marginBottom: 12,
-          }}
-        >
-          <BuscaGlobal soBusca />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} claro />
-
-          <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
-            <PrivacyToggle color="#fff" bg="rgba(255,255,255,0.1)" borderColor="transparent" size={40} redondo />
-            <TouchableOpacity
-              onPress={() => router.push('/(empresa)/notificacoes' as any)}
-              accessibilityLabel="Notificações"
-              style={{
-                width: 40, height: 40,
-                borderRadius: 20,
-                backgroundColor: 'rgba(255,255,255,0.1)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Bell size={16} color="#fff" strokeWidth={1.8} />
-              {/* Badge de notificação — count de não lidas */}
-              {countNotifNaoLidas > 0 && (
-                <View style={{
-                  position: 'absolute',
-                  top: -4, right: -4,
-                  minWidth: 16, height: 16,
-                  borderRadius: 8,
-                  backgroundColor: C.rose,
-                  borderWidth: 1.5,
-                  borderColor: COR_FAIXA,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 3,
-                }}>
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_700Bold',
-                    fontSize: 9, color: '#fff', lineHeight: 11,
-                  }}>
-                    {countNotifNaoLidas > 9 ? '9+' : countNotifNaoLidas}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push('/(empresa)/configuracoes' as any)}
-              accessibilityLabel="Configurações"
-              style={{
-                width: 40, height: 40,
-                borderRadius: 20,
-                overflow: 'hidden',
-              }}
-            >
-              <LinearGradient
-                colors={[C.primary, '#5B2D99']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_700Bold',
-                  fontSize: 13,
-                  color: '#fff',
-                }}>
-                  {iniciaisNome(user?.nome ?? 'U')}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#E3DAF2' }}>{dataCapitalizada}</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, color: '#fff', lineHeight: 29 }}>
-                {saudacao(primeiroNome(user?.nome), agora)}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => router.push('/(empresa)/novo-agendamento')} accessibilityRole="button"
-              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 11, backgroundColor: '#fff', gap: 6, paddingHorizontal: 12 }}>
-              <CalendarPlus size={16} color={COR_FAIXA} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', color: COR_FAIXA }}>Agendar</Text>
-            </TouchableOpacity>
-          </View>
-        </MotiView>
-
-        <View style={{ marginHorizontal: 16, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.text }}>Hoje no estúdio</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/(empresa)/agenda')}
-            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', color: C.primaryTexto }}>
-              {horaBRT(agora.toISOString())} · Ver agenda
-            </Text>
-            <ChevronRight size={16} color={C.primaryTexto} />
-          </TouchableOpacity>
-        </View>
-        {fila.proximo && <ProximoHorario key={fila.proximo.id} ag={fila.proximo} />}
-
-        {/* ── Navegação de mês (nunca o futuro) ── */}
-        {podeVerFinanceiro && (
-          <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <SeletorMes rotulo={rotuloMesAno(nav.chave)}
-              onAnterior={() => setMesSolicitado(nav.anterior)}
-              onSeguinte={nav.seguinte ? () => setMesSolicitado(nav.seguinte) : null}/>
-            {!nav.isMesAtual && (
-              <TouchableOpacity onPress={() => setMesSolicitado(null)} style={{ height: 32, justifyContent: 'center', backgroundColor: C.primarySoft, borderRadius: 999, paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.primaryTexto }}>Hoje</Text>
-              </TouchableOpacity>
-            )}
-            {trocaMes.aviso && (
-              <View accessibilityRole="progressbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 4, flexShrink: 1 }}>
-                <ActivityIndicator size="small" color={C.text4} />
-                <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: C.text4, flexShrink: 1 }}>
-                  {trocaMes.aviso}
-                </Text>
-              </View>
-            )}
+  const numeros: Numero[] = cartoesKpiDashboard(kpisMes, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt: formatarMoeda }).map(c => ({
+    rotulo: c.rotulo, valor: c.valor, sigiloso: true,
+    tom: c.tom === 'negativo' ? 'rosa' : c.tom === 'alerta' ? 'ambar' : undefined,
+    apoio: (c.delta !== null || c.sub) ? (
+      <>
+        {c.delta !== null && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {c.delta >= 0 ? <TrendingUp size={13} color={C.greenTexto} strokeWidth={2} /> : <TrendingDown size={13} color={C.rose} strokeWidth={2} />}
+            <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: c.delta >= 0 ? C.greenTexto : C.rose }}>{Math.abs(c.delta)}%</Text>
           </View>
         )}
+        {c.sub && <SecretText style={{ fontFamily: c.subDestaque ? F.semi : F.normal, fontSize: 12.5, color: c.subDestaque ? C.amberTexto : C.text3 }}>{c.sub}</SecretText>}
+      </>
+    ) : undefined,
+  }));
+  if (podeVerFinanceiro) numeros.push({
+    rotulo: 'Clientes agendadas',
+    valor: agendadas === null ? '—' : String(agendadas.mes.clientes),
+    apoio: agendadas === null ? undefined
+      : nav.isMesAtual ? `${agendadas.dia.clientes} hoje, ${agendadas.semana.clientes} nesta semana`
+      : nav.isFuturo ? 'Agendadas até agora' : `Em ${rotuloMesAno(nav.chave)}`,
+  });
 
-        {/* ── Card hero receita ── */}
-        {podeVerFinanceiro && (
-          <MotiView
-            from={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: opacidadeMes, scale: 1 }}
-            transition={entrada(100)}
-            style={{ marginHorizontal: 16, marginBottom: 12 }}
-          >
-              <LinearGradient
-                colors={['#2C1654', '#3D1F72']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{
-                  borderRadius: 20,
-                  padding: 22,
-                  overflow: 'hidden',
-                  shadowColor: '#1A0A3C',
-                  shadowOpacity: 0.25,
-                  shadowRadius: 16,
-                  shadowOffset: { width: 0, height: 6 },
-                  elevation: 8,
-                }}
-              >
-                <TouchableOpacity accessibilityRole="button" accessibilityHint="Abrir Financeiro"
-                  onPress={() => router.push('/(empresa)/financeiro')} activeOpacity={0.92}>
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_500Medium',
-                  fontSize: 12,
-                  color: '#E3DAF2',
-                  letterSpacing: 1.5,
-                  textTransform: 'uppercase',
-                  marginBottom: 8,
-                }}>
-                  {nav.isFuturo ? 'Receita prevista' : 'Receita do Mês'} · {rotuloMesAno(mesDosNumeros)}
+  const atalhos = [
+    { icone: CalendarPlus, nome: 'Agendar', tom: 'marca' as const, rota: 'novo-agendamento', ver: true },
+    { icone: Receipt, nome: 'Comanda', tom: 'rosa' as const, rota: 'nova-comanda', ver: podeFecharComanda },
+    { icone: UserPlus, nome: 'Cliente', tom: 'verde' as const, rota: 'novo-cliente', ver: pode('clientes.cadastrar') },
+    { icone: Banknote, nome: 'Despesa', tom: 'ambar' as const, rota: 'nova-despesa', ver: pode('despesas.gerenciar') },
+  ].filter(a => a.ver);
+
+  // ── Para resolver: cada linha leva à tela que resolve ──
+  const seta = <ChevronRight size={18} color={C.text4} strokeWidth={2} />;
+  const resolver: { id: string; no: (primeira: boolean) => ReactNode }[] = [];
+  if (podeFecharComanda && comandasNaoFechadas.quantidade > 0 && comandasNaoFechadas.maisAntiga) {
+    const antiga = comandasNaoFechadas.maisAntiga;
+    resolver.push({ id: 'comandas', no: p => (
+      <Linha key="comandas" primeira={p} antes={<QuadroIcone icone={Receipt} tom="rosa" />} depois={seta} onPress={() => abrir(`agendamento/${antiga.id}`)}
+        titulo={`${comandasNaoFechadas.quantidade} ${comandasNaoFechadas.quantidade === 1 ? 'comanda não fechada' : 'comandas não fechadas'}`}
+        apoio={`A mais antiga é de ${rotuloDataHoraBRT(antiga.data_hora_inicio)}`} />
+    ) });
+  }
+  if (podeVerFinanceiro) for (const d of despesasVencendo) resolver.push({ id: d.id, no: p => (
+    <Linha key={d.id} primeira={p} antes={<QuadroIcone icone={Banknote} tom="ambar" />} depois={seta} onPress={() => abrir('financeiro')} titulo={d.descricao}
+      apoio={<Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
+        <SecretText>{formatarMoeda(Number(d.valor))}</SecretText>{`, vence em ${d.data_vencimento.slice(8, 10)}/${d.data_vencimento.slice(5, 7)}`}
+      </Text>} />
+  ) });
+  if (podeVerFinanceiro && comissoesPendentes.quantidade > 0) resolver.push({ id: 'comissoes', no: p => (
+    <Linha key="comissoes" primeira={p} antes={<QuadroIcone icone={Percent} tom="ambar" />} depois={seta} onPress={() => abrir('comissoes')} titulo="Comissões a pagar"
+      apoio={<Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
+        <SecretText>{comissoesPendentesPronto ? formatarMoeda(comissoesPendentes.total) : '—'}</SecretText>{` em ${comissoesPendentes.quantidade} ${comissoesPendentes.quantidade === 1 ? 'serviço' : 'serviços'}`}
+      </Text>} />
+  ) });
+  if (podeVerEstoque) for (const produto of estoqueBaixo) resolver.push({ id: produto.id, no: p => (
+    <Linha key={produto.id} primeira={p} antes={<QuadroIcone icone={Package} tom="ambar" />} depois={seta} onPress={() => abrir('estoque')}
+      titulo={produto.nome} apoio={`Restam ${produto.estoque_atual}, o mínimo é ${produto.estoque_minimo}`} />
+  ) });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={C.accent} />}
+      >
+        <FaixaTopo marginBottom={0}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <LogoEmpresa nome={empresaAtiva?.nome ?? 'Meu Estúdio'} logoUrl={empresaAtiva?.logo_url} tamanho={46} claro soLogo />
+            <View style={{ flex: 1 }}>
+              <CabecalhoTela rotulo={empresaAtiva?.nome ?? 'Meu Estúdio'} titulo={saudacao(primeiroNome(user?.nome), agora)}
+                apoio={dia.charAt(0).toUpperCase() + dia.slice(1)} />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14 }}>
+            {/* Navegação de mês */}
+            {podeVerFinanceiro && (
+              <SeletorMes rotulo={rotuloMesAno(nav.chave)}
+                onAnterior={() => setMesSolicitado(nav.anterior)}
+                onSeguinte={nav.seguinte ? () => setMesSolicitado(nav.seguinte) : null} />
+            )}
+            <Espacador />
+            <BotaoCriar rotulo="Agendar" icone={CalendarPlus} onPress={() => abrir('novo-agendamento')} />
+          </View>
+          {podeVerFinanceiro && (!nav.isMesAtual || trocaMes.aviso) && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+              {!nav.isMesAtual && (
+                <Toque onPress={() => setMesSolicitado(null)} accessibilityRole="button"
+                  style={{ minHeight: 36, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 18, paddingHorizontal: 14 }}>
+                  <Text style={{ fontFamily: F.forte, fontSize: 13.5, color: '#FFFFFF' }}>Voltar para hoje</Text>
+                </Toque>
+              )}
+              {trocaMes.aviso && (
+                <View accessibilityRole="progressbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                  <ActivityIndicator size="small" color={C.faixaTexto2} />
+                  <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 12.5, color: C.faixaTexto2, flexShrink: 1 }}>{trocaMes.aviso}</Text>
+                </View>
+              )}
+            </View>
+          )}
+        </FaixaTopo>
+
+        {fila.proximo && <ProximoHorario key={fila.proximo.id} ag={fila.proximo} />}
+
+        <View style={{ padding: 16, gap: 14 }}>
+          {/* Erro ao carregar: nunca mostrar zeros no lugar dos números */}
+          {isError && (
+            <Toque onPress={() => refetch()} accessibilityRole="button"
+              style={{ backgroundColor: C.roseSoft, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+              <Text style={{ fontFamily: F.forte, fontSize: 14, color: C.rose, marginBottom: 2 }}>Não foi possível carregar o painel</Text>
+              <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text2 }}>{erro?.message ?? 'Falha ao buscar alguns dados'}. Toque para tentar de novo.</Text>
+            </Toque>
+          )}
+
+          {/* ── O dia no estúdio ── */}
+          <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada()}>
+            <Painel>
+              <TituloPainel titulo="O dia no estúdio" acao={<Atalho texto="Abrir agenda" icone={ChevronRight} onPress={() => abrir('agenda')} />} />
+              {hojePronto && agendamentosHoje.length > 0 && (
+                <Text style={{ paddingHorizontal: 16, paddingBottom: 12, fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>
+                  {`${agendamentosHoje.length} ${agendamentosHoje.length === 1 ? 'horário' : 'horários'}, ${concluidos} ${concluidos === 1 ? 'concluído' : 'concluídos'}, `}
+                  <SecretText>{formatarMoeda(marcadoHoje)}</SecretText> na agenda.
+                  {podeVerFinanceiro && <>{'\n'}Faturado hoje: <SecretText style={{ fontFamily: F.forte, color: C.text }}>{hojePronto ? formatarMoeda(receitaHoje) : '—'}</SecretText></>}
                 </Text>
+              )}
+              {!hojePronto && !isError ? (
+                <View style={{ padding: 16, gap: 10 }}>{[1, 2, 3].map(i => <Sk key={i} h={46} r={10} />)}</View>
+              ) : agendamentosHoje.length === 0 ? (
+                <Vazio icone={Calendar} titulo="Nenhum horário hoje" texto="O que for marcado para hoje aparece aqui." />
+              ) : lista.map((ag, i) => (
+                <MotiView key={ag.id} from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={entrada(i * 25)}>
+                  <Linha onPress={() => abrir(`agendamento/${ag.id}`)}
+                    antes={<><Text style={{ width: 44, fontFamily: F.semi, fontSize: 14.5, color: C.text2 }}>{horaBRT(ag.data_hora_inicio)}</Text><Retrato nome={ag.cliente?.nome} tamanho={36} /></>}
+                    titulo={ag.cliente?.nome ?? 'Cliente'}
+                    apoio={`${ag.servico?.nome ?? 'Atendimento'}, com ${primeiroNome(ag.profissional?.nome) || 'a equipe'}`}
+                    depois={<View style={{ alignItems: 'flex-end', gap: 4 }}>
+                      <SecretText style={{ fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{formatarMoeda(ag.valor)}</SecretText>
+                      <SeloSituacao status={ag.status} />
+                    </View>} />
+                </MotiView>
+              ))}
+              {(mostrarTudo ? agendamentosHoje.length > NA_LISTA : agendamentosHoje.length > lista.length) && (
+                <Toque onPress={() => mostrar(!mostrarTudo)} accessibilityRole="button"
+                  style={{ minHeight: 50, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: C.linha }}>
+                  <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.accent }}>{mostrarTudo ? 'Mostrar menos' : `Ver os ${agendamentosHoje.length} horários`}</Text>
+                </Toque>
+              )}
+            </Painel>
+          </MotiView>
 
-                <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{
-                  fontFamily: 'PlusJakartaSans_700Bold',
-                  fontSize: 44,
-                  color: '#fff',
-                  lineHeight: 48,
-                  letterSpacing: -1,
-                  marginBottom: 10,
-                }}>{nav.isFuturo
-                  ? (receitaPrevista === null ? '—' : formatarMoeda(receitaPrevista))
-                  : financeiroPronto ? formatarMoeda(receitaMes) : '—'}</SecretText>
-                {nav.isFuturo && (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>
-                    Soma do que já está agendado até agora. Muda conforme entram novos horários.
-                  </Text>
-                )}
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          {/* ── Receita do mês ── */}
+          {podeVerFinanceiro && (
+            <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: opacidadeMes, translateY: 0 }} transition={entrada(60)}>
+              <Painel style={{ padding: 16 }}>
+                <Toque accessibilityRole="button" accessibilityHint="Abrir Financeiro" onPress={() => abrir('financeiro')}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={{ flex: 1, fontFamily: F.medio, fontSize: 14, color: C.text3 }}>
+                      {nav.isFuturo ? 'Receita prevista' : 'Receita'} de {rotuloMesAno(mesDosNumeros)}
+                    </Text>
+                    <ChevronRight size={18} color={C.text4} strokeWidth={2} />
+                  </View>
+                  <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
+                    style={{ fontFamily: F.forte, fontSize: 34, lineHeight: 42, letterSpacing: -1, color: C.text }}>{nav.isFuturo
+                      ? (receitaPrevista === null ? '—' : formatarMoeda(receitaPrevista))
+                      : financeiroPronto ? formatarMoeda(receitaMes) : '—'}</SecretText>
+                  {nav.isFuturo && (
+                    <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 }}>
+                      Soma do que já está agendado até agora. Muda conforme entram novos horários.
+                    </Text>
+                  )}
                   {variacaoReceitaMes !== null && !nav.isFuturo && (
-                    <View style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: 'rgba(255,255,255,0.1)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.08)',
-                      borderRadius: 20,
-                      paddingVertical: 4,
-                      paddingHorizontal: 10,
-                    }}>
-                      {variacaoReceitaMes >= 0
-                        ? <TrendingUp size={10} color="#A8F0D4" strokeWidth={2.5} />
-                        : <TrendingDown size={10} color="#F4B8CE" strokeWidth={2.5} />}
-                      <Text style={{
-                        fontFamily: 'PlusJakartaSans_700Bold',
-                        fontSize: 11,
-                        color: variacaoReceitaMes >= 0 ? '#A8F0D4' : '#F4B8CE',
-                      }}>
-                        <SecretText>{`${variacaoReceitaMes >= 0 ? '+' : ''}${variacaoReceitaMes}%`}</SecretText> vs mês anterior
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+                      {variacaoReceitaMes >= 0 ? <TrendingUp size={15} color={C.greenTexto} strokeWidth={2} /> : <TrendingDown size={15} color={C.rose} strokeWidth={2} />}
+                      <Text style={{ flexShrink: 1, fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
+                        <SecretText style={{ fontFamily: F.forte, color: variacaoReceitaMes >= 0 ? C.greenTexto : C.rose }}>{`${Math.abs(variacaoReceitaMes)}%`}</SecretText>
+                        {` ${nav.isMesAtual ? 'sobre o mesmo período de' : 'sobre'} ${rotuloMesAno(somarMeses(mesDosNumeros, -1)).split(' ')[0].toLowerCase()}`}
                       </Text>
                     </View>
                   )}
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_600SemiBold',
-                    fontSize: 11,
-                    color: 'rgba(255,255,255,0.85)',
-                  }}>
-                    Lucro <SecretText>{financeiroPronto ? formatarMoeda(kpisMes.lucro) : '—'}</SecretText>
+                  <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, marginTop: 3 }}>
+                    Lucro <SecretText style={{ fontFamily: F.forte, color: C.text }}>{financeiroPronto ? formatarMoeda(kpisMes.lucro) : '—'}</SecretText>
                   </Text>
-                  <Text style={{
-                    fontFamily: 'PlusJakartaSans_400Regular',
-                    fontSize: 11,
-                    color: '#E3DAF2',
-                  }}>
-                    Abrir financeiro ›
-                  </Text>
-                </View>
-                {kpisMes.mesesComFechamento.length > 0 && (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 8 }}>
-                    Mês com fechamento importado — a linha mostra só os lançamentos ao vivo.
-                  </Text>
+                  {kpisMes.mesesComFechamento.length > 0 && (
+                    <Text style={{ fontFamily: F.normal, fontSize: 13, lineHeight: 18, color: C.text3, marginTop: 6 }}>
+                      Mês com fechamento importado: a linha mostra só os lançamentos feitos no app.
+                    </Text>
+                  )}
+                </Toque>
+
+                {/* ── Meta do mês ── */}
+                {metaPronta && meta.temMeta && (
+                  <View style={{ marginTop: 16, gap: 7 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                      <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text2 }}>Meta do mês</Text>
+                      <SecretText style={{ fontFamily: F.semi, fontSize: 13.5, color: C.text2 }}>{formatarMoeda(metaValor)}</SecretText>
+                    </View>
+                    <View style={{ height: 8, borderRadius: 4, backgroundColor: C.trilho, overflow: 'hidden' }}>
+                      <View style={{ height: 8, borderRadius: 4, width: `${meta.percentual}%`, backgroundColor: meta.atingida ? C.green : C.accent }} />
+                    </View>
+                    <SecretText style={{ fontFamily: F.normal, fontSize: 13, color: C.text3 }}>{rotuloProgressoMeta(meta, formatarMoeda)}</SecretText>
+                  </View>
                 )}
-                </TouchableOpacity>
+
                 {/* Linha de desempenho: mês exibido x mês anterior (não existe para mês futuro). */}
                 {!nav.isFuturo && financeiroPronto && (
                   <LinhaDesempenho atual={sparkline} anterior={sparklineAnterior} totalDias={diasDoMes}
                     rotuloAtual={rotuloMesAno(mesDosNumeros).split(' ')[0]}
                     rotuloAnterior={rotuloMesAno(somarMeses(mesDosNumeros, -1)).split(' ')[0]} />
                 )}
-              </LinearGradient>
-          </MotiView>
-        )}
-
-        {/* ── Erro ao carregar: nunca mostrar zeros no lugar dos números ── */}
-        {isError && (
-          <TouchableOpacity
-            onPress={() => refetch()}
-            activeOpacity={0.8}
-            style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.roseSoft, borderWidth: 1, borderColor: C.rose, borderRadius: 14, padding: 12 }}
-          >
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.rose, marginBottom: 2 }}>
-              Não foi possível carregar o painel
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text2 }}>
-              {erro?.message ?? 'Falha ao buscar alguns dados'} · Toque para tentar de novo
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* ── KPIs do mês (mesma lista do web) ── */}
-        {podeVerFinanceiro && financeiroPronto && (
-          <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8, opacity: opacidadeMes }}>
-            {cartoesMes.map(c => {
-              const cor = c.tom === 'negativo' ? C.rose : c.tom === 'alerta' ? C.amberTexto : C.primaryTexto;
-              return (
-                <View key={c.id} style={{ width: '48%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 12 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>{c.rotulo}</Text>
-                  <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: cor }}>{c.valor}</SecretText>
-                  {c.delta !== null && (
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, color: c.delta >= 0 ? C.greenTexto : C.rose, marginTop: 4 }}>
-                      {c.delta >= 0 ? '▲' : '▼'} {Math.abs(c.delta)}%
-                    </Text>
-                  )}
-                  {c.sub && (
-                    <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: c.subDestaque ? 'PlusJakartaSans_600SemiBold' : 'PlusJakartaSans_400Regular', fontSize: 10, color: c.subDestaque ? C.amberTexto : C.text4, marginTop: 4 }}>{c.sub}</SecretText>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        {/* ── KPIs mini ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 6 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(160)}
-          style={{
-            marginHorizontal: 16,
-            marginBottom: 20,
-            flexDirection: 'row',
-            gap: 8,
-          }}
-        >
-          {/* Agendamentos hoje */}
-          <View style={{
-            flex: 1,
-            backgroundColor: C.surface,
-            borderWidth: 1,
-            borderColor: C.border,
-            borderRadius: 16,
-            padding: 14,
-            shadowColor: C.primary,
-            shadowOpacity: 0.04,
-            shadowRadius: 6,
-            elevation: 1,
-          }}>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_500Medium',
-              fontSize: 9,
-              color: C.text3,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-              marginBottom: 8,
-            }}>
-              Hoje
-            </Text>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_700Bold',
-              fontSize: 28,
-              color: C.text,
-              lineHeight: 30,
-              marginBottom: 4,
-            }}>
-              {agendamentosHoje.length}
-            </Text>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_400Regular',
-              fontSize: 10,
-              color: C.text3,
-            }}>
-              agendamentos
-            </Text>
-          </View>
-
-          {/* Receita hoje */}
-          {podeVerFinanceiro && (
-          <View style={{
-            flex: 1,
-            backgroundColor: C.surface,
-            borderWidth: 1,
-            borderColor: C.border,
-            borderRadius: 16,
-            padding: 14,
-            shadowColor: C.primary,
-            shadowOpacity: 0.04,
-            shadowRadius: 6,
-            elevation: 1,
-          }}>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_500Medium',
-              fontSize: 9,
-              color: C.text3,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-              marginBottom: 8,
-            }}>
-              Receita Hoje
-            </Text>
-            <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{
-              fontFamily: 'PlusJakartaSans_700Bold',
-              fontSize: 20,
-              color: C.greenTexto,
-              lineHeight: 22,
-              marginBottom: 4,
-            }}>{hojePronto ? formatarMoeda(receitaHoje) : '—'}</SecretText>
-            <View style={{
-              backgroundColor: C.greenSoft,
-              borderRadius: 6,
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              alignSelf: 'flex-start',
-            }}>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_700Bold',
-                fontSize: 9,
-                color: C.greenTexto,
-              }}>
-                confirmada
-              </Text>
-            </View>
-          </View>
-
+              </Painel>
+            </MotiView>
           )}
 
-          {/* Comissões pendentes */}
-          {podeVerFinanceiro && (
-          <View style={{
-            flex: 1,
-            backgroundColor: C.surface,
-            borderWidth: 1,
-            borderColor: C.border,
-            borderRadius: 16,
-            padding: 14,
-            shadowColor: C.primary,
-            shadowOpacity: 0.04,
-            shadowRadius: 6,
-            elevation: 1,
-          }}>
-            <Text style={{
-              fontFamily: 'PlusJakartaSans_500Medium',
-              fontSize: 9,
-              color: C.text3,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-              marginBottom: 8,
-            }}>
-              Comissões
-            </Text>
-            <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{
-              fontFamily: 'PlusJakartaSans_700Bold',
-              fontSize: 20,
-              color: C.amberTexto,
-              lineHeight: 22,
-              marginBottom: 4,
-            }}>{comissoesPendentesPronto ? formatarMoeda(comissoesPendentes.total) : '—'}</SecretText>
-            <View style={{
-              backgroundColor: C.amberSoft,
-              borderRadius: 6,
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              alignSelf: 'flex-start',
-            }}>
-              <Text style={{
-                fontFamily: 'PlusJakartaSans_700Bold',
-                fontSize: 9,
-                color: C.amberTexto,
-              }}>
-                pendente
-              </Text>
-            </View>
-          </View>
+          {/* ── Para resolver ── */}
+          {resolver.length > 0 && (
+            <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(100)}>
+              <Painel>
+                <TituloPainel titulo="Para resolver" acao={<Contagem n={resolver.length} />} />
+                {resolver.map((r, i) => r.no(i === 0))}
+              </Painel>
+            </MotiView>
           )}
-        </MotiView>
 
-        {/* ── Clientes agendadas (mesma regra do web: pessoas diferentes, sem cancelados) ── */}
-        {podeVerFinanceiro && (
-          <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <CalendarPlus size={17} color={C.primaryTexto} strokeWidth={2} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1 }}>
-                Clientes agendadas · {rotuloMesAno(nav.chave)}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
-                {agendadas === null ? ' '
-                  : nav.isMesAtual ? `${agendadas.dia.clientes} hoje · ${agendadas.semana.clientes} nesta semana`
-                  : nav.isFuturo ? 'Agendadas até agora' : 'No mês'}
-              </Text>
-            </View>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: C.primaryTexto }}>
-              {agendadas === null ? '—' : agendadas.mes.clientes}
-            </Text>
-          </View>
-        )}
-
-        {/* ── Meta do mês ── */}
-        {podeVerFinanceiro && metaPronta && meta.temMeta && (
-          <View style={{ opacity: opacidadeMes, marginHorizontal: 16, marginBottom: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 1 }}>Meta do mês</Text>
-              <SecretText style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text2 }}>{formatarMoeda(kpisMes.bruto)} / {formatarMoeda(metaValor)}</SecretText>
-            </View>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: C.primarySoft, overflow: 'hidden' }}>
-              <View style={{ height: 8, borderRadius: 4, width: `${meta.percentual}%`, backgroundColor: meta.atingida ? C.green : C.accent }} />
-            </View>
-            <SecretText style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10, color: C.text3, marginTop: 6 }}>{rotuloProgressoMeta(meta, formatarMoeda)}</SecretText>
-          </View>
-        )}
-
-        {/* ── Ações rápidas ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 6 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(200)}
-        >
-          <Text style={{
-            fontFamily: 'PlusJakartaSans_600SemiBold',
-            fontSize: 11,
-            color: C.text3,
-            textTransform: 'uppercase',
-            letterSpacing: 1.5,
-            marginHorizontal: 16,
-            marginBottom: 10,
-          }}>
-            Ações rápidas
-          </Text>
-
-          <View style={{
-            marginHorizontal: 16,
-            flexDirection: 'row',
-            gap: 8,
-            marginBottom: 20,
-          }}>
-            {[
-              { icon: Calendar, label: 'Agendar', bg: C.primarySoft, color: C.primaryTexto, route: '/(empresa)/novo-agendamento' },
-              { icon: FileText, label: 'Comanda', bg: C.roseSoft, color: C.rose, route: '/(empresa)/nova-comanda' },
-              { icon: User, label: 'Cliente', bg: C.greenSoft, color: C.greenTexto, route: '/(empresa)/novo-cliente' },
-              { icon: DollarSign, label: 'Despesa', bg: C.amberSoft, color: C.amberTexto, route: '/(empresa)/nova-despesa' },
-            ].filter(item => {
-              if (item.route === '/(empresa)/nova-comanda') return podeFecharComanda;
-              if (item.route === '/(empresa)/novo-cliente') return pode('clientes.cadastrar');
-              if (item.route === '/(empresa)/nova-despesa') return pode('despesas.gerenciar');
-              return true;
-            }).map(({ icon: Icon, label, bg, color, route }) => (
-              <TouchableOpacity
-                key={label}
-                onPress={() => router.push(route as any)}
-                style={{
-                  flex: 1,
-                  backgroundColor: C.surface,
-                  borderWidth: 1,
-                  borderColor: C.border,
-                  borderRadius: 14,
-                  paddingVertical: 14,
-                  paddingHorizontal: 6,
-                  alignItems: 'center',
-                  gap: 7,
-                  shadowColor: C.primary,
-                  shadowOpacity: 0.04,
-                  shadowRadius: 6,
-                  elevation: 1,
-                }}
-              >
-                <View style={{
-                  width: 34, height: 34,
-                  borderRadius: 10,
-                  backgroundColor: bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  <Icon size={16} color={color} strokeWidth={2} />
-                </View>
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_600SemiBold',
-                  fontSize: 9,
-                  color: C.text2,
-                  textAlign: 'center',
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                }}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
+          {/* ── Ações rápidas ── */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {atalhos.map(a => (
+              <Toque key={a.nome} onPress={() => abrir(a.rota)} accessibilityRole="button"
+                style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16 }}>
+                <QuadroIcone icone={a.icone} tom={a.tom} tamanho={38} />
+                <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 13, color: C.text2 }}>{a.nome}</Text>
+              </Toque>
             ))}
           </View>
-        </MotiView>
 
-        {/* ── Agenda de hoje ── */}
-        <MotiView
-          from={{ opacity: 0, translateY: 8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(240)}
-        >
-          <View style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginHorizontal: 16,
-            marginBottom: 12,
-          }}>
-            <Text style={{
-              fontFamily: 'Fraunces_600SemiBold',
-              fontSize: 20,
-              color: C.text,
-            }}>
-              Agenda de Hoje
-            </Text>
-            {fila.alternavel && <TouchableOpacity onPress={() => mostrar(!mostrarTudo)} accessibilityRole="button"
-              style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>
-                {mostrarTudo ? 'Só em aberto' : 'Ver todos'}
-              </Text>
-            </TouchableOpacity>}
-          </View>
+          {/* ── Números do mês (mesma lista do web) ── */}
+          {podeVerFinanceiro && financeiroPronto && (
+            <View style={{ opacity: opacidadeMes }}><Numeros itens={numeros} /></View>
+          )}
 
-          <View style={{ marginHorizontal: 16, gap: 6 }}>
-            {!hojePronto && !isError ? (
-              [1, 2, 3].map(i => <Sk key={i} h={60} r={10} />)
-            ) : agendamentosHoje.length === 0 ? (
-              <View style={{
-                backgroundColor: C.surface,
-                borderWidth: 1,
-                borderColor: C.border,
-                borderRadius: 16,
-                padding: 20,
-                alignItems: 'center',
-              }}>
-                <Calendar size={24} color={C.text4} strokeWidth={1.5} />
-                <Text style={{
-                  fontFamily: 'PlusJakartaSans_400Regular',
-                  fontSize: 13,
-                  color: C.text3,
-                  marginTop: 8,
-                }}>
-                  Nenhum agendamento para hoje
-                </Text>
-              </View>
-            ) : (
-              fila.visiveis.map((ag, i) => {
-                const hora = horaBRT(ag.data_hora_inicio);
-                const statusCfg = STATUS_CONFIG[ag.status] ?? STATUS_CONFIG.agendado;
-                const [c1, c2] = avatarColors(ag.cliente?.nome ?? 'A');
-
-                return (
-                  <MotiView
-                    key={ag.id}
-                    from={{ opacity: 0, translateX: -8 }}
-                    animate={{ opacity: 1, translateX: 0 }}
-                    transition={entrada(i * 25)}
-                  >
-                    <TouchableOpacity
-                      onPress={() => router.push(`/(empresa)/agendamento/${ag.id}` as any)}
-                      style={{
-                        backgroundColor: C.surface,
-                        borderWidth: 1,
-                        borderColor: C.border,
-                        borderRadius: 12,
-                        paddingHorizontal: 10,
-                        paddingVertical: 14,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 12,
-                        shadowColor: C.primary,
-                        shadowOpacity: 0.04,
-                        shadowRadius: 6,
-                        elevation: 1,
-                      }}
-                    >
-                      {/* Hora */}
-                      <View style={{ minWidth: 42, alignItems: 'center' }}>
-                        <Text style={{
-                          fontFamily: 'PlusJakartaSans_700Bold',
-                          fontSize: 13,
-                          color: C.text,
-                          lineHeight: 16,
-                        }}>
-                          {hora}
-                        </Text>
-                      </View>
-
-                      {/* Avatar */}
-                      <LinearGradient
-                        colors={[c1, c2]}
-                        style={{
-                          width: 32, height: 32,
-                          borderRadius: 10,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Text style={{
-                          fontFamily: 'PlusJakartaSans_700Bold',
-                          fontSize: 11,
-                          color: '#fff',
-                        }}>
-                          {iniciaisNome(ag.cliente?.nome ?? 'CL')}
-                        </Text>
-                      </LinearGradient>
-
-                      {/* Info */}
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            fontFamily: 'PlusJakartaSans_600SemiBold',
-                            fontSize: 13,
-                            color: C.text,
-                            marginBottom: 2,
-                          }}
-                        >
-                          {ag.cliente?.nome}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            fontFamily: 'PlusJakartaSans_400Regular',
-                            fontSize: 11,
-                            color: C.text3,
-                          }}
-                        >
-                          {ag.servico?.nome} · {ag.profissional?.nome}
-                        </Text>
-                      </View>
-
-                      {/* Valor + status */}
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{
-                          fontFamily: 'PlusJakartaSans_700Bold',
-                          fontSize: 13,
-                          color: C.text,
-                          marginBottom: 4,
-                        }}>
-                          <SecretText>{formatarMoeda(ag.valor)}</SecretText>
-                        </Text>
-                        <View style={{
-                          backgroundColor: statusCfg.bg,
-                          borderRadius: 6,
-                          paddingHorizontal: 7,
-                          paddingVertical: 2,
-                        }}>
-                          <Text style={{
-                            fontFamily: 'PlusJakartaSans_700Bold',
-                            fontSize: 9,
-                            color: statusCfg.text,
-                            textTransform: 'uppercase',
-                            letterSpacing: 0.3,
-                          }}>
-                            {statusCfg.label}
-                          </Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  </MotiView>
-                );
-              })
-            )}
-          </View>
-        </MotiView>
-
-        {/* ── Reconquistar / Aniversariantes ── */}
-        {podeVerFinanceiro && reconquista.length > 0 && (
-          <View style={{ marginTop: 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 12 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 20, color: C.text }}>Reconquistar</Text>
-              <View style={{ backgroundColor: C.roseSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.rose }}>{reconquista.length}</Text>
-              </View>
-            </View>
-            <View style={{ marginHorizontal: 16, gap: 6 }}>
-              {reconquista.map(c => (
-                <TouchableOpacity key={c.clienteId} onPress={() => router.push(`/(empresa)/cliente/${c.clienteId}` as any)}
-                  style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ width: 30, height: 30, backgroundColor: C.roseSoft, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <UserMinus size={14} color={C.rose} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>{c.nome}</Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 1 }}>Sem visita há {c.diasSemVisita} dias</Text>
-                  </View>
-                  <ChevronRight size={14} color={C.text4} strokeWidth={2} />
-                </TouchableOpacity>
+          {/* ── Contatar esta semana ── */}
+          {podeVerFinanceiro && aniversariantes.length > 0 && (
+            <Painel>
+              <TituloPainel titulo="Aniversariantes" acao={<Contagem n={aniversariantes.length} />} />
+              {aniversariantes.map((c, i) => (
+                <Linha key={c.id} primeira={i === 0} antes={<QuadroIcone icone={Cake} />} depois={seta} onPress={() => abrir(`cliente/${c.id}`)}
+                  titulo={c.nome} apoio={`${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)}, ${c.rotulo}`} />
               ))}
-            </View>
-          </View>
-        )}
-
-        {podeVerFinanceiro && aniversariantes.length > 0 && (
-          <View style={{ marginTop: 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 12 }}>
-              <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 20, color: C.text }}>Aniversariantes</Text>
-              <View style={{ backgroundColor: C.primarySoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.accent }}>{aniversariantes.length}</Text>
-              </View>
-            </View>
-            <View style={{ marginHorizontal: 16, gap: 6 }}>
-              {aniversariantes.map(c => (
-                <TouchableOpacity key={c.id} onPress={() => router.push(`/(empresa)/cliente/${c.id}` as any)}
-                  style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ width: 30, height: 30, backgroundColor: C.primarySoft, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <Cake size={14} color={C.accent} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text }}>{c.nome}</Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 1 }}>
-                      {`${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)} · ${c.rotulo}`}
-                    </Text>
-                  </View>
-                  <ChevronRight size={14} color={C.text4} strokeWidth={2} />
-                </TouchableOpacity>
+            </Painel>
+          )}
+          {podeVerFinanceiro && reconquista.length > 0 && (
+            <Painel>
+              <TituloPainel titulo="Reconquistar" apoio="Clientes que não voltam há um tempo" acao={<Contagem n={reconquista.length} />} />
+              {reconquista.map((c, i) => (
+                <Linha key={c.clienteId} primeira={i === 0} antes={<QuadroIcone icone={UserMinus} tom="rosa" />} depois={seta} onPress={() => abrir(`cliente/${c.clienteId}`)}
+                  titulo={c.nome} apoio={`Sem visita há ${c.diasSemVisita} dias`} />
               ))}
-            </View>
-          </View>
-        )}
-
-        {/* ── Alertas ── */}
-        {((podeVerEstoque && estoqueBaixo.length > 0) || (podeVerFinanceiro && comissoesPendentes.quantidade > 0) || (podeVerFinanceiro && despesasVencendo.length > 0) || (podeFecharComanda && comandasNaoFechadas.quantidade > 0)) && (
-          <MotiView
-            from={{ opacity: 0, translateY: 8 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={entrada(320)}
-          >
-            <View style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginHorizontal: 16,
-              marginTop: 20,
-              marginBottom: 12,
-            }}>
-              <Text style={{
-                fontFamily: 'Fraunces_600SemiBold',
-                fontSize: 20,
-                color: C.text,
-              }}>
-                Alertas
-              </Text>
-            </View>
-
-            <View style={{ marginHorizontal: 16, gap: 6 }}>
-              {podeVerEstoque && (
-                estoqueBaixo.map((produto) => (
-                  <TouchableOpacity
-                    key={produto.id}
-                    onPress={() => router.push('/(empresa)/estoque' as any)}
-                    style={{
-                      backgroundColor: C.amberSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(180,83,9,0.12)',
-                      borderRadius: 14,
-                      padding: 12,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                    }}
-                  >
-                    <View style={{
-                      width: 30, height: 30,
-                      backgroundColor: 'rgba(180,83,9,0.1)',
-                      borderRadius: 8,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <AlertTriangle size={14} color={C.amberTexto} strokeWidth={2} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{
-                        fontFamily: 'PlusJakartaSans_600SemiBold',
-                        fontSize: 12,
-                        color: C.amberTexto,
-                        lineHeight: 16,
-                      }}>
-                        Estoque baixo: {produto.nome}
-                      </Text>
-                      <Text style={{
-                        fontFamily: 'PlusJakartaSans_400Regular',
-                        fontSize: 10,
-                        color: C.text3,
-                        marginTop: 1,
-                      }}>
-                        {produto.estoque_atual} un. restantes · mínimo: {produto.estoque_minimo}
-                      </Text>
-                    </View>
-                    <ChevronRight size={14} color={C.amberTexto} strokeWidth={2} />
-                  </TouchableOpacity>
-                ))
-              )}
-
-              {podeVerFinanceiro && despesasVencendo.map(d => (
-                <TouchableOpacity
-                  key={d.id}
-                  onPress={() => router.push('/(empresa)/financeiro' as any)}
-                  style={{ backgroundColor: C.roseSoft, borderWidth: 1, borderColor: 'rgba(212,96,138,0.15)', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-                >
-                  <View style={{ width: 30, height: 30, backgroundColor: 'rgba(212,96,138,0.12)', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <DollarSign size={14} color={C.rose} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.rose, lineHeight: 16 }}>{d.descricao}</Text>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text3, marginTop: 1 }}>
-                      Vence {d.data_vencimento.slice(8, 10)}/{d.data_vencimento.slice(5, 7)} · <SecretText>{formatarMoeda(Number(d.valor))}</SecretText>
-                    </Text>
-                  </View>
-                  <ChevronRight size={14} color={C.rose} strokeWidth={2} />
-                </TouchableOpacity>
-              ))}
-
-              {podeFecharComanda && comandasNaoFechadas.quantidade > 0 && comandasNaoFechadas.maisAntiga && (
-                <TouchableOpacity
-                  onPress={() => router.push(`/(empresa)/agendamento/${comandasNaoFechadas.maisAntiga!.id}` as any)}
-                  style={{
-                    backgroundColor: C.roseSoft,
-                    borderWidth: 1,
-                    borderColor: 'rgba(212,96,138,0.15)',
-                    borderRadius: 14,
-                    padding: 12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <View style={{
-                    width: 30, height: 30,
-                    backgroundColor: 'rgba(212,96,138,0.12)',
-                    borderRadius: 8,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                    <Receipt size={14} color={C.rose} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_600SemiBold',
-                      fontSize: 12,
-                      color: C.rose,
-                      lineHeight: 16,
-                    }}>
-                      <SecretText>{comandasNaoFechadas.quantidade}</SecretText>{' '}
-                      {comandasNaoFechadas.quantidade === 1 ? 'comanda não fechada' : 'comandas não fechadas'}
-                    </Text>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_400Regular',
-                      fontSize: 10,
-                      color: C.text3,
-                      marginTop: 1,
-                    }}>
-                      Mais antiga: {rotuloDataHoraBRT(comandasNaoFechadas.maisAntiga.data_hora_inicio)}
-                    </Text>
-                  </View>
-                  <ChevronRight size={14} color={C.rose} strokeWidth={2} />
-                </TouchableOpacity>
-              )}
-
-              {podeVerFinanceiro && comissoesPendentes.quantidade > 0 && (
-                <TouchableOpacity
-                  onPress={() => router.push('/(empresa)/comissoes' as any)}
-                  style={{
-                    backgroundColor: C.primarySoft,
-                    borderWidth: 1,
-                    borderColor: 'rgba(155,111,232,0.12)',
-                    borderRadius: 14,
-                    padding: 12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <View style={{
-                    width: 30, height: 30,
-                    backgroundColor: 'rgba(155,111,232,0.1)',
-                    borderRadius: 8,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                    <DollarSign size={14} color={C.accent} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_600SemiBold',
-                      fontSize: 12,
-                      color: C.primaryTexto,
-                      lineHeight: 16,
-                    }}>
-                      <SecretText>{comissoesPendentes.quantidade}</SecretText> comissões pendentes de pagamento
-                    </Text>
-                    <Text style={{
-                      fontFamily: 'PlusJakartaSans_400Regular',
-                      fontSize: 10,
-                      color: C.text3,
-                      marginTop: 1,
-                    }}>
-                      Total: <SecretText>{comissoesPendentesPronto ? formatarMoeda(comissoesPendentes.total) : '—'}</SecretText>
-                    </Text>
-                  </View>
-                  <ChevronRight size={14} color={C.accent} strokeWidth={2} />
-                </TouchableOpacity>
-              )}
-            </View>
-          </MotiView>
-        )}
+            </Painel>
+          )}
+        </View>
       </ScrollView>
+    </View>
+  );
+}
+
+function Contagem({ n }: { n: number }) {
+  const { C } = useTema();
+  return (
+    <View style={{ minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.roseSoft }}>
+      <Text style={{ fontFamily: F.forte, fontSize: 13, color: C.rose }}>{n}</Text>
     </View>
   );
 }

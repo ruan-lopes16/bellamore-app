@@ -313,22 +313,34 @@ export type EnviarWeb = (sub: { endpoint: string; keys: { p256dh: string; auth: 
 /**
  * Manda o web push para cada inscrição. Erro numa não impede as outras; só apaga a inscrição
  * quando o serviço de push diz que ela não existe mais (HTTP 404/410) — falha passageira não
- * desinscreve ninguém. @returns quantos foram aceitos. Nunca lança.
+ * desinscreve ninguém. `repetirTransitoria` tenta mais uma vez quando não houve resposta ou o serviço
+ * de push respondeu 429/5xx; use com `tag` no payload, para a repetição não virar aviso dobrado. @returns quantos foram aceitos. Nunca lança.
  */
 export async function enviarWebPush(
   db: ClienteDbCron, inscricoes: InscricaoWeb[], payload: string, enviar: EnviarWeb,
+  opcoes: { repetirTransitoria?: boolean } = {},
 ): Promise<number> {
   let enviados = 0;
   for (const sub of inscricoes) {
-    try {
-      await enviar({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-      enviados++;
-    } catch (e) {
-      const status = (e as { statusCode?: number })?.statusCode;
-      if (status === 404 || status === 410) {
-        try { await db.from('web_push_subscriptions').delete().eq('endpoint', sub.endpoint); } catch { /* segue */ }
-      } else {
+    const tentativas = opcoes.repetirTransitoria ? 2 : 1;
+    for (let tentativa = 0; tentativa < tentativas; tentativa++) {
+      try {
+        await enviar({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
+        enviados++;
+        break;
+      } catch (e) {
+        const status = (e as { statusCode?: number } | null)?.statusCode;
+        if (status === 404 || status === 410) {
+          try { await db.from('web_push_subscriptions').delete().eq('endpoint', sub.endpoint); } catch { /* segue */ }
+          break;
+        }
+        const transitoria = status == null || status === 429 || status >= 500;
+        if (transitoria && tentativa + 1 < tentativas) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          continue;
+        }
         console.error(`[push] Web push falhou (HTTP ${status ?? '?'}).`);
+        break;
       }
     }
   }

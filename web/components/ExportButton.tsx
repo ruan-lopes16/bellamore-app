@@ -13,7 +13,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import type { DefinicaoExportacao } from '@shared/exportacao/tipos';
 import { exportToXLSX, exportToPDF } from '@/lib/export';
 
@@ -150,9 +150,7 @@ export function ExportButton<T>({
         )}
         <span className={variant === 'icone' ? 'sr-only' : ''}>{loading ? 'Exportando...' : 'Exportar'}</span>
         {!loading && variant !== 'icone' && (
-          <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-50">
-            <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-          </svg>
+          <ChevronDown size={14} className="opacity-60"/>
         )}
       </button>
 

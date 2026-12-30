@@ -49,7 +49,7 @@ export function FinanceMonthCalendar({
           aria-label="Mês anterior"
           className={seta}
         >
-          <ChevronLeft size={18} strokeWidth={2.4} />
+          <ChevronLeft size={18} strokeWidth={2} />
         </button>
 
         <button
@@ -77,7 +77,7 @@ export function FinanceMonthCalendar({
           aria-label="Próximo mês"
           className={seta}
         >
-          <ChevronRight size={18} strokeWidth={2.4} />
+          <ChevronRight size={18} strokeWidth={2} />
         </button>
       </div>
       {acoes && <div className="flex items-center gap-2">{acoes}</div>}
@@ -110,7 +110,7 @@ export function FinanceMonthCalendar({
                 data-outside-month={c.foraDoMes ? 'true' : undefined}
                 className={`relative min-h-11 min-w-11 flex items-center justify-center rounded-xl text-sm font-bold transition
                   ${c.destacado
-                    ? 'bg-primary text-white shadow-sm'
+                    ? 'bg-primary text-on-solid shadow-sm'
                     : !c.foraDoMes
                       ? 'text-text-2'
                       : 'text-text-4 opacity-60'}`}

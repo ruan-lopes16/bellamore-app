@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-const src = readFileSync(join(__dirname, '..', '..', 'app', '(app)', 'relatorios', 'page.tsx'), 'utf8');
+// A tela é a página mais o período (cada aba tem o próprio arquivo).
+const src = ['page.tsx', 'PeriodoRelatorio.tsx']
+  .map(f => readFileSync(join(__dirname, '..', '..', 'app', '(app)', 'relatorios', f), 'utf8')).join('\n');
 
 describe('web Relatórios usa períodos e números únicos de shared', () => {
   it('lista de períodos e limites vêm de @shared/periodos', () => {

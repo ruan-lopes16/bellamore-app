@@ -40,9 +40,10 @@ describe('I2: numerosVisiveis', () => {
     expect(vals[4]).toBe('—');
   });
 
-  for (const [plataforma, arquivo] of [['web', 'web/app/(app)/equipe/page.tsx'], ['app', 'mobile/app/(empresa)/equipe.tsx']]) {
+  const WEB = ['page', 'ListaEquipe', 'PessoaGaveta'].map(f => `web/app/(app)/equipe/${f}.tsx`);
+  for (const [plataforma, arquivos] of [['web', WEB], ['app', ['mobile/app/(empresa)/equipe.tsx', 'mobile/components/equipe/PessoaGaveta.tsx']]] as const) {
     it(`${plataforma}: a Equipe usa numerosVisiveis nos cards e na exportação`, () => {
-      const src = ler(arquivo);
+      const src = arquivos.map(ler).join('\n');
       expect(src.match(/numerosVisiveis\(/g)?.length).toBeGreaterThanOrEqual(2);
       expect(src).toMatch(/temPendente = visiveis\.comissao &&/);
       expect(src).toMatch(/visiveis\.producao \?/);
@@ -117,7 +118,7 @@ describe('I4: desfazer do vínculo em Pacotes', () => {
     expect(MENSAGEM_VINCULO_SEM_SESSAO).toBe('O vínculo foi trocado, mas a sessão não foi lançada; confira o atendimento.');
   });
 
-  for (const [plataforma, arquivo] of [['web', 'web/components/pacotes/GerenciarSessoes.tsx'], ['app', 'mobile/app/(empresa)/pacotes.tsx']]) {
+  for (const [plataforma, arquivo] of [['web', 'web/components/pacotes/GerenciarSessoes.tsx'], ['app', 'mobile/components/pacotes/GerenciarSessoes.tsx']]) {
     it(`${plataforma}: candidatos trazem pacote_cliente_id e o desfazer usa o valor anterior`, () => {
       const src = ler(arquivo);
       expect(src).toContain("select('id, data_hora_inicio, servico_id, pacote_cliente_id, profissional_id, servico:servicos(nome)')");

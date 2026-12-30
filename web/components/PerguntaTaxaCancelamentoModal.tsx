@@ -59,7 +59,7 @@ export function PerguntaTaxaCancelamentoModal({ valor, clienteNome, loading = fa
             Não cobrar
           </button>
           <button type="button" onClick={onCobrar} disabled={loading}
-            className="flex-1 h-10 rounded-xl text-sm font-bold text-white transition disabled:opacity-50"
+            className="flex-1 h-10 rounded-xl text-sm font-bold text-on-solid transition disabled:opacity-50"
             style={{ background: 'var(--color-amber)' }}>
             {loading ? 'Aguarde...' : 'Cobrar'}
           </button>

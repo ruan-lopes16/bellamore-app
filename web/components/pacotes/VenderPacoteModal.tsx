@@ -11,9 +11,12 @@
  */
 import { ModalTeclado } from '@/components/ModalTeclado';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, AlertCircle, Clock, Tag } from 'lucide-react';
+import { AlertCircle, CalendarClock, Plus } from 'lucide-react';
+import { Alternador, CampoReais, Contador } from '@/components/Campos';
+import { Gaveta } from '@/components/Gaveta';
 import { format, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
+import { avancarComEnter } from '@/lib/formNav';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { SearchSelect } from '@/components/SearchSelect';
@@ -37,9 +40,6 @@ import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
-
-const inputCls = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-const labelCls = "block text-[12.5px] font-medium text-text-2 mb-1.5";
 
 /** Pacote do catálogo que pode ser vendido (o mínimo de `PacoteCatalogo`). */
 export type PacoteParaVenda = { id: string; nome: string; preco: number; validade_dias: number | null; ativo?: boolean };
@@ -96,6 +96,7 @@ export function VenderPacoteModal({
   const [quantidadeTxt, setQuantidadeTxt] = useState('1');
   const [valorTxt, setValorTxt] = useState(pacote ? pacote.preco.toFixed(2).replace('.', ',') : '');
   const [descontoEntrada, setDescontoEntrada] = useState('');
+  const [descontoAberto, setDescontoAberto] = useState(false);
   const [descontoModo, setDescontoModo] = useState<ModoDesconto>('percentual');
   const [splits, setSplits] = useState<SplitTela[]>([]);
   const [config, setConfig] = useState<ConfigCartoes>(() => configIndisponivel());
@@ -256,26 +257,19 @@ export function VenderPacoteModal({
     return (
       <ModalTeclado aria-label="Pacote vendido" aoFechar={() => onVendido(sucesso)} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="absolute inset-0 bg-black/40"/>
-        <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-sm flex flex-col items-center text-center gap-2.5 py-10 px-6">
+        <div className="pac-sucesso">
           <SucessoCheck icone={28} />
-          <p className="text-[17px] font-semibold text-text">
-            {sucesso.jaGravada ? MSG_VENDA_JA_GRAVADA : tituloSucessoVendaPacote(sucesso.cobranca)}
-          </p>
-          <p className="text-sm text-text-2 truncate max-w-full">
-            {sucesso.quantidade > 1 ? `${sucesso.quantidade}× ` : ''}{sucesso.pacoteNome} · {sucesso.clienteNome}
-          </p>
-          <p className="text-xs text-text-4">
+          <h2>{sucesso.jaGravada ? MSG_VENDA_JA_GRAVADA : tituloSucessoVendaPacote(sucesso.cobranca)}</h2>
+          <p>{sucesso.quantidade > 1 ? `${sucesso.quantidade}× ` : ''}{sucesso.pacoteNome} para {sucesso.clienteNome}</p>
+          <small>
             {sucesso.cobranca === 'comanda'
               ? MSG_VENDIDO_A_COBRAR
               : sucesso.validade ? `Válido até ${format(parseISO(sucesso.validade), 'dd/MM/yyyy')}` : 'Sem validade — vale enquanto houver sessões'}
-          </p>
+          </small>
           {sucesso.aviso && (
             <>
-              <p className="text-xs font-semibold text-amber mt-2">{sucesso.aviso}</p>
-              <button onClick={() => onVendido(sucesso)}
-                className="mt-2 h-10 px-5 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition">
-                Entendi
-              </button>
+              <p className="pc-nota ambar"><AlertCircle size={17}/><span>{sucesso.aviso}</span></p>
+              <button type="button" className="cmd-botao cheio" onClick={() => onVendido(sucesso)}>Entendi</button>
             </>
           )}
         </div>
@@ -286,167 +280,108 @@ export function VenderPacoteModal({
   const travado = !!tentativa?.semResposta;
 
   return (
-    <ModalTeclado aria-label="Vender pacote" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose}/>
-      <div className="relative bg-surface rounded-[12px] shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
-        <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
-          <div className="min-w-0">
-            <h2 className="text-[17px] font-semibold text-text">Vender pacote</h2>
-            {pacote && <p className="text-xs text-text-3 mt-0.5 truncate">{pacote.nome} · {fmtBRL(pacote.preco)}</p>}
-          </div>
-          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
-        </div>
-
-        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
+    <Gaveta titulo="Vender pacote" apoio={pacote ? `${pacote.nome}, ${fmtBRL(pacote.preco)}` : undefined} aoFechar={onClose}>
+      <form className="gaveta-form" onSubmit={e => { e.preventDefault(); void vender(); }} onKeyDown={avancarComEnter}>
+        <div className="gaveta-corpo">
           {pacotes.length > 1 && (
-            <div>
-              <label className={labelCls}>Pacote *</label>
+            <div className="pc-campo"><span>Pacote</span>
               <SearchSelect
                 options={pacotes.map(p => ({ value: p.id, label: p.nome, sub: fmtBRL(p.preco) }))}
-                value={pacoteId} onChange={escolherPacote} placeholder="Escolher pacote..."
+                value={pacoteId} onChange={escolherPacote} placeholder="Escolher pacote"
               />
             </div>
           )}
 
-          <fieldset disabled={travado} className="min-w-0 m-0 p-0 border-0 flex flex-col gap-4">
-            <div>
-              <label className={labelCls}>Cliente *</label>
+          <fieldset disabled={travado} className="pac-pagamento">
+            <div className="pc-campo"><span>Cliente</span>
               {travarCliente ? (
-                <p className="h-10 px-3.5 rounded-xl border border-border bg-bg text-sm text-text flex items-center">{clienteInicial?.nome ?? '—'}</p>
+                <p className="pac-fixo">{clienteInicial?.nome ?? '—'}</p>
               ) : (
                 <SearchSelect
                   options={clientes.map(c => ({ value: c.id, label: c.nome }))}
-                  value={clienteId} onChange={setClienteId} placeholder="Buscar cliente..." required
+                  value={clienteId} onChange={setClienteId} placeholder="Buscar cliente" required
                 />
               )}
-              {erroClientes && <p className="text-xs text-red mt-1">{erroClientes}</p>}
+              {erroClientes && <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erroClientes}</span></p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className={labelCls}>Quantidade</label>
-                <input value={quantidadeTxt} onChange={e => setQuantidadeTxt(e.target.value.replace(/\D/g, ''))}
-                  inputMode="numeric" className={inputCls}/>
+            <div className="pc-dupla">
+              <div className="pc-campo"><span>Quantidade</span>
+                <Contador valor={quantidade || 0} min={1} rotulo="Quantidade" texto={quantidadeTxt} disabled={travado}
+                  onChange={q => setQuantidadeTxt(String(q))} onTexto={t => setQuantidadeTxt(t.replace(/\D/g, ''))}/>
               </div>
-              <div className="min-w-0">
-                <label className={labelCls}>Valor (cada)</label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-3 text-sm font-bold">R$</span>
-                  <input value={valorTxt} onChange={e => { if (valorEditavel) setValorTxt(e.target.value); }} readOnly={!valorEditavel}
-                    title={valorEditavel ? undefined : DICA_VALOR_PACOTE_CATALOGO}
-                    inputMode="decimal" placeholder="0,00" className={`${inputCls} pl-9 ${valorEditavel ? '' : 'opacity-60 cursor-not-allowed'}`}/>
-                </div>
-              </div>
+              <label className="pc-campo">Valor (cada)
+                <CampoReais valor={valorTxt} onChange={v => { if (valorEditavel) setValorTxt(v); }} readOnly={!valorEditavel}
+                  title={valorEditavel ? undefined : DICA_VALOR_PACOTE_CATALOGO}/>
+              </label>
             </div>
 
-            {podeDesconto && (
-              <div>
-                <label className={labelCls}>Desconto</label>
-                <div className="flex items-center gap-2">
-                  <Tag size={15} className="text-text-3 flex-shrink-0"/>
+            {podeDesconto && (descontoAberto || descontoEntrada ? (
+              <div className="pc-campo" role="group" aria-label="Desconto"><span>Desconto</span>
+                <div className="pac-desconto">
                   {/* Trocar o modo limpa o valor para não reinterpretar o número */}
-                  <div className="flex rounded-lg border border-border overflow-hidden flex-shrink-0">
-                    {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
-                      <button key={modo} type="button" aria-pressed={descontoModo === modo}
-                        onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                        className={`h-10 px-3 text-xs font-bold transition ${descontoModo === modo ? 'bg-primary text-white' : 'bg-surface text-text-3 hover:text-text'}`}>
-                        {rotulo}
-                      </button>
-                    ))}
-                  </div>
-                  <input value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)}
-                    inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'}
-                    className={`${inputCls} ${erroDesconto ? '!border-red' : ''}`}/>
+                  <Alternador rotulo="Tipo de desconto" opcoes={[{ key: 'percentual', label: '%' }, { key: 'valor', label: 'R$' }]} valor={descontoModo}
+                    onChange={modo => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}/>
+                  <input className="pc-entrada" aria-label="Desconto" value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)} aria-invalid={!!erroDesconto}
+                    autoFocus={descontoAberto} inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} autoComplete="off"/>
                 </div>
-                {erroDesconto && <p className="text-xs text-red font-semibold mt-2">{erroDesconto}</p>}
+                {erroDesconto && <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erroDesconto}</span></p>}
               </div>
-            )}
+            ) : (
+              <button type="button" className="pc-link pac-mais" onClick={() => setDescontoAberto(true)}><Plus size={15}/>Adicionar desconto</button>
+            ))}
 
-            <div>
-              <label className={labelCls}>Cobrança</label>
-              <div className={`grid gap-2 ${tem096 !== false ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <button type="button" onClick={() => setCobranca('agora')}
-                  className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'agora' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
-                  Cobrar agora
-                </button>
-                {tem096 !== false && (
-                  <button type="button" onClick={() => { setCobranca('comanda'); setSplits([]); }}
-                    className={`h-10 rounded-xl text-xs font-semibold border transition ${cobranca === 'comanda' ? 'bg-primary text-white border-primary' : 'bg-bg border-border text-text-3 hover:border-accent'}`}>
-                    Cobrar na comanda
-                  </button>
-                )}
-              </div>
-              <p className="text-[11px] text-text-4 mt-1">
-                {TEXTO_COBRANCA[cobranca]}
-              </p>
+            <div className="pc-campo" role="group" aria-label="Cobrança"><span>Cobrança</span>
+              {tem096 !== false && (
+                <Alternador rotulo="Cobrança" opcoes={[{ key: 'agora', label: 'Cobrar agora' }, { key: 'comanda', label: 'Cobrar na comanda' }]} valor={cobranca}
+                  onChange={c => { setCobranca(c); if (c === 'comanda') setSplits([]); }}/>
+              )}
+              <small>{TEXTO_COBRANCA[cobranca]}</small>
             </div>
           </fieldset>
 
           {cobranca === 'agora' && (
-            <div className="flex flex-col gap-3">
-              <p className={labelCls}>Pagamento</p>
+            <div className="pc-campo" role="group" aria-label="Pagamento"><span>Pagamento</span>
               <BlocoPagamento splits={splits} onChange={setSplits} config={config} falta={resumo.falta}
                 permitirCortesia={podeDesconto} desabilitado={travado}/>
-              {erroConfig && <p className="text-xs font-semibold text-amber">{erroConfig}</p>}
+              {erroConfig && <p className="pc-nota ambar"><AlertCircle size={17}/><span>{erroConfig}</span></p>}
             </div>
           )}
 
-          {/* Totais */}
-          <div className="border-t border-border pt-3 flex flex-col gap-1.5">
-            {desconto > 0 && (
-              <>
-                <div className="flex items-center justify-between text-xs text-text-3"><span>Subtotal</span><span>{fmtBRL(subtotal)}</span></div>
-                <div className="flex items-center justify-between text-xs text-green font-semibold"><span>(−) Desconto</span><span>− {fmtBRL(desconto)}</span></div>
-              </>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-text">Total</span>
-              <span className="font-bold text-xl text-text">{fmtBRL(resumo.total)}</span>
-            </div>
-            {cobranca === 'agora' && splits.length > 0 && resumo.troco > 0.01 && (
-              <div className="flex items-center justify-between text-sm font-bold text-primary"><span>Troco</span><span>{fmtBRL(resumo.troco)}</span></div>
-            )}
-            {cobranca === 'agora' && resumo.cortesiaAutomatica && splits.length === 0 && (
-              <p className="text-xs text-text-4">Total R$ 0 — será registrado como Cortesia</p>
-            )}
-          </div>
-
           {pacote && (
-            <div className="bg-bg rounded-xl px-4 py-3 flex items-center gap-2 border border-border">
-              <Clock size={14} className="text-text-3 flex-shrink-0"/>
-              <span className="text-xs text-text-3">
-                {validadePrevista
-                  ? <>Válido até <strong className="text-text">{format(parseISO(validadePrevista), 'dd/MM/yyyy')}</strong> · {pacote.validade_dias} dias</>
-                  : <>Pacote <strong className="text-text">sem validade</strong> — vale enquanto houver sessões</>}
-              </span>
-            </div>
+            <p className="pc-nota marca"><CalendarClock size={17}/>
+              <span>{validadePrevista
+                ? <>Válido até <b>{format(parseISO(validadePrevista), 'dd/MM/yyyy')}</b>, {pacote.validade_dias} dias a partir de hoje.</>
+                : 'Pacote sem validade — vale enquanto houver sessões.'}</span>
+            </p>
           )}
 
           {erro && (
-            <div className="flex items-center gap-2 bg-red-soft rounded-xl px-3 py-2 border border-red/20">
-              <AlertCircle size={14} className="text-red flex-shrink-0"/>
-              <p className="text-sm text-red flex-1">{erro}</p>
-              {travado && (
-                <button onClick={conferir} disabled={conferindo} className="text-xs font-bold text-primary underline flex-shrink-0 disabled:opacity-50">
-                  {conferindo ? 'Conferindo...' : 'Conferir'}
-                </button>
-              )}
-            </div>
+            <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/>
+              <span>{erro}{travado && <> <button type="button" onClick={conferir} disabled={conferindo}>{conferindo ? 'Conferindo...' : 'Conferir'}</button></>}</span>
+            </p>
           )}
         </div>
 
-        <div className="p-5 border-t border-border flex-shrink-0 flex flex-col gap-2">
-          <div className="flex gap-3">
-            <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-            <button type="button" onClick={vender}
-              disabled={salvando || !!motivoBloqueio || (cobranca === 'agora' && !configPronta)}
-              className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-50">
-              {salvando ? 'Salvando...' : textoBotaoVenderPacote(cobranca, resumo.total)}
-            </button>
-          </div>
-          {motivoBloqueio && !erro && <p className="text-xs text-center font-semibold text-amber">{motivoBloqueio}</p>}
+        <div className="pac-total">
+          {desconto > 0 && (
+            <>
+              <p><span>Subtotal</span><span>{fmtBRL(subtotal)}</span></p>
+              <p className="verde"><span>Desconto</span><span>− {fmtBRL(desconto)}</span></p>
+            </>
+          )}
+          <p className="total"><span>Total</span><b>{fmtBRL(resumo.total)}</b></p>
+          {cobranca === 'agora' && splits.length > 0 && resumo.troco > 0.01 && <p className="marca"><span>Troco</span><b>{fmtBRL(resumo.troco)}</b></p>}
+          {cobranca === 'agora' && resumo.cortesiaAutomatica && splits.length === 0 && <small>Total R$ 0 — será registrado como Cortesia</small>}
+          {motivoBloqueio && !erro && <small className="ambar">{motivoBloqueio}</small>}
         </div>
-      </div>
-    </ModalTeclado>
+        <div className="gaveta-pe">
+          <button type="button" className="cmd-botao" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="cmd-botao cheio" disabled={salvando || !!motivoBloqueio || (cobranca === 'agora' && !configPronta)}>
+            {salvando ? 'Salvando...' : textoBotaoVenderPacote(cobranca, resumo.total)}
+          </button>
+        </div>
+      </form>
+    </Gaveta>
   );
 }

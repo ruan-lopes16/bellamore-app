@@ -8,11 +8,12 @@
  * - "Todas as profissionais" (`TODAS`, de `@shared/agenda-grade`) só vale com `agenda.ver_equipe`.
  */
 import { diasDaSemana, type Janela } from '@shared/agenda';
+import type { AlvoMover } from '@shared/agenda-horarios';
 import { TODAS, ehBloqueioGeral, recortarAoDia, type FiltroProfissional } from '@shared/agenda-grade';
 import { chaveDiaBRT, chaveDiaExibido, horaBRT, instanteMs, limitesDias, somarDias } from '@shared/periodos';
 
 /** Pixels por hora na timeline. */
-export const TL_HOUR_H = 72;
+export const TL_HOUR_H = 84;
 /** Pixels por minuto na timeline. */
 export const TL_MIN_H = TL_HOUR_H / 60;
 
@@ -46,7 +47,7 @@ export function alturaDaJanela(j: Janela): number {
 }
 
 /** Minutos desde 00:00 (Brasília) de `chaveDia`, limitados a 0..1440. */
-function minutosNoDia(iso: string, chaveDia: string): number {
+export function minutosNoDia(iso: string, chaveDia: string): number {
   const m = (instanteMs(iso) - limitesMsDoDia(chaveDia).ini) / 60000;
   return Math.min(1440, Math.max(0, m));
 }
@@ -215,7 +216,30 @@ export function bloqueioQueAtravessa<B extends BloqLike>(
   return minutosNoDia(b.data_fim, chaveDia) - minutosNoDia(b.data_inicio, chaveDia) >= GERAL_LONGO_MIN ? b : null;
 }
 
-/** Minutos do dia → "HH:mm" (para abrir o agendamento no começo do intervalo livre). */
-export function horaDosMinutos(min: number): string {
-  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+// Horário livre e impedimentos: a mesma regra no web e no app.
+export { horaDosMinutos, horariosLivres, impedimentoParaMover, periodoNoAlvo, type AlvoMover, type Impedimento } from '@shared/agenda-horarios';
+
+// Quanto do dia já está ocupado: a mesma conta da Equipe, no web e no app.
+export { ocupacaoDoDia } from '@shared/equipe-hoje';
+
+/** Passo do arrastar, das setas e do clique na grade. */
+export const PASSO_MIN = 15;
+
+/**
+ * Próximo horário aceito na direção da seta, pulando os ocupados. `null` quando não há lugar até o
+ * fim da janela (ou quando a coluna ao lado está ocupada nesse horário).
+ */
+export function proximoAlvo(
+  alvo: AlvoMover, passoMin: number, duracaoMin: number, janela: Janela, livre: (a: AlvoMover) => boolean,
+): AlvoMover | null {
+  for (let ini = alvo.ini + passoMin; ini >= janela.ini * 60 && ini + duracaoMin <= janela.fim * 60; ini += passoMin) {
+    const a = { ...alvo, ini };
+    if (livre(a)) return a;
+  }
+  return null;
+}
+
+/** "%_ul__%" para "Julia": aceita acento no banco (o `ilike` diferencia); a conferência exata é da `casaBusca`. */
+export function padraoSemAcento(texto: string): string {
+  return `%${texto.replace(/[aeioucn]/g, '_').replace(/[^a-z0-9_ ]/g, '_')}%`;
 }

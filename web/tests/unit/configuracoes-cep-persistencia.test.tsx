@@ -38,7 +38,7 @@ vi.mock('@/lib/supabase/client', () => {
   }) };
 });
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams('aba=empresa'),
   usePathname: () => '/configuracoes',
 }));
@@ -46,7 +46,7 @@ vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ 
 vi.mock('@/components/PermissoesProvider', () => ({ usePermissoes: () => ({ pode: () => true, papel: 'gestor' }) }));
 vi.mock('@/components/permissoes/PermissoesPanel', () => ({ PermissoesPanel: () => null }));
 vi.mock('@/components/configuracoes/CartoesConfig', () => ({ CartoesConfig: () => null }));
-vi.mock('@/components/SwRegister', () => ({ registrarEInscrever: vi.fn() }));
+vi.mock('@/components/SwRegister', () => ({ registrarEInscrever: vi.fn(), desinscreverPushDoNavegador: vi.fn() }));
 vi.mock('@shared/agenda-consultas', () => ({
   carregarPreferenciaAgenda: () => Promise.resolve('propria'), salvarPreferenciaAgenda: vi.fn(),
 }));

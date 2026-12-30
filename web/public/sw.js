@@ -73,6 +73,8 @@ self.addEventListener('push', e => {
   e.waitUntil(
     self.registration.showNotification(data.title ?? 'Bellamore', {
       body:    data.body  ?? '',
+      // Mesma tag: o aviso repetido substitui o anterior em vez de empilhar.
+      ...(typeof data.tag === 'string' && data.tag ? { tag: data.tag } : {}),
       icon:    '/icon.png',
       badge:   '/icon.png',
       vibrate: [200, 100, 200],

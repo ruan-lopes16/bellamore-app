@@ -1,22 +1,6 @@
 import { useState, useEffect } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView,
-  StatusBar, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
-} from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, User, Phone, Mail, MapPin, FileText } from 'lucide-react-native';
-import {
-  useFonts,
-  Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
@@ -28,43 +12,12 @@ import { maskPhone } from '@shared/mascaras';
 import { aniversarioParaGravar, nomeClienteValido, erroTelefoneCliente, erroEmailCliente, partesAniversario, parseEndereco, serializarEndereco, type EnderecoCliente } from '@shared/clientes';
 import { mensagemErroBanco } from '@shared/erros';
 
-// ── Constantes ───────────────────────────────────────────────
-
-import { comTemaDoUsuario, useTema } from '@/lib/tema';
-
-function Campo({ label, icon, value, onChangeText, placeholder, keyboardType, autoCapitalize, maxLength, multiline }: {
-  label: string; icon: React.ReactNode; value: string;
-  onChangeText: (v: string) => void; placeholder: string;
-  keyboardType?: any; autoCapitalize?: any; maxLength?: number; multiline?: boolean;
-}) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 6 }}>
-        {label}
-      </Text>
-      <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 }}>
-        <View style={{ marginRight: 10 }}>{icon}</View>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={C.text4}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize ?? 'none'}
-          maxLength={maxLength}
-          multiline={multiline}
-          style={{ flex: 1, paddingVertical: 14, minHeight: multiline ? 72 : undefined, textAlignVertical: multiline ? 'top' : 'center', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text }}
-        />
-      </View>
-    </View>
-  );
-}
+import { comTemaDoUsuario } from '@/lib/tema';
+import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
+import { Entrada, Grupo, TelaFormulario } from '@/components/Formulario';
 
 function EditarCliente() {
-  const { C } = useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const insets  = useSafeAreaInsets();
   const qc      = useQueryClient();
   const { empresaAtiva } = useAuthStore();
   const { pode, permissoesCarregadas } = usePermissoes();
@@ -88,11 +41,6 @@ function EditarCliente() {
   const [obs, setObs]           = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  });
 
   useEffect(() => {
     if (cliente) {
@@ -107,7 +55,7 @@ function EditarCliente() {
     }
   }, [cliente]);
 
-  if (!fontsLoaded || !cliente) return null;
+  if (!cliente) return <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>;
 
   async function salvar() {
     if (!nomeClienteValido(nome)) { Alert.alert('Atenção', 'O nome é obrigatório.'); return; }
@@ -136,38 +84,26 @@ function EditarCliente() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="light-content" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
-        <LinearGradient colors={['#2C1654', '#3D1F72']} style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 24 }}>
-          <TouchableOpacity onPress={() => router.back()} style={{ width: 34, height: 34, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-            <ChevronLeft size={16} color="#fff" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>Editar</Text>
-          <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: '#fff' }}>{cliente.nome}</Text>
-        </LinearGradient>
-
-        <View style={{ padding: 24 }}>
-          <Campo label="Nome completo *" value={nome} onChangeText={setNome} placeholder="Nome da cliente" autoCapitalize="words" icon={<User size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="Telefone / WhatsApp *"value={telefone} onChangeText={(v) => setTelefone(maskPhone(v))} maxLength={15} placeholder="(11) 98765-4321" keyboardType="phone-pad" icon={<Phone size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="E-mail" value={email} onChangeText={setEmail} placeholder="email@exemplo.com" keyboardType="email-address" icon={<Mail size={16} color={C.text4} strokeWidth={1.8} />} />
-          <AniversarioChips mes={nascMes} dia={nascDia} onMes={setNascMes} onDia={setNascDia} />
-          <Campo label="Logradouro" value={endereco.logradouro} onChangeText={(v) => setEndereco((e) => ({ ...e, logradouro: v }))} placeholder="Rua, avenida…" autoCapitalize="words" icon={<MapPin size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="Número" value={endereco.numero} onChangeText={(v) => setEndereco((e) => ({ ...e, numero: v }))} placeholder="Nº" keyboardType="numbers-and-punctuation" icon={<MapPin size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="Bairro" value={endereco.bairro} onChangeText={(v) => setEndereco((e) => ({ ...e, bairro: v }))} placeholder="Bairro" autoCapitalize="words" icon={<MapPin size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="Complemento" value={endereco.complemento} onChangeText={(v) => setEndereco((e) => ({ ...e, complemento: v }))} placeholder="Apto, sala…" autoCapitalize="words" icon={<MapPin size={16} color={C.text4} strokeWidth={1.8} />} />
-          <Campo label="Observações internas" value={obs} onChangeText={setObs} placeholder="Ex: preferências, como nos conheceu…" autoCapitalize="sentences" multiline icon={<FileText size={16} color={C.text4} strokeWidth={1.8} />} />
+    <TelaFormulario titulo="Editar cliente" rotulo={cliente.nome} voltar={() => router.back()}
+      acao={{ texto: 'Salvar alterações', onPress: salvar, carregando: salvando }}>
+      <Grupo titulo="Dados pessoais">
+        <Entrada titulo="Nome completo" obrigatorio value={nome} onChangeText={setNome} placeholder="Nome da cliente" autoCapitalize="words" />
+        <Entrada titulo="Telefone / WhatsApp" obrigatorio value={telefone} onChangeText={(v) => setTelefone(maskPhone(v))} maxLength={15} placeholder="(11) 98765-4321" keyboardType="phone-pad" />
+        <Entrada titulo="E-mail" value={email} onChangeText={setEmail} placeholder="email@exemplo.com" keyboardType="email-address" autoCapitalize="none" />
+        <AniversarioChips mes={nascMes} dia={nascDia} onMes={setNascMes} onDia={setNascDia} />
+      </Grupo>
+      <Grupo titulo="Endereço" apoio="Opcional">
+        <Entrada titulo="Logradouro" value={endereco.logradouro} onChangeText={(v) => setEndereco((e) => ({ ...e, logradouro: v }))} placeholder="Rua, avenida…" autoCapitalize="words" />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Entrada flex={1} titulo="Número" value={endereco.numero} onChangeText={(v) => setEndereco((e) => ({ ...e, numero: v }))} placeholder="Nº" keyboardType="numbers-and-punctuation" />
+          <Entrada flex={2} titulo="Bairro" value={endereco.bairro} onChangeText={(v) => setEndereco((e) => ({ ...e, bairro: v }))} placeholder="Bairro" autoCapitalize="words" />
         </View>
-      </ScrollView>
-
-      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.border, paddingHorizontal: 24, paddingTop: 12, paddingBottom: insets.bottom + 12 }}>
-        <TouchableOpacity onPress={salvar} disabled={salvando} activeOpacity={0.85}>
-          <LinearGradient colors={['#2C1654', '#4A2480']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 16, paddingVertical: 16, alignItems: 'center', shadowColor: C.primary, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
-            {salvando ? <ActivityIndicator color="#fff" /> : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff', letterSpacing: 0.3 }}>Salvar alterações</Text>}
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+        <Entrada titulo="Complemento" value={endereco.complemento} onChangeText={(v) => setEndereco((e) => ({ ...e, complemento: v }))} placeholder="Apto, sala…" autoCapitalize="words" />
+      </Grupo>
+      <Grupo titulo="Observações internas">
+        <Entrada titulo="Observação" value={obs} onChangeText={setObs} placeholder="Ex.: preferências, como nos conheceu…" autoCapitalize="sentences" multiline />
+      </Grupo>
+    </TelaFormulario>
   );
 }
 

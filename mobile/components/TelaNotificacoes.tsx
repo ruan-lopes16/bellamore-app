@@ -1,174 +1,73 @@
-import { useState } from 'react';
-import {
-  View, Text, ScrollView, TouchableOpacity, RefreshControl, StatusBar, ActivityIndicator, Alert,
-} from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ChevronLeft, ChevronRight, Bell, CalendarDays, ClipboardList, Package, Ban, Check, X, DollarSign, Wallet, Receipt, Gift, KeyRound,
+  Ban, Bell, CalendarDays, Check, CheckCheck, ChevronRight, ClipboardList, DollarSign, Gift, KeyRound, Package, Receipt, SlidersHorizontal, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
-import {
-  useFonts, Fraunces_600SemiBold,
-} from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
+import { CabecalhoTela, BotaoTopo, FaixaTopo } from '@/components/CabecalhoTela';
+import { BotaoIcone, BotaoTexto, Erro, F, Filtros, Linha, Painel, QuadroIcone, Selo, TituloPainel, Vazio, type Tom } from '@/components/Pecas';
 import { useAlertas, useAvisos, useAvisosNaoLidos, useMarcarLidas, type AvisoRow, type Alerta } from '@/hooks/useNotificacoes';
 import {
   alertaTemRota, avisoTemRota, resumoAgendamentosHoje, rotaDoAviso, rotaDoDestino, rotuloNaoLidas, separarAlertas,
   TEXTOS_NOTIFICACOES as T, TIPOS_NOTIFICACAO, VISUAL_ALERTA, tipoNotificacao, type AreaApp, type CorAviso,
 } from '@shared/notificacoes';
 import { rotuloDataHoraBRT } from '@shared/periodos';
-import { BarraDeStatus, useTema, type Paleta } from '@/lib/tema';
+import { useTema } from '@/lib/tema';
 import { Sk } from '@/components/Esqueleto';
 
-
-/** Cores dos tokens de shared (`CorAviso`) na paleta do app. */
-const corAviso = (C: Paleta): Record<CorAviso, { fg: string; bg: string }> => ({
-  primary: { fg: C.primaryTexto, bg: C.primarySoft },
-  amber: { fg: C.amberTexto, bg: C.amberSoft },
-  green: { fg: C.greenTexto, bg: C.greenSoft },
-  red: { fg: C.redTexto, bg: C.redSoft },
-  rose: { fg: C.rose, bg: C.roseSoft },
-});
+/** Cor do aviso (token de shared) → tom do quadro de ícone, igual ao web. */
+const TOM: Record<CorAviso, Tom> = { primary: 'marca', amber: 'ambar', green: 'verde', red: 'rosa', rose: 'rosa' };
 
 /** Ícones pelo nome lucide de shared (iguais em lucide-react e lucide-react-native). */
-const ICONES: Record<string, typeof Bell> = {
+const ICONES: Record<string, LucideIcon> = {
   CalendarDays, ClipboardList, Package, Ban, Check, X, DollarSign, Wallet, Receipt, Gift, KeyRound,
 };
 
-function Icone({ nome, cor }: { nome: string; cor: CorAviso }) {
-  const I = ICONES[nome] ?? Bell;
-  const { C } = useTema();
-  const c = corAviso(C)[cor];
-  return (
-    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
-      <I size={15} color={c.fg} strokeWidth={1.8} />
-    </View>
-  );
-}
-
-function Pilula({ texto, fundo, cor }: { texto: string; fundo: string; cor: string }) {
-  return (
-    <View style={{ backgroundColor: fundo, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: cor }}>{texto}</Text>
-    </View>
-  );
-}
-
-function Secao({ titulo, extra, children }: { titulo: string; extra?: React.ReactNode; children: React.ReactNode }) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 24, marginBottom: 8 }}>
-        <Text style={{
-          fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: C.text3, textTransform: 'uppercase', letterSpacing: 1.5,
-        }}>
-          {titulo}
-        </Text>
-        {extra}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function Caixa({ children }: { children: React.ReactNode }) {
-  const { C } = useTema();
-  return (
-    <View style={{ backgroundColor: C.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.border }}>
-      {children}
-    </View>
-  );
-}
-
-function Mensagem({ texto, titulo }: { texto: string; titulo?: string }) {
-  const { C } = useTema();
-  return (
-    <View style={{ paddingHorizontal: 24, paddingVertical: 14 }}>
-      {!!titulo && <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text, marginBottom: 2 }}>{titulo}</Text>}
-      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{texto}</Text>
-    </View>
-  );
-}
+const Quadro = ({ nome, cor }: { nome: string; cor: CorAviso }) => <QuadroIcone icone={ICONES[nome] ?? Bell} tom={TOM[cor]} />;
 
 /** Erro de carga com "Tentar de novo" (igual ao web: nunca lista vazia por falha). */
 function ErroCarga({ texto, onTentar }: { texto: string; onTentar: () => void }) {
   const { C } = useTema();
-  return (
-    <View style={{ paddingHorizontal: 24, paddingVertical: 14, backgroundColor: C.redSoft }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.redTexto, marginBottom: 8 }}>{texto}</Text>
-      <TouchableOpacity onPress={onTentar}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: C.text2 }}>{T.tentarDeNovo}</Text>
-      </TouchableOpacity>
-    </View>
-  );
+  return <View style={{ padding: 16, backgroundColor: C.redSoft }}><Erro texto={texto} aoTentar={onTentar} /></View>;
 }
 
-function LinhaAlerta({ alerta, ultimo, onPress }: { alerta: Alerta; ultimo: boolean; onPress: (() => void) | null }) {
+const Carregando = () => <View style={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>{[1, 2, 3].map(i => <Sk key={i} h={48} r={12} />)}</View>;
+
+function LinhaAlerta({ alerta, onPress, dentro = false }: { alerta: Alerta; onPress: (() => void) | null; /** Dentro do resumo de hoje: sem ícone, recuada. */ dentro?: boolean }) {
   const { C } = useTema();
   const v = VISUAL_ALERTA[alerta.grupo];
   return (
-    <TouchableOpacity
-      onPress={onPress ?? undefined}
-      disabled={!onPress}
-      activeOpacity={0.7}
-      style={{
-        flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14,
-        borderBottomWidth: ultimo ? 0 : 1, borderBottomColor: C.border,
-        backgroundColor: alerta.urgente ? C.roseSoft : C.surface,
-      }}
-    >
-      <Icone nome={v.icone} cor={v.cor} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: alerta.urgente ? C.rose : C.text, marginBottom: 3 }}>{alerta.titulo}</Text>
-        <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{alerta.descricao}</Text>
-      </View>
-      {!!onPress && <ChevronRight size={14} color={C.text4} strokeWidth={2} />}
-    </TouchableOpacity>
+    <Linha onPress={onPress ?? undefined} antes={dentro ? <View style={{ width: 40 }} /> : <Quadro nome={v.icone} cor={v.cor} />} titulo={alerta.titulo} apoio={alerta.descricao}
+      depois={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {alerta.urgente && !dentro && <Selo tom="rosa" texto="Urgente" />}
+          {!!onPress && <ChevronRight size={17} color={C.text4} strokeWidth={2} />}
+        </View>
+      } />
   );
 }
 
-function LinhaAviso({ aviso, ultimo, onPress, onMarcar }: {
-  aviso: AvisoRow; ultimo: boolean; onPress: () => void; onMarcar: () => void;
-}) {
+function LinhaAviso({ aviso, onPress, onMarcar }: { aviso: AvisoRow; onPress: () => void; onMarcar: () => void }) {
   const { C } = useTema();
   const t = tipoNotificacao(aviso.tipo);
   const v = t ? TIPOS_NOTIFICACAO[t] : null;
-  return (
-    <View
-      style={{
-        flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 14,
-        borderBottomWidth: ultimo ? 0 : 1, borderBottomColor: C.border,
-        backgroundColor: aviso.lida ? C.surface : C.primarySoft,
-        opacity: aviso.lida ? 0.7 : 1,
-      }}
-    >
-      {v ? <Icone nome={v.icone} cor={v.cor} /> : (
-        <View style={{ width: 7, height: 7, borderRadius: 4, marginTop: 6, backgroundColor: aviso.lida ? C.border : C.accent }} />
-      )}
-      <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: aviso.lida ? C.text2 : C.text }}>{aviso.titulo}</Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 10, color: C.text4 }}>{rotuloDataHoraBRT(aviso.created_at)}</Text>
-        </View>
-        {!!v && <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10, color: corAviso(C)[v.cor].fg, marginTop: 2 }}>{v.rotulo}</Text>}
-        {!!aviso.mensagem && (
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, lineHeight: 17, marginTop: 3 }}>{aviso.mensagem}</Text>
-        )}
-      </TouchableOpacity>
-      {!aviso.lida && (
-        <TouchableOpacity
-          onPress={onMarcar}
-          accessibilityLabel={T.marcarUma}
-          hitSlop={8}
-          style={{ width: 28, height: 28, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Check size={13} color={C.primaryTexto} strokeWidth={2} />
-        </TouchableOpacity>
-      )}
+  const apoio = { fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 } as const;
+  let titulo: ReactNode = <Text style={{ fontFamily: F.medio, fontSize: 15, color: C.text2 }}>{aviso.titulo}</Text>;
+  if (!aviso.lida) titulo = (
+    <View accessible accessibilityLabel={`${aviso.titulo}, não lido`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent }} />
+      <Text style={{ flex: 1, fontFamily: F.forte, fontSize: 15, color: C.text }}>{aviso.titulo}</Text>
     </View>
+  );
+  return (
+    <Linha onPress={onPress} antes={v ? <Quadro nome={v.icone} cor={v.cor} /> : <QuadroIcone icone={Bell} tom="neutro" />} titulo={titulo}
+      apoio={aviso.mensagem ? <Text style={apoio}>{aviso.mensagem}</Text> : undefined}
+      depois={aviso.lida ? undefined : (
+        <BotaoIcone icone={Check} rotulo={T.marcarUma} onPress={onMarcar} />
+      )}>
+      <Text style={[apoio, { fontSize: 13 }]}>{v ? `${v.rotulo}, ` : ''}{rotuloDataHoraBRT(aviso.created_at)}</Text>
+    </Linha>
   );
 }
 
@@ -183,7 +82,6 @@ function LinhaAviso({ aviso, ultimo, onPress, onMarcar }: {
  */
 export function TelaNotificacoes({ area }: { area: AreaApp }) {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
   const [filtro, setFiltro] = useState<'todas' | 'nao-lidas'>('todas');
   const [agsExpandido, setAgsExpandido] = useState(false);
 
@@ -191,12 +89,6 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
   const avisosQ = useAvisos(filtro === 'nao-lidas');
   const { naoLidas } = useAvisosNaoLidos();
   const { marcarUma, marcarTodas, marcandoTodas } = useMarcarLidas();
-
-  const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  });
-  if (!fontsLoaded) return null;
 
   const recarregando = alertasQ.isLoading || avisosQ.isLoading;
   const recarregar = () => { void alertasQ.refetch(); void avisosQ.refetch(); };
@@ -213,7 +105,7 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
 
   async function abrirAviso(a: AvisoRow) {
     if (!a.lida) await marcar(a.id);
-    if (avisoTemRota(a.tipo, 'app', area)) router.push(rotaDoAviso(a.tipo, 'app', area) as any);
+    if (avisoTemRota(a.tipo, 'app', area)) router.push(rotaDoAviso(a.tipo, 'app', area, a.agendamento_id) as any);
   }
 
   async function marcarTodasComoLidas() {
@@ -236,125 +128,68 @@ export function TelaNotificacoes({ area }: { area: AreaApp }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BarraDeStatus comFundo />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
         refreshControl={<RefreshControl refreshing={recarregando} onRefresh={recarregar} tintColor={C.accent} />}
       >
-        {/* ── Header ── */}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 16 }}>
-          <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace(rotaDoDestino({ tela: 'dashboard' }, 'app', area) as any))}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 10 }}
-          >
-            <ChevronLeft size={18} color={C.text3} strokeWidth={2} />
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text3 }}>Voltar</Text>
-          </TouchableOpacity>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 26, color: C.text }}>{T.titulo}</Text>
-            {(naoLidas ?? 0) > 0 && (
-              <TouchableOpacity onPress={marcarTodasComoLidas} disabled={marcandoTodas} style={{ opacity: marcandoTodas ? 0.5 : 1, paddingBottom: 4 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.accent }}>
-                  {marcandoTodas ? T.marcando : T.marcarTodas}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <FaixaTopo>
+          <CabecalhoTela titulo={T.titulo} semOlho apoio={naoLidas == null ? undefined : naoLidas === 0 ? 'Tudo lido' : rotuloNaoLidas(naoLidas)}
+            voltar={() => (router.canGoBack() ? router.back() : router.replace(rotaDoDestino({ tela: 'dashboard' }, 'app', area) as any))}
+            acoesTopo={<BotaoTopo icone={SlidersHorizontal} rotulo="Escolher avisos" onPress={() => router.push(`/(${area})/configuracoes?aba=notificacoes` as any)} />} />
+        </FaixaTopo>
 
-        {/* ── Alertas ── */}
-        <Secao
-          titulo={T.secaoAlertas}
-          extra={alertas && alertas.length > 0
-            ? <Pilula texto={String(alertas.length)} fundo={urgentes > 0 ? C.rose : C.amberSoft} cor={urgentes > 0 ? '#fff' : C.amberTexto} />
-            : null}
-        >
-          <Caixa>
+        <View style={{ gap: 14, paddingHorizontal: 16 }}>
+          {/* ── Alertas (calculados na hora) ── */}
+          <Painel>
+            <TituloPainel titulo={T.secaoAlertas}
+              acao={alertas && alertas.length > 0 ? <Selo tom={urgentes > 0 ? 'rosa' : 'ambar'} texto={String(alertas.length)} /> : undefined} />
             {alertasQ.isError ? (
-              <ErroCarga
-                texto={alertasQ.error instanceof Error ? alertasQ.error.message : T.erroAlertas}
-                onTentar={() => void alertasQ.refetch()}
-              />
+              <ErroCarga texto={alertasQ.error instanceof Error ? alertasQ.error.message : T.erroAlertas} onTentar={() => void alertasQ.refetch()} />
             ) : alertas === null ? (
-              <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={68} r={10} />)}</View>
+              <Carregando />
             ) : alertas.length === 0 ? (
-              <Mensagem titulo={T.semAlertasTitulo} texto={T.semAlertas} />
+              <Vazio icone={Check} titulo={T.semAlertasTitulo} texto={T.semAlertas} />
             ) : (
               <>
                 {resumoAg && (
-                  <View style={{ borderBottomWidth: outros.length > 0 ? 1 : 0, borderBottomColor: C.border }}>
-                    <TouchableOpacity
-                      onPress={() => setAgsExpandido(x => !x)}
-                      activeOpacity={0.7}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}
-                    >
-                      <Icone nome={VISUAL_ALERTA.agendamentos.icone} cor={VISUAL_ALERTA.agendamentos.cor} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text, marginBottom: 3 }}>{resumoAg.titulo}</Text>
-                        <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{resumoAg.descricao}</Text>
-                      </View>
-                      <ChevronRight size={14} color={C.text4} strokeWidth={2} style={{ transform: [{ rotate: agsExpandido ? '90deg' : '0deg' }] }} />
-                    </TouchableOpacity>
-                    {agsExpandido && ags.map((a, i) => (
-                      <LinhaAlerta key={a.id} alerta={a} ultimo={i === ags.length - 1} onPress={abrirAlerta(a)} />
-                    ))}
-                  </View>
+                  <Linha onPress={() => setAgsExpandido(x => !x)} antes={<Quadro nome={VISUAL_ALERTA.agendamentos.icone} cor={VISUAL_ALERTA.agendamentos.cor} />}
+                    titulo={resumoAg.titulo} apoio={resumoAg.descricao}
+                    depois={<View style={{ transform: [{ rotate: agsExpandido ? '90deg' : '0deg' }] }}><ChevronRight size={17} color={C.text4} strokeWidth={2} /></View>} />
                 )}
-                {outros.map((a, i) => (
-                  <LinhaAlerta key={a.id} alerta={a} ultimo={i === outros.length - 1} onPress={abrirAlerta(a)} />
-                ))}
+                {resumoAg && agsExpandido && ags.map(a => <LinhaAlerta key={a.id} dentro alerta={a} onPress={abrirAlerta(a)} />)}
+                {outros.map(a => <LinhaAlerta key={a.id} alerta={a} onPress={abrirAlerta(a)} />)}
               </>
             )}
-          </Caixa>
-        </Secao>
+          </Painel>
 
-        {/* ── Avisos ── */}
-        <Secao titulo={T.secaoAvisos} extra={<Pilula texto={rotuloNaoLidas(naoLidas)} fundo={C.primary} cor="#fff" />}>
-          <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: 24, marginBottom: 12 }}>
-            {(['todas', 'nao-lidas'] as const).map((f) => (
-              <TouchableOpacity
-                key={f}
-                onPress={() => setFiltro(f)}
-                style={{
-                  paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20,
-                  backgroundColor: filtro === f ? C.primary : C.surface,
-                  borderWidth: 1, borderColor: filtro === f ? C.primary : C.border,
-                }}
-              >
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: filtro === f ? '#fff' : C.text3 }}>
-                  {f === 'todas' ? T.filtroTodas : T.filtroNaoLidas}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Caixa>
-            {avisosQ.isError ? (
-              <ErroCarga
-                texto={avisosQ.error instanceof Error ? avisosQ.error.message : T.erroAvisos}
-                onTentar={() => void avisosQ.refetch()}
-              />
-            ) : avisos === null ? (
-              <View style={{ gap: 8 }}>{[1, 2, 3].map(i => <Sk key={i} h={68} r={10} />)}</View>
-            ) : avisos.length === 0 ? (
-              <Mensagem texto={filtro === 'nao-lidas' ? T.semAvisosNaoLidos : T.semAvisos} />
-            ) : (
-              avisos.map((a, i) => (
-                <LinhaAviso
-                  key={a.id} aviso={a} ultimo={i === avisos.length - 1}
-                  onPress={() => void abrirAviso(a)} onMarcar={() => void marcar(a.id)}
-                />
-              ))
+          {/* ── Avisos (gravados no banco) ── */}
+          <Painel>
+            <TituloPainel titulo={T.secaoAvisos} />
+            <Filtros style={{ marginBottom: 12 }} ativo={filtro} onChange={k => setFiltro(k as typeof filtro)}
+              itens={[{ key: 'todas', label: T.filtroTodas }, { key: 'nao-lidas', label: T.filtroNaoLidas, n: naoLidas || undefined }]} />
+            {(naoLidas ?? 0) > 0 && (
+              <View style={{ paddingHorizontal: 16, marginTop: -6 }}>
+                <BotaoTexto icone={CheckCheck} texto={marcandoTodas ? T.marcando : T.marcarTodas} onPress={marcarTodasComoLidas} disabled={marcandoTodas} />
+              </View>
             )}
-          </Caixa>
-          {avisosQ.temMais && (
-            <TouchableOpacity onPress={avisosQ.carregarMais} disabled={avisosQ.carregandoMais} style={{ alignItems: 'center', paddingVertical: 14 }}>
-              {avisosQ.carregandoMais
-                ? <ActivityIndicator color={C.accent} />
-                : <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.accent }}>{T.mostrarMais}</Text>}
-            </TouchableOpacity>
-          )}
-        </Secao>
+            {avisosQ.isError ? (
+              <ErroCarga texto={avisosQ.error instanceof Error ? avisosQ.error.message : T.erroAvisos} onTentar={() => void avisosQ.refetch()} />
+            ) : avisos === null ? (
+              <Carregando />
+            ) : avisos.length === 0 ? (
+              <Vazio icone={Bell} titulo={filtro === 'nao-lidas' ? T.semAvisosNaoLidos : T.semAvisos}
+                acao={filtro === 'nao-lidas' ? <BotaoTexto texto="Ver todos" onPress={() => setFiltro('todas')} /> : undefined} />
+            ) : (
+              avisos.map(a => <LinhaAviso key={a.id} aviso={a} onPress={() => void abrirAviso(a)} onMarcar={() => void marcar(a.id)} />)
+            )}
+            {avisosQ.temMais && (
+              <View style={{ paddingHorizontal: 16, paddingVertical: 4, borderTopWidth: 1, borderTopColor: C.linha }}>
+                <BotaoTexto texto={avisosQ.carregandoMais ? T.carregando : T.mostrarMais} onPress={avisosQ.carregarMais} disabled={avisosQ.carregandoMais} />
+              </View>
+            )}
+          </Painel>
+        </View>
       </ScrollView>
     </View>
   );

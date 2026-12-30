@@ -1,15 +1,17 @@
+/**
+ * Categoria do serviço: as da empresa, as sugestões que ela ainda não tem (criadas junto com o serviço,
+ * pela 118), "Sem categoria" e "Nova", que abre o mesmo editor da tela de Serviços.
+ */
 import { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert } from 'react-native';
-import { Plus, X } from 'lucide-react-native';
-import { supabase } from '@/lib/supabase';
+import { View, Text } from 'react-native';
+import { Plus } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
+import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
-import {
-  ALL_CATEGORIAS, CATEGORIA_LABEL, CATEGORIA_COR, CATEGORIA_BG,
-  CATEGORIA_PALETA, CATEGORIA_ICONES, bgDaCor,
-  type CategoriaCustom, type CategoriaServico,
-} from '@shared/categorias';
+import { F } from '@/components/Pecas';
+import { pontoNoTema } from '@/lib/cores';
+import { CATEGORIA_LABEL, CATEGORIA_COR, sugestoesRestantes, type CategoriaCustom, type CategoriaServico } from '@shared/categorias';
 import { useTema } from '@/lib/tema';
-
 
 type Props = {
   empresaId: string;
@@ -21,121 +23,44 @@ type Props = {
 };
 
 export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, onSelect, onCustomCriada }: Props) {
-  const { C } = useTema();
+  const { C, escuro } = useTema();
   const [criando, setCriando] = useState(false);
-  const [nome, setNome]   = useState('');
-  const [cor, setCor]     = useState(CATEGORIA_PALETA[0].cor);
-  const [icone, setIcone] = useState<string>(CATEGORIA_ICONES[0]);
-  const [erro, setErro]   = useState('');
-  const [salvando, setSalvando] = useState(false);
 
-  const nomesUsados = new Set<string>([
-    ...ALL_CATEGORIAS.map((k) => CATEGORIA_LABEL[k].toLowerCase()),
-    ...customs.map((c) => c.nome.toLowerCase()),
-  ]);
+  const opcao = (chave: string, nome: string, on: boolean, icone: ((cor: string) => React.ReactNode) | null, cor: string, onPress: () => void) => (
+    <Toque key={chave} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+      style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 20, borderWidth: 1, borderColor: on ? C.accent : C.border, backgroundColor: on ? C.primarySoft : C.surface }}>
+      {icone?.(pontoNoTema(cor, escuro))}
+      <Text style={{ fontFamily: on ? F.forte : F.medio, fontSize: 14, color: on ? C.primaryTexto : C.text2 }}>{nome}</Text>
+    </Toque>
+  );
 
-  async function criar() {
-    const limpo = nome.trim();
-    if (!limpo) { setErro('Dê um nome à categoria.'); return; }
-    if (nomesUsados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
-    setErro(''); setSalvando(true);
-    const { data, error } = await supabase
-      .from('categorias_servico')
-      .insert({ empresa_id: empresaId, nome: limpo, cor, icone })
-      .select('*')
-      .single();
-    setSalvando(false);
-    if (error) {
-      Alert.alert('Não deu', error.message.includes('uniq')
-        ? 'Já existe uma categoria com esse nome.'
-        : 'Sem permissão para criar categoria (só gestor/dono).');
-      return;
-    }
-    const nova = data as CategoriaCustom;
-    onCustomCriada(nova);
-    onSelect(null, nova.id);
-    setCriando(false); setNome(''); setCor(CATEGORIA_PALETA[0].cor); setIcone(CATEGORIA_ICONES[0]);
-  }
-
+  const sugestoes = sugestoesRestantes(customs);
+  const semCategoria = !categoriaId && (!categoria || categoria === 'outros');
   return (
-    <View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {ALL_CATEGORIAS.map((k: CategoriaServico) => {
-          const ativo = categoria === k && !categoriaId;
-          return (
-            <TouchableOpacity key={k} onPress={() => onSelect(k, null)}
-              style={{
-                flexDirection: 'row', alignItems: 'center', gap: 6,
-                paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
-                backgroundColor: ativo ? CATEGORIA_BG[k] : C.surface,
-                borderWidth: 1, borderColor: ativo ? CATEGORIA_COR[k] : C.border,
-              }}>
-              <CategoriaIcon categoria={k} size={16} color={ativo ? CATEGORIA_COR[k] : C.text4} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? CATEGORIA_COR[k] : C.text3 }}>
-                {CATEGORIA_LABEL[k]}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-        {customs.map((c) => {
-          const ativo = categoriaId === c.id;
-          return (
-            <TouchableOpacity key={c.id} onPress={() => onSelect(null, c.id)}
-              style={{
-                flexDirection: 'row', alignItems: 'center', gap: 6,
-                paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
-                backgroundColor: ativo ? bgDaCor(c.cor) : C.surface,
-                borderWidth: 1, borderColor: ativo ? c.cor : C.border,
-              }}>
-              <CategoriaIconCustom name={c.icone} size={16} color={ativo ? c.cor : C.text4} />
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? c.cor : C.text3 }}>
-                {c.nome}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-        <TouchableOpacity onPress={() => setCriando((v) => !v)}
-          style={{
-            flexDirection: 'row', alignItems: 'center', gap: 6,
-            paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderStyle: 'dashed',
-          }}>
-          <Plus size={14} color={C.text3} strokeWidth={2.5} />
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3 }}>Nova</Text>
-        </TouchableOpacity>
-      </View>
-
+    <View style={{ gap: 10 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {customs.map(c => opcao(c.id, c.nome, categoriaId === c.id,
+        cor => <CategoriaIconCustom name={c.icone} size={16} color={cor} />, c.cor, () => onSelect(null, c.id)))}
+      {opcao('sem', 'Sem categoria', semCategoria, null, CATEGORIA_COR.outros, () => onSelect('outros', null))}
+      <Toque onPress={() => setCriando(true)} accessibilityRole="button" accessibilityLabel="Nova categoria"
+        style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 20, borderWidth: 1, borderColor: C.text4, borderStyle: 'dashed' }}>
+        <Plus size={15} color={C.accent} strokeWidth={2} />
+        <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.accent }}>Nova</Text>
+      </Toque>
       {criando && (
-        <View style={{ marginTop: 12, borderWidth: 1, borderColor: C.border, borderRadius: 14, backgroundColor: C.bg, padding: 12, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, color: C.text2, textTransform: 'uppercase', letterSpacing: 0.8 }}>Nova categoria</Text>
-            <TouchableOpacity onPress={() => setCriando(false)}><X size={16} color={C.text4} /></TouchableOpacity>
-          </View>
-          <TextInput value={nome} onChangeText={setNome} placeholder="Nome (ex: Massagem)" placeholderTextColor={C.text4}
-            style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, height: 42, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text }} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CATEGORIA_PALETA.map((p) => (
-              <TouchableOpacity key={p.cor} onPress={() => setCor(p.cor)}
-                style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.bg, borderWidth: 2, borderColor: cor === p.cor ? p.cor : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: p.cor }} />
-              </TouchableOpacity>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CATEGORIA_ICONES.map((n) => (
-              <TouchableOpacity key={n} onPress={() => setIcone(n)}
-                style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: icone === n ? cor : C.border, alignItems: 'center', justifyContent: 'center' }}>
-                <CategoriaIconCustom name={n} size={16} color={icone === n ? cor : C.text3} />
-              </TouchableOpacity>
-            ))}
-          </View>
-          {erro ? <Text style={{ color: C.redTexto, fontSize: 12, fontFamily: 'PlusJakartaSans_500Medium' }}>{erro}</Text> : null}
-          <TouchableOpacity onPress={criar} disabled={salvando}
-            style={{ height: 42, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.5 : 1 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>{salvando ? 'Salvando...' : 'Salvar categoria'}</Text>
-          </TouchableOpacity>
-        </View>
+        <CategoriaEditorModal empresaId={empresaId} categoria={null} customs={customs} usos={0} onClose={() => setCriando(false)} onExcluida={() => setCriando(false)}
+          onSalva={c => { setCriando(false); onCustomCriada(c); onSelect(null, c.id); }} />
       )}
+    </View>
+    {sugestoes.length > 0 && (
+      <>
+        <Text style={{ fontFamily: F.semi, fontSize: 13, color: C.text3 }}>Sugestões</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {sugestoes.map((k: CategoriaServico) => opcao(k, CATEGORIA_LABEL[k], categoria === k && !categoriaId,
+            cor => <CategoriaIcon categoria={k} size={16} color={cor} />, CATEGORIA_COR[k], () => onSelect(k, null)))}
+        </View>
+      </>
+    )}
     </View>
   );
 }

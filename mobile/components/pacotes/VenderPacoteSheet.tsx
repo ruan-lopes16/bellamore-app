@@ -14,14 +14,15 @@
  * Contrato: docs/superpowers/notes/2026-10-23-contrato-pacotes.md.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, Modal, ActivityIndicator, Alert,
-  KeyboardAvoidingView, Platform,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, AlertCircle } from 'lucide-react-native';
+import { Alert, Text, View } from 'react-native';
+import { AlertCircle, CalendarClock, Plus, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { BarraBusca } from '@/components/BarraBusca';
+import { Gaveta } from '@/components/Gaveta';
+import { Botao, BotaoIcone, BotaoTexto, Campo, CampoEscolha, CampoTexto, Contador, F, Linha, ListaEmFolha, Nota, Painel, Retrato } from '@/components/Pecas';
+import { SecretText } from '@/components/Secret';
+import { SmoothTabs } from '@/components/SmoothTabs';
 import { supabase } from '@/lib/supabase';
 import { usePermissoes } from '@/lib/permissions';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
@@ -36,7 +37,7 @@ import {
   motivoBloqueioVendaPacote, MSG_COMANDA_INDISPONIVEL, TEXTO_COBRANCA, type TentativaVendaPacote,
   type ResultadoVendaPacote, valorPacoteEditavel, DICA_VALOR_PACOTE_CATALOGO, textoBotaoVenderPacote,
 } from '@shared/pacotes-venda';
-import { dataValidade, rotuloValidade, subtotalVendaPacote } from '@shared/pacotes';
+import { dataValidade, subtotalVendaPacote } from '@shared/pacotes';
 import { tem096 as detectar096, type PacoteCatalogo } from '@shared/pacotes-consultas';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
@@ -72,18 +73,13 @@ type Cliente = { id: string; nome: string; telefone: string | null };
 const msgErro = (e: unknown, acao: string) =>
   e instanceof Error && e.message && !(e as { code?: string }).code ? e.message : mensagemErroBanco(e as { code?: string; message?: string }, acao);
 
-/** Modal de venda de pacote. Monta o conteúdo só quando aberto: cada abertura começa do zero (e com chave nova). */
+/** Gaveta de venda de pacote. Monta só quando aberta: cada abertura começa do zero (e com chave nova). */
 export function VenderPacoteSheet(props: VenderPacoteSheetProps) {
-  return (
-    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
-      {props.visible ? <ConteudoVenda {...props} /> : null}
-    </Modal>
-  );
+  return props.visible ? <ConteudoVenda {...props} /> : null;
 }
 
 function ConteudoVenda({ empresaId, pacotes, pacoteId, cliente, padraoCobranca, onClose, onVendido }: VenderPacoteSheetProps) {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const { pode } = usePermissoes();
   // Desconto e Cortesia: mesma regra da comanda e da venda avulsa (comanda.desconto).
@@ -109,6 +105,8 @@ function ConteudoVenda({ empresaId, pacotes, pacoteId, cliente, padraoCobranca, 
   const [valorTxt, setValorTxt] = useState('');
   const [descontoTxt, setDescontoTxt] = useState('');
   const [descontoModo, setDescontoModo] = useState<ModoDesconto>('percentual');
+  const [descontoAberto, setDescontoAberto] = useState(false);
+  const [escolhendoPacote, setEscolhendoPacote] = useState(false);
   const [cobranca, setCobranca] = useState<CobrancaPacote>(padraoCobranca);
   const [splits, setSplits] = useState<SplitEditavel[]>([]);
   const [config, setConfig] = useState<ConfigCartoes>(() => configIndisponivel());
@@ -231,178 +229,120 @@ function ConteudoVenda({ empresaId, pacotes, pacoteId, cliente, padraoCobranca, 
   const hoje = hojeBRT();
   const validadePrevia = pacote ? dataValidade(pacote.validade_dias, hoje) : null;
 
-  const chip = (ativo: boolean) => ({
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1,
-    borderColor: ativo ? C.primaryTexto : C.border, backgroundColor: ativo ? C.primary : C.surface,
-  });
-  const chipTxt = (ativo: boolean) => ({ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text2 });
-  const rotulo = { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text2, marginBottom: 6 };
-  const input = {
-    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, height: 42,
-    fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text,
-  } as const;
+  const conta = (rotulo: string, valor: string, cor: string) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontFamily: F.medio, fontSize: 13.5, color: C.text3 }}>{rotulo}</Text>
+      <SecretText style={{ fontFamily: F.semi, fontSize: 13.5, color: cor }}>{valor}</SecretText>
+    </View>
+  );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '94%', paddingBottom: insets.bottom + 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderBottomColor: C.border }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.text }}>Vender pacote</Text>
-            {pacote && <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: C.text3, marginTop: 2 }}>{pacote.nome} · {rotuloValidade(pacote.validade_dias)}</Text>}
+    <Gaveta titulo="Vender pacote" apoio={pacote ? `${pacote.nome}, ${formatarMoeda(pacote.preco)}` : undefined} aoFechar={() => { if (!salvando) onClose(); }}
+      pe={
+        <>
+          {!erro && !salvando && motivoBloqueio
+            ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.semi, fontSize: 13.5, color: C.amberTexto, textAlign: 'center' }}>{motivoBloqueio}</Text>
+            : null}
+          {desconto > 0 && (
+            <View style={{ gap: 3 }}>
+              {conta('Subtotal', formatarMoeda(subtotal), C.text)}
+              {conta('Desconto', `− ${formatarMoeda(desconto)}`, C.greenTexto)}
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={{ fontFamily: F.medio, fontSize: 13, color: C.text3 }}>Total</Text>
+              <SecretText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: F.forte, fontSize: 21, letterSpacing: -0.4, color: C.text }}>{formatarMoeda(resumo.total)}</SecretText>
+            </View>
+            <Botao cheio flex={1} onPress={confirmar} disabled={salvando || !pronto}
+              texto={salvando ? 'Salvando…' : semResposta ? 'Tentar de novo' : textoBotaoVenderPacote(cobranca, resumo.total)} />
           </View>
-          <TouchableOpacity onPress={onClose} disabled={salvando} accessibilityLabel="Fechar" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-            <X size={20} color={C.text3} />
-          </TouchableOpacity>
+        </>
+      }>
+      <View pointerEvents={travado ? 'none' : 'auto'} style={{ gap: 18, opacity: semResposta ? 0.6 : 1 }}>
+        {!pacoteId && (
+          <Campo titulo="Pacote">
+            {ativos.length === 0
+              ? <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>Nenhum pacote ativo no catálogo.</Text>
+              : <CampoEscolha rotulo="Escolher pacote" vazio="Escolher pacote" valor={pacote?.nome} onPress={() => setEscolhendoPacote(true)} />}
+          </Campo>
+        )}
+
+        <Campo titulo="Cliente">
+          {clienteSel ? (
+            <Painel>
+              <Linha primeira antes={<Retrato nome={clienteSel.nome} />} titulo={clienteSel.nome}
+                depois={cliente ? undefined : <BotaoIcone icone={X} rotulo="Trocar a cliente" onPress={() => setClienteId('')} />} />
+            </Painel>
+          ) : erroClientes ? (
+            <Nota tom="rosa" icone={AlertCircle} texto={erroClientes} />
+          ) : (
+            <>
+              <BarraBusca valor={buscaCliente} onChange={setBuscaCliente} placeholder="Nome ou telefone" />
+              {clientesFiltrados.length > 0 && (
+                <Painel>
+                  {clientesFiltrados.map((c, i) => (
+                    <Linha key={c.id} primeira={i === 0} antes={<Retrato nome={c.nome} />} titulo={c.nome} apoio={c.telefone ?? undefined}
+                      onPress={() => { setClienteId(c.id); setBuscaCliente(''); }} />
+                  ))}
+                </Painel>
+              )}
+              {!!buscaCliente.trim() && clientes.length > 0 && clientesFiltrados.length === 0 && (
+                <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>Nenhuma cliente encontrada.</Text>
+              )}
+            </>
+          )}
+        </Campo>
+
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Campo titulo="Quantidade">
+            <Contador texto={String(quantidade)} menos="Diminuir quantidade" mais="Aumentar quantidade" semMenos={quantidade <= 1}
+              aoMudar={d => setQuantidade(q => Math.min(100, Math.max(1, q + d)))} />
+          </Campo>
+          <View style={{ flex: 1 }}>
+            <Campo titulo="Valor de cada (R$)">
+              <CampoTexto value={valorTxt} onChangeText={setValorTxt} editable={valorEditavel} accessibilityHint={valorEditavel ? undefined : DICA_VALOR_PACOTE_CATALOGO}
+                keyboardType="decimal-pad" placeholder="0,00" accessibilityLabel="Valor do pacote" />
+            </Campo>
+          </View>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <View pointerEvents={travado ? 'none' : 'auto'} style={{ gap: 16, opacity: semResposta ? 0.6 : 1 }}>
-            {/* Pacote */}
-            {!pacoteId && (
-              <View>
-                <Text style={rotulo}>Pacote</Text>
-                {ativos.length === 0 ? (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text4 }}>Nenhum pacote ativo no catálogo.</Text>
-                ) : (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {ativos.map(p => (
-                      <TouchableOpacity key={p.id} onPress={() => setPacoteSel(p.id)} style={chip(pacoteSel === p.id)}>
-                        <Text style={chipTxt(pacoteSel === p.id)}>{p.nome} · {formatarMoeda(p.preco)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Cliente */}
-            <View>
-              <Text style={rotulo}>Cliente</Text>
-              {clienteSel ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 12 }}>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text }}>{clienteSel.nome}</Text>
-                  {!cliente && (
-                    <TouchableOpacity onPress={() => setClienteId('')}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3 }}>Trocar</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ) : erroClientes ? (
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erroClientes}</Text>
-              ) : (
-                <>
-                  <TextInput value={buscaCliente} onChangeText={setBuscaCliente} placeholder="Buscar cliente por nome ou telefone" placeholderTextColor={C.text4} style={input} />
-                  {clientesFiltrados.map(c => (
-                    <TouchableOpacity key={c.id} onPress={() => { setClienteId(c.id); setBuscaCliente(''); }}
-                      style={{ marginTop: 4, padding: 10, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border }}>
-                      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text }}>{c.nome}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </>
-              )}
+        {podeDesconto && (descontoAberto || descontoTxt ? (
+          <Campo titulo="Desconto">
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {/* Trocar o modo limpa o valor para não reinterpretar o número */}
+              <SmoothTabs variant="segmented" style={{ width: 116 }} active={descontoModo} tabs={[{ key: 'percentual', label: '%' }, { key: 'valor', label: 'R$' }]}
+                onChange={m => { if (m !== descontoModo) { setDescontoModo(m as ModoDesconto); setDescontoTxt(''); } }} />
+              <CampoTexto flex={1} value={descontoTxt} onChangeText={setDescontoTxt} autoFocus={descontoAberto} keyboardType="decimal-pad"
+                placeholder={descontoModo === 'percentual' ? '0' : '0,00'} accessibilityLabel="Desconto" />
             </View>
+            {erroDesconto && <Text accessibilityRole="alert" style={{ fontFamily: F.semi, fontSize: 13.5, color: C.redTexto }}>{erroDesconto}</Text>}
+          </Campo>
+        ) : <BotaoTexto icone={Plus} texto="Adicionar desconto" onPress={() => setDescontoAberto(true)} />)}
 
-            {/* Quantidade e valor */}
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={rotulo}>Quantidade</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 }}>
-                  <TouchableOpacity onPress={() => setQuantidade(q => Math.max(1, q - 1))} accessibilityLabel="Diminuir quantidade"
-                    style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.primaryTexto }}>−</Text>
-                  </TouchableOpacity>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: C.text, minWidth: 20, textAlign: 'center' }}>{quantidade}</Text>
-                  <TouchableOpacity onPress={() => setQuantidade(q => Math.min(100, q + 1))} accessibilityLabel="Aumentar quantidade"
-                    style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.primaryTexto }}>+</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={rotulo}>Valor (cada)</Text>
-                <TextInput value={valorTxt} onChangeText={setValorTxt} editable={valorEditavel} accessibilityHint={valorEditavel ? undefined : DICA_VALOR_PACOTE_CATALOGO} keyboardType="decimal-pad" placeholder="0,00" placeholderTextColor={C.text4} accessibilityLabel="Valor do pacote" style={{ ...input, opacity: valorEditavel ? 1 : 0.6 }} />
-              </View>
-            </View>
+        <Campo titulo="Cobrança">
+          {tem096 !== false && (
+            <SmoothTabs variant="segmented" active={cobranca} onChange={c => setCobranca(c as CobrancaPacote)}
+              tabs={[{ key: 'agora', label: 'Cobrar agora' }, { key: 'comanda', label: 'Cobrar na comanda' }]} />
+          )}
+          <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 }}>{TEXTO_COBRANCA[cobranca]}</Text>
+        </Campo>
 
-            {/* Desconto */}
-            {podeDesconto && (
-              <View>
-                <Text style={rotulo}>Desconto</Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {(['percentual', 'valor'] as ModoDesconto[]).map(m => (
-                    <TouchableOpacity key={m} onPress={() => setDescontoModo(m)} style={chip(descontoModo === m)}>
-                      <Text style={chipTxt(descontoModo === m)}>{m === 'percentual' ? '%' : 'R$'}</Text>
-                    </TouchableOpacity>
-                  ))}
-                  <TextInput value={descontoTxt} onChangeText={setDescontoTxt} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={C.text4} accessibilityLabel="Desconto" style={{ ...input, flex: 1 }} />
-                </View>
-              </View>
-            )}
-
-            {/* Cobrança */}
-            <View>
-              <Text style={rotulo}>Cobrança</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity onPress={() => setCobranca('agora')} style={{ ...chip(cobranca === 'agora'), flex: 1, alignItems: 'center' }}>
-                  <Text style={chipTxt(cobranca === 'agora')}>Cobrar agora</Text>
-                </TouchableOpacity>
-                {tem096 !== false && (
-                  <TouchableOpacity onPress={() => setCobranca('comanda')} style={{ ...chip(cobranca === 'comanda'), flex: 1, alignItems: 'center' }}>
-                    <Text style={chipTxt(cobranca === 'comanda')}>Cobrar na comanda</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4, marginTop: 6 }}>
-                {TEXTO_COBRANCA[cobranca]}
-              </Text>
-            </View>
-
-            {cobranca === 'agora' && (
-              <PagamentosEditor splits={splits} setSplits={setSplits} config={config} resumo={resumo}
-                permitirCortesia={podeDesconto} desabilitado={travado} />
-            )}
-          </View>
-
-          {/* Resumo */}
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, gap: 4 }}>
-            <Linha rotulo="Subtotal" valor={formatarMoeda(subtotal)} />
-            {desconto > 0 && <Linha rotulo="Desconto" valor={`− ${formatarMoeda(desconto)}`} />}
-            <Linha rotulo="Total" valor={formatarMoeda(resumo.total)} forte />
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text4, marginTop: 4 }}>
-              {validadePrevia ? `Válido até ${rotuloDataBR(validadePrevia)}` : 'Sem validade — vale enquanto houver sessões'}
-            </Text>
-          </View>
-
-          {erro ? (
-            <View style={{ flexDirection: 'row', gap: 8, backgroundColor: C.redSoft, borderRadius: 12, padding: 12 }}>
-              <AlertCircle size={14} color={C.redTexto} />
-              <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto }}>{erro}</Text>
-            </View>
-          ) : null}
-
-          <TouchableOpacity onPress={confirmar} disabled={salvando || !pronto}
-            style={{ height: 50, borderRadius: 14, backgroundColor: pronto ? C.primary : C.border, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.7 : 1 }}>
-            {salvando ? <ActivityIndicator color="#fff" /> : (
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: pronto ? '#fff' : C.text3 }}>
-                {semResposta ? 'Tentar de novo' : textoBotaoVenderPacote(cobranca, resumo.total)}
-              </Text>
-            )}
-          </TouchableOpacity>
-          {!pronto && !salvando && motivoBloqueio ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, textAlign: 'center' }}>{motivoBloqueio}</Text>
-          ) : null}
-        </ScrollView>
+        {cobranca === 'agora' && (
+          <PagamentosEditor splits={splits} setSplits={setSplits} config={config} resumo={resumo}
+            permitirCortesia={podeDesconto} desabilitado={travado} />
+        )}
       </View>
-    </KeyboardAvoidingView>
-  );
-}
 
-function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
-  const { C } = useTema();
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={{ fontFamily: forte ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium', fontSize: forte ? 15 : 13, color: forte ? C.text : C.text2 }}>{rotulo}</Text>
-      <Text style={{ fontFamily: forte ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_600SemiBold', fontSize: forte ? 15 : 13, color: C.text }}>{valor}</Text>
-    </View>
+      {pacote && (
+        <Nota icone={CalendarClock} texto={validadePrevia ? `Válido até ${rotuloDataBR(validadePrevia)}, ${pacote.validade_dias} dias a partir de hoje.` : 'Pacote sem validade — vale enquanto houver sessões.'} />
+      )}
+      {!!erro && <Nota tom="rosa" icone={AlertCircle} texto={erro} />}
+
+      {escolhendoPacote && (
+        <ListaEmFolha titulo="Escolher pacote" busca="Buscar pacote" aoFechar={() => setEscolhendoPacote(false)} aoEscolher={id => { setPacoteSel(id); setEscolhendoPacote(false); }}
+          itens={ativos.map(p => ({ chave: p.id, rotulo: p.nome, valor: formatarMoeda(p.preco), marcado: p.id === pacoteSel }))} />
+      )}
+    </Gaveta>
   );
 }

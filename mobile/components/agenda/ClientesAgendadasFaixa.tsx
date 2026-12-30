@@ -3,10 +3,11 @@
  * regra do web (`@shared/clientes-agendadas`: pessoas diferentes, sem cancelados, vale para
  * datas futuras). Usada na agenda da empresa e na da profissional. Erro mostra "—", nunca zero.
  */
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
+import { F } from '@/components/Pecas';
 import { carregarResumoAgendadas, limitesSemanaDe } from '@shared/clientes-agendadas';
 import { rotuloMesAno } from '@shared/periodos';
 
@@ -32,28 +33,17 @@ export function ClientesAgendadasFaixa({ empresaId, dia, profissionalId, versao 
   const semana = limitesSemanaDe(dia);
   const itens = [
     { v: q.data?.dia.clientes, l: 'no dia' },
-    { v: q.data?.semana.clientes, l: `semana ${dataCurta(semana.startDate)}–${dataCurta(semana.endDate)}` },
+    { v: q.data?.semana.clientes, l: 'na semana', dias: `, de ${dataCurta(semana.startDate)} a ${dataCurta(semana.endDate)}` },
     { v: q.data?.mes.clientes, l: `em ${rotuloMesAno(dia.slice(0, 7)).split(' ')[0].toLowerCase()}` },
   ];
+  // Uma linha só, como no web: o número em destaque e o período ao lado.
   return (
-    <View style={{
-      marginHorizontal: 24, marginBottom: 14,
-      backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-      borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16,
-    }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 9, color: C.text3, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
-        Clientes agendadas
-      </Text>
-      <View style={{ flexDirection: 'row' }}>
-        {itens.map((s) => (
-          <View key={s.l} style={{ flex: 1, alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, color: C.primaryTexto }}>
-              {q.isError || s.v === undefined ? '—' : s.v}
-            </Text>
-            <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 9, color: C.text3 }}>{s.l}</Text>
-          </View>
-        ))}
-      </View>
-    </View>
+    <Text accessibilityLabel={`Clientes agendadas: ${itens.map((i) => `${i.v ?? 'sem dado'} ${i.l}${i.dias ?? ''}`).join(', ')}`}
+      style={{ marginHorizontal: 16, marginBottom: 14, fontFamily: F.normal, fontSize: 13.5, lineHeight: 21, color: C.text3 }}>
+      <Text style={{ fontFamily: F.semi, color: C.text2 }}>Clientes agendadas</Text>
+      {itens.map((s) => (
+        <Text key={s.l}>{'   '}<Text style={{ fontFamily: F.forte, color: C.text }}>{q.isError || s.v === undefined ? '—' : s.v}</Text> {s.l}</Text>
+      ))}
+    </Text>
   );
 }

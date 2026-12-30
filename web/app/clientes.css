@@ -1,0 +1,596 @@
+/* Clientes: lista, cadastro e ficha. Peças comuns em pecas.css. */
+
+[data-rota='clientes'] .tabular-nums,
+[data-rota='ficha'] .tabular-nums {
+  font-variant-numeric: normal;
+}
+.cli-filtros {
+  margin-bottom: 14px;
+}
+
+/* ── Lista ── */
+.cli-linha {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 13px;
+  min-height: 66px;
+  padding: 11px 16px;
+  transition: background-color 120ms;
+}
+.cli-lista > li + li,
+.cli-colunas + .cli-lista > li:first-child {
+  border-top: 1px solid var(--color-border-soft);
+}
+.cli-nome {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.cli-nome a {
+  font-size: 14.5px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+/* O nome é o link; a área dele cobre a linha inteira, por baixo dos outros botões. */
+.cli-nome a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.cli-nome a:focus-visible {
+  outline: none;
+}
+.cli-linha:has(.cli-nome a:focus-visible) {
+  border-radius: 12px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: -3px;
+}
+.cli-nome small,
+.cli-visita small {
+  overflow: hidden;
+  color: var(--color-ink3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.cli-situacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+.cli-colunas,
+.cli-visita,
+.cli-vezes,
+.cli-acoes {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .cli-situacao > :nth-child(n + 2) {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .cli-colunas,
+  .cli-linha {
+    grid-template-columns: 40px minmax(0, 1.7fr) minmax(0, 1.25fr) minmax(0, 1.15fr) 84px;
+    padding-inline: 20px;
+  }
+  .cli-colunas {
+    display: grid;
+    gap: 13px;
+    align-items: center;
+    height: 42px;
+    border-bottom: 0;
+    color: var(--color-ink3);
+    font-size: 13px;
+    font-weight: 560;
+  }
+  .cli-colunas > :first-child {
+    grid-column: 1 / 3;
+  }
+  .cli-visita {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    font-size: 14px;
+  }
+  .cli-visita small {
+    white-space: nowrap;
+  }
+  .cli-situacao {
+    justify-content: flex-start;
+  }
+  .cli-acoes {
+    position: relative;
+    display: flex;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .cli-acoes a {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    color: var(--color-ink3);
+  }
+  .cli-nome .so-celular {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .cli-colunas,
+  .cli-linha {
+    grid-template-columns: 40px minmax(0, 1.7fr) minmax(0, 1.25fr) 112px minmax(0, 1.15fr) 84px;
+  }
+  .cli-vezes {
+    display: block;
+    padding-right: 26px;
+    font-size: 14px;
+    text-align: right;
+  }
+}
+@media (hover: hover) {
+  .cli-linha:hover {
+    background: var(--color-surface2);
+  }
+  .cli-acoes a:hover {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+}
+
+/* ── Cadastro ── */
+.cli-dobra {
+  justify-self: start;
+}
+.cli-dobra > svg {
+  transition: rotate var(--bm-dur-estado) var(--bm-curva-chegada);
+}
+.cli-dobra[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+.cli-endereco {
+  display: grid;
+  gap: 13px;
+  animation: bm-stagger var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
+}
+
+/* ── Ficha: cabeçalho ── */
+.fic-voltar {
+  margin-bottom: 8px;
+}
+.fic {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 16px;
+  padding: 22px 24px;
+}
+.fic > .retrato {
+  --retrato: 92px;
+  flex: none;
+  width: var(--retrato) !important;
+  height: var(--retrato) !important;
+  border-radius: 28px;
+  font-size: 30px;
+  font-weight: 640;
+  animation: fic-chega var(--bm-dur-gaveta) var(--bm-curva-chegada) backwards;
+}
+@keyframes fic-chega {
+  from {
+    opacity: 0;
+    transform: scale(calc(1 - 0.18 * var(--bm-move)));
+  }
+}
+.fic-quem {
+  flex: 1;
+  min-width: 0;
+}
+.fic-quem h1 {
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+.fic-quem > p {
+  margin-top: 3px;
+  color: var(--color-ink3);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.fic-quem > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.fic-acoes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fic-acoes > .so-icone {
+  width: 42px;
+  padding: 0;
+}
+.fic-numeros {
+  margin-bottom: 16px;
+}
+.fic-grade {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.fic-lado {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.fic-abas {
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px 0;
+  border-bottom: 1px solid var(--color-border-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fic-abas button {
+  position: relative;
+  min-height: 46px;
+  padding: 0 12px;
+  color: var(--color-ink3);
+  font-size: 14.5px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+.fic-abas button[aria-selected='true'] {
+  color: var(--color-ink);
+  font-weight: 660;
+}
+.fic-abas button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-accent);
+  animation: fic-aba var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
+}
+@keyframes fic-aba {
+  from {
+    transform: scaleX(calc(1 - 0.6 * var(--bm-move)));
+  }
+}
+.fic-pacote {
+  display: grid;
+  gap: 6px;
+  padding: 11px 20px 13px;
+}
+.fic-pacote + .fic-pacote {
+  border-top: 1px solid var(--color-border-soft);
+}
+.fic-pacote p {
+  font-size: 14.5px;
+  font-weight: 620;
+}
+.fic-pacote small {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+/* ── Ritmo de retorno ── */
+.rit {
+  padding: 16px 20px 13px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.rit > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+.rit > p b {
+  font-size: 15px;
+  font-weight: 660;
+}
+.rit > p span,
+.rit > small {
+  color: var(--color-ink3);
+  font-size: 13.5px;
+}
+.rit-linha {
+  position: relative;
+  height: 56px;
+  margin: 12px 8px 4px;
+}
+.rit-linha::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-border);
+}
+.rit-linha > * {
+  position: absolute;
+}
+.rit-mes {
+  bottom: 0;
+  padding-left: 5px;
+  color: var(--color-ink3);
+  font-size: 12.5px;
+}
+.rit-hoje {
+  top: 4px;
+  width: 2px;
+  height: 34px;
+  margin-left: -1px;
+  background: var(--color-rose);
+}
+.rit-hoje::after {
+  content: 'hoje';
+  position: absolute;
+  top: -11px;
+  left: 6px;
+  color: var(--color-rose);
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.rit-visita,
+.rit-retorno {
+  top: 21px;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-surface);
+  transition: scale var(--bm-dur-estado) var(--bm-curva-chegada);
+}
+/* Área de toque maior que o ponto. */
+.rit-visita::before,
+.rit-retorno::before {
+  content: '';
+  position: absolute;
+  inset: -9px -5px;
+}
+.rit-retorno {
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 2.5px var(--color-accent),
+    0 0 0 3px var(--color-surface);
+}
+@media (hover: hover) {
+  .rit-visita:hover,
+  .rit-retorno:hover {
+    scale: 1.35;
+  }
+}
+
+/* ── Dados cadastrais e anamnese ── */
+.fic-aba {
+  padding: 14px 20px 22px;
+}
+.fic-aba-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--color-ink3);
+  font-size: 13.5px;
+}
+.fic-dados > div {
+  display: grid;
+  grid-template-columns: minmax(118px, 34%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border-soft);
+  font-size: 14.5px;
+}
+.fic-dados dt {
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.fic-dados dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.fic-dados dd.falta {
+  color: var(--color-ink3);
+}
+.fic-form {
+  display: grid;
+  gap: 15px;
+  padding-top: 8px;
+}
+.fic-form h3 {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 660;
+}
+.fic-form-pe {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+.anm > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+.anm dt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 14.5px;
+}
+.anm dd {
+  color: var(--color-ink2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.anm-pergunta {
+  display: grid;
+  gap: 9px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+.anm-pergunta > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 14.5px;
+}
+.anm-pergunta .ag-visao {
+  flex: none;
+}
+.anm-pergunta .ag-visao button {
+  min-width: 66px;
+}
+.anm-pergunta .ag-visao button.sim-alerta[aria-pressed='true'] {
+  background: var(--color-rose-soft);
+  color: var(--color-rose);
+}
+.anm-declara {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: var(--color-surface2);
+  color: var(--color-ink2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.anm-declara input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--color-accent);
+}
+.anm-declara svg {
+  flex: none;
+  margin-top: 2px;
+}
+.anm-declara b {
+  display: block;
+  margin-top: 4px;
+  font-weight: 640;
+}
+
+@media (min-width: 1024px) {
+  .fic-grade {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+  .fic-grade {
+    grid-template-rows: auto 1fr;
+  }
+  .fic-lado {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .fic-carteira {
+    grid-row: 2;
+  }
+  .fic-principal {
+    grid-row: 1 / 3;
+    grid-column: 1;
+  }
+}
+@media (max-width: 1023px) {
+  .fic {
+    flex-wrap: wrap;
+  }
+  .fic-acoes {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+@media (max-width: 767px) {
+  .fic {
+    gap: 14px;
+    padding: 18px 16px;
+  }
+  .fic > .retrato {
+    --retrato: 72px;
+    border-radius: 23px;
+    font-size: 24px;
+  }
+  .fic-quem h1 {
+    font-size: 22px;
+  }
+  .fic-acoes {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .fic-acoes > .cmd-botao:not(.so-icone) {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+  /* WhatsApp fica só no ícone (o nome continua para o leitor de tela). */
+  .fic-acoes > a.cmd-botao:not(.so-icone) {
+    flex: 0 0 44px;
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+  .fic-acoes > .so-icone {
+    flex: 0 0 44px;
+    width: 44px;
+  }
+  .fic-acoes > .cmd-botao {
+    min-height: 44px;
+  }
+  .rit,
+  .fic-aba,
+  .fic-pacote {
+    padding-inline: 16px;
+  }
+  .fic-dados > div {
+    grid-template-columns: 1fr;
+    gap: 1px;
+    align-content: center;
+  }
+  .fic-form-pe > * {
+    flex: 1;
+    min-height: 46px;
+  }
+}
+
+.fic-aba-topo:has(+ dl) {
+  padding-bottom: 12px;
+}
+.anm-pergunta .pc-filtros {
+  flex-wrap: wrap;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+@media (max-width: 639px) {
+  .anm-pergunta > div:first-child {
+    flex-wrap: nowrap;
+  }
+  .anm-pergunta > div:first-child > .ag-visao {
+    flex: 0 0 132px;
+  }
+}

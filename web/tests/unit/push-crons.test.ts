@@ -2,7 +2,7 @@
  * Push nos crons (Task 3 da Paridade Configurações, Notificações e Papéis; spec, seção "Push"):
  * envio pela Expo em lotes de até 100, apagando aparelhos `DeviceNotRegistered`, só para os
  * dispositivos da MESMA empresa, com fallback só-leitura em `users.push_token` sem a 097; lembrete
- * de 30 min único mesmo com um canal falhando; resumo diário com despesas/estoque por permissão.
+ * único mesmo com um canal falhando, com a antecedência e a observação da 115; resumo diário com despesas/estoque por permissão.
  */
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
@@ -208,12 +208,14 @@ describe('enviarPushExpo', () => {
 const AGORA = new Date('2026-10-28T13:00:00.000Z'); // 10:00 em Brasília
 const AG = {
   id: 'ag-1', profissional_id: 'prof', data_hora_inicio: '2026-10-28T10:30:00-03:00', lembrete_30min_em: null,
+  cliente_id: 'cli-1', servico_id: 'sv-1', observacao: null,
   cliente: { nome: 'Lazara' }, servico: { nome: 'Design' }, agendamento_servicos: [], pacote_cliente: null,
 };
 
 function cenarioLembrete(o: {
   dispositivos?: { user_id: string; token: string; empresa_id?: string }[] | 'sem097';
   claim?: Resp;
+  agendamentos?: unknown[];
   membros?: unknown[];
   usuarios?: unknown[];
   vinculos?: unknown[];
@@ -234,7 +236,7 @@ function cenarioLembrete(o: {
       { user_id: 'prof', endpoint: 'https://w/prof', p256dh: 'p', auth: 'a' },
     ], error: null };
     if (q.tabela === 'agendamentos' && ehUpdate(q)) return o.claim ?? { data: [{ id: 'ag-1' }], error: null };
-    if (q.tabela === 'agendamentos') return { data: [AG], error: null };
+    if (q.tabela === 'agendamentos') return { data: o.agendamentos ?? [AG], error: null };
     if (q.tabela === 'push_dispositivos' && !ehDelete(q)) {
       if (o.dispositivos === 'sem097') return { data: null, error: SEM_097 };
       return { data: (o.dispositivos ?? [{ user_id: 'prof', token: tok('prof') }, { user_id: 'dona', token: tok('dona') }, { user_id: 'gest', token: tok('gest') }]), error: null };
@@ -252,11 +254,99 @@ describe('executarCronLembretes', () => {
     expect(enviarWeb).toHaveBeenCalledTimes(1);
     expect(chamadas).toHaveLength(1);
     expect(chamadas[0].corpo.map(m => m.to).sort()).toEqual([tok('dona'), tok('prof')]);
-    expect(chamadas[0].corpo[0]).toMatchObject({ title: 'Atendimento em 30 minutos', body: 'Lazara · Design · 10:30' });
+    expect(chamadas[0].corpo[0]).toMatchObject({ title: 'Lazara às 10:30', body: 'Design, em 30 min\nSem observação neste serviço ainda.', data: { url: '/agenda?atendimento=ag-1', agendamentoId: 'ag-1' } });
     expect(r.enviados).toBe(3);
     // dispositivos lidos só da empresa do lembrete
     const qd = consultas.find(c => c.tabela === 'push_dispositivos')!;
     expect(eqDe(qd, 'empresa_id')).toBe('emp-1');
+  });
+
+  it('avisa cada atendimento pendente, inclusive o atrasado, e pula o já avisado', async () => {
+    const { db, consultas } = cenarioLembrete({ agendamentos: [
+      AG, { ...AG, id: 'ag-2', data_hora_inicio: '2026-10-28T10:05:00-03:00', cliente: { nome: 'Ana' } },
+      { ...AG, id: 'ag-3', lembrete_30min_em: '2026-10-28T12:59:00Z' },
+    ] });
+    const { fn, chamadas } = fetchExpo();
+    await executarCronLembretes({ db, agora: AGORA, enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
+    expect(chamadas.map(c => c.corpo[0].title)).toEqual(['Lazara às 10:30', 'Ana às 10:05']);
+    const marcacoes = consultas.filter(c => c.tabela === 'agendamentos' && ehUpdate(c));
+    expect(marcacoes.map(q => eqDe(q, 'id'))).toEqual(['ag-1', 'ag-2']);
+    // Só marca se o atendimento continua como foi lido.
+    expect(eqDe(marcacoes[0], 'data_hora_inicio')).toBe(AG.data_hora_inicio);
+    expect(eqDe(marcacoes[0], 'profissional_id')).toBe('prof');
+    expect(tem(marcacoes[0], 'in', 'status', ['agendado', 'confirmado'])).toBe(true);
+  });
+
+  it('web push: tenta de novo uma vez em falha passageira, com a tag do atendimento', async () => {
+    const mandar = async (...status: number[]) => {
+      const enviarWeb = vi.fn(async () => ({}) as unknown);
+      for (const statusCode of status) enviarWeb.mockRejectedValueOnce(Object.assign(new Error('x'), { statusCode }));
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await executarCronLembretes({ db: cenarioLembrete().db, agora: AGORA, enviarWeb, fetchFn: fetchExpo().fn });
+      erro.mockRestore();
+      return enviarWeb;
+    };
+    const passageira = await mandar(503);
+    expect(passageira).toHaveBeenCalledTimes(2);
+    expect(passageira).toHaveBeenLastCalledWith(expect.anything(), expect.stringContaining(`"tag":"atendimento-ag-1-${AG.data_hora_inicio}"`));
+    expect(await mandar(503, 503)).toHaveBeenCalledTimes(2);
+    expect(await mandar(410)).toHaveBeenCalledTimes(1);
+    expect(await mandar(400)).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Observação da cliente e antecedência (migration 115) ──
+  const SV = { id: 'sv-1', nome: 'Design com tintura', categoria: 'sobrancelhas', categoria_id: null, ativo: true };
+  const OBS = {
+    id: 'o1', cliente_id: 'cli-1', servico_id: 'sv-1', atualizado_em: 'x', valores: { tint_tempo: 12 },
+    andamento: [{ id: 'g1', oque: 'Deixando crescer', onde: 'Cauda', lado: 'esquerdo', motivo: 'Falha', cuidado: 'Não tirar fio', desde: '2026-10-01', ate: null }],
+  };
+  const comObs = (q: Consulta): Resp | undefined => (q.tabela === 'servicos' ? { data: [SV], error: null }
+    : q.tabela === 'observacoes_cliente' ? { data: [OBS], error: null } : undefined);
+  const empresa = (e: Record<string, unknown>) => (q: Consulta): Resp | undefined =>
+    (q.tabela === 'empresas' ? { data: [{ id: 'emp-1', ...e }], error: null } : comObs(q));
+  async function corpoEnviado(falha: (q: Consulta) => Resp | undefined, agora = AGORA) {
+    const c = cenarioLembrete({ falha }); const { fn, chamadas } = fetchExpo();
+    await executarCronLembretes({ db: c.db, agora, enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
+    return { corpo: chamadas[0]?.corpo[0]?.body, ...c };
+  }
+
+  it('leva a observação: recado do horário, em andamento e campos marcados', async () => {
+    const recado = (q: Consulta) => (q.tabela === 'agendamentos' && !ehUpdate(q) ? { data: [{ ...AG, observacao: 'quer mais marcado' }], error: null } : comObs(q));
+    const { corpo, consultas } = await corpoEnviado(recado);
+    expect(corpo).toBe('Design, em 30 min\nSó hoje: quer mais marcado\nDeixando crescer: cauda, lado esquerdo. Não tirar fio\nTempo de ação 12 min');
+    const linha = consultas.find(c => c.tabela === 'notificacoes' && ehInsert(c))!.ops.find(([n]) => n === 'insert')![1][0];
+    expect(linha).toMatchObject({ titulo: 'Lazara às 10:30', mensagem: corpo, agendamento_id: 'ag-1' });
+    const lida = consultas.find(c => c.tabela === 'observacoes_cliente')!;
+    expect(eqDe(lida, 'empresa_id')).toBe('emp-1');
+    expect(tem(lida, 'in', 'cliente_id', ['cli-1'])).toBe(true);
+  });
+
+  it('observação desligada pela dona: só serviço e hora, sem ler observação nenhuma', async () => {
+    const { corpo, consultas } = await corpoEnviado(empresa({ aviso_antecedencia_min: 30, aviso_com_observacao: false }));
+    expect(corpo).toBe('Design, em 30 min');
+    expect(consultas.some(c => c.tabela.startsWith('observac'))).toBe(false);
+  });
+
+  it('segue a antecedência da empresa', async () => {
+    const cedo = new Date('2026-10-28T12:32:00.000Z'); // 58 min antes
+    expect((await corpoEnviado(empresa({ aviso_antecedencia_min: 60 }), cedo)).corpo).toContain('Design, em 58 min');
+    expect((await corpoEnviado(empresa({ aviso_antecedencia_min: 30 }), cedo)).corpo).toBeUndefined();
+  });
+
+  it('sem a 115: avisa 30 min antes, sem observação e sem a coluna nova no sino', async () => {
+    const semColuna = (q: Consulta): Resp | undefined => (q.tabela === 'empresas' && q.ops.some(([n, a]) => n === 'select' && String(a[0]).includes('aviso_'))
+      ? { data: null, error: { code: '42703', message: 'column empresas.aviso_antecedencia_min does not exist' } } : undefined);
+    const { corpo, consultas } = await corpoEnviado(semColuna);
+    expect(corpo).toBe('Design, em 30 min');
+    const linha = consultas.find(c => c.tabela === 'notificacoes' && ehInsert(c))!.ops.find(([n]) => n === 'insert')![1][0];
+    expect(linha).not.toHaveProperty('agendamento_id');
+  });
+
+  it('falha ao ler a observação não segura o aviso nem diz que não há observação', async () => {
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { corpo } = await corpoEnviado(q => (q.tabela === 'observacoes_cliente' ? { data: null, error: { message: 'timeout' } } : comObs(q)));
+    expect(corpo).toBe('Design, em 30 min\nAbra para ver a observação.');
+    erro.mockRestore();
   });
 
   it('marca lembrete_30min_em ANTES de enviar, só se ainda estiver vazio (nunca repete)', async () => {
@@ -361,19 +451,19 @@ describe('corpoResumoDoMembro', () => {
   const base = { agendamentosEmpresa: 4, atendimentosDela: 2, comissaoDela: 50, despesasVencendo: 1, estoqueBaixo: 3 };
   it('visão da empresa: despesas e estoque só com a permissão', () => {
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: true, podeEstoque: true }))
-      .toBe('📅 4 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 3 produtos com estoque baixo');
+      .toBe('4 atendimentos hoje\n1 despesa vencendo hoje\n3 produtos com estoque baixo');
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: false, podeEstoque: false }))
-      .toBe('📅 4 atendimentos hoje');
+      .toBe('4 atendimentos hoje');
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: false, podeEstoque: true }))
-      .toBe('📅 4 atendimentos hoje\n📦 3 produtos com estoque baixo');
+      .toBe('4 atendimentos hoje\n3 produtos com estoque baixo');
   });
   it('visão pessoal: atendimentos e comissão dela, mais despesas/estoque se tiver a permissão', () => {
     expect(corpoResumoDoMembro({ ...base, visao: 'pessoal', podeFinanceiro: false, podeEstoque: false }))
-      .toBe('📅 2 atendimentos hoje\n💰 R$ 50,00 em comissão hoje');
+      .toBe('2 atendimentos hoje\nR$ 50,00 em comissão hoje');
     expect(corpoResumoDoMembro({ ...base, visao: 'pessoal', podeFinanceiro: true, podeEstoque: false }))
-      .toBe('📅 2 atendimentos hoje\n💰 R$ 50,00 em comissão hoje\n💰 1 despesa vencendo hoje');
+      .toBe('2 atendimentos hoje\nR$ 50,00 em comissão hoje\n1 despesa vencendo hoje');
     expect(corpoResumoDoMembro({ ...base, atendimentosDela: 0, visao: 'pessoal', podeFinanceiro: false, podeEstoque: true }))
-      .toBe('📦 3 produtos com estoque baixo');
+      .toBe('3 produtos com estoque baixo');
     expect(corpoResumoDoMembro({ ...base, atendimentosDela: 0, visao: 'pessoal', podeFinanceiro: false, podeEstoque: false })).toBe('');
   });
 });
@@ -421,9 +511,9 @@ describe('executarCronResumo', () => {
     });
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'dona')).toBe('📅 2 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo');
-    expect(corpoPara(chamadas, 'gest')).toBe('📅 2 atendimentos hoje');
-    expect(corpoPara(chamadas, 'prof')).toBe('📅 2 atendimentos hoje\n💰 R$ 30,00 em comissão hoje');
+    expect(corpoPara(chamadas, 'dona')).toBe('2 atendimentos hoje\n1 despesa vencendo hoje\n2 produtos com estoque baixo');
+    expect(corpoPara(chamadas, 'gest')).toBe('2 atendimentos hoje');
+    expect(corpoPara(chamadas, 'prof')).toBe('2 atendimentos hoje\nR$ 30,00 em comissão hoje');
     expect(corpoPara(chamadas, 'mudo')).toBeUndefined(); // notif_resumo_diario = false
   });
 
@@ -431,7 +521,7 @@ describe('executarCronResumo', () => {
     const { db, consultas } = cenarioResumo();
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'gest')).toBe('📅 2 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo');
+    expect(corpoPara(chamadas, 'gest')).toBe('2 atendimentos hoje\n1 despesa vencendo hoje\n2 produtos com estoque baixo');
     // permissões lidas só da empresa do resumo
     expect(eqDe(consultas.find(c => c.tabela === 'permissoes_papel')!, 'empresa_id')).toBe('emp-1');
     expect(eqDe(consultas.find(c => c.tabela === 'permissoes_membro')!, 'empresa_id')).toBe('emp-1');
@@ -455,8 +545,8 @@ describe('executarCronResumo', () => {
     });
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'gest')).toBe('💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo'); // sem atendimentos da empresa
-    expect(corpoPara(chamadas, 'prof')).toBe('📅 2 atendimentos hoje');
+    expect(corpoPara(chamadas, 'gest')).toBe('1 despesa vencendo hoje\n2 produtos com estoque baixo'); // sem atendimentos da empresa
+    expect(corpoPara(chamadas, 'prof')).toBe('2 atendimentos hoje');
     expect(corpoPara(chamadas, 'dona')).toContain('2 atendimentos');
   });
 
@@ -469,7 +559,7 @@ describe('executarCronResumo', () => {
     const linhas = ins.ops.find(([n]) => n === 'insert')![1][0] as { user_id: string; empresa_id: string; mensagem: string }[];
     expect(linhas.map(l => l.user_id).sort()).toEqual(['dona', 'gest', 'prof']);
     expect(linhas.every(l => l.empresa_id === 'emp-1')).toBe(true);
-    expect(linhas.find(l => l.user_id === 'gest')!.mensagem).toBe('📅 2 atendimentos hoje');
+    expect(linhas.find(l => l.user_id === 'gest')!.mensagem).toBe('2 atendimentos hoje');
   });
 
   it('sem a 097: usa users.push_token só de quem é exclusivo desta empresa, sem escrever em users', async () => {

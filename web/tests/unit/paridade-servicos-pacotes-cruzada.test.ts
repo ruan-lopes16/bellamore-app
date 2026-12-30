@@ -24,21 +24,25 @@ const texto = (s: string) => s.replace(/&quot;/g, '"');
 
 // ── Telas por lado ──────────────────────────────────────────────────────────
 const WEB_PACOTES = [
-  'web/app/(app)/pacotes/page.tsx', 'web/components/pacotes/PacoteForm.tsx',
+  'web/app/(app)/pacotes/page.tsx', 'web/app/(app)/pacotes/tipos.ts', 'web/app/(app)/pacotes/Catalogo.tsx',
+  'web/app/(app)/pacotes/Vendidos.tsx', 'web/app/(app)/pacotes/VendidoGaveta.tsx', 'web/components/pacotes/PacoteForm.tsx',
   'web/components/pacotes/GerenciarSessoes.tsx', 'web/components/pacotes/RelatorioPacotes.tsx',
 ];
 const APP_PACOTES = [
   'mobile/app/(empresa)/pacotes.tsx', 'mobile/components/pacotes/PacoteForm.tsx', 'mobile/hooks/usePacotes.ts',
+  'mobile/components/pacotes/CartaoPacote.tsx', 'mobile/components/pacotes/VendidoGaveta.tsx',
+  'mobile/components/pacotes/GerenciarSessoes.tsx', 'mobile/components/pacotes/RelatorioPacotes.tsx',
 ];
 const WEB_VENDA = 'web/components/pacotes/VenderPacoteModal.tsx';
 const APP_VENDA = 'mobile/components/pacotes/VenderPacoteSheet.tsx';
-const WEB_SERVICOS = ['web/app/(app)/servicos/page.tsx'];
+const WEB_SERVICOS = ['page', 'ListaServicos', 'ServicoGaveta', 'CategoriasGaveta'].map(f => `web/app/(app)/servicos/${f}.tsx`);
 const APP_SERVICOS = [
   'mobile/app/(empresa)/servicos.tsx', 'mobile/components/servicos/ServicoForm.tsx',
   'mobile/components/servicos/servicos-gravacao.ts', 'mobile/components/servicos/DuracaoSeletor.tsx',
 ];
 const WEB_AGENDA = 'web/app/(app)/agenda/page.tsx';
 const APP_AGENDA = 'mobile/app/(empresa)/novo-agendamento.tsx';
+const APP_AGENDA_PACOTE = 'mobile/components/agenda/PacoteDoHorario.tsx';
 const WEB_COMANDA = 'web/app/(app)/comanda/page.tsx';
 const APP_COMANDA = 'mobile/app/(empresa)/nova-comanda.tsx';
 
@@ -46,7 +50,7 @@ const junta = (fs: string[]) => fs.map(codigo).join('\n');
 const LADOS = {
   pacotes: { web: junta([...WEB_PACOTES, WEB_VENDA]), app: junta([...APP_PACOTES, APP_VENDA]) },
   servicos: { web: junta(WEB_SERVICOS), app: junta(APP_SERVICOS) },
-  agenda: { web: codigo(WEB_AGENDA), app: codigo(APP_AGENDA) },
+  agenda: { web: codigo(WEB_AGENDA), app: junta([APP_AGENDA, APP_AGENDA_PACOTE]) },
   comanda: { web: codigo(WEB_COMANDA), app: codigo(APP_COMANDA) },
 };
 const nasDuas = (lado: keyof typeof LADOS, trechos: string[]) => {
@@ -238,8 +242,8 @@ describe('textos: os mesmos nas duas plataformas', () => {
     const web = texto(LADOS.pacotes.web);
     const app = texto(LADOS.pacotes.app);
     for (const t of [
-      'Vender pacote', 'Cobrar agora', 'Cobrar na comanda', 'Sem validade — vale enquanto houver sessões',
-      'Gerenciar sessões', 'Nova sessão avulsa', 'Vincular atendimento concluído', 'Vincular atendimento já realizado',
+      'Vender pacote', 'Cobrar agora', 'Cobrar na comanda', 'Sem validade',
+      'Nova sessão avulsa', 'Vincular atendimento concluído', 'Vincular atendimento já realizado',
       'Marcar como utilizado', 'Nenhuma sessão registrada.', 'Tipo de pacote', 'Com sessões', 'Combo',
       'Sessões ilimitadas', 'Editar pacote', 'Criar pacote',
       'Pacote já vendido — o tipo, os serviços e as quantidades não podem ser alterados.',
@@ -247,6 +251,8 @@ describe('textos: os mesmos nas duas plataformas', () => {
       expect(web, `web: ${t}`).toContain(t);
       expect(app, `app: ${t}`).toContain(t);
     }
+    // No app a frase é o apoio do interruptor "Sem validade".
+    for (const src of [web, app]) expect(src).toMatch(/vale enquanto houver sessões/i);
   });
   it('Agenda: os mesmos textos da venda de pacote', () => {
     for (const src of Object.values(LADOS.agenda).map(texto)) {
@@ -280,10 +286,15 @@ describe('Pacotes: mesmas abas e mesmos filtros', () => {
   // Serviços e pacotes numa tela só (redesign Fichário, 2026-12): "Serviços" abre a tela de serviços.
   it('web e app: Serviços, Pacotes, Vendidos, Relatório e os filtros Todos, Ativos, Concluídos, Expirados, A cobrar', () => {
     const esperado = [
-      'servicos:Serviços', 'catalogo:Pacotes', 'vendidos:Pacotes vendidos', 'relatorio:Relatório',
+      'servicos:Serviços', 'catalogo:Pacotes', 'vendidos:Pacotes vendidos',
+      // "Observações" (115) abre a tela de Serviços no web e a tela própria no app.
+      'observacoes:Observações', 'relatorio:Relatório',
       'todos:Todos', 'ativo:Ativos', 'concluido:Concluídos', 'expirado:Expirados', 'a_cobrar:A cobrar',
     ];
-    expect(abas('web/app/(app)/pacotes/page.tsx')).toEqual(esperado);
+    // O web ainda filtra o catálogo (Todos, Pacotes, Combos, Inativos): essas chaves são a mais.
+    const web = abas('web/app/(app)/pacotes/page.tsx');
+    expect(web.filter(x => !/^(todos|pacote|combo|inativo):/.test(x)).sort()).toEqual(esperado.filter(x => x !== 'todos:Todos').sort());
+    expect(web).toContain('todos:Todos');
     expect(abas('mobile/app/(empresa)/pacotes.tsx')).toEqual(esperado);
   });
   it('os filtros são os de filtrarVendidos (FiltroVendidos)', () => {

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
-const page = ler('web/app/(app)/financeiro/page.tsx');
+// A aba Despesas saiu para o próprio arquivo (etapa 4 do protótipo).
+const page = ler('web/app/(app)/financeiro/page.tsx') + ler('web/app/(app)/financeiro/DespesasFinanceiro.tsx');
 const cal = ler('web/components/FinanceMonthCalendar.tsx');
 
 describe('web Financeiro: recorrentes e calendário pelas regras únicas', () => {

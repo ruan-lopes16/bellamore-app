@@ -35,9 +35,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <TravaSessao userId={ctx.user.id} empresaId={empresaId} permissoes={permissoes}>
     <div className="bm-estudio min-h-screen" style={{ background: 'var(--color-bg)' }}>
-      {/* Barra de status ameixa no celular/PWA: o iOS 26 ignora theme-color e tinge a barra pela cor
-          do elemento fixo no topo; sem isto ela ficava com um véu branco sobre a faixa roxa. */}
-      <div aria-hidden className="bm-barra-status lg:hidden" />
       <a className="bm-pular" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar
         perfil={perfil}

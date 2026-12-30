@@ -29,7 +29,7 @@ export interface AgendamentoCompleto extends Omit<Agendamento, 'cliente' | 'prof
   profissional: { id: string; nome: string; foto_url?: string };
   servico:      { id: string; nome: string; duracao_minutos: number; categoria?: string; categoria_id?: string | null };
   /** Serviços do agendamento multi-serviço (criado no web); vazio para agendamento de 1 serviço. */
-  agendamento_servicos?: { ordem: number; servico: { nome: string } | null }[];
+  agendamento_servicos?: { ordem: number; servico: { id: string; nome: string } | null }[];
   categoria:    CategoriaServico;
   /** Aparência resolvida da categoria (built-in ou personalizada). */
   categoriaResolvida?: { label: string; cor: string; bg: string; iconeCustom?: string; iconeBuiltin?: CategoriaServico };
@@ -85,7 +85,7 @@ export const CATEGORIA_CONFIG: Record<CategoriaServico, {
   pele:         { label: 'Pele / Facial', bg: '#EAFAF5', border: '#0D7E5F', accent: '#0D7E5F', icon: 'face-woman-shimmer-outline' },
   dermaplaning: { label: 'Dermaplaning',  bg: '#ECFEFF', border: '#0891B2', accent: '#0891B2', icon: 'flash-outline' },
   maquiagem:    { label: 'Maquiagem',     bg: '#FDF4FF', border: '#C026D3', accent: '#C026D3', icon: 'brush-outline' },
-  outros:       { label: 'Outros',        bg: '#F9FAFB', border: '#6B7280', accent: '#6B7280', icon: 'scissors-cutting' },
+  outros:       { label: 'Sem categoria',        bg: '#F9FAFB', border: '#6B7280', accent: '#6B7280', icon: 'scissors-cutting' },
 };
 
 // ── Hook: agendamentos do dia ────────────────────────────────
@@ -111,7 +111,7 @@ export function useAgendamentoDia(dia: string, profissional: FiltroProfissional)
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
           profissional:users!agendamentos_profissional_id_fkey(id, nome, foto_url),
           servico:servicos(id, nome, duracao_minutos, categoria, categoria_id),
-          agendamento_servicos(ordem, servico:servicos(nome))
+          agendamento_servicos(ordem, servico:servicos(id, nome))
         `)
         .eq('empresa_id', empresaId!)
         .gte('data_hora_inicio', lim.startIso)
@@ -163,7 +163,7 @@ export function useContinuacoesVespera(dia: string, profissional: FiltroProfissi
         cliente:clientes!agendamentos_cliente_id_fkey(id, nome, telefone),
         profissional:users!agendamentos_profissional_id_fkey(id, nome, foto_url),
         servico:servicos(id, nome, duracao_minutos, categoria, categoria_id),
-        agendamento_servicos(ordem, servico:servicos(nome))
+        agendamento_servicos(ordem, servico:servicos(id, nome))
       `,
     }),
   });

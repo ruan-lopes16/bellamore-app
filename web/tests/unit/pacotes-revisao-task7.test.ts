@@ -68,7 +68,9 @@ describe('Agenda: vender pacote fica desligado com o formulário travado (web ig
   it('app mantém a trava', () => {
     const i = agendaApp.indexOf('function onPacoteVenderChange(');
     expect(agendaApp.slice(i, i + 200)).toContain('if (formTravado) return;');
-    expect(agendaApp).toMatch(/disabled=\{formTravado\}\s*\n\s*onPress=\{\(\) => onPacoteVenderChange\(p\)\}/);
+    expect(agendaApp).toMatch(/aoVender=\{onPacoteVenderChange\}/);
+    expect(agendaApp).toMatch(/<PacoteDoHorario[\s\S]{0,600}travado=\{formTravado\}/);
+    expect(ler('mobile/components/agenda/PacoteDoHorario.tsx')).toMatch(/disabled=\{travado\}\s+onPress=\{\(\) => aoVender\(p\)\}/);
   });
 });
 
@@ -110,6 +112,7 @@ describe('Pacotes: textos de sessões, vendidos e sucesso únicos (web e app)', 
   const pagWeb = ler('web/app/(app)/pacotes/page.tsx');
   const pagApp = ler('mobile/app/(empresa)/pacotes.tsx');
   const sessoesWeb = ler('web/components/pacotes/GerenciarSessoes.tsx');
+  const sessoesApp = ler('mobile/components/pacotes/GerenciarSessoes.tsx');
   const formWeb = ler('web/components/pacotes/PacoteForm.tsx');
   const formApp = ler('mobile/components/pacotes/PacoteForm.tsx');
   it('textos de shared', async () => {
@@ -127,7 +130,7 @@ describe('Pacotes: textos de sessões, vendidos e sucesso únicos (web e app)', 
     expect(v.tituloSucessoVendaPacote('agora')).toBe('Pacote vendido!');
   });
   it('excluir sessão: mesma confirmação nas duas', () => {
-    for (const f of [sessoesWeb, pagApp]) {
+    for (const f of [sessoesWeb, sessoesApp]) {
       expect(f).toContain('TITULO_EXCLUIR_SESSAO');
       expect(f).toMatch(/textoExcluirSessao\(!!/);
       expect(f).not.toContain('A sessão é removida da contagem');
@@ -140,7 +143,7 @@ describe('Pacotes: textos de sessões, vendidos e sucesso únicos (web e app)', 
       expect(f).not.toContain("'Nenhum pacote a cobrar");
       expect(f).not.toContain('Nenhuma venda "');
     }
-    expect(pagWeb).toContain('title={MSG_VENDIDO_A_COBRAR}');
+    expect(ler('web/app/(app)/pacotes/Vendidos.tsx')).toContain('title={MSG_VENDIDO_A_COBRAR}');
   });
   it('sucesso da venda: mesmo título e mesmo texto do "a cobrar"', () => {
     expect(modal).toContain('tituloSucessoVendaPacote(sucesso.cobranca)');

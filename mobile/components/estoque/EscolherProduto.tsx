@@ -1,6 +1,10 @@
 /** Escolha de produto dentro de uma janela (busca + lista curta), sem abrir outra janela por cima. */
 import { useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { BarraBusca } from '@/components/BarraBusca';
+import { IconeProduto } from '@/components/IconeProduto';
+import { Atalho, F, Linha, Painel } from '@/components/Pecas';
+import { filtrarPorBusca } from '@shared/busca';
 import { useTema } from '@/lib/tema';
 import { formatarQuantidadeBR } from '@shared/estoque';
 import type { ProdutoEstoque } from '@shared/estoque-consultas';
@@ -15,29 +19,27 @@ export function EscolherProduto({ produtos, valor, onEscolher, desligado = false
   const escolhido = produtos.find(p => p.id === valor);
   if (escolhido) {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.bg }}>
-        <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text }}>{escolhido.nome}</Text>
-        <TouchableOpacity disabled={desligado} onPress={() => { setBusca(''); onEscolher(''); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.primaryTexto }}>Trocar</Text>
-        </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 10, backgroundColor: C.bg }}>
+        <IconeProduto produto={escolhido} largura={36} altura={36} />
+        <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{escolhido.nome}</Text>
+        {!desligado && <Atalho texto="Trocar" onPress={() => { setBusca(''); onEscolher(''); }} />}
       </View>
     );
   }
-  const q = busca.trim().toLowerCase();
-  const achados = q ? produtos.filter(p => p.nome.toLowerCase().includes(q)) : produtos;
+  const achados = filtrarPorBusca(produtos, busca, p => [p.nome]);
   return (
-    <View>
-      <TextInput value={busca} onChangeText={setBusca} placeholder="Buscar produto" placeholderTextColor={C.text4} accessibilityLabel="Buscar produto"
-        style={{ backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text }} />
-      {achados.slice(0, LIMITE).map(p => (
-        <TouchableOpacity key={p.id} disabled={desligado} onPress={() => onEscolher(p.id)}
-          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, minHeight: 44, alignItems: 'center', paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.bg }}>
-          <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, color: C.text }}>{p.nome}</Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>{formatarQuantidadeBR(p.estoque_atual)} {p.unidade}</Text>
-        </TouchableOpacity>
-      ))}
+    <View style={{ gap: 8 }}>
+      <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar produto" />
+      {achados.length > 0 && (
+        <Painel>
+          {achados.slice(0, LIMITE).map((p, i) => (
+            <Linha key={p.id} primeira={i === 0} onPress={() => { if (!desligado) onEscolher(p.id); }} antes={<IconeProduto produto={p} largura={34} altura={34} />} titulo={p.nome}
+              depois={<Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>{formatarQuantidadeBR(p.estoque_atual)} {p.unidade}</Text>} />
+          ))}
+        </Painel>
+      )}
       {(achados.length === 0 || achados.length > LIMITE) && (
-        <Text style={{ paddingHorizontal: 14, paddingTop: 10, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3 }}>
+        <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
           {achados.length === 0 ? 'Nenhum produto encontrado.' : `E mais ${achados.length - LIMITE}. Digite para achar.`}
         </Text>
       )}

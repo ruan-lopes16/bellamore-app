@@ -29,7 +29,7 @@ describe('Clientes app: lista com segmentos únicos', () => {
   it('filtros com contagem (os cartões de segmento viraram filtros no redesign), busca', () => {
     expect(tela).not.toContain('CARTOES_CLIENTES');
     expect(tela).toContain('Buscar por nome, telefone ou e-mail');
-    expect(tela).toMatch(/<Pressable[\s\S]{0,200}setFiltro\(/);
+    expect(tela).toMatch(/<Filtros [^\n]*onChange=\{\(f\) => setFiltro\(/);
     expect(tela).toContain('FILTROS_CLIENTES'); // ordem e rótulos dos filtros em shared
   });
 

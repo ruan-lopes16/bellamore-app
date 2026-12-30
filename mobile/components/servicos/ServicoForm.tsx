@@ -1,65 +1,42 @@
 import { useState, useEffect, useCallback } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView,
-  Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
-} from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotiView } from 'moti';
 import { entrada } from '@/lib/movimento';
-import { ChevronLeft, EyeOff, Eye, Trash2 } from 'lucide-react-native';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { AlertCircle, NotebookPen, Trash2 } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/stores/authStore';
 import { supabase } from '@/lib/supabase';
-import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
 import { CategoriaPicker } from '@/components/CategoriaPicker';
 import SuccessCheck from '@/components/SuccessCheck';
-import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
-import { validarServico, lerPrecoServico } from '@shared/servicos';
+import type { CategoriaCustom } from '@shared/categorias';
+import { lerPrecoServico, margemServico, validarServico } from '@shared/servicos';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import {
   sincronizarInsumos, diffInsumos, excluirServicoConferido, MSG_SERVICO_USADO,
 } from '@shared/servicos-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda } from '@shared/moeda';
-import { formatarDuracao } from '@shared/dominio';
 import { DuracaoSeletor } from './DuracaoSeletor';
-import { InsumosEditor } from './InsumosEditor';
+import { InsumosEditor, custoDosInsumos } from './InsumosEditor';
 import {
   carregarCategorias, carregarProdutosInsumo, carregarServicoComInsumos, definirAtivoServico,
   type InsumoItem, type ProdutoInsumo,
 } from './servicos-gravacao';
-import { type Paleta, useTema, BarraDeStatus } from '@/lib/tema';
-import { SkDetalhe, SkFormulario } from '@/components/Esqueleto';
+import { useAtualizarObs, useModelosObs } from '@/components/observacoes/useObservacoes';
+import { camposDaObservacao, servicoDaObservacao } from '@shared/observacoes';
+import { useTema, BarraDeStatus } from '@/lib/tema';
+import { Alternar, AvisoTela, Entrada, Grupo, TelaFormulario } from '@/components/Formulario';
+import { Atalho, Botao, Campo, Erro, F, Linha, Painel, QuadroIcone } from '@/components/Pecas';
 
 
-function Campo({ label, children }: { label: string; children: React.ReactNode }) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 8 }}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-const inputStyle = (C: Paleta) => ({
-  backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-  borderRadius: 12, paddingHorizontal: 14, height: 48,
-  fontFamily: 'PlusJakartaSans_500Medium', fontSize: 15, color: C.text,
-} as const);
+const emReais = (n: number) => n.toFixed(2).replace('.', ',');
 
 /**
  * Cadastro de serviço do app (criar e editar), igual ao modal do web: nome, descrição, categoria,
- * preço/custo, duração com "Personalizada", insumos e, na edição, Desativar e Excluir.
+ * preço, custo e margem, duração com "Personalizada", insumos e, na edição, disponível ou não e Excluir.
  * `servicoId` ausente = criar; `categoriaInicial`/`categoriaIdInicial` vêm do "+" de um grupo.
  */
 export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }: {
@@ -72,6 +49,8 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
   const { empresaAtiva } = useAuthStore();
   const empresaId = empresaAtiva?.id;
   const qc = useQueryClient();
+  const modelosObs = useModelosObs();
+  const atualizarObs = useAtualizarObs();
 
   // Depois de criar, a tela passa a editar o mesmo serviço (nova tentativa não duplica).
   const [idAtual, setIdAtual] = useState<string | undefined>(servicoId);
@@ -101,10 +80,6 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
   const [ocupado,      setOcupado]      = useState(false);
   const [sucesso,      setSucesso]      = useState(false);
 
-  const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  });
 
   const carregar = useCallback(async () => {
     if (!empresaId) return;
@@ -125,8 +100,8 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
       setDescricao(s.descricao ?? '');
       setCategoriaId(s.categoria_id ?? null);
       setCategoria(s.categoria_id ? null : (s.categoria ?? 'outros'));
-      setPreco(String(s.preco ?? ''));
-      setCusto(s.custo ? String(s.custo) : '');
+      setPreco(s.preco ? emReais(Number(s.preco)) : '');
+      setCusto(s.custo ? emReais(Number(s.custo)) : '');
       setDuracao(s.duracao_minutos ?? 60);
       setAtivo(s.ativo);
       setInsumos(ins);
@@ -137,9 +112,13 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const donoObs = servicoId ? modelosObs.servicos.find((s) => s.id === servicoDaObservacao(modelosObs.modelos, servicoId)) : undefined;
+  const camposObs = donoObs ? camposDaObservacao(modelosObs.modelos, donoObs).map((c) => c.nome).join(', ') : '';
+
   function invalidar() {
     qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
     qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
+    void atualizarObs.modelos();
   }
 
   async function salvar() {
@@ -158,6 +137,7 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
       preco:           precoNum,
       custo:           parseValorBR(custo),
       duracao_minutos: duracao,
+      ativo,
     };
 
     let id = idAtual;
@@ -171,7 +151,7 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
       }
     } else {
       const { data: criado, error } = await supabase.from('servicos')
-        .insert({ ...payload, ativo: true }).select('id').single();
+        .insert(payload).select('id').single();
       if (error || !criado) {
         setSalvando(false);
         setErro(mensagemErroBanco(error ?? { code: '42501' }, 'criar o serviço'));
@@ -193,25 +173,15 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
     setTimeout(() => router.back(), 1300);
   }
 
-  async function alternarAtivo(novo: boolean) {
+  /** Serviço já usado não sai do cadastro: o aviso da exclusão oferece desativar. */
+  async function desativar() {
     if (!idAtual) return;
     setOcupado(true);
-    const err = await definirAtivoServico(idAtual, novo);
+    const err = await definirAtivoServico(idAtual, false);
     setOcupado(false);
-    if (err) { Alert.alert('Erro', err); return; }
+    if (err) { Alert.alert('Não foi possível desativar o serviço', err); return; }
     invalidar();
-    if (!novo) router.back(); else setAtivo(true);
-  }
-
-  function confirmarDesativar() {
-    Alert.alert(
-      'Desativar serviço',
-      `"${nome}" não aparecerá em novos agendamentos, mas o histórico fica intacto.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Desativar', style: 'destructive', onPress: () => alternarAtivo(false) },
-      ],
-    );
+    router.back();
   }
 
   function confirmarExcluir() {
@@ -235,7 +205,7 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
             if (err === MSG_SERVICO_USADO && ativo) {
               Alert.alert('Não foi possível excluir', err, [
                 { text: 'Cancelar', style: 'cancel' },
-                { text: 'Desativar', style: 'destructive', onPress: () => alternarAtivo(false) },
+                { text: 'Desativar', style: 'destructive', onPress: desativar },
               ]);
               return;
             }
@@ -248,27 +218,14 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
     );
   }
 
-  if (!fontsLoaded) return null;
 
+  const titulo = editando ? 'Editar serviço' : 'Novo serviço';
+  const voltar = () => router.back();
   if (carregando) {
-    return (
-      <SkDetalhe><SkFormulario campos={6} /></SkDetalhe>
-    );
+    return <TelaFormulario rotulo="Serviços" titulo={titulo} voltar={voltar} carregando />;
   }
 
-  if (erroCarga) {
-    return (
-      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 }}>
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.redTexto, textAlign: 'center' }}>{erroCarga}</Text>
-        <TouchableOpacity onPress={carregar} style={{ backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#fff' }}>Tentar de novo</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>Voltar</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (erroCarga) return <AvisoTela titulo={titulo} icone={AlertCircle} texto={erroCarga} voltar={voltar} tentar={carregar} />;
 
   if (sucesso) {
     return (
@@ -278,10 +235,10 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
         <MotiView from={{ translateY: 8, opacity: 0 }} animate={{ translateY: 0, opacity: 1 }}
           transition={entrada(150)}
           style={{ alignItems: 'center', marginTop: 16 }}>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 19, color: C.text, textAlign: 'center' }}>
+          <Text style={{ fontFamily: F.forte, fontSize: 20, color: C.text, textAlign: 'center' }}>
             {editando ? 'Serviço atualizado' : 'Serviço criado'}
           </Text>
-          <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text3, textAlign: 'center', marginTop: 6 }}>
+          <Text style={{ fontFamily: F.medio, fontSize: 15, color: C.text3, textAlign: 'center', marginTop: 6 }}>
             {nome}
           </Text>
         </MotiView>
@@ -289,126 +246,77 @@ export function ServicoForm({ servicoId, categoriaInicial, categoriaIdInicial }:
     );
   }
 
-  const catRes = resolverCategoriaServico(categoria, categoriaId, customs);
-  const precoPreview = lerPrecoServico(preco);
+  const precoNum = lerPrecoServico(preco);
+  const custoNum = parseValorBR(custo);
+  const margem = margemServico({ preco: precoNum, custo: custoNum });
+  const custoInsumos = custoDosInsumos(insumos, produtos);
+  const nota = { fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 } as const;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: C.bg }}>
-      <BarraDeStatus comFundo />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+    <TelaFormulario rotulo="Serviços" titulo={titulo} apoio={editando ? nome : undefined} voltar={voltar}
+      antesDoBotao={erro ? <Erro texto={erro} /> : undefined}
+      acao={{ texto: editando ? 'Salvar alterações' : 'Criar serviço', onPress: salvar, carregando: salvando, disabled: ocupado }}>
+      <Grupo>
+        <Entrada titulo="Nome do serviço" obrigatorio value={nome} onChangeText={setNome} placeholder="Ex.: Design de sobrancelha" autoCapitalize="sentences" />
+        <Campo titulo="Categoria">
+          {erroCat ? <Erro texto={erroCat} /> : null}
+          <CategoriaPicker
+            empresaId={empresaId ?? ''}
+            customs={customs}
+            categoria={categoria}
+            categoriaId={categoriaId}
+            onSelect={(c, cid) => { setCategoria(c); setCategoriaId(cid); }}
+            onCustomCriada={(c) => setCustoms((prev) => [...prev, c])}
+          />
+        </Campo>
+        <Entrada titulo="Descrição" value={descricao} onChangeText={setDescricao} multiline placeholder="O que está incluído, cuidados, detalhes" autoCapitalize="sentences" />
+      </Grupo>
 
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 4 }}>
-          <TouchableOpacity onPress={() => router.back()} accessibilityLabel="Voltar" style={{ width: 34, height: 34, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-            <ChevronLeft size={16} color={C.text2} strokeWidth={2.5} />
-          </TouchableOpacity>
-          <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text3, marginBottom: 2 }}>
-            {editando ? 'Editar serviço' : 'Serviços'}
-          </Text>
-          <Text numberOfLines={1} style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, color: C.text, letterSpacing: -0.4 }}>
-            {editando ? (nome || 'Serviço') : 'Novo serviço'}
-          </Text>
+      <Grupo titulo="Duração">
+        <DuracaoSeletor duracao={duracao} onChange={setDuracao} />
+      </Grupo>
+
+      <Grupo titulo="Preço">
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Entrada flex={1} titulo="Preço cobrado (R$)" obrigatorio value={preco} onChangeText={setPreco} placeholder="0,00" keyboardType="decimal-pad" />
+          <Entrada flex={1} titulo="Custo (R$)" value={custo} onChangeText={setCusto} placeholder="Opcional" keyboardType="decimal-pad" />
         </View>
-
-        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={entrada(60)} style={{ padding: 24 }}>
-
-          <Campo label="Nome do serviço *">
-            <TextInput value={nome} onChangeText={setNome} placeholder="Ex: Design de Sobrancelha" placeholderTextColor={C.text4} style={inputStyle(C)} />
-          </Campo>
-
-          <Campo label="Descrição (opcional)">
-            <TextInput value={descricao} onChangeText={setDescricao} placeholder="Detalhes do serviço..." placeholderTextColor={C.text4} multiline numberOfLines={3} style={[inputStyle(C), { height: 80, paddingTop: 12, textAlignVertical: 'top' }]} />
-          </Campo>
-
-          <Campo label="Categoria">
-            {erroCat ? (
-              <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: C.redTexto, marginBottom: 8 }}>{erroCat}</Text>
-            ) : null}
-            <CategoriaPicker
-              empresaId={empresaId ?? ''}
-              customs={customs}
-              categoria={categoria}
-              categoriaId={categoriaId}
-              onSelect={(c, cid) => { setCategoria(c); setCategoriaId(cid); }}
-              onCustomCriada={(c) => setCustoms((prev) => [...prev, c])}
-            />
-          </Campo>
-
-          <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 8 }}>Preço cobrado *</Text>
-              <View style={{ ...inputStyle(C), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text3 }}>R$</Text>
-                <TextInput value={preco} onChangeText={setPreco} placeholder="0,00" placeholderTextColor={C.text4} keyboardType="decimal-pad" style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text }} />
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 8 }}>Custo (opcional)</Text>
-              <View style={{ ...inputStyle(C), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text3 }}>R$</Text>
-                <TextInput value={custo} onChangeText={setCusto} placeholder="0,00" placeholderTextColor={C.text4} keyboardType="decimal-pad" style={{ flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16, color: C.text }} />
-              </View>
-            </View>
+        {custoInsumos > 0 && Math.abs(custoInsumos - custoNum) >= 0.01 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }}>
+            <Text style={nota}>Os insumos somam {formatarMoeda(custoInsumos)}.</Text>
+            <Atalho texto="Usar como custo" onPress={() => setCusto(emReais(custoInsumos))} />
           </View>
-
-          <Campo label="Duração">
-            <DuracaoSeletor duracao={duracao} onChange={setDuracao} />
-          </Campo>
-
-          {/* Preview do card */}
-          <View style={{ backgroundColor: catRes.bg, borderWidth: 1, borderColor: `${catRes.cor}30`, borderRadius: 14, padding: 14, marginBottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {catRes.iconeCustom
-              ? <CategoriaIconCustom name={catRes.iconeCustom} size={36} color={catRes.cor} />
-              : <CategoriaIcon categoria={catRes.iconeBuiltin ?? 'outros'} size={36} color={catRes.cor} />}
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: C.text }}>
-                {nome || 'Nome do serviço'}
-              </Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
-                {formatarDuracao(duracao)} · {Number.isFinite(precoPreview) ? formatarMoeda(precoPreview) : 'Preço não definido'}
-              </Text>
+        )}
+        {margem !== null && (margem <= 0
+          ? <Text style={{ ...nota, fontFamily: F.semi, color: C.amberTexto }}>O custo é igual ou maior que o preço: este serviço não deixa ganho.</Text>
+          : (
+            <View style={{ gap: 8 }}>
+              <Text style={{ ...nota, fontSize: 14.5, color: C.text2 }}>De cada {formatarMoeda(precoNum)}, sobram <Text style={{ fontFamily: F.forte, color: C.text }}>{formatarMoeda(precoNum - custoNum)}</Text></Text>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 2, height: 8 }}>
+                <View style={{ flexGrow: margem, borderRadius: 4, backgroundColor: C.green }} />
+                <View style={{ flexGrow: 100 - margem, borderRadius: 4, backgroundColor: C.trilho }} />
+              </View>
+              <Text style={nota}>Margem de {margem}%, antes da comissão e da taxa do cartão.</Text>
             </View>
-          </View>
+          ))}
+      </Grupo>
 
-          <InsumosEditor produtos={produtos} insumos={insumos} onChange={setInsumos} erroProdutos={erroProdutos} />
+      <InsumosEditor produtos={produtos} insumos={insumos} onChange={setInsumos} erroProdutos={erroProdutos} />
 
-          {erro ? (
-            <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto, marginBottom: 12 }}>{erro}</Text>
-          ) : null}
+      {/* Observação do atendimento: os campos ficam em Serviços > Observações (115) */}
+      {editando && servicoId && modelosObs.disponivel && (
+        <Painel>
+          <Linha primeira antes={<QuadroIcone icone={NotebookPen} />} titulo="Observação do atendimento" apoio={camposObs || 'Sem campos ainda'}
+            depois={<Botao texto="Mudar" rotulo="Mudar os campos da observação" onPress={() => router.push(`/(empresa)/observacoes-servicos?servico=${servicoId}` as any)} />} />
+        </Painel>
+      )}
 
-          <TouchableOpacity onPress={salvar} disabled={salvando || ocupado} style={{ backgroundColor: C.primary, borderRadius: 14, height: 54, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.7 : 1 }}>
-            {salvando
-              ? <ActivityIndicator color="#fff" />
-              : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#fff' }}>
-                  {editando ? 'Salvar alterações' : 'Criar serviço'}
-                </Text>}
-          </TouchableOpacity>
+      <Grupo>
+        <Alternar titulo="Disponível para agendar" valor={ativo} aoMudar={setAtivo} disabled={ocupado}
+          apoio={ativo ? 'Aparece na agenda, na comanda e nos pacotes.' : 'Inativo: some das escolhas, e o histórico continua.'} />
+      </Grupo>
 
-          {editando && (
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity
-                onPress={() => (ativo ? confirmarDesativar() : alternarAtivo(true))}
-                disabled={ocupado || salvando}
-                style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: ocupado ? 0.6 : 1 }}
-              >
-                {ativo ? <EyeOff size={14} color={C.text3} strokeWidth={2} /> : <Eye size={14} color={C.text3} strokeWidth={2} />}
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text3 }}>
-                  {ativo ? 'Desativar' : 'Ativar'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={confirmarExcluir}
-                disabled={ocupado || salvando}
-                accessibilityLabel="Excluir serviço"
-                style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: `${C.redTexto}40`, backgroundColor: C.redSoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: ocupado ? 0.6 : 1 }}
-              >
-                <Trash2 size={14} color={C.redTexto} strokeWidth={2} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.redTexto }}>Excluir serviço</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-        </MotiView>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {editando && <Botao perigo icone={Trash2} texto="Excluir serviço" onPress={confirmarExcluir} disabled={ocupado || salvando} />}
+    </TelaFormulario>
   );
 }

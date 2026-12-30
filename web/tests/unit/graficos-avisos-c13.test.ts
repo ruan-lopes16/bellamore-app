@@ -40,7 +40,8 @@ describe('avisos e telas (C13)', () => {
     expect(ler('mobile/app/(empresa)/financeiro.tsx')).toMatch(/textoLancamentoRecorrentes\(/);
   });
   it('Relatórios do app usa o helper do eixo e a Sparkline segue o cartão', () => {
-    expect(ler('mobile/app/(empresa)/relatorios.tsx')).toMatch(/rotulosEixoVisiveis\(/);
+    expect(ler('mobile/app/(empresa)/relatorios.tsx')).toContain('<GraficoBarras');
+    expect(ler('mobile/components/relatorios/GraficoBarras.tsx')).toMatch(/rotulosEixoVisiveis\(/);
     const dash = ler('mobile/app/(empresa)/dashboard.tsx');
     // Linha de desempenho (padrão 2026-12): mede a própria largura e ocupa todo o cartão.
     expect(dash).toMatch(/<LinhaDesempenho atual=\{sparkline\}/);

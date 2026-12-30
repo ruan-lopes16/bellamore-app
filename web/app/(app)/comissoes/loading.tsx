@@ -1,21 +1,23 @@
 import { Sk } from '@/components/Skeleton';
-import { SkCabecalho, SkFaixaNumeros, SkPainelLista } from '@/components/SkCabecalho';
+import { SkCabecalho } from '@/components/SkCabecalho';
+import { CartoesComissoesSkeleton, NumerosComissoesSkeleton } from './ComissoesSkeleton';
 
 /**
- * Skeleton de Comissões — o layout da visão da gestão: cabeçalho real com os períodos e o mês,
- * a faixa de 3 números (do período, já pago, a pagar) e a lista por profissional.
+ * Skeleton de Comissões, no desenho da visão da gestão: cabeçalho real com os períodos e o mês,
+ * a faixa de 3 números (do período, já pago, a pagar) e um cartão por profissional.
  */
 export default function ComissoesLoading() {
   return (
     <div className="bm-page">
-      <SkCabecalho titulo="Comissões" acoes={1} linha2={
+      <SkCabecalho titulo="Comissões" apoio acoes={1} linha2={
         <>
-          <Sk className="h-10 w-[330px] max-w-full rounded-lg" />
-          <Sk className="h-10 w-[200px] rounded-full" />
+          <Sk className="h-[42px] w-[430px] max-w-full rounded-xl" />
+          <Sk className="h-[42px] w-[206px] rounded-full" />
         </>
       } />
-      <SkFaixaNumeros n={3} />
-      <SkPainelLista linhas={5} colunas={3} />
+      <NumerosComissoesSkeleton />
+      <div className="cms-secao"><Sk className="h-4 w-32" /></div>
+      <CartoesComissoesSkeleton />
     </div>
   );
 }

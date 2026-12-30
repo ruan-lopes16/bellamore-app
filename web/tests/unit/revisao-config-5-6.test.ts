@@ -18,6 +18,7 @@ import { carregarContagensSino, type DadosAlertas } from '@shared/notificacoes-c
 import { SENHA_MINIMA, validarNovaSenha, validarSenhaOpcional } from '@shared/senha';
 import { CHAVES_FINANCEIRO } from '@shared/invalidacao-financeira';
 import type { PermissoesUsuario, Acesso } from '@shared/permissoes';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const ler = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8');
 
@@ -206,7 +207,7 @@ describe('telas de Notificações com os mesmos textos e comportamento', () => {
     }
   });
   it('o app marca um aviso pelo botão, como o web, e mostra data em Brasília', () => {
-    expect(app).toMatch(/accessibilityLabel={T.marcarUma}/);
+    expect(app).toMatch(/rotulo={T.marcarUma}/);
     expect(app).not.toContain('formatDistanceToNow');
   });
   it('nenhum texto da tela fica fora de shared', () => {
@@ -232,14 +233,14 @@ describe('senha mínima 8 em toda troca de senha', () => {
     expect(validarSenhaOpcional('12345678')).toBeNull();
   });
   it.each(['web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx', 'web/app/(app)/configuracoes/page.tsx'])('%s usa a regra', (p) => {
-    const s = ler(p);
+    const s = p.includes('/configuracoes/') ? telaConfiguracoes() : ler(p);
     expect(s).toContain('validarNovaSenha(');
     expect(s).not.toMatch(/length < 6|minLength=\{6\}|mínimo 6/);
   });
   it.each(['mobile/app/(empresa)/configuracoes.tsx', 'mobile/app/(profissional)/configuracoes.tsx'])('%s não ignora senha curta em silêncio', (p) => {
-    const s = ler(p);
-    // Com a confirmação (revisão da Task 7): mesma regra de shared, que delega a validarNovaSenha.
-    expect(s).toContain('validarSenhaOpcionalComConfirmacao(novaSenha, confirmaSenha)');
+    expect(ler(p)).toContain('<MinhaConta');
+    const s = ler('mobile/components/configuracoes/TrocarSenha.tsx');
+    expect(s).toContain('validarNovaSenha(novaSenha, confirmaSenha)');
     expect(s).not.toMatch(/length >= 6/);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { limitesMes } from '@shared/periodos';
 import {
   normalizarComissoes, resumoComissoes, filtrarComissoes, comissoesPorProfissional, agruparComissoesPorData,
-  pendentesPorProfissional, rotuloPercentualComissao, textoConfirmarPagamento, FILTROS_COMISSAO,
+  pendentesAnteriores, pendentesPorProfissional, rotuloPercentualComissao, textoConfirmarPagamento, FILTROS_COMISSAO,
   type ComissaoDetalheRow,
 } from '@shared/comissoes';
 
@@ -76,6 +76,23 @@ describe('pendentes por profissional (Equipe: Pagar = período)', () => {
     ], limitesMes('2026-09'));
     expect(r.p1).toEqual({ idsDoPeriodo: ['k1'], valorDoPeriodo: 80, valorAnterior: 0 });
     expect(r.p2).toEqual({ idsDoPeriodo: [], valorDoPeriodo: 0, valorAnterior: 60 });
+  });
+});
+
+describe('pendentes de antes do período ("Pagar também")', () => {
+  const linhas = [
+    { id: 'k1', profissional_id: 'p1', valor_comissao: '80.00', created_at: '2026-09-10T13:30:00Z' },
+    { id: 'k3', profissional_id: 'p2', valor_comissao: 60, created_at: '2026-08-31T23:00:00Z' },
+    { id: 'k4', profissional_id: 'p2', valor_comissao: '10.10', created_at: '2026-07-02T12:00:00Z' },
+    { id: 'k5', profissional_id: 'p1', valor_comissao: 30, created_at: '2026-10-02T12:00:00Z' },
+  ];
+  it('só o que veio antes, com os ids que o pagamento marca', () => {
+    expect(pendentesAnteriores(linhas, limitesMes('2026-09'))).toEqual({ p2: { ids: ['k3', 'k4'], valor: 70.1 } });
+  });
+  it('o total bate com o aviso de "períodos anteriores"', () => {
+    const l = limitesMes('2026-10');
+    const aviso = pendentesPorProfissional(linhas, l);
+    for (const [id, p] of Object.entries(pendentesAnteriores(linhas, l))) expect(p.valor).toBe(aviso[id].valorAnterior);
   });
 });
 

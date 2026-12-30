@@ -12,12 +12,17 @@
  */
 import { buscarTodasOuLancar, type ClienteDb } from './kpis-financeiros-consultas';
 import {
-  contemInstante, diaDaSemana, limitesDias, limitesMes, somarDias, uniaoLimites, type Limites,
+  chaveDiaBRT, contemInstante, diaDaSemana, instanteMs, limitesDias, limitesMes, somarDias, uniaoLimites, type Limites,
 } from './periodos';
 
-export type AgendamentoContagem = { cliente_id: string | null; status: string; data_hora_inicio: string };
+export type AgendamentoContagem = { cliente_id: string | null; status: string; data_hora_inicio: string; data_hora_fim?: string | null };
 export type ContagemAgendadas = { clientes: number; horarios: number };
-export type ResumoAgendadas = { dia: ContagemAgendadas; semana: ContagemAgendadas; mes: ContagemAgendadas };
+export type ResumoAgendadas = {
+  dia: ContagemAgendadas; semana: ContagemAgendadas; mes: ContagemAgendadas;
+  /** Horários e minutos ocupados de cada dia ('yyyy-MM-dd') da semana de referência: a faixa da semana da Agenda. */
+  porDia?: Record<string, OcupacaoDoDia>;
+};
+export type OcupacaoDoDia = { horarios: number; minutos: number };
 
 /** Conta clientes distintas e horários, ignorando cancelados. */
 export function contarClientesAgendadas(ags: Pick<AgendamentoContagem, 'cliente_id' | 'status'>[]): ContagemAgendadas {
@@ -41,13 +46,29 @@ export function resumoAgendadas(ags: AgendamentoContagem[], dia: string): Resumo
   return { dia: em(lDia), semana: em(lSemana), mes: em(lMes) };
 }
 
+/**
+ * Horários e minutos ocupados por dia. Cancelado não conta em nada; falta conta como horário
+ * (igual à contagem), mas não ocupa tempo.
+ */
+export function ocupacaoPorDia(ags: AgendamentoContagem[]): Record<string, OcupacaoDoDia> {
+  const dias: Record<string, OcupacaoDoDia> = {};
+  for (const a of ags) {
+    if (a.status === 'cancelado') continue;
+    const d = (dias[chaveDiaBRT(a.data_hora_inicio)] ??= { horarios: 0, minutos: 0 });
+    d.horarios++;
+    if (a.status === 'faltou' || !a.data_hora_fim) continue;
+    d.minutos += Math.max(0, (instanteMs(a.data_hora_fim) - instanteMs(a.data_hora_inicio)) / 60000);
+  }
+  return dias;
+}
+
 /** Linhas mínimas dos agendamentos não cancelados no intervalo. Lança erro (nunca zera em silêncio). */
 export async function carregarAgendamentosContagem(
   db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string | string[] | null,
 ): Promise<AgendamentoContagem[]> {
   return buscarTodasOuLancar<AgendamentoContagem>((de, ate) => {
     let q = db.from('agendamentos')
-      .select('cliente_id, status, data_hora_inicio')
+      .select('cliente_id, status, data_hora_inicio, data_hora_fim')
       .eq('empresa_id', empresaId)
       .neq('status', 'cancelado')
       .gte('data_hora_inicio', l.startIso)
@@ -69,6 +90,7 @@ export async function carregarContagemAgendadas(
 export async function carregarResumoAgendadas(
   db: ClienteDb, empresaId: string, dia: string, profissionalId?: string | string[] | null,
 ): Promise<ResumoAgendadas> {
-  const janela = uniaoLimites(limitesSemanaDe(dia), limitesMes(dia.slice(0, 7)));
-  return resumoAgendadas(await carregarAgendamentosContagem(db, empresaId, janela, profissionalId), dia);
+  const semana = limitesSemanaDe(dia);
+  const ags = await carregarAgendamentosContagem(db, empresaId, uniaoLimites(semana, limitesMes(dia.slice(0, 7))), profissionalId);
+  return { ...resumoAgendadas(ags, dia), porDia: ocupacaoPorDia(ags.filter((a) => contemInstante(semana, a.data_hora_inicio))) };
 }

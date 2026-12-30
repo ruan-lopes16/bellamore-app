@@ -1,37 +1,13 @@
 /** Alternância Dia / Mês da agenda do app, na mesma tela. */
-import { View, Text, TouchableOpacity } from 'react-native';
-import { useTema } from '@/lib/tema';
+import { SmoothTabs } from '@/components/SmoothTabs';
 
 export type VisaoAgenda = 'dia' | 'mes';
 
-
-const OPCOES: { valor: VisaoAgenda; rotulo: string }[] = [
-  { valor: 'dia', rotulo: 'Dia' },
-  { valor: 'mes', rotulo: 'Mês' },
+const OPCOES: { key: VisaoAgenda; label: string }[] = [
+  { key: 'dia', label: 'Dia' },
+  { key: 'mes', label: 'Mês' },
 ];
 
 export function AlternarVisao({ visao, onMudar }: { visao: VisaoAgenda; onMudar: (v: VisaoAgenda) => void }) {
-  const { C } = useTema();
-  return (
-    <View style={{
-      flexDirection: 'row', marginHorizontal: 24, marginBottom: 12, padding: 3, borderRadius: 12,
-      backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-    }}>
-      {OPCOES.map((o) => {
-        const ativo = o.valor === visao;
-        return (
-          <TouchableOpacity
-            key={o.valor}
-            onPress={() => onMudar(o.valor)}
-            accessibilityState={{ selected: ativo }}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9, backgroundColor: ativo ? C.primary : 'transparent' }}
-          >
-            <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#fff' : C.text3 }}>
-              {o.rotulo}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
+  return <SmoothTabs variant="segmented" tabs={OPCOES} active={visao} onChange={v => onMudar(v as VisaoAgenda)} style={{ marginHorizontal: 16, marginBottom: 12 }} />;
 }

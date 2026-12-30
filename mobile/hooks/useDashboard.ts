@@ -18,7 +18,7 @@ import { carregarDadosFinanceiros, carregarComissoesPendentes, carregarRetiradas
 import { somaDevolucoesPorRetirada, saldoDevedorTotal } from '@shared/retiradas-socia';
 import {
   navegacaoMesDashboard, clientesParaReconquistar, aniversariantesProximos, resumoComandasNaoFechadas, progressoMetaEmpresa,
-  estadoTrocaMesDashboard,
+  estadoTrocaMesDashboard, variacaoMesmoTrecho,
 } from '@shared/dashboard';
 import {
   carregarComandasNaoFechadas, carregarDespesasVencendo, carregarUltimasVisitas, carregarAniversariantes,
@@ -26,6 +26,7 @@ import {
 import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { resumoDoDia } from '@shared/agenda';
+import { carregarMetaDoMes } from '@shared/metas-mensais';
 
 /** Permissões vêm da tela (mesma regra do web): sem elas as consultas nem rodam. */
 export function useDashboard(
@@ -54,7 +55,7 @@ export function useDashboard(
           cliente:clientes!agendamentos_cliente_id_fkey(id, nome),
           profissional:users!agendamentos_profissional_id_fkey(id, nome),
           servico:servicos(id, nome, duracao_minutos),
-          agendamento_servicos(ordem, servico:servicos(nome))
+          agendamento_servicos(ordem, servico:servicos(id, nome))
         `)
         .eq('empresa_id', empresaId!)
         .gte('data_hora_inicio', limHoje.startIso)
@@ -64,7 +65,8 @@ export function useDashboard(
 
       if (error) throw error;
       return data as (Omit<Agendamento, 'cliente' | 'profissional' | 'servico'> & {
-        agendamento_servicos: { ordem: number; servico: { nome: string } | null }[];
+        pacote_cliente_id: string | null;
+        agendamento_servicos: { ordem: number; servico: { id: string; nome: string } | null }[];
         cliente: { id: string; nome: string; foto_url?: string };
         profissional: { id: string; nome: string };
         servico: { id: string; nome: string; duracao_minutos: number };
@@ -171,13 +173,14 @@ export function useDashboard(
   });
   // Meta lida do banco (o web lê a empresa a cada carga; o store do app pode estar velho).
   const meta = useQuery({
-    queryKey: ['dash-meta', empresaId],
+    queryKey: ['dash-meta', empresaId, navDados.chave],
     enabled: !!empresaId && podeVerFinanceiro,
     staleTime: 1000 * 60 * 10,
     queryFn: async () => {
       const { data, error } = await supabase.from('empresas').select('meta_mensal').eq('id', empresaId!).single();
       if (error) throw error;
-      return Number((data as { meta_mensal: number | string | null } | null)?.meta_mensal ?? 0);
+      // Meta própria do mês exibido (116) ou a geral.
+      return carregarMetaDoMes(supabase, empresaId!, navDados.chave, (data as { meta_mensal: number | string | null } | null)?.meta_mensal);
     },
   });
   // Retiradas da dona (owner-only) — mesma chave/consulta do Financeiro.
@@ -205,6 +208,9 @@ export function useDashboard(
     ...(podeFecharComanda ? [comandasNaoFechadas] : []),
   ];
 
+  const sparkline = financeiro.data ? receitaAcumuladaPorDia(dados, limMesDados, navDados.isMesAtual ? hoje : limMesDados.endDate) : [];
+  const sparklineAnterior = financeiro.data ? receitaAcumuladaPorDia(dados, limAntDados, limAntDados.endDate) : [];
+
   return {
     nav,
     agendamentosHoje: agendamentosHoje.data ?? [],
@@ -212,10 +218,12 @@ export function useDashboard(
     kpisAnt,
     receitaHoje: kpisHoje.bruto,
     receitaMes: kpisMes.bruto,
-    variacaoReceitaMes: financeiro.data ? variacaoPercentual(kpisMes.bruto, kpisAnt.bruto) : null,
-    sparkline: financeiro.data ? receitaAcumuladaPorDia(dados, limMesDados, navDados.isMesAtual ? hoje : limMesDados.endDate) : [],
+    // Mês em curso: contra o MESMO trecho do anterior (dia 17 contra dia 17), como no web.
+    variacaoReceitaMes: !financeiro.data ? null
+      : navDados.isMesAtual ? variacaoMesmoTrecho(sparkline, sparklineAnterior) : variacaoPercentual(kpisMes.bruto, kpisAnt.bruto),
+    sparkline,
     /** Acumulado por dia do mês anterior (linha tracejada da Linha de desempenho). */
-    sparklineAnterior: financeiro.data ? receitaAcumuladaPorDia(dados, limAntDados, limAntDados.endDate) : [],
+    sparklineAnterior,
     /** Dias do mês exibido (eixo X da Linha de desempenho). */
     diasDoMes: Number(limMesDados.endDate.slice(8, 10)),
     meta: progressoMetaEmpresa(kpisMes.bruto, meta.data ?? 0),

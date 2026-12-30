@@ -29,6 +29,12 @@
   --color-primary-soft:  #EEE8FA;
   --color-primary-dark:  #1E0E3D;
 
+  /* Texto e ícone por cima de uma cor cheia (primary, green, rose, amber, ink).
+     Branco no claro; no escuro essas cores são claras e o texto vira ameixa. */
+  --color-on-solid: #FFFFFF;
+  /* Opção marcada dentro de um seletor (Dia/Semana/Mês): um degrau acima do trilho. */
+  --color-raised: #FFFEFC;
+
   /* Acento padrão — Orquídea */
   --color-accent:      #7141B0;
   --color-accent-soft: #F1EBFE;
@@ -78,7 +84,7 @@
   --radius-pill: 9999px;
 
   /* Bottom nav mobile — translúcido com blur */
-  --color-nav-bg:     rgba(251,250,248,0.96);
+  --color-nav-bg:     #FBFAF8;
 
   /* Lateral (capa do fichário) — plum sólido nos dois temas */
   --color-rail:        #2C1750;
@@ -92,61 +98,85 @@
 }
 
 :root {
+  /* 0% no claro e 100% no escuro: chave das misturas de web/lib/cores.ts. */
+  --bm-escuro: 0%;
   --bm-mobile-nav-height: 64px;
   --bm-mobile-nav-space: calc(var(--bm-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
   --bm-mobile-content-bottom: calc(var(--bm-mobile-nav-space) + 24px);
-  /* Folga do topo. Com viewport-fit=cover e status bar translucida
-     (apple-mobile-web-app-status-bar-style=black-translucent), o viewport
-     comeca em y=0, atras do relogio e do notch. Sem isso o cabecalho de toda
-     pagina fica embaixo da barra de status no PWA instalado. */
-  --bm-mobile-content-top: calc(env(safe-area-inset-top, 0px) + 24px);
+  /* Altura do que fica atrás do relógio e do notch. Quem encosta no topo da tela soma isto. */
+  --bm-topo-seguro: env(safe-area-inset-top, 0px);
+  --bm-mobile-content-top: calc(var(--bm-topo-seguro) + 24px);
 }
 
-/* ── Modo escuro ───────────────────────────────────────────── */
+/* iPhone com o app instalado: o iOS 26 desfoca o alto da tela, a não ser que ali haja um elemento
+   fixo, opaco, de lado a lado e com mais de 10px. No status bar "default" a safe area do topo é 0,
+   então a faixa .bm-barra-status guarda 12px, e o conteúdo desce junto. Quando a página abre por
+   baixo do relógio mesmo assim, --bm-topo-minimo traz a altura dele e da névoa do iOS (TOPO_NOFLASH_SCRIPT).
+   O fundo do html, que tinge esse alto, fica ameixa; a página continua com a cor dela no body. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (max-width: 1023px) {
+    :root { --bm-topo-seguro: max(env(safe-area-inset-top, 0px), var(--bm-topo-minimo, 12px)); }
+    html:root { background-color: #2C1750; }
+    /* No fim da página, o elástico mostra a cor da página, não o ameixa. */
+    body { box-shadow: 0 50vh 0 var(--color-bg); }
+  }
+}
+
+/* ── Modo escuro ─────────────────────────────────────────────
+   Mesma matiz ameixa do claro (protótipo aprovado em 2026-12-27): as camadas sobem de
+   claridade (fundo < painel < painel de destaque) e nada é preto neutro. As cores cheias
+   são claras e levam --color-on-solid por cima. Conferido em tests/unit/tema-escuro.test.ts. */
 .dark {
-  --color-bg:          #0E0D10;
-  --color-bg2:         #17161A;
-  --color-surface:     #1A191D;
-  --color-surface2:    #232127;
-  --color-border:      #2C2A31;
-  --color-border-soft: #222026;
+  color-scheme: dark;
+  --bm-escuro: 100%;
 
-  --color-ink:    #EDEAF2;
-  --color-ink2:   #BEB8C8;
-  --color-ink3:   #B1A9BB;
-  --color-ink4:   #5E5967;
+  --color-bg:          #15101F;
+  --color-bg2:         #1A1428;
+  --color-surface:     #201931;
+  --color-surface2:    #291F3D;
+  --color-border:      #3D3255;
+  --color-border-soft: #302644;
 
-  --color-text:    #EDEAF2;
-  --color-text-2:  #BEB8C8;
-  --color-text-3:  #B1A9BB;
-  --color-text-4:  #5E5967;
+  --color-ink:    #F5F1FB;
+  --color-ink2:   #D6CDE4;
+  --color-ink3:   #B1A6C6;
+  --color-ink4:   #A296BA;
 
-  --color-primary:       #9B7CF8;
-  --color-primary-700:   #B89CFF;
-  --color-primary-soft:  rgba(155,124,248,0.16);
+  --color-text:    #F5F1FB;
+  --color-text-2:  #D6CDE4;
+  --color-text-3:  #B1A6C6;
+  --color-text-4:  #A296BA;
 
-  --color-accent:      #8B5CF0;
-  --color-accent-soft: rgba(139,92,240,0.16);
+  --color-primary:       #CDB8FF;
+  --color-primary-700:   #DDCEFF;
+  --color-primary-soft:  #3A2B58;
+  --color-primary-dark:  #DDCEFF;
+  --color-on-solid:      #24123F;
+  --color-raised:        #3A2B58;
 
-  --color-rose:       #E8729A;
-  --color-rose-soft:  rgba(232,114,154,0.15);
-  --color-green:      #34C992;
-  --color-green-soft: rgba(52,201,146,0.15);
-  --color-amber:      #F0933A;
-  --color-amber-soft: rgba(240,147,58,0.15);
+  --color-accent:      #B497F5;
+  --color-accent-soft: #33264F;
 
-  --color-red:       #E8729A;
-  --color-red-soft:  rgba(232,114,154,0.15);
+  --color-rose:       #FFA3C1;
+  --color-rose-soft:  #47213A;
+  --color-green:      #8AE3BE;
+  --color-green-soft: #1B3D3B;
+  --color-amber:      #F7C68B;
+  --color-amber-soft: #453022;
+  --color-gold:       #E3C077;
 
-  --color-rail:       #1B1426;
-  --color-rail-ink:   #D6CCE8;
-  --color-rail-muted: #8D7BAE;
-  --color-rail-on:     #BFA6FF;
-  --color-rail-on-ink: #1B1426;
+  --color-red:       #FFA3C1;
+  --color-red-soft:  #47213A;
+
+  --color-rail:       #26163F;
+  --color-rail-ink:   #E8DFF6;
+  --color-rail-muted: #B2A1CE;
+  --color-rail-on:     #D3C0FF;
+  --color-rail-on-ink: #2C1750;
 
   /* Bottom nav mobile no escuro */
-  --color-nav-bg:     rgba(14,13,16,0.88);
-  --color-nav-border: rgba(255,255,255,0.06);
+  --color-nav-bg:     #201931;
+  --color-nav-border: var(--color-border-soft);
 }
 
 /* ── Base ──────────────────────────────────────────────────── */
@@ -158,6 +188,11 @@ html, body {
   transition: background-color 300ms ease, color 300ms ease;
   overflow-x: hidden;
   max-width: 100vw;
+}
+/* `clip` corta o que passa da largura sem criar uma área de rolagem. Com `hidden` nos dois, o body
+   virava uma, e nada com position: sticky acompanhava a página. Navegador antigo fica no `hidden`. */
+@supports (overflow-x: clip) {
+  html, body { overflow-x: clip; }
 }
 
 /* Reserva a calha da scrollbar permanentemente. Sem isso, a trava de fundo dos
@@ -307,21 +342,11 @@ html { scrollbar-gutter: stable; }
 .press { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .press:active { transform: scale(calc(1 - 0.02 * var(--bm-move))); transition: transform var(--bm-dur-resposta) var(--bm-curva-chegada); }
 
-/* Comanda usa painéis com scroll próprio; no mobile, respeita a bottom nav. */
-.bm-comanda-shell {
-  /* O 1.5rem subtraido aqui era o padding-top fixo do <main>. Agora que o topo
-     reserva a safe area, a altura precisa acompanhar a mesma variavel — senao a
-     comanda estoura para baixo exatamente a altura da status bar. */
-  height: calc(100dvh - var(--bm-mobile-nav-space) - var(--bm-mobile-content-top));
-  margin-top: 0;
-  margin-bottom: calc(-1 * var(--bm-mobile-content-bottom));
-}
-
-@media (min-width: 1024px) {
+/* A Comanda rola com a página e ocupa ao menos a tela, para a barra do total ficar no rodapé.
+   A altura acompanha a safe area do topo e a barra de baixo (o resto está em comanda.css). */
+@media (max-width: 1023.98px) {
   .bm-comanda-shell {
-    height: 100dvh;
-    margin-top: -2rem;
-    margin-bottom: -2.5rem;
+    min-height: calc(100dvh - var(--bm-mobile-nav-space) - var(--bm-mobile-content-top));
   }
 }
 
@@ -340,10 +365,10 @@ html { scrollbar-gutter: stable; }
     min-height: 44px;
     border-color: var(--color-rose);
     background: var(--color-rose);
-    color: #fff;
+    color: var(--color-on-solid);
     box-shadow: 0 6px 18px color-mix(in srgb, var(--color-rose) 24%, transparent);
   }
-  .bm-mobile-header-export-button:hover { border-color: var(--color-rose); color: #fff; filter: brightness(0.96); }
+  .bm-mobile-header-export-button:hover { border-color: var(--color-rose); color: var(--color-on-solid); filter: brightness(0.96); }
   .bm-mobile-page-actions { width: 100%; display: flex; justify-content: flex-end; gap: 0.5rem; }
   .bm-mobile-stock-actions > button { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
   .bm-mobile-export-only { display: contents; }
@@ -362,24 +387,6 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
 }
 input[type="date"]::-webkit-date-and-time-value,
 input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
-
-/* ── Agenda: atendimentos no mesmo horário ─────────────────────
-   Computador: lado a lado (cada um com 1/N da coluna).
-   Celular/PWA: em cascata — cada um "sobe" por cima do anterior com um recuo pequeno e
-   quase a largura toda, para o nome da cliente não ser cortado. Fundo opaco no bloco. */
-.bm-ag-bloco {
-  left: calc(var(--lane, 0) * (100% / var(--lanes, 1)) + 3px);
-  width: calc(100% / var(--lanes, 1) - 6px);
-  /* Mudança de status (em aberto → concluído) troca a cor sem piscar. */
-  transition-duration: var(--bm-dur-estado);
-}
-@media (max-width: 1023px) {
-  .bm-ag-bloco {
-    left: calc(var(--lane, 0) * 18px + 3px);
-    width: calc(100% - var(--lane, 0) * 18px - 6px);
-    box-shadow: -2px 0 0 var(--color-surface), 0 1px 3px rgba(30, 14, 61, 0.10);
-  }
-}
 
 /* ── Listas dos <select> no padrão do app ──────────────────────
    Navegadores com select personalizável (Chrome/Edge 135+, Android) passam a desenhar
@@ -428,6 +435,19 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; min-width: 0
   :root { --bm-move: 0; }
   .bm-rail-marca, .bm-dobra { transition: none; }
   .sk { animation: none; }
+}
+/* O mesmo pedido, feito em Configurações > Aparência e só neste aparelho. */
+html.calmo { --bm-move: 0; }
+html.calmo :not(.animate-spin),
+html.calmo ::before,
+html.calmo ::after,
+html.calmo ::backdrop {
+  scroll-behavior: auto !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
 }
 
 /* ── Escala tipográfica responsiva ─────────────────────────── */
@@ -491,7 +511,7 @@ html:has(.bm-modal) { overflow: hidden; }
    !important: vence as regras html:has(...) acima e a da janela em estudio.css. */
 @media (max-width: 1023px) {
   html.bm-travado {
-    min-height: calc(100% + env(safe-area-inset-top, 0px));
+    min-height: calc(100% + max(env(safe-area-inset-top, 0px), var(--bm-topo-minimo, 0px)));
     overflow-y: auto !important;
   }
 }
@@ -501,12 +521,10 @@ html:has(.bm-modal) { overflow: hidden; }
 .bm-rail-item > svg { color: var(--color-rail-muted); }
 .bm-rail-item.is-active { background: var(--color-rail-on); color: var(--color-rail-on-ink); }
 .bm-rail-item.is-active > svg { color: inherit; }
-.bm-rail-item.is-active .bm-rail-contador { background: var(--color-rail-on-ink) !important; }
+.bm-rail-item.is-active .bm-rail-contador { background: var(--color-rail-on-ink) !important; color: #FFFFFF; }
 .bm-rail-item:not(.is-active):hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
 .bm-rail-item:focus-visible { outline: 2px solid #C9B3FF; outline-offset: -2px; }
 .bm-rail-item.is-active:focus-visible { outline-offset: 2px; }
-.bm-linha-pendencia { transition: background-color 120ms ease; }
-.bm-linha-pendencia:hover { background: var(--color-surface2); }
 
 /* ── Faixa do topo (redesign Fichário, 2026-12) ────────────────
    Cores do cabeçalho padrão; no celular/PWA (< 1024 px) ele vira a faixa ameixa do
@@ -518,31 +536,21 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa {
     background: #2C1750;
     margin: calc(-1 * var(--bm-mobile-content-top)) -1rem 1rem;
-    padding: calc(env(safe-area-inset-top, 0px) + 18px) 1rem 16px;
+    padding: calc(var(--bm-topo-seguro) + 18px) 1rem 16px;
   }
-  /* Comanda: a lista ocupa a altura da tela; só a linha do título vira faixa. */
-  .bm-comanda-shell.bm-comanda-com-faixa {
-    margin-top: calc(-1 * var(--bm-mobile-content-top));
-    height: calc(100dvh - var(--bm-mobile-nav-space));
-  }
-  .bm-faixa-comanda {
-    background: #2C1750;
-    margin: -0.75rem -0.75rem 0.75rem;
-    padding: calc(env(safe-area-inset-top, 0px) + 16px) 0.75rem 14px;
-  }
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-titulo { color: #fff; }
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-apoio { color: #C9BBE2; }
+  .bm-faixa .bm-faixa-titulo { color: #fff; }
+  .bm-faixa .bm-faixa-apoio { color: #C9BBE2; }
   /* Texto solto na linha do período (ex.: "Dezembro 2026" nos Relatórios). */
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-texto { color: #fff; }
+  .bm-faixa .bm-faixa-texto { color: #fff; }
   /* Skeleton dentro da faixa roxa: blocos claros e translúcidos (o cinza some no roxo). */
-  :is(.bm-faixa, .bm-faixa-comanda) .sk {
+  .bm-faixa .sk {
     background: linear-gradient(90deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.20) 50%, rgba(255,255,255,.10) 100%);
     background-size: 200% 100%;
   }
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-migalha { color: #B9A9D6; }
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-sep { color: #8F7DB3; }
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes button,
-  :is(.bm-faixa, .bm-faixa-comanda) .bm-faixa-acoes a {
+  .bm-faixa .bm-faixa-migalha { color: #B9A9D6; }
+  .bm-faixa .bm-faixa-sep { color: #8F7DB3; }
+  .bm-faixa .bm-faixa-acoes button,
+  .bm-faixa .bm-faixa-acoes a {
     background: rgba(255, 255, 255, .1) !important;
     border-color: transparent !important;
     color: #fff !important;
@@ -558,10 +566,13 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
 }
 
-/* Barra de status do PWA (iOS 26 tinge pela cor do elemento fixo no topo). */
+/* Faixa ameixa no alto do app instalado, acima de gavetas e janelas: sem ela o iOS 26 põe um
+   degradê esbranquiçado sobre o topo (e sobre o fundo escurecido das gavetas). Cor cheia, sem
+   transparência nem pointer-events: none, que tiram o efeito. Mesma cor da theme-color.
+   Começa 100px acima da tela: quando a página passa por trás do relógio, ela cobre ali também. */
 .bm-barra-status {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 45;
-  height: env(safe-area-inset-top, 0px);
-  background: #2C1750;
-  pointer-events: none;
+  position: fixed; top: -100px; left: 0; right: 0; z-index: 2000;
+  height: calc(100px + var(--bm-topo-seguro));
+  background-color: #2C1750;
 }
+@media (min-width: 1024px) { .bm-barra-status { display: none; } }

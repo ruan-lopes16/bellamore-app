@@ -47,7 +47,8 @@ describe('web Relatórios: pagar comissão e carga', () => {
     expect(src).toContain('const req = ++reqRef.current');
     expect(src).toContain('if (req !== reqRef.current) return');
     expect(src).toContain('++reqRetiradasRef.current');
-    expect(src).toContain("acoesTopo={!loading && !erroCarga && aba !== 'avaliacoes' ? (\n          <ExportButton");
+    expect(src).toContain("const exportavel = !loading && !erroCarga && aba !== 'avaliacoes';");
+    expect(src).toContain('acoesTopo={exportavel ? (\n          <ExportButton');
   });
 });
 
@@ -58,7 +59,9 @@ describe('web Financeiro: respostas velhas e dono resolvido', () => {
     expect(src).toContain('if (!empresaId) return;');
     expect(src).toContain('const req = ++reqRef.current');
     expect((src.match(/if \(req !== reqRef\.current\) return/g) ?? []).length).toBeGreaterThanOrEqual(2);
-    expect(src).toContain('if (req === reqRef.current) setLoading(false)');
+    // Só a última carga libera a tela: "carregando" é o mês pedido ainda diferente do mês mostrado.
+    expect(src).toContain('const loading = carregada !== chaveCarga;');
+    expect(src).toMatch(/if \(req !== reqRef\.current\) return;\s+setCarregada\(chaveCarga\);/);
   });
 });
 
@@ -76,15 +79,16 @@ describe('mobile: dashboard, sumidas, período personalizado, gráfico vazio', (
     expect(h).toContain('sumidos: sumidosQ.data,');
     expect(ler('mobile', 'app', '(empresa)', 'relatorios.tsx')).toContain("clientes?.sumidos == null ? '—'");
   });
-  it('paraIsoBR rejeita data inexistente e a tela avisa', () => {
+  it('data digitada que não existe é recusada (diaDeDataBR, de shared) e a tela avisa', () => {
     const r = ler('mobile', 'app', '(empresa)', 'relatorios.tsx');
-    expect(r).toContain('d.getDate()');
-    expect(r).toContain('dataCustomInvalida');
+    expect(r).toContain('diaDeDataBR(customIniStr)');
+    expect(r).toMatch(/const invalida = [^\n]*!diaDeDataBR\(a\)[^\n]*!diaDeDataBR\(b\)/);
     expect(r).toContain('Data inválida');
   });
-  it('gráfico vazio do Financeiro usa rótulo de shared', () => {
+  it('gráfico de meses do Financeiro usa rótulo de shared', () => {
     const f = ler('mobile', 'app', '(empresa)', 'financeiro.tsx');
-    expect(f).toContain("rotuloMesCurto(somarMeses(format(mesRef, 'yyyy-MM'), i - 5))");
+    expect(f).toContain('<SeisMeses');
+    expect(ler('mobile', 'components', 'financeiro', 'SeisMeses.tsx')).toMatch(/from '@shared\/periodos'/);
     expect(f).not.toContain("'MMM', { locale: ptBR }");
   });
 });

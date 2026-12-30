@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import { fraseDoAviso } from '@shared/observacoes-consultas';
 import { SENHA_MINIMA } from '@shared/senha';
 import { MENSAGEM_EMAIL_CONFIRMACAO } from '@shared/configuracoes-empresa';
 import { TEXTOS_NOTIFICACOES } from '@shared/notificacoes';
+import { telaConfiguracoes } from './fixtures/telas';
 
 // Task 8 da fase "Paridade Configurações, Notificações e Papéis": varredura cruzada web × app.
 // Configurações e Notificações têm de usar as mesmas regras e os mesmos textos nas duas plataformas.
@@ -28,25 +30,27 @@ function fontes(dir: string): string[] {
   return out;
 }
 
-const WEB_CONFIG = 'web/app/(app)/configuracoes/page.tsx';
 const APP_CONFIG_EMPRESA = 'mobile/app/(empresa)/configuracoes.tsx';
 const APP_CONFIG_PROF = 'mobile/app/(profissional)/configuracoes.tsx';
 const APP_CARD_NOTIF = 'mobile/components/configuracoes/CardNotificacoesCelular.tsx';
 const APP_TROCAR_EMAIL = 'mobile/components/configuracoes/TrocarEmail.tsx';
+const APP_TROCAR_SENHA = 'mobile/components/configuracoes/TrocarSenha.tsx';
+const APP_MINHA_CONTA = 'mobile/components/configuracoes/MinhaConta.tsx';
+const APP_SECOES = 'mobile/components/configuracoes/SecoesEmpresa.tsx';
 const WEB_NOTIF = 'web/app/(app)/notificacoes/page.tsx';
 const APP_NOTIF = 'mobile/components/TelaNotificacoes.tsx';
 const APP_NOTIF_HOOK = 'mobile/hooks/useNotificacoes.ts';
 
-const web = ler(WEB_CONFIG);
+// Cada plataforma divide a tela em partes (web: um arquivo por assunto).
+const web = telaConfiguracoes();
 // O app divide a tela em componentes; o conjunto (empresa + componentes) é o que a pessoa vê.
-const app = [APP_CONFIG_EMPRESA, APP_CARD_NOTIF, APP_TROCAR_EMAIL].map(ler).join('\n');
+const app = [APP_CONFIG_EMPRESA, APP_CARD_NOTIF, APP_TROCAR_EMAIL, APP_TROCAR_SENHA, APP_MINHA_CONTA, APP_SECOES].map(ler).join('\n');
 
 describe('Configurações: textos exatos nas duas plataformas', () => {
   const TEXTOS = [
     'Resumo do dia',
     '1x por dia, às 07:00',
     'Lembrete de atendimento',
-    '30 min antes de cada atendimento',
     'Minha agenda abre em',
     'Minha agenda',
     'Todas as profissionais',
@@ -65,6 +69,12 @@ describe('Configurações: textos exatos nas duas plataformas', () => {
     });
   }
 
+  it('antecedência do aviso: a frase de shared nas duas (a dona escolhe o tempo, 115)', () => {
+    expect(fraseDoAviso(null)).toBe('30 min antes de cada atendimento');
+    expect(fraseDoAviso({ antecedencia: 60, comObservacao: true })).toBe('1 hora antes de cada atendimento');
+    for (const tela of [web, app]) expect(tela).toContain('fraseDoAviso(');
+  });
+
   it('aviso da troca de e-mail: a constante de shared, com o texto da spec, nas duas', () => {
     expect(MENSAGEM_EMAIL_CONFIRMACAO).toBe('Enviamos um link de confirmação para o novo e-mail.');
     expect(web).toContain('{MENSAGEM_EMAIL_CONFIRMACAO}');
@@ -76,8 +86,9 @@ describe('Configurações: textos exatos nas duas plataformas', () => {
   });
 
   it('a profissional também tem e-mail, notificações e confirmação de senha', () => {
-    const prof = ler(APP_CONFIG_PROF);
-    for (const t of ['<TrocarEmail />', '<CardNotificacoesCelular />', 'label="Nova senha"', 'label="Confirmar nova senha"']) {
+    expect(ler(APP_CONFIG_PROF)).toContain('<MinhaConta');
+    const prof = [APP_CONFIG_PROF, APP_MINHA_CONTA, APP_TROCAR_SENHA].map(ler).join('\n');
+    for (const t of ['<TrocarEmail />', '<TrocarSenha />', '<CardNotificacoesCelular />', 'titulo="Nova senha"', 'titulo="Confirmar nova senha"']) {
       expect(prof).toContain(t);
     }
   });
@@ -223,8 +234,8 @@ describe('Notificações: mesmas seções e regras nas duas plataformas', () => 
     expect(ler('web/components/Sidebar.tsx')).toContain('badgesDoMenu(contagens, permissoes, naoLidas)');
     expect(appHook).toContain('return badgesDoMenu(');
     expect(appHook).toContain('carregarContagensSino');
-    expect(ler('mobile/app/(empresa)/dashboard.tsx')).toContain('useSino()');
-    expect(ler('mobile/app/(profissional)/inicio.tsx')).toContain('useSino()');
+    // No app o sino é o da faixa do topo, igual nas duas áreas.
+    expect(ler('mobile/components/BuscaGlobal.tsx')).toContain('useSino()');
   });
 
   it('nenhuma tela lê a tabela notificacoes direto (só pelas consultas de shared)', () => {
@@ -240,9 +251,9 @@ describe('senha mínima vinda de shared', () => {
     expect(ler('web/lib/senha.ts')).toContain("from '@shared/senha'");
   });
 
-  for (const p of [WEB_CONFIG, 'web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx']) {
+  for (const p of ['Configurações', 'web/app/convite/aceitar/page.tsx', 'web/app/redefinir-senha/page.tsx']) {
     it(`${p}: validarNovaSenha e SENHA_MINIMA, sem número fixo`, () => {
-      const src = ler(p);
+      const src = p === 'Configurações' ? web : ler(p);
       expect(src).toContain('validarNovaSenha(');
       expect(src).toContain('SENHA_MINIMA');
       expect(src).not.toMatch(/length\s*<\s*\d/);
@@ -251,11 +262,11 @@ describe('senha mínima vinda de shared', () => {
     });
   }
 
-  for (const p of [APP_CONFIG_EMPRESA, APP_CONFIG_PROF]) {
+  for (const p of [APP_TROCAR_SENHA]) {
     it(`${p}: regra de shared (com confirmação), sem número fixo`, () => {
       const src = ler(p);
-      expect(src).toMatch(/import \{ validarSenhaOpcionalComConfirmacao \} from '@shared\/senha';/);
-      expect(src).toContain('validarSenhaOpcionalComConfirmacao(novaSenha, confirmaSenha)');
+      expect(src).toMatch(/import \{[^}]*validarNovaSenha[^}]*\} from '@shared\/senha';/);
+      expect(src).toContain('validarNovaSenha(novaSenha, confirmaSenha)');
       expect(src).not.toMatch(/length\s*<\s*\d/);
       expect(src).not.toMatch(/(mínimo|pelo menos) \d+ caracteres/);
     });

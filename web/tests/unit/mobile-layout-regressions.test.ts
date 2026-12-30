@@ -37,9 +37,10 @@ describe('mobile layout regressions', () => {
     expect(agenda).toContain('<CabecalhoTela');
     expect(agenda).toContain('acoesTopo=');
     // Comissões: números empilhados e "Pagar R$ X" largo, abaixo do nome (nada espremido na linha).
-    const com = read('app/(app)/comissoes/ComissoesGestorView.tsx');
-    expect(com).toContain('p-4 flex flex-col gap-3');
-    expect(com).toContain('h-11 w-full');
+    expect(read('app/(app)/comissoes/CartaoComissao.tsx')).toContain('className="cms-pe"');
+    const com = read('app/comissoes.css');
+    const celular = com.slice(com.indexOf('@media (max-width: 767px)'));
+    expect(celular).toMatch(/\.cms-pe \{[^}]*flex-direction: column-reverse;[^}]*align-items: stretch;/);
   });
 
   it('provides reusable mobile header and stock action layout hooks', () => {
@@ -56,15 +57,16 @@ describe('mobile layout regressions', () => {
     expect(layout).toContain("viewportFit: 'cover'");
   });
 
-  it('nao usa overflow-hidden junto de overflow-x-auto na tabela do Estoque (ambiguidade de cascata)', () => {
+  it('Produtos do Estoque e lista: sem tabela com rolagem lateral no celular', () => {
     const pagina  = read('app/(app)/estoque/page.tsx');
     const loading = read('app/(app)/estoque/loading.tsx');
 
-    expect(pagina).not.toMatch(/overflow-hidden[^"]*overflow-x-auto/);
-    expect(pagina).toMatch(/overflow-y-hidden[^"]*overflow-x-auto/);
-    expect(pagina).toContain('max-md:shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.15)]');
-    expect(loading).not.toMatch(/overflow-hidden[^"]*overflow-x-auto/);
-    // O skeleton do Estoque virou lista (redesign Fichário, 2026-12): sem tabela com rolagem lateral.
+    for (const src of [pagina, loading]) {
+      expect(src).not.toContain('overflow-x-auto');
+      expect(src).not.toContain('<table');
+    }
+    // Na tela estreita, Entrada, Saida e Historico ficam na ficha do produto.
+    expect(read('app/(app)/estoque/ProdutoModal.tsx')).toMatch(/onMovimentar\([\s\S]*onHistorico\(/);
   });
 
   it('usa a variante de modal escopada ao mobile no painel Detalhes da Agenda (evita travar scroll do desktop)', () => {

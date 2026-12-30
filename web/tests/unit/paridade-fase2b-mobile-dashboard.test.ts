@@ -26,8 +26,9 @@ describe('app Dashboard = web Dashboard', () => {
     expect(hook).toContain('enabled: !!empresaId && podeFecharComanda,');
     expect(hook).toContain('placeholderData: keepPreviousData');
     expect(tela).toContain('useDashboard(mesSolicitado, { podeVerFinanceiro, podeFecharComanda })');
-    // meta depois da fileira de KPIs mini
-    expect(tela.indexOf('Meta do mês ──')).toBeGreaterThan(tela.indexOf('KPIs mini'));
+    // meta dentro do bloco da receita do mês, logo abaixo do valor (desenho aprovado em 2026-12-27)
+    expect(tela.indexOf('Meta do mês ──')).toBeGreaterThan(tela.indexOf('Receita do mês ──'));
+    expect(tela.indexOf('Meta do mês ──')).toBeLessThan(tela.indexOf('Para resolver ──'));
   });
   it('despesas vencendo invalidadas ao mexer em dinheiro', () => {
     expect(CHAVES_FINANCEIRO).toContain('despesas-vencendo');

@@ -37,7 +37,7 @@ describe('resumo da profissional em Comissões', () => {
   });
 
   it('site e app: nenhuma aberta ao entrar, resumo ao tocar e histórico à parte', () => {
-    const web = ler('web/app/(app)/comissoes/ComissoesGestorView.tsx');
+    const web = ler('web/app/(app)/comissoes/ComissoesGestorView.tsx') + ler('web/app/(app)/comissoes/CartaoComissao.tsx');
     const app = ler('mobile/app/(empresa)/comissoes.tsx');
     for (const src of [web, app]) {
       expect(src).toContain('const [abertaId, setAbertaId] = useState<string | null>(null)');

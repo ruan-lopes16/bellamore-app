@@ -89,6 +89,12 @@ export function maskCEP(v: string) {
   return `${d.slice(0, 5)}-${d.slice(5)}`;
 }
 
+/** Hora enquanto se digita: "0930" → "09:30". */
+export function maskHora(v: string): string {
+  const d = digits(v).slice(0, 4);
+  return d.length <= 2 ? d : `${d.slice(0, 2)}:${d.slice(2)}`;
+}
+
 /**
  * Máscara de moeda BR (milhar com ponto, centavos com vírgula) enquanto o
  * usuário digita — trata a string sempre como centavos acumulados.

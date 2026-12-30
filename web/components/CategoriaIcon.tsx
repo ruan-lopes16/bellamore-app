@@ -4,6 +4,7 @@ import {
   type CategoriaServico,
   type SvgElement,
   CATEGORIA_SVG,
+  ehDesenhoCategoria,
 } from '@shared/categorias';
 
 export { type CategoriaServico, CATEGORIA_COR, CATEGORIA_BG } from '@shared/categorias';
@@ -30,7 +31,7 @@ function renderElements(els: SvgElement[]): React.ReactNode {
 }
 
 function makeIcon(cat: CategoriaServico) {
-  const Cmp = ({ size = 24, color = 'currentColor', strokeWidth = 1.8, className, style }: IconProps) => (
+  const Cmp = ({ size = 24, color = 'currentColor', strokeWidth = 2, className, style }: IconProps) => (
     <svg
       width={size} height={size} viewBox="0 0 24 24"
       fill="none" stroke={color} strokeWidth={strokeWidth}
@@ -64,16 +65,17 @@ export const CATEGORIA_ICONS: Record<CategoriaServico, React.ElementType> = {
 };
 
 export function CategoriaIcon({
-  categoria, size = 20, color, strokeWidth = 1.8, className, style,
+  categoria, size = 20, color, strokeWidth = 2, className, style,
 }: IconProps & { categoria: CategoriaServico }) {
   const Cmp = CATEGORIA_ICONS[categoria] ?? IconOutros;
   return <Cmp size={size} color={color} strokeWidth={strokeWidth} className={className} style={style} />;
 }
 
-/** Ícone de categoria personalizada, por nome lucide (ver CATEGORIA_ICONES no shared). */
+/** Ícone da categoria da empresa: um dos desenhos próprios ou um nome lucide (ICONES_CATEGORIA no shared). */
 export function CategoriaIconCustom({
-  name, size = 20, color = 'currentColor', strokeWidth = 1.8, className, style,
+  name, size = 20, color = 'currentColor', strokeWidth = 2, className, style,
 }: IconProps & { name: string }) {
+  if (ehDesenhoCategoria(name)) return <CategoriaIcon categoria={name} size={size} color={color} strokeWidth={strokeWidth} className={className} style={style} />;
   const Cmp =
     (LucideIcons as unknown as Record<string, React.ElementType>)[name] ?? LucideIcons.Tag;
   return <Cmp size={size} color={color} strokeWidth={strokeWidth} className={className} style={style} />;

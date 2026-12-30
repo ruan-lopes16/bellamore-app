@@ -33,11 +33,12 @@ export function validarSenhaOpcional(nova: string): string | null {
   return nova.length < SENHA_MINIMA ? MSG_CURTA : null;
 }
 
-/**
- * Campo opcional com confirmação (Configurações do app): os dois vazios = não trocar (`null`);
- * qualquer um preenchido segue a regra da senha nova (mínimo e confirmação iguais), como no web.
- */
-export function validarSenhaOpcionalComConfirmacao(nova: string, confirmacao: string): string | null {
-  if (nova.length === 0 && confirmacao.length === 0) return null;
-  return validarNovaSenha(nova, confirmacao);
+/** Força da senha para as barras: 0 enquanto falta tamanho, até 4. Só orienta. */
+export function forcaSenha(senha: string): { nivel: 0 | 1 | 2 | 3 | 4; texto: string } {
+  if (senha.length < SENHA_MINIMA) return { nivel: 0, texto: `Use ${SENHA_MINIMA} caracteres ou mais` };
+  // Sem \p{…}: o motor do app (Hermes) não entende classes Unicode em expressão regular.
+  const misturaCaixa = senha !== senha.toUpperCase() && senha !== senha.toLowerCase();
+  const pontos = 1 + Number(/\d/.test(senha)) + Number(misturaCaixa) + Number(/[^A-Za-zÀ-ÿ\d]/.test(senha));
+  const nivel = pontos as 1 | 2 | 3 | 4;
+  return { nivel, texto: ['Fraca', 'Razoável', 'Boa', 'Ótima'][nivel - 1] };
 }

@@ -43,7 +43,7 @@ export default function ErroVinculos() {
       <div className="flex items-center justify-center gap-2">
         <button type="button" onClick={() => router.refresh()}
           className="press px-4 h-10 rounded-2xl text-sm font-bold"
-          style={{ background: 'var(--color-primary)', color: '#fff', fontFamily: 'var(--font-sans)' }}>
+          style={{ background: 'var(--color-primary)', color: 'var(--color-on-solid)', fontFamily: 'var(--font-sans)' }}>
           Tentar de novo
         </button>
         <button type="button" onClick={sair} disabled={saindo}

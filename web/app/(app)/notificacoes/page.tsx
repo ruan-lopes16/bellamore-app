@@ -20,12 +20,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Bell, CalendarDays, DollarSign, Gift, Wallet, Check, CheckCheck, ChevronRight,
-  Package, Ban, X, Receipt, ClipboardList, KeyRound, AlertCircle, RefreshCw,
+  Package, Ban, X, Receipt, ClipboardList, KeyRound, SlidersHorizontal,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { Sk } from '@/components/Skeleton';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
-import { SkCabecalho } from '@/components/SkCabecalho';
+import { Vazio } from '@/components/Vazio';
+import { percorrerItens } from '@/lib/atalhosTeclado';
+import { ErroDeCarga } from '../estoque/pecas';
+import { NotificacoesSkeleton, SkAvisos } from './NotificacoesSkeleton';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import {
   alertasCalculados, alertaTemRota, avisoTemRota, resumoAgendamentosHoje, rotaDoAviso, rotaDoDestino,
@@ -46,28 +48,13 @@ const ICONES: Record<string, React.ElementType> = {
   CalendarDays, Package, DollarSign, Wallet, Receipt, Gift, ClipboardList, Ban, Check, X, KeyRound,
 };
 const icone = (nome: string) => ICONES[nome] ?? Bell;
-const cor = (c: CorAviso) => ({ fg: `var(--color-${c})`, bg: `var(--color-${c}-soft)` });
+/** Cor do aviso (token de shared) → tom do ícone. */
+const TOM: Record<CorAviso, string> = { primary: 'marca', amber: 'ambar', green: 'verde', red: 'rosa', rose: 'rosa' };
 
 type Filtro = 'todas' | 'nao_lidas';
 
 /** Tela do alerta (no web todo destino tem tela; a regra é a mesma do app). */
 const hrefAlerta = (a: Alerta) => (alertaTemRota(a.destino, 'web') ? rotaDoDestino(a.destino, 'web') : '/notificacoes');
-
-const rotuloSecao: React.CSSProperties = { fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em' };
-
-function ErroCarga({ texto, onTentar }: { texto: string; onTentar: () => void }) {
-  return (
-    <div className="rounded-2xl p-4 flex items-center gap-3" role="alert"
-      style={{ background: 'var(--color-red-soft)', border: '1px solid rgba(220,38,38,0.2)' }}>
-      <AlertCircle size={16} style={{ color: 'var(--color-red)', flexShrink: 0 }}/>
-      <p style={{ flex: 1, fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-red)' }}>{texto}</p>
-      <button type="button" onClick={onTentar} className="press flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-bold"
-        style={{ background: 'var(--color-surface)', color: 'var(--color-ink2)', border: '1px solid var(--color-border)' }}>
-        <RefreshCw size={12}/> {T.tentarDeNovo}
-      </button>
-    </div>
-  );
-}
 
 export default function NotificacoesPage() {
   const { empresaId } = useEmpresaAtiva();
@@ -202,7 +189,7 @@ export default function NotificacoesPage() {
   /** Abrir um aviso marca como lido e leva para a tela dele (aviso sem tela própria só marca). */
   function abrirAviso(a: AvisoRow) {
     if (!a.lida) marcarUma(a.id);
-    if (avisoTemRota(a.tipo, 'web')) router.push(rotaDoAviso(a.tipo, 'web'));
+    if (avisoTemRota(a.tipo, 'web')) router.push(rotaDoAviso(a.tipo, 'web', undefined, a.agendamento_id));
   }
 
   const { agendamentos: alertasAg, outros: outrosAlertas } = separarAlertas(alertas ?? []);
@@ -211,213 +198,133 @@ export default function NotificacoesPage() {
 
   // ── Render ────────────────────────────────────────────────────
 
-  if (!userId && alertas === null && avisos === null && !erroAlertas) {
-    return (
-      <div className="bm-page">
-        <SkCabecalho titulo={T.titulo} />
-        <div className="flex flex-col gap-2">
-          {[1,2,3,4,5].map(i => (
-            <div key={i} className="bg-surface border border-border rounded-[10px] p-4 flex items-start gap-4">
-              <Sk className="w-9 h-9 rounded-lg flex-shrink-0"/>
-              <div className="flex-1 flex flex-col gap-2">
-                <Sk className="h-4 w-48"/><Sk className="h-3 w-64"/>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (!userId && alertas === null && avisos === null && !erroAlertas) return <NotificacoesSkeleton/>;
 
   return (
     <div className="bm-page">
-      {/* Cabeçalho padrão (faixa roxa no celular); "Marcar todas" ao lado do olho. */}
-      <CabecalhoTela titulo={T.titulo} acoesTopo={(naoLidas ?? 0) > 0 ? (
-        <button onClick={marcarTodas} disabled={marcando} className="press flex items-center gap-2 px-3 h-9 rounded-lg text-[13px] font-semibold"
-          style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-ink2)', opacity: marcando ? 0.5 : 1 }}>
-          <CheckCheck size={15}/>
-          {marcando ? T.marcando : T.marcarTodas}
-        </button>
-      ) : undefined} />
+      <CabecalhoTela titulo={T.titulo}
+        apoio={naoLidas === null ? undefined : naoLidas === 0 ? 'Tudo lido' : rotuloNaoLidas(naoLidas)}
+        acoesTopo={<Link href="/configuracoes?aba=notificacoes" className="cmd-botao pequeno"><SlidersHorizontal size={16} aria-hidden/> Escolher avisos</Link>}/>
 
-      {aviso && (
-        <p role="alert" className="mb-4 text-sm" style={{ color: 'var(--color-rose)' }}>{aviso}</p>
-      )}
-
-      {/* ── Alertas (calculados na hora) ── */}
-      <section className="mb-8">
-        <div className="flex items-baseline justify-between pb-3 mb-2">
-          <h2 style={rotuloSecao}>{T.secaoAlertas}</h2>
-          {alertas && alertas.length > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: urgentes > 0 ? 'var(--color-rose)' : 'var(--color-amber-soft)', color: urgentes > 0 ? '#fff' : 'var(--color-amber)' }}>
-              {alertas.length}
-            </span>
-          )}
-        </div>
-
-        {erroAlertas ? (
-          <ErroCarga texto={`${erroAlertas} Os alertas aparecem como "—" até carregar.`} onTentar={() => userId && carregarAlertas(userId)}/>
-        ) : alertas === null ? (
-          <div className="flex flex-col gap-2">
-            {[1,2,3].map(i => <Sk key={i} className="h-[72px] rounded-[10px]"/>)}
+      <div className="nt" onKeyDown={percorrerItens}>
+        {/* ── Alertas (calculados na hora) ── */}
+        <section className="pc-painel" aria-labelledby="nt-alertas" aria-busy={alertas === null && !erroAlertas}>
+          <div className="pc-topo">
+            <h2 id="nt-alertas">{T.secaoAlertas}</h2>
+            {alertas && alertas.length > 0 && <span className={urgentes > 0 ? 'pc-selo rosa' : 'pc-selo ambar'}>{alertas.length}</span>}
           </div>
-        ) : alertas.length === 0 ? (
-          <div className="rounded-2xl p-8 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <div className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center" style={{ background: 'var(--color-green-soft)' }}>
-              <Check size={22} style={{ color: 'var(--color-green)' }}/>
-            </div>
-            <p style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, color: 'var(--color-ink)', marginBottom: 4 }}>{T.semAlertasTitulo}</p>
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink4)' }}>{T.semAlertas}</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {/* Agendamentos de hoje: 1 linha-resumo expansível em vez do "paredão" de N linhas. */}
-            {resumoAg && (() => {
-              const v = cor(VISUAL_ALERTA.agendamentos.cor);
-              const Icon = icone(VISUAL_ALERTA.agendamentos.icone);
-              return (
-                <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-                  <button type="button" onClick={() => setAgsExpandido(x => !x)}
-                    className="press w-full flex items-center gap-4 p-4 text-left">
-                    <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: v.bg }}>
-                      <Icon size={18} style={{ color: v.fg }}/>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 700, color: 'var(--color-ink)' }}>
-                        {resumoAg.titulo}
-                      </p>
-                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {resumoAg.descricao}
-                      </p>
-                    </div>
-                    <ChevronRight size={14} style={{ color: 'var(--color-ink4)', flexShrink: 0, transform: agsExpandido ? 'rotate(90deg)' : 'none', transition: 'transform 150ms ease' }}/>
-                  </button>
-                  {agsExpandido && (
-                    <div style={{ borderTop: '1px solid var(--color-border)' }} className="flex flex-col">
-                      {alertasAg.map(a => (
-                        <Link key={a.id} href={hrefAlerta(a)}
-                          className="press flex items-center gap-3 px-4 py-3"
-                          style={{ borderBottom: '1px solid var(--color-border)' }}>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.titulo}</p>
-                            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.descricao}</p>
-                          </div>
-                          <ChevronRight size={14} style={{ color: 'var(--color-ink4)', flexShrink: 0 }}/>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-            {outrosAlertas.map((alerta, i) => {
-              const visual = VISUAL_ALERTA[alerta.grupo];
-              const v = cor(visual.cor);
-              const Icon = icone(visual.icone);
-              return (
-                <Link key={alerta.id} href={hrefAlerta(alerta)}
-                  className="press bm-stagger flex items-center gap-4 p-4 rounded-2xl"
-                  style={{ '--bm-i': i, '--bm-step': '60ms', background: alerta.urgente ? 'var(--color-rose-soft)' : 'var(--color-surface)', border: `1px solid ${alerta.urgente ? 'rgba(220,38,38,0.2)' : 'var(--color-border)'}`, display: 'flex', alignItems: 'center', gap: 16 } as React.CSSProperties}>
-                  <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: v.bg }}>
-                    <Icon size={18} style={{ color: v.fg }}/>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 700, color: alerta.urgente ? 'var(--color-rose)' : 'var(--color-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {alerta.titulo}
-                    </p>
-                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{alerta.descricao}</p>
-                  </div>
-                  <ChevronRight size={14} style={{ color: 'var(--color-ink4)', flexShrink: 0 }}/>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* ── Avisos (gravados no banco) ── */}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2">
-          <div className="flex items-baseline gap-2">
-            <h2 style={rotuloSecao}>{T.secaoAvisos}</h2>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'var(--color-primary)', color: '#fff' }}>
-              {rotuloNaoLidas(naoLidas)}
-            </span>
-          </div>
-          <div className="flex gap-1 p-1 rounded-xl" role="tablist" aria-label="Filtrar notificações" style={{ background: 'var(--color-bg2)', border: '1px solid var(--color-border)' }}>
-            {([['todas', T.filtroTodas], ['nao_lidas', T.filtroNaoLidas]] as const).map(([k, rotulo]) => (
-              <button key={k} type="button" role="tab" aria-selected={filtro === k} tabIndex={filtro === k ? 0 : -1} onClick={() => trocarFiltro(k)}
-                className="press h-8 px-3 rounded-lg text-xs font-bold"
-                style={filtro === k
-                  ? { background: 'var(--color-surface)', color: 'var(--color-primary)', boxShadow: '0 1px 3px rgba(44,23,80,0.1)' }
-                  : { background: 'transparent', color: 'var(--color-ink3)' }}>
-                {rotulo}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {erroAvisos && avisos === null ? (
-          <ErroCarga texto={erroAvisos} onTentar={() => carregarPagina(0)}/>
-        ) : avisos === null ? (
-          <div className="flex flex-col gap-2">
-            {[1,2,3].map(i => <Sk key={i} className="h-[64px] rounded-[10px]"/>)}
-          </div>
-        ) : avisos.length === 0 ? (
-          <div className="rounded-2xl p-8 text-center" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <Bell size={28} style={{ margin: '0 auto 12px', color: 'var(--color-ink4)' }}/>
-            <p style={{ fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--color-ink4)' }}>
-              {filtro === 'nao_lidas' ? T.semAvisosNaoLidos : T.semAvisos}
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {avisos.map((n, i) => {
-              const t = tipoNotificacao(n.tipo);
-              const visual = t ? TIPOS_NOTIFICACAO[t] : null;
-              const v = visual ? cor(visual.cor) : null;
-              const Icon = visual ? icone(visual.icone) : null;
-              return (
-                <div key={n.id} className="bm-stagger"
-                  style={{ '--bm-i': i % 8, '--bm-step': '50ms', background: n.lida ? 'var(--color-surface)' : 'var(--color-primary-soft)', border: `1px solid ${n.lida ? 'var(--color-border)' : 'rgba(44,23,80,0.15)'}`, borderRadius: 16, padding: '14px 16px', display: 'flex', alignItems: 'flex-start', gap: 12, opacity: n.lida ? 0.7 : 1 } as React.CSSProperties}>
-                  {Icon && v ? (
-                    <div className="flex items-center justify-center flex-shrink-0" style={{ width: 32, height: 32, borderRadius: 10, background: v.bg, marginTop: 1 }}>
-                      <Icon size={16} style={{ color: v.fg }}/>
-                    </div>
-                  ) : (
-                    <div style={{ width: 7, height: 7, borderRadius: '50%', background: n.lida ? 'var(--color-border)' : 'var(--color-accent)', flexShrink: 0, marginTop: 6 }}/>
-                  )}
-                  <button type="button" onClick={() => abrirAviso(n)} className="press text-left" style={{ flex: 1, minWidth: 0 }}>
-                    <div className="flex items-start justify-between gap-2">
-                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 700, color: n.lida ? 'var(--color-ink2)' : 'var(--color-ink)' }}>{n.titulo}</p>
-                      <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-ink4)', flexShrink: 0 }}>
-                        {rotuloDataHoraBRT(n.created_at)}
-                      </span>
-                    </div>
-                    {visual && <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: v!.fg, marginTop: 2 }}>{visual.rotulo}</p>}
-                    {n.mensagem && <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--color-ink3)', marginTop: 3 }}>{n.mensagem}</p>}
-                  </button>
-                  {!n.lida && (
-                    <button onClick={() => marcarUma(n.id)} title={T.marcarUma} aria-label={T.marcarUma}
-                      className="press w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-                      <Check size={13}/>
+          {erroAlertas ? (
+            <div className="pc-corpo"><ErroDeCarga tentar={() => { if (userId) void carregarAlertas(userId); }}>{erroAlertas}</ErroDeCarga></div>
+          ) : alertas === null ? (
+            <SkAvisos/>
+          ) : alertas.length === 0 ? (
+            <Vazio icone={Check} titulo={T.semAlertasTitulo}>{T.semAlertas}</Vazio>
+          ) : (
+            <ul className="pc-lista">
+              {/* Agendamentos de hoje: 1 linha-resumo expansível em vez do "paredão" de N linhas. */}
+              {resumoAg && (() => {
+                const Icon = icone(VISUAL_ALERTA.agendamentos.icone);
+                return (
+                  <li>
+                    <button type="button" data-item className="pc-linha" onClick={() => setAgsExpandido(x => !x)} aria-expanded={agsExpandido}>
+                      <span className={`pc-icone ${TOM[VISUAL_ALERTA.agendamentos.cor]}`} aria-hidden><Icon size={19}/></span>
+                      <span className="pc-meio"><b>{resumoAg.titulo}</b><small>{resumoAg.descricao}</small></span>
+                      <ChevronRight size={17} className="nt-seta" aria-hidden/>
                     </button>
-                  )}
-                </div>
-              );
-            })}
-            {erroAvisos && <ErroCarga texto={erroAvisos} onTentar={() => carregarPagina(pagina + 1)}/>}
-            {temMais && !erroAvisos && (
-              <button type="button" onClick={() => carregarPagina(pagina + 1)} disabled={carregandoMais}
-                className="press h-10 rounded-2xl text-sm font-bold disabled:opacity-50"
-                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-ink2)' }}>
-                {carregandoMais ? T.carregando : T.mostrarMais}
+                    {agsExpandido && (
+                      <ul className="nt-dentro">
+                        {alertasAg.map(a => (
+                          <li key={a.id}>
+                            <Link href={hrefAlerta(a)} data-item className="pc-linha">
+                              <span className="pc-meio"><b>{a.titulo}</b><small>{a.descricao}</small></span>
+                              <ChevronRight size={17} className="nt-seta" aria-hidden/>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })()}
+              {outrosAlertas.map((alerta, i) => {
+                const visual = VISUAL_ALERTA[alerta.grupo];
+                const Icon = icone(visual.icone);
+                return (
+                  <li key={alerta.id} className="bm-stagger" style={{ '--bm-i': i, '--bm-step': '40ms' } as React.CSSProperties}>
+                    <Link href={hrefAlerta(alerta)} data-item className="pc-linha">
+                      <span className={`pc-icone ${TOM[visual.cor]}`} aria-hidden><Icon size={19}/></span>
+                      <span className="pc-meio"><b>{alerta.titulo}</b><small>{alerta.descricao}</small></span>
+                      {alerta.urgente && <span className="pc-selo rosa">Urgente</span>}
+                      <ChevronRight size={17} className="nt-seta" aria-hidden/>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* ── Avisos (gravados no banco) ── */}
+        <section className="pc-painel" aria-labelledby="nt-avisos" aria-busy={avisos === null && !erroAvisos}>
+          <div className="pc-topo nt-topo">
+            <h2 id="nt-avisos">{T.secaoAvisos}</h2>
+            <div className="pc-filtros" role="group" aria-label="Filtrar notificações">
+              <button type="button" aria-pressed={filtro === 'todas'} onClick={() => trocarFiltro('todas')}>{T.filtroTodas}</button>
+              <button type="button" aria-pressed={filtro === 'nao_lidas'} onClick={() => trocarFiltro('nao_lidas')}>
+                {T.filtroNaoLidas}{!!naoLidas && <small>{naoLidas}</small>}
+              </button>
+            </div>
+            {(naoLidas ?? 0) > 0 && (
+              <button type="button" onClick={marcarTodas} disabled={marcando} className="cmd-botao pequeno nt-todas">
+                <CheckCheck size={16} aria-hidden/> {marcando ? T.marcando : T.marcarTodas}
               </button>
             )}
           </div>
-        )}
-      </section>
+          {aviso && <p role="alert" className="pc-nota rosa nt-erro">{aviso}</p>}
+
+          {erroAvisos && avisos === null ? (
+            <div className="pc-corpo"><ErroDeCarga tentar={() => void carregarPagina(0)}>{erroAvisos}</ErroDeCarga></div>
+          ) : avisos === null ? (
+            <SkAvisos/>
+          ) : avisos.length === 0 ? (
+            <Vazio icone={Bell} titulo={filtro === 'nao_lidas' ? T.semAvisosNaoLidos : T.semAvisos}
+              acao={filtro === 'nao_lidas' ? <button type="button" className="cmd-botao" onClick={() => trocarFiltro('todas')}>Ver todos</button> : undefined}/>
+          ) : (
+            <>
+              <ul className="pc-lista">
+                {avisos.map((n, i) => {
+                  const t = tipoNotificacao(n.tipo);
+                  const visual = t ? TIPOS_NOTIFICACAO[t] : null;
+                  const Icon = visual ? icone(visual.icone) : Bell;
+                  return (
+                    <li key={n.id} className={n.lida ? 'nt-aviso bm-stagger' : 'nt-aviso novo bm-stagger'} style={{ '--bm-i': i % 8, '--bm-step': '40ms' } as React.CSSProperties}>
+                      <button type="button" data-item onClick={() => abrirAviso(n)} className="pc-linha">
+                        <span className={`pc-icone ${visual ? TOM[visual.cor] : 'neutro'}`} aria-hidden><Icon size={19}/></span>
+                        <span className="pc-meio">
+                          <b>{n.titulo}{!n.lida && <span className="sr-only"> (não lido)</span>}</b>
+                          {n.mensagem && <small className="nt-texto">{n.mensagem}</small>}
+                          <small>{visual ? `${visual.rotulo}, ` : ''}<time dateTime={n.created_at}>{rotuloDataHoraBRT(n.created_at)}</time></small>
+                        </span>
+                      </button>
+                      {!n.lida && (
+                        <button type="button" onClick={() => marcarUma(n.id)} title={T.marcarUma} aria-label={T.marcarUma} className="cmd-icone"><Check size={18}/></button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {erroAvisos && <div className="pc-corpo"><ErroDeCarga tentar={() => void carregarPagina(pagina + 1)}>{erroAvisos}</ErroDeCarga></div>}
+              {temMais && !erroAvisos && (
+                <div className="pc-rodape">
+                  <button type="button" onClick={() => carregarPagina(pagina + 1)} disabled={carregandoMais} className="cmd-botao">
+                    {carregandoMais ? T.carregando : T.mostrarMais}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

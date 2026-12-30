@@ -4,26 +4,37 @@ import { ModalTeclado } from '@/components/ModalTeclado';
 import { Retrato } from '@/components/Retrato';
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { useRouter } from 'next/navigation';
-import { Search, X, ChevronRight, Users, MapPin } from 'lucide-react';
+import Link from 'next/link';
+import { Search, Users, MapPin, Cake, CalendarPlus, ChevronDown, AlertCircle, SearchX } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import type { Cliente } from '@/types';
 import { Sk } from '@/components/Skeleton';
 import { maskPhone } from '@/lib/masks';
-import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, erroEmailCliente, serializarEndereco } from '@shared/clientes';
+import { montarAniversario, diasNoMes, nomeClienteValido, erroTelefoneCliente, erroEmailCliente, serializarEndereco, contatosCliente, formatarAniversario } from '@shared/clientes';
 import {
   contarFiltros, filtrarClientes, agregarClientes, tagsDaLinha, textoUltimaVisita, textoListaVazia, dataUltimaVisita,
   ROTULO_FILTRO, FILTROS_CLIENTES,
   type Agregado, type ClienteBase, type FiltroClientes,
 } from '@shared/clientes-segmentos';
+import { clienteComMesmoTelefone, ordenarClientes, servicosDaUltimaVisita, type OrdemClientes } from '@shared/clientes-ficha';
+import { aniversariantesProximos } from '@shared/dashboard';
 import { carregarBaseClientes, type BaseClientes } from '@shared/clientes-consultas';
+import { podeEditarAnamnese } from '@shared/permissoes';
 import { hojeBRT } from '@shared/periodos';
 import { mensagemErroBanco } from '@shared/erros';
 import { avancarComEnter } from '@/lib/formNav';
+import { percorrerItens } from '@/lib/atalhosTeclado';
+import { useAtalhos } from '@/lib/useAtalhos';
 import { ExportButton } from '@/components/ExportButton';
 import { CabecalhoTela, BotaoCriar } from '@/components/CabecalhoTela';
+import { Gaveta } from '@/components/Gaveta';
+import { IconeWhats } from '@/components/IconeWhats';
+import { MenuSuspenso } from '@/components/MenuSuspenso';
+import { Vazio } from '@/components/Vazio';
 import { definicaoClientes } from '@shared/exportacao/clientes';
 import { COR_TAG_CLIENTE, COR_TAG_CLIENTE_PADRAO } from './corTagCliente';
 import { usePermissoes } from '@/components/PermissoesProvider';
@@ -31,33 +42,39 @@ import { SucessoCheck } from '@/components/SucessoCheck';
 
 const supabase = createClient();
 
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
-function iniciais(nome: string) {
-  return nome.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
-}
+// ── Cadastro ─────────────────────────────────────────────────
 
-const inputClass = "w-full h-10 px-3.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition";
-
-// ── Modal ─────────────────────────────────────────────────────
-
-function NovoClienteModal({ empresaId, onClose }: {
-  empresaId: string; onClose: () => void;
+/**
+ * Cadastro de cliente. `inicial` é o que foi digitado na busca sem resultado: vira o telefone, se for
+ * um número, ou o nome. Telefone igual ao de outra cliente só avisa (mãe e filha dividem o número).
+ */
+function NovoClienteModal({ empresaId, clientes, inicial = '', onClose }: {
+  empresaId: string; clientes: ClienteBase[]; inicial?: string; onClose: () => void;
 }) {
   useScrollLock();
   const router   = useRouter();
-  const [nome,     setNome]     = useState('');
-  const [telefone, setTelefone] = useState('');
+  const { pode } = usePermissoes();
+  const comecaPeloTelefone = inicial !== '' && !/[a-zà-ú]/i.test(inicial);
+  const [nome,     setNome]     = useState(comecaPeloTelefone ? '' : inicial);
+  const [telefone, setTelefone] = useState(comecaPeloTelefone ? maskPhone(inicial) : '');
   const [email,    setEmail]    = useState('');
   const [nascMes,  setNascMes]  = useState('');
   const [nascDia,  setNascDia]  = useState('');
   const [obs,      setObs]      = useState('');
+  const [comEndereco, setComEndereco] = useState(false);
   const [logradouro,  setLogradouro]  = useState('');
   const [numero,      setNumero]      = useState('');
   const [bairro,      setBairro]      = useState('');
   const [complemento, setComplemento] = useState('');
+  const podeAnamnese = podeEditarAnamnese(pode);
+  const [anamneseDepois, setAnamneseDepois] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro,     setErro]     = useState('');
   const [sucesso,  setSucesso]  = useState<{ nome: string; id: string } | null>(null);
+  const repetida = clienteComMesmoTelefone(clientes, telefone);
+  const vaiParaAnamnese = podeAnamnese && anamneseDepois;
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault(); setErro('');
@@ -84,9 +101,9 @@ function NovoClienteModal({ empresaId, onClose }: {
 
   useEffect(() => {
     if (!sucesso) return;
-    const t = setTimeout(() => router.push(`/clientes/${sucesso.id}?aba=anamnese&editar=1`), 900);
+    const t = setTimeout(() => router.push(`/clientes/${sucesso.id}${vaiParaAnamnese ? '?aba=anamnese&editar=1' : ''}`), 900);
     return () => clearTimeout(t);
-  }, [sucesso, router]);
+  }, [sucesso, vaiParaAnamnese, router]);
 
   if (sucesso) {
     return (
@@ -96,97 +113,88 @@ function NovoClienteModal({ empresaId, onClose }: {
           <SucessoCheck icone={28} cor="var(--color-green)" fundo="var(--color-green-soft)" />
           <p className="text-[17px] font-semibold text-text">Cliente cadastrada!</p>
           <p className="text-sm text-text-2 break-words max-w-full">{sucesso.nome}</p>
-          <p className="text-xs text-text-4">Indo para a ficha de anamnese...</p>
+          <p className="text-[13px] text-text-3">{vaiParaAnamnese ? 'Indo para a ficha de anamnese...' : 'Abrindo a ficha...'}</p>
         </div>
       </ModalTeclado>
     );
   }
 
   return (
-    <ModalTeclado aria-label="Nova cliente" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="text-[17px] font-semibold text-text">Nova cliente</h2>
-          <button aria-label="Fechar" onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-bg flex items-center justify-center text-text-3 transition"><X size={16}/></button>
-        </div>
-        <form onSubmit={salvar} onKeyDown={avancarComEnter} className="p-5 flex flex-col gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Nome *</label>
-            <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Nome completo" required className={inputClass}/>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Telefone / WhatsApp *</label>
-            <input value={telefone} onChange={e => setTelefone(maskPhone(e.target.value))} placeholder="(11) 98765-4321" type="tel" maxLength={15} required className={inputClass}/>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">E-mail</label>
-            <input value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@exemplo.com" type="email" className={inputClass}/>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Aniversário (opcional)</label>
-            <div className="grid grid-cols-2 gap-2">
-              <select value={nascMes} onChange={e => { const m = e.target.value; setNascMes(m); if (nascDia && Number(nascDia) > diasNoMes(m)) setNascDia(''); }} className={inputClass}>
+    <Gaveta titulo="Nova cliente" aoFechar={onClose}>
+      <form onSubmit={salvar} onKeyDown={avancarComEnter} className="gaveta-form">
+        <div className="gaveta-corpo">
+          <label className="pc-campo">Nome
+            <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Nome e sobrenome" required autoComplete="off"
+              data-foco-inicial={comecaPeloTelefone || !inicial ? '' : undefined}/>
+          </label>
+          <label className="pc-campo">Telefone com WhatsApp
+            <input value={telefone} onChange={e => setTelefone(maskPhone(e.target.value))} placeholder="(11) 98765-4321" type="tel" maxLength={15} required autoComplete="off"
+              data-foco-inicial={inicial && !comecaPeloTelefone ? '' : undefined}/>
+          </label>
+          {repetida && (
+            <p role="status" className="pc-nota ambar">
+              <AlertCircle size={17}/>
+              <span>Esse número já é de {repetida.nome}. <Link href={`/clientes/${repetida.id}`}>Abrir a ficha</Link></span>
+            </p>
+          )}
+          <label className="pc-campo"><span>E-mail <i>(opcional)</i></span>
+            <input value={email} onChange={e => setEmail(e.target.value)} placeholder="nome@exemplo.com" type="email" autoComplete="off"/>
+          </label>
+          <div className="pc-campo" role="group" aria-label="Aniversário">
+            <span>Aniversário <i>(opcional)</i></span>
+            <div className="pc-dupla">
+              <select aria-label="Mês do aniversário" value={nascMes} onChange={e => { const m = e.target.value; setNascMes(m); if (nascDia && Number(nascDia) > diasNoMes(m)) setNascDia(''); }} className="pc-entrada">
                 <option value="">Mês</option>
-                {['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((m, i) => (
-                  <option key={i+1} value={String(i+1).padStart(2,'0')}>{m}</option>
-                ))}
+                {MESES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
               </select>
-              <select value={nascDia} onChange={e => setNascDia(e.target.value)} className={inputClass}>
+              <select aria-label="Dia do aniversário" value={nascDia} onChange={e => setNascDia(e.target.value)} className="pc-entrada">
                 <option value="">Dia</option>
                 {Array.from({ length: diasNoMes(nascMes) }, (_, i) => i + 1).map(d => (
-                  <option key={d} value={String(d).padStart(2,'0')}>{d}</option>
+                  <option key={d} value={String(d).padStart(2, '0')}>{d}</option>
                 ))}
               </select>
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Observações internas (opcional)</label>
-            <textarea value={obs} rows={3}
-              onChange={e => setObs(e.target.value)}
-              placeholder="Ex: preferências, restrições, como nos conheceu…"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-text text-sm placeholder:text-text-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition resize-none"/>
-          </div>
-          <div className="border-t border-border pt-3">
-            <p className="text-xs font-semibold text-text-3 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-              <MapPin size={12} strokeWidth={2}/> Endereço (opcional)
-            </p>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Logradouro</label>
-                <input value={logradouro} onChange={e => setLogradouro(e.target.value)} placeholder="Rua, avenida, estrada..." className={inputClass}/>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Número</label>
-                  <input value={numero} onChange={e => setNumero(e.target.value)} placeholder="Ex: 123" className={inputClass}/>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">Bairro</label>
-                  <input value={bairro} onChange={e => setBairro(e.target.value)} placeholder="Ex: Centro" className={inputClass}/>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-text-2 uppercase tracking-wide mb-1.5">
-                  Complemento <span className="text-text-4 normal-case font-normal">(opcional)</span>
+          <button type="button" className="pc-link cli-dobra" aria-expanded={comEndereco} onClick={() => setComEndereco(!comEndereco)}>
+            <MapPin size={16}/>Endereço{!comEndereco && logradouro ? `: ${logradouro}` : ''}<ChevronDown size={16}/>
+          </button>
+          {comEndereco && (
+            <div className="cli-endereco">
+              <label className="pc-campo">Logradouro
+                <input value={logradouro} onChange={e => setLogradouro(e.target.value)} placeholder="Rua, avenida, estrada"/>
+              </label>
+              <div className="pc-dupla">
+                <label className="pc-campo">Número
+                  <input value={numero} onChange={e => setNumero(e.target.value)} placeholder="123"/>
                 </label>
-                <input value={complemento} onChange={e => setComplemento(e.target.value)} placeholder="Ap. 12, Bloco B..." className={inputClass}/>
+                <label className="pc-campo">Bairro
+                  <input value={bairro} onChange={e => setBairro(e.target.value)} placeholder="Centro"/>
+                </label>
               </div>
+              <label className="pc-campo">Complemento
+                <input value={complemento} onChange={e => setComplemento(e.target.value)} placeholder="Ap. 12, bloco B"/>
+              </label>
             </div>
-          </div>
-          {erro && <p className="text-red text-sm">{erro}</p>}
-          <p className="text-xs text-text-4 -mt-1">
-            Após cadastrar, você será direcionado para completar o perfil e preencher a anamnese.
-          </p>
-          <div className="flex gap-3 mt-1">
-            <button type="button" onClick={onClose} className="flex-1 h-10 rounded-xl border border-border text-text-2 text-sm font-semibold hover:bg-bg transition">Cancelar</button>
-            <button type="submit" disabled={salvando || !nomeClienteValido(nome)} className="flex-1 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
-              {salvando ? 'Cadastrando...' : 'Cadastrar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </ModalTeclado>
+          )}
+          <label className="pc-campo"><span>Observações internas <i>(opcional)</i></span>
+            <textarea value={obs} rows={3} onChange={e => setObs(e.target.value)} placeholder="Preferências, restrições, como nos conheceu"/>
+          </label>
+          {podeAnamnese && (
+            <label className="pc-marcar">
+              <input type="checkbox" checked={anamneseDepois} onChange={e => setAnamneseDepois(e.target.checked)}/>
+              Preencher a anamnese em seguida
+            </label>
+          )}
+          {erro && <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erro}</span></p>}
+        </div>
+        <div className="gaveta-pe">
+          <button type="button" onClick={onClose} className="cmd-botao">Cancelar</button>
+          <button type="submit" disabled={salvando || !nomeClienteValido(nome)} className="cmd-botao cheio">
+            {salvando ? 'Cadastrando...' : 'Cadastrar'}
+          </button>
+        </div>
+      </form>
+    </Gaveta>
   );
 }
 
@@ -195,37 +203,18 @@ function NovoClienteModal({ empresaId, onClose }: {
 /** Quantas linhas a lista mostra de cada vez ("Carregar mais"). */
 const PASSO_LISTA = 50;
 
+/** Filtros à vista; os demais ficam em "Mais filtros", também com a contagem. */
+const FILTROS_A_VISTA: FiltroClientes[] = ['todas', 'vip', 'em_risco', 'sumida', 'aniversariantes'];
+
 /** Tags da linha (segmentos ou "Arquivada"), por `tagsDaLinha`. */
-function Tags({ cliente, agregado, hojeChave, max, vazio = true }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string; max?: number; vazio?: boolean }) {
-  const tags = tagsDaLinha(cliente, agregado, hojeChave).slice(0, max);
-  if (tags.length === 0) return vazio ? <span className="text-[12px] text-text-4">—</span> : null;
-  return (
-    <>
-      {tags.map(t => {
-        const { cor, bg } = COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO;
-        return (
-          <span key={t} className="flex-shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] whitespace-nowrap" style={{ color: cor, background: bg }}>
-            {t}
-          </span>
-        );
-      })}
-    </>
-  );
+function Tags({ cliente, agregado, hojeChave }: { cliente: ClienteBase; agregado: Agregado | undefined; hojeChave: string }) {
+  return tagsDaLinha(cliente, agregado, hojeChave).map(t => {
+    const { cor, bg } = COR_TAG_CLIENTE[t] ?? COR_TAG_CLIENTE_PADRAO;
+    return <span key={t} className="pc-selo" style={{ color: cor, background: bg }}>{t}</span>;
+  });
 }
 
-function Avatar({ nome, tam = 32 }: { nome: string; tam?: number }) {
-  return (
-    <span className="rounded-full flex items-center justify-center font-semibold flex-shrink-0"
-      style={{ width: tam, height: tam, fontSize: tam > 32 ? 13 : 11.5, background: 'var(--color-primary-soft)', color: 'var(--color-primary)' }}>
-      <Retrato nome={nome}>{iniciais(nome)}</Retrato>
-    </span>
-  );
-}
-
-/** Colunas da tabela (desktop): cliente, última visita, atendimentos, situação, seta.
- *  Sem valores na lista (pedido do dono, 2026-12): o total gasto fica no perfil/histórico da cliente. */
-// Telas médias (lg) sem a coluna Atendimentos, para o nome não ficar cortado.
-const GRADE_TABELA = 'grid grid-cols-[minmax(0,2.2fr)_112px_minmax(0,1.2fr)_16px] xl:grid-cols-[minmax(0,2.2fr)_112px_104px_minmax(0,1.3fr)_16px] items-center gap-4';
+const emDias = (n: number) => n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`;
 
 export default function ClientesPage() {
   const empresaAtiva = useEmpresaAtiva();
@@ -235,11 +224,15 @@ export default function ClientesPage() {
   const [erroCarga, setErroCarga] = useState('');
   const [busca,     setBusca]     = useState('');
   const [filtro,    setFiltro]    = useState<FiltroClientes>('todas');
+  const [ordem,     setOrdem]     = useState<OrdemClientes>('recente');
   const [empresaId, setEmpresaId] = useState<string | null>(null);
-  const [modal,     setModal]     = useState(false);
+  /** Cadastro aberto, com o texto da busca que não achou ninguém ('' = em branco). */
+  const [cadastro,  setCadastro]  = useState<string | null>(null);
   const [limite,    setLimite]    = useState(PASSO_LISTA);
+  const campoBusca = useRef<HTMLInputElement>(null);
   const loading = base === null && !erroCarga;
   const hojeChave = hojeBRT();
+  const podeCadastrar = pode('clientes.cadastrar');
 
   useEffect(() => {
     let ativo = true;
@@ -258,29 +251,51 @@ export default function ClientesPage() {
     return () => { ativo = false; };
   }, [empresaAtiva.empresaId]);
 
+  // Nova busca, filtro ou ordem voltam para o começo da lista.
+  function buscar(texto: string) { setBusca(texto); setLimite(PASSO_LISTA); }
+  function filtrar(novo: FiltroClientes) { setFiltro(novo); setLimite(PASSO_LISTA); }
+
+  useAtalhos({
+    '/': () => campoBusca.current?.focus(),
+    n: podeCadastrar && (() => setCadastro('')),
+  });
+
   const agregados = useMemo(
     () => (base ? agregarClientes(base.atendimentos, base.extras, base.vendas) : new Map<string, Agregado>()),
     [base],
   );
+  const ultimosServicos = useMemo(() => servicosDaUltimaVisita(base?.atendimentos ?? []), [base]);
   const contagem = useMemo(
     () => (base ? contarFiltros(base.clientes, agregados, hojeChave) : null),
     [base, agregados, hojeChave],
   );
-  const filtrados = useMemo(
-    () => (base ? filtrarClientes(base.clientes, agregados, filtro, busca, hojeChave) : []),
-    [base, agregados, filtro, busca, hojeChave],
+  /** Aniversário nos próximos 7 dias (a mesma janela do aviso do Início). */
+  const aniversarios = useMemo(
+    () => new Map(aniversariantesProximos((base?.clientes ?? []).filter(c => c.ativo !== false), hojeChave, { limite: Infinity }).map(a => [a.id, a.diasAte])),
+    [base, hojeChave],
   );
+  const filtrados = useMemo(() => {
+    if (!base) return [];
+    const lista = filtrarClientes(base.clientes, agregados, filtro, busca, hojeChave);
+    // Aniversariantes seguem a ordem do dia.
+    return filtro === 'aniversariantes' ? lista : ordenarClientes(lista, agregados, ordem);
+  }, [base, agregados, filtro, busca, ordem, hojeChave]);
   const visiveis = filtrados.slice(0, limite);
 
-  // Linha de filtros com contagem (os 6 cartões de segmento viraram estes filtros no redesign).
+  // Filtros com contagem (os 6 cartões de segmento viraram estes filtros no redesign).
   const filtros = FILTROS_CLIENTES.map(f => ({ key: f, label: ROTULO_FILTRO[f], n: contagem ? contagem[f] : null }));
-
-  const abrir = (id: string) => router.push(`/clientes/${id}`);
+  const outros = filtros.filter(f => !FILTROS_A_VISTA.includes(f.key));
+  const outroAtivo = outros.find(f => f.key === filtro);
+  const termo = busca.trim();
 
   return (
-    <div className="bm-page">
-      {/* Header (padrão do dono, 2026-12): olho e Exportar no canto; busca e "+ Nova cliente" na linha 2. */}
-      <CabecalhoTela titulo="Clientes" acoesTopo={
+    <div className="bm-page" onKeyDown={e => percorrerItens(e)}>
+      {/* "Situação da carteira" dos Relatórios: abre já no grupo pedido. */}
+      <Suspense fallback={null}>
+        <ParametroDeEntrada parametro="filtro" abrir={f => { const pedido = FILTROS_CLIENTES.find(x => x === f); if (pedido) filtrar(pedido); }}/>
+      </Suspense>
+      {/* Header (padrão do dono, 2026-12): olho e Exportar no canto; busca, ordem e "+ Nova cliente" na linha 2. */}
+      <CabecalhoTela titulo="Clientes" apoio={contagem ? `${contagem.todas} ${contagem.todas === 1 ? 'cliente ativa' : 'clientes ativas'}` : undefined} acoesTopo={
         <ExportButton
           disabled={loading || !!erroCarga}
           variant="icone"
@@ -288,119 +303,133 @@ export default function ClientesPage() {
           getLinhas={() => filtrados.map(c => ({ nome: c.nome, telefone: c.telefone ?? null, email: c.email ?? null, dataNascimento: c.data_nascimento ?? null, criadoEm: c.created_at }))}
         />
       }>
-        <div className="relative flex-1 min-w-[220px] sm:max-w-md">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none" strokeWidth={2}/>
-          <input value={busca} onChange={e => { setBusca(e.target.value); setLimite(PASSO_LISTA); }}
-            placeholder="Buscar por nome, telefone ou e-mail"
-            className="w-full h-10 pl-9 pr-3 rounded-lg border border-border bg-surface text-[13.5px] text-text placeholder:text-text-4 focus:outline-none focus:border-accent transition"/>
+        <div className="ag-busca pc-busca relative sm:max-w-md">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 pointer-events-none" strokeWidth={2}/>
+          <input ref={campoBusca} data-busca type="search" value={busca} onChange={e => buscar(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Escape' && busca) { e.preventDefault(); buscar(''); }
+              else if (e.key === 'Enter' && termo && visiveis[0] && !e.nativeEvent.isComposing) router.push(`/clientes/${visiveis[0].id}`);
+            }}
+            placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar cliente"
+            className="w-full pl-9 pr-3 border border-border bg-surface text-[14px] text-text placeholder:text-text-3 focus:outline-none focus:border-accent transition"/>
+          <kbd aria-hidden>/</kbd>
         </div>
+        <select className="pc-ordem" aria-label="Ordenar a lista" value={ordem} disabled={filtro === 'aniversariantes'} onChange={e => { setOrdem(e.target.value as OrdemClientes); setLimite(PASSO_LISTA); }}>
+          <option value="recente">Última visita</option>
+          <option value="nome">Nome, de A a Z</option>
+        </select>
         {pode('clientes.cadastrar') && (
-          <div className="ml-auto"><BotaoCriar rotulo="Nova cliente" onClick={() => setModal(true)}/></div>
+          <div className="ml-auto"><BotaoCriar rotulo="Nova cliente" onClick={() => setCadastro('')}/></div>
         )}
       </CabecalhoTela>
 
       {erroCarga && (
-        <div role="alert" className="rounded-[10px] px-4 py-3 mb-4 text-[13.5px]" style={{ background: 'var(--color-rose-soft)', border: '1px solid var(--color-border)', color: 'var(--color-rose)' }}>
-          {erroCarga} Os números ficam em &quot;—&quot; até carregar de novo.
+        <div role="alert" className="cmd-aviso erro">
+          <AlertCircle size={18}/><p>{erroCarga} Os números ficam em &quot;—&quot; até carregar de novo.</p>
         </div>
       )}
 
       {/* Filtros com contagem */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-4" role="tablist" aria-label="Filtrar clientes">
-        {filtros.map(({ key, label, n }) => {
-          const on = filtro === key;
-          return (
-            <button key={key} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
-              onClick={() => { if (!on) { setFiltro(key); setLimite(PASSO_LISTA); } }}
-              className={`flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium border transition ${
-                on ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
-              }`}
-              style={on ? { background: 'var(--color-primary)' } : undefined}>
-              {label}
-              <span className={`tabular-nums text-[12px] ${on ? 'text-white/75' : 'text-text-4'}`}>{n ?? '—'}</span>
+      <div className="pc-filtros cli-filtros" role="group" aria-label="Filtrar clientes">
+        {filtros.filter(f => FILTROS_A_VISTA.includes(f.key))
+          .sort((a, b) => FILTROS_A_VISTA.indexOf(a.key) - FILTROS_A_VISTA.indexOf(b.key))
+          .map(({ key, label, n }) => (
+            <button key={key} type="button" aria-pressed={filtro === key} onClick={() => filtrar(key)}>
+              {label}<small>{n ?? '—'}</small>
             </button>
-          );
-        })}
+          ))}
+        <MenuSuspenso rotulo="Mais filtros" aria-pressed={!!outroAtivo}
+          itens={outros.map(({ key, label, n }) => ({ chave: key, rotulo: label, valor: n ?? '—', marcado: filtro === key, aoEscolher: () => filtrar(key) }))}>
+          {outroAtivo ? <>{outroAtivo.label}<small>{outroAtivo.n ?? '—'}</small></> : 'Mais filtros'}<ChevronDown size={15}/>
+        </MenuSuspenso>
       </div>
 
       {/* Lista */}
       {loading ? (
-        <div className="rounded-[10px] border border-border bg-surface divide-y divide-[var(--color-border-soft)]">
-          {[1,2,3,4,5,6].map(i => (
-            <div key={i} className="px-4 py-3 flex items-center gap-3">
-              <Sk className="w-8 h-8 rounded-full flex-shrink-0"/>
+        <div className="pc-painel">
+          {[1,2,3,4,5,6,7].map(i => (
+            <div key={i} className="pc-linha">
+              <Sk className="w-10 h-10 rounded-full flex-shrink-0"/>
               <div className="flex-1 flex flex-col gap-1.5"><Sk className="h-3.5 w-40"/><Sk className="h-3 w-24"/></div>
               <Sk className="h-3.5 w-20"/>
             </div>
           ))}
         </div>
       ) : !base ? null : filtrados.length === 0 ? (
-        <div className="rounded-[10px] border border-border bg-surface px-6 py-12 text-center">
-          <Users size={28} className="mx-auto mb-3 text-text-4" strokeWidth={1.5}/>
-          <p className="text-[14px] text-text-3 mb-2">{textoListaVazia(filtro, busca)}</p>
-          {!busca && filtro === 'todas' && pode('clientes.cadastrar') && (
-            <button onClick={() => setModal(true)} className="text-[13px] font-semibold text-primary hover:underline">
-              + Cadastrar a primeira cliente
-            </button>
+        <section className="pc-painel">
+          {termo ? (
+            <Vazio icone={SearchX} titulo={`Ninguém com “${termo}”`} acao={podeCadastrar && (
+              <button type="button" className="cmd-botao cheio" onClick={() => setCadastro(termo)}>Cadastrar “{termo}”</button>
+            )}>
+              {filtro !== 'todas' ? `A busca vale só para ${ROTULO_FILTRO[filtro]}.` : 'Confira a grafia ou cadastre uma cliente nova.'}
+              {filtro !== 'todas' && <> <button type="button" className="font-semibold underline" onClick={() => filtrar('todas')}>Buscar em todas</button></>}
+            </Vazio>
+          ) : filtro === 'todas' ? (
+            <Vazio icone={Users} titulo={textoListaVazia(filtro, busca)} acao={podeCadastrar && (
+              <button type="button" className="cmd-botao cheio" onClick={() => setCadastro('')}>Cadastrar a primeira cliente</button>
+            )}>Cadastre aqui ou deixe que ela apareça ao agendar.</Vazio>
+          ) : (
+            <Vazio icone={Users} titulo={textoListaVazia(filtro, busca)}>
+              Quando alguém entrar em {ROTULO_FILTRO[filtro]}, aparece aqui.
+            </Vazio>
           )}
-        </div>
+        </section>
       ) : (
-        <section className="rounded-[10px] border border-border bg-surface overflow-hidden">
-          {/* Cabeçalho da tabela (desktop) */}
-          <div className={`hidden lg:grid ${GRADE_TABELA} px-4 h-10 border-b border-border text-[12px] font-medium text-text-3`}>
+        <section className="pc-painel">
+          {/* Cabeçalho da lista (computador). Sem valores (pedido do dono, 2026-12): o total gasto fica na ficha. */}
+          <div className="cli-colunas" aria-hidden>
             <span>Cliente</span>
             <span>Última visita</span>
-            <span className="hidden xl:block text-right">Atendimentos</span>
+            <span className="cli-vezes">Atendimentos</span>
             <span>Situação</span>
-            <span/>
           </div>
-          <div className="divide-y divide-[var(--color-border-soft)]">
+          <ul className="cli-lista">
             {visiveis.map(c => {
               const ag = agregados.get(c.id);
               const ultimaVisita = ag?.ultimaVisita;
+              const contatos = contatosCliente(c.telefone);
+              const dias = aniversarios.get(c.id);
+              const nascimento = dias !== undefined ? emDias(dias) : filtro === 'aniversariantes' ? formatarAniversario(c.data_nascimento) : '';
               return (
-                <button key={c.id} type="button" onClick={() => abrir(c.id)}
-                  className="w-full text-left px-4 py-2.5 hover:bg-[var(--color-bg)] transition-colors">
-                  {/* Desktop: linha da tabela */}
-                  <div className={`hidden lg:grid ${GRADE_TABELA}`}>
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar nome={c.nome}/>
-                      <div className="min-w-0">
-                        <p className="text-[13.5px] font-semibold text-text break-words">{c.nome}</p>
-                        <p className="text-[12px] text-text-3 break-words tabular-nums">{c.telefone || c.email || '—'}</p>
-                      </div>
-                    </div>
-                    <span className="text-[13px] text-text-2 tabular-nums">{dataUltimaVisita(ultimaVisita)}</span>
-                    <span className="hidden xl:block text-[13px] text-text-2 tabular-nums text-right">{ag?.atendimentos ?? 0}</span>
-                    <div className="flex items-center gap-1 flex-wrap min-w-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave}/></div>
-                    <ChevronRight size={15} className="text-text-4" strokeWidth={2}/>
+                <li key={c.id} className="cli-linha">
+                  <Retrato nome={c.nome} tam={40}/>
+                  <div className="cli-nome">
+                    <Link href={`/clientes/${c.id}`} prefetch={false} data-item>{c.nome}</Link>
+                    <small className="so-celular">{textoUltimaVisita(ultimaVisita)}</small>
+                    <small className="hidden lg:block">{c.telefone || c.email || 'Sem telefone'}</small>
                   </div>
-                  {/* Celular: nome e última visita à esquerda, situação à direita */}
-                  <div className="lg:hidden flex items-center gap-3">
-                    <Avatar nome={c.nome} tam={36}/>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-semibold text-text break-words">{c.nome}</p>
-                      <p className="text-[12px] text-text-3 break-words">{textoUltimaVisita(ultimaVisita)}</p>
-                    </div>
-                    <div className="flex gap-1 flex-shrink-0"><Tags cliente={c} agregado={ag} hojeChave={hojeChave} max={1} vazio={false}/></div>
+                  <div className="cli-visita">
+                    <span><span className="sr-only">Última visita: </span>{dataUltimaVisita(ultimaVisita)}</span>
+                    {ultimosServicos.has(c.id) && <small>{ultimosServicos.get(c.id)}</small>}
                   </div>
-                </button>
+                  <span className="cli-vezes">{ag?.atendimentos ?? 0}<span className="sr-only"> atendimentos</span></span>
+                  <div className="cli-situacao">
+                    {nascimento && <span className="pc-selo rosa" title="Aniversário"><Cake size={14}/><span className="sr-only">Aniversário </span>{nascimento}</span>}
+                    <Tags cliente={c} agregado={ag} hojeChave={hojeChave}/>
+                  </div>
+                  <div className="cli-acoes">
+                    {contatos && (
+                      <a href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label={`Conversar com ${c.nome} no WhatsApp`}><IconeWhats tam={18}/></a>
+                    )}
+                    {c.ativo !== false && (
+                      <Link href={`/clientes/${c.id}?agendar=1`} prefetch={false} title="Agendar" aria-label={`Agendar para ${c.nome}`}><CalendarPlus size={18}/></Link>
+                    )}
+                  </div>
+                </li>
               );
             })}
-          </div>
-          <div className="flex items-center justify-between px-4 h-11 border-t border-border text-[12.5px]">
-            <span className="text-text-3 tabular-nums">Mostrando {visiveis.length} de {filtrados.length}</span>
+          </ul>
+          <div className="pc-rodape">
+            <span>Mostrando {visiveis.length} de {filtrados.length}</span>
             {visiveis.length < filtrados.length && (
-              <button type="button" onClick={() => setLimite(l => l + PASSO_LISTA)} className="font-semibold text-primary hover:underline">
-                Carregar mais
-              </button>
+              <button type="button" className="pc-link" onClick={() => setLimite(l => l + PASSO_LISTA)}>Carregar mais</button>
             )}
           </div>
         </section>
       )}
 
-      {modal && empresaId && (
-        <NovoClienteModal empresaId={empresaId} onClose={() => setModal(false)}/>
+      {cadastro !== null && empresaId && (
+        <NovoClienteModal empresaId={empresaId} clientes={base?.clientes ?? []} inicial={cadastro} onClose={() => setCadastro(null)}/>
       )}
     </div>
   );

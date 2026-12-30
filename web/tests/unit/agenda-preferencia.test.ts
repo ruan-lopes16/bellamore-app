@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TODAS, filtroInicialAgenda } from '@shared/agenda-grade';
 import { MENSAGEM_SEM_094, salvarPreferenciaAgenda } from '@shared/agenda-consultas';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const raiz = resolve(__dirname, '../../..');
 const ler = (p: string) => readFileSync(resolve(raiz, p), 'utf8');
@@ -48,8 +49,7 @@ describe('telas usam a preferência', () => {
   });
 
   it('configurações mostram o campo só com agenda.ver_equipe, nas duas plataformas', () => {
-    for (const p of ['web/app/(app)/configuracoes/page.tsx', 'mobile/app/(empresa)/configuracoes.tsx']) {
-      const src = ler(p);
+    for (const [p, src] of [['web', telaConfiguracoes()], ['app', ler('mobile/app/(empresa)/configuracoes.tsx')]]) {
       expect(src, p).toContain('Minha agenda abre em');
       expect(src, p).toContain("pode('agenda.ver_equipe')");
       expect(src, p).toContain('salvarPreferenciaAgenda');
@@ -63,7 +63,7 @@ describe('telas usam a preferência', () => {
 
 describe('campo some sem a 094 (preferência null)', () => {
   it('as duas Configurações escondem o campo quando a preferência é null', () => {
-    expect(ler('web/app/(app)/configuracoes/page.tsx')).toContain('valor === null) return null');
+    expect(telaConfiguracoes()).toContain('valor === null) return null');
     expect(ler('mobile/app/(empresa)/configuracoes.tsx')).toContain('prefAgenda.data !== null');
   });
 });

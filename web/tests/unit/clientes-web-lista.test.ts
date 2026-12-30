@@ -12,8 +12,11 @@ describe('Clientes web: lista com segmentos únicos', () => {
     for (const f of ['contarFiltros', 'filtrarClientes', 'tagsDaLinha', 'agregarClientes', 'carregarBaseClientes']) {
       expect(pagina).toContain(f + '(');
     }
-    // tagsDaLinha já devolve os rótulos de segmento. A página só escolhe os rótulos dos filtros.
+    // O texto da etiqueta sai de tagsDaLinha (shared), e a cor é achada pelo mesmo rótulo.
+    // A página só escolhe os rótulos dos filtros.
     expect(pagina).toContain('ROTULO_FILTRO[');
+    expect(pagina).toContain('COR_TAG_CLIENTE[');
+    expect(readFileSync(join(process.cwd(), 'app/(app)/clientes/corTagCliente.ts'), 'utf8')).toContain('ROTULO_SEGMENTO');
     expect(pagina).not.toMatch(/limit\(5000\)/);
     expect(pagina).not.toMatch(/visitaMap|segmentoAtivo|loadingVisitas/);
     expect(pagina).not.toMatch(/key: 'segmentos'/);

@@ -49,7 +49,7 @@ export function ResumoAlteracaoDialog({ resumo, gravando, onConfirmar, onVoltar 
             Voltar
           </button>
           <button type="button" onClick={onConfirmar} disabled={gravando}
-            className="flex-1 h-10 rounded-xl text-sm font-bold text-white transition disabled:opacity-50"
+            className="flex-1 h-10 rounded-xl text-sm font-bold text-on-solid transition disabled:opacity-50"
             style={{ background: 'var(--color-primary)' }}>
             {gravando ? 'Salvando...' : ROTULO_CONFIRMAR_ALTERACAO}
           </button>

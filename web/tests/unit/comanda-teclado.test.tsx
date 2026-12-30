@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/comanda',
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ empresaId: 'salao' }) }));
+vi.mock('@/components/EmpresaAtivaProvider', () => ({ useEmpresaAtiva: () => ({ empresaId: 'salao' }), useEmpresaAtivaOuNada: () => null }));
 vi.mock('@/components/PermissoesProvider', () => ({
   usePermissoes: () => ({ pode: (permissao: string) => permissao === 'comanda.fechar' }),
 }));
@@ -49,7 +49,7 @@ vi.mock('@/lib/supabase/client', () => ({
       const consulta = {
         data: tabela === 'agendamentos' ? dados : [], error: null,
         select: passo, eq: passo, is: passo, in: passo, not: passo, lt: passo,
-        gte: passo, lte: passo, order: passo, limit: passo,
+        gte: passo, lte: passo, order: passo, limit: passo, range: passo,
       };
       return consulta;
     },
@@ -106,8 +106,8 @@ describe('Comanda pelo teclado', () => {
     expect(screen.getByLabelText('Conferir pagamento')).toHaveFocus();
     await teclado.keyboard('{Enter}');
     atalho('P');
-    expect(screen.getByRole('button', { name: 'Dinheiro' })).toHaveFocus();
-    await teclado.keyboard('{ArrowRight}{Enter}');
+    expect(screen.getByRole('button', { name: 'PIX' })).toHaveFocus();
+    await teclado.keyboard('{Enter}');
     const valor = screen.getByLabelText('Valor do pagamento em PIX') as HTMLInputElement;
     expect(valor).toHaveFocus();
     expect(valor).toHaveValue('95,00');
@@ -123,11 +123,12 @@ describe('Comanda pelo teclado', () => {
     expect(rpc).toHaveBeenCalledExactlyOnceWith('fechar_comanda', expect.objectContaining({
       p: expect.objectContaining({ cliente_id: 'cli-2' }),
     }));
+    // Aqui o banco de teste devolve sempre a mesma fila. A troca de aba está em comanda-interativa.
     await teclado.keyboard('{Escape}');
     expect(screen.getByRole('button', { name: /Célia/ })).toHaveFocus();
   });
 
-  it('refaz a busca pelo atalho, respeita a composição de texto e retorna do mês à semana', async () => {
+  it('refaz a busca pelo atalho, respeita a composição de texto e mantém o campo ao trocar a visão', async () => {
     const { teclado, busca } = await abrirTela();
     await teclado.keyboard('bia');
     fireEvent.keyDown(busca, { key: 'Enter', isComposing: true });
@@ -139,11 +140,13 @@ describe('Comanda pelo teclado', () => {
     expect(busca).toHaveValue('celia');
     await teclado.keyboard('{Escape}');
     expect(busca).toHaveValue('');
-    screen.getByRole('tab', { name: 'Semana' }).focus();
-    await teclado.keyboard('{ArrowRight}');
-    expect(busca).not.toBeInTheDocument();
+    const mes = screen.getByRole('button', { name: 'Mês' });
+    mes.focus();
+    await teclado.keyboard('{Enter}');
+    expect(mes).toHaveAttribute('aria-pressed', 'true');
+    expect(busca).toBeInTheDocument();
     act(() => { window.dispatchEvent(new Event('bm:buscar-comanda')); });
-    expect(screen.getByLabelText('Buscar cliente na comanda')).toHaveFocus();
+    expect(busca).toHaveFocus();
   });
 
   it('preserva o foco em diálogos e seletores abertos', async () => {
@@ -175,31 +178,63 @@ describe('Comanda pelo teclado', () => {
     atalho('B');
     await teclado.keyboard('{Enter}');
     expect(screen.getByRole('heading', { name: 'Bia' })).toHaveFocus();
-    expect(screen.getByLabelText('Valor do pagamento em Dinheiro')).toHaveValue('40');
+    expect(screen.getByLabelText('Valor do pagamento em PIX')).toHaveValue('40');
     atalho('P');
     await teclado.keyboard('{ArrowRight}{Enter}');
-    expect(screen.getByLabelText('Valor do pagamento em PIX')).toHaveValue('55,00');
+    expect(screen.getByLabelText('Valor do pagamento em Dinheiro')).toHaveValue('55,00');
     await teclado.tab();
-    expect(screen.getByLabelText('Remover pagamento em PIX')).toHaveFocus();
+    expect(screen.getByLabelText('Remover pagamento em Dinheiro')).toHaveFocus();
     await teclado.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Dinheiro' })).toHaveFocus();
-    expect(screen.queryByLabelText('Valor do pagamento em PIX')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PIX' })).toHaveFocus();
+    expect(screen.queryByLabelText('Valor do pagamento em Dinheiro')).not.toBeInTheDocument();
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('reavalia o total ao tirar o foco do preço para conferir a cobrança', async () => {
     const { teclado } = await abrirTela();
     await teclado.keyboard('bia{Enter}');
+    // Valor digitado não muda sozinho: com o total maior, falta receber e o botão trava.
     atalho('P');
-    await teclado.keyboard('{Enter}');
+    await teclado.keyboard('{Enter}95');
     const preco = screen.getByLabelText('Valor de Corte');
     preco.focus();
     await teclado.keyboard('{Control>}a{/Control}150');
     atalho('R');
-    expect(screen.getByRole('button', { name: /Fechar comanda/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Falta R/ })).toBeDisabled();
     expect(screen.getByLabelText('Conferir pagamento')).toHaveFocus();
     await teclado.keyboard('{Enter}');
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('o pagamento posto com um toque acompanha a mudança de preço, sem gravar', async () => {
+    const { teclado } = await abrirTela();
+    await teclado.keyboard('bia{Enter}');
+    atalho('P');
+    await teclado.keyboard('{Enter}');
+    screen.getByLabelText('Valor de Corte').focus();
+    await teclado.keyboard('{Control>}a{/Control}150');
+    atalho('R');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Fechar comanda/ })).toHaveFocus());
+    expect(screen.getByLabelText('Valor do pagamento em PIX')).toHaveValue('150,00');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('com uma tecla: 1 a 9 escolhe a forma e F só leva ao botão de fechar', async () => {
+    const { teclado } = await abrirTela();
+    await teclado.keyboard('bia{Enter}2');
+    expect(screen.getByLabelText('Valor do pagamento em Dinheiro')).toHaveValue('95,00');
+    // O foco continua no título: a próxima tecla ainda troca a forma.
+    expect(screen.getByRole('heading', { name: 'Bia' })).toHaveFocus();
+    await teclado.keyboard('1');
+    expect(screen.queryByLabelText('Valor do pagamento em Dinheiro')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Valor do pagamento em PIX')).toHaveValue('95,00');
+    await teclado.keyboard('f');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Fechar comanda/ })).toHaveFocus());
+    expect(rpc).not.toHaveBeenCalled();
+    // Dentro de um campo, os números são só texto.
+    screen.getByLabelText('Valor de Corte').focus();
+    await teclado.keyboard('3');
+    expect(screen.queryByLabelText('Valor do pagamento em Crédito')).not.toBeInTheDocument();
   });
 
   it('evita abrir o teclado virtual e deslocar o foco para a fila oculta no celular', async () => {

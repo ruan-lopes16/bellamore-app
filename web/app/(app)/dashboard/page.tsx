@@ -1,31 +1,37 @@
 import { getAppContext } from '@/lib/auth/server-context';
 import { obterPerfil } from '@/lib/auth/perfil';
-import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, type LinhaAtendimento } from './atendimentos';
-import { FilaHoje, ResumoHoje } from './AgendaHoje';
+import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, carregarExtrasDoDia, type LinhaAtendimento } from './atendimentos';
+import { DiaNoEstudio } from './DiaNoEstudio';
+import { ParaResolver } from './ParaResolver';
 import { pode } from '@/lib/permissions';
 import DashboardProfissionalView from './DashboardProfissionalView';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
+import { IconeWhats } from '@/components/IconeWhats';
+import { carregarMetaDoMes } from '@shared/metas-mensais';
 import Link from 'next/link';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
 import {
-  CalendarPlus, ArrowUp, ArrowDown, ChevronRight, Cake, MessageCircle,
+  CalendarPlus, ArrowUp, ArrowDown, ChevronRight, Cake,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { somaDevolucoesPorRetirada, saldoDevedorTotal } from '@shared/retiradas-socia';
 import type { RetiradaSociaRow, RetiradaSociaDevolucaoRow } from '@shared/retiradas-socia';
-import { hojeBRT, limitesMes, limitesDias, uniaoLimites, horaBRT, rotuloDataHoraBRT } from '@shared/periodos';
+import {
+  chaveDiaBRT, hojeBRT, limitesMes, limitesDias, uniaoLimites, horaBRT, rotuloDataHoraBRT, somarDias,
+} from '@shared/periodos';
 import {
   navegacaoMesDashboard, clientesParaReconquistar, aniversariantesProximos, resumoComandasNaoFechadas,
-  progressoMetaEmpresa, rotuloProgressoMeta, cartoesKpiDashboard,
+  progressoMetaEmpresa, rotuloProgressoMeta, cartoesKpiDashboard, projecaoDoMes, variacaoMesmoTrecho,
 } from '@shared/dashboard';
 import {
-  carregarUltimasVisitas, carregarAniversariantes, carregarDespesasVencendo, carregarComandasNaoFechadas,
+  aplicarFiltroComandasNaoFechadas, carregarUltimasVisitas, carregarAniversariantes, carregarDespesasVencendo,
+  carregarComandasNaoFechadas,
 } from '@shared/dashboard-consultas';
 import {
   calcularKpisFinanceiros, variacaoPercentual, receitaAcumuladaPorDia, resumoComissoesPendentes,
-  retiradasDoPeriodo, clientesAtendidosNoPeriodo, recortarDados,
+  retiradasDoPeriodo, clientesAtendidosNoPeriodo, recortarDados, faturamentoPrevistoDia,
 } from '@shared/kpis-financeiros';
 import {
   carregarDadosFinanceiros, carregarComissoesPendentes, carregarRetiradas,
@@ -38,7 +44,11 @@ import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { resumoDoDia } from '@shared/agenda';
 
 /** Colunas da faixa de números do mês (classes literais para o Tailwind gerar). */
-const COLUNAS_FAIXA: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
+const COLUNAS_FAIXA: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-3' };
+
+/** Quantas comandas e pedidos aparecem um a um em "Para resolver"; o resto vai numa linha só. */
+const MAX_COMANDAS = 2;
+const MAX_BLOQUEIOS = 4;
 
 /** Painel padrão do fichário: off-white, borda fina, raio 10. */
 const PAINEL = 'rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)]';
@@ -57,7 +67,7 @@ function LinkVer({ href, children = 'Ver tudo' }: { href: string; children?: Rea
   return (
     <Link href={href} className="inline-flex items-center gap-0.5 text-[13px] font-semibold hover:underline"
       style={{ color: 'var(--color-primary)' }}>
-      {children}<ChevronRight size={14} strokeWidth={2.2} />
+      {children}<ChevronRight size={14} strokeWidth={2} />
     </Link>
   );
 }
@@ -67,6 +77,35 @@ function linkWhatsApp(telefone: string | null | undefined): string | null {
   const d = (telefone ?? '').replace(/\D/g, '');
   if (d.length < 10) return null;
   return `https://wa.me/${d.startsWith('55') ? d : `55${d}`}`;
+}
+
+/** 'em 28/12, das 14:00 às 16:00', ou as duas datas quando o bloqueio passa de um dia. */
+function periodoDoBloqueio(inicio: string, fim: string): string {
+  return chaveDiaBRT(inicio) === chaveDiaBRT(fim)
+    ? `em ${rotuloDataHoraBRT(inicio).slice(0, 5)}, das ${horaBRT(inicio)} às ${horaBRT(fim)}`
+    : `de ${rotuloDataHoraBRT(inicio)} até ${rotuloDataHoraBRT(fim)}`;
+}
+
+/** Botão de conversa no WhatsApp; sem telefone válido, leva à ficha para completar o cadastro. */
+function Chamar({ id, nome, telefone }: { id: string; nome: string; telefone?: string | null }) {
+  const wa = linkWhatsApp(telefone);
+  return wa ? (
+    <a href={wa} target="_blank" rel="noopener noreferrer" className="resolver-acao press" aria-label={`Chamar ${nome} no WhatsApp`}>
+      <span className="inline-flex" style={{ color: 'var(--color-green)' }}><IconeWhats /></span>Chamar
+    </a>
+  ) : (
+    <Link href={`/clientes/${id}`} className="resolver-acao press" aria-label={`Abrir a ficha de ${nome}`}>Ver ficha</Link>
+  );
+}
+
+/** Nome por inteiro, com o motivo do contato embaixo: lado a lado, o nome era cortado no celular. */
+function ContatoDaCliente({ id, nome, destaque = false, children }: { id: string; nome: string; destaque?: boolean; children: React.ReactNode }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <Link href={`/clientes/${id}`} className="block text-[14px] font-medium leading-snug wrap-anywhere hover:underline" style={{ color: 'var(--color-ink)' }}>{nome}</Link>
+      <span className="block mt-0.5 text-[13px]" style={{ color: destaque ? 'var(--color-rose)' : 'var(--color-ink3)', fontWeight: destaque ? 600 : 400 }}>{children}</span>
+    </span>
+  );
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
@@ -105,13 +144,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const isOwnerP = Promise.resolve(supabase.from('empresas').select('owner_id').eq('id', empresaId).single())
       .then(r => { if (r.error) throw r.error; return r.data.owner_id === user.id; });
 
+    // Promise.resolve: o resultado é lido duas vezes e a consulta do Supabase só pode disparar uma.
+    const agendaP = Promise.resolve(supabase.from('agendamentos')
+      .select(`${CAMPOS_ATENDIMENTO},desconto_rateado`)
+      .eq('empresa_id', empresaId).gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
+      // "Agenda hoje" não conta cancelados (decisão do dono, 2026-10-01) — igual ao app.
+      .neq('status', 'cancelado')
+      .order('data_hora_inicio'));
+    const agoraIso = new Date().toISOString();
+    // Mês atual: o que já está marcado de amanhã em diante. Mês futuro: o mês inteiro.
+    const marcadosDesde = nav.isFuturo ? limMes.startIso : limitesDias(somarDias(hojeStr, 1), limMes.endDate).startIso;
+
     const resultado = await Promise.all([
-      supabase.from('agendamentos')
-        .select(CAMPOS_ATENDIMENTO)
-        .eq('empresa_id', empresaId).gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
-        // "Agenda hoje" não conta cancelados (decisão do dono, 2026-10-01) — igual ao app.
-        .neq('status', 'cancelado')
-        .order('data_hora_inicio'),
+      agendaP,
       pode(permissoes, 'estoque.acessar')
         ? supabase.from('v_produtos_estoque_baixo').select('id,nome,estoque_atual,estoque_minimo')
             .eq('empresa_id', empresaId).eq('ativo', true)
@@ -128,23 +173,35 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       isOwnerP.then(dona => dona
         ? carregarRetiradas(supabase, empresaId)
         : { rows: [] as RetiradaSociaRow[], devs: [] as RetiradaSociaDevolucaoRow[] }),
-      carregarComandasNaoFechadas(supabase, empresaId, new Date().toISOString()),
+      carregarComandasNaoFechadas(supabase, empresaId, agoraIso),
       isOwnerP,
       // Clientes agendadas: dia/semana de hoje no mês atual; nos outros meses vale só o mês.
       carregarResumoAgendadas(supabase, empresaId, isMesAtual ? hojeStr : `${mesRefKey}-01`),
       // Mês futuro: receita prevista = o que já está agendado (mesma regra do "Receita prevista" da Agenda).
-      nav.isFuturo
+      nav.isFuturo || (isMesAtual && hojeStr < limMes.endDate)
         ? buscarTodasOuLancar<{ status: string; profissional_id: string; valor: number | null; pacote_cliente_id: string | null }>((de, ate) =>
             supabase.from('agendamentos').select('status,profissional_id,valor,pacote_cliente_id')
               .eq('empresa_id', empresaId).neq('status', 'cancelado')
-              .gte('data_hora_inicio', limMes.startIso).lte('data_hora_inicio', limMes.endIso)
+              .gte('data_hora_inicio', marcadosDesde).lte('data_hora_inicio', limMes.endIso)
               .order('data_hora_inicio').order('id').range(de, ate))
         : Promise.resolve(null),
+      carregarExtrasDoDia(supabase, empresaId, hojeStr, agendaP, permissoes),
+      // As mais antigas, com o nome da cliente: cada uma tem o próprio botão em "Para resolver".
+      aplicarFiltroComandasNaoFechadas(
+        supabase.from('agendamentos').select('id,data_hora_inicio,cliente:clientes!agendamentos_cliente_id_fkey(nome)'), empresaId, agoraIso,
+      ).order('data_hora_inicio').order('id').limit(MAX_COMANDAS),
+      pode(permissoes, 'agenda.aprovar_bloqueios')
+        ? supabase.from('agenda_bloqueios')
+            .select('id,titulo,data_inicio,data_fim,autor:users!agenda_bloqueios_criado_por_fkey(nome)')
+            .eq('empresa_id', empresaId).eq('situacao', 'pendente').order('data_inicio')
+        : { data: [], error: null },
+      // Meta do mês exibido: a própria dele (116) ou a geral.
+      carregarMetaDoMes(supabase, empresaId, mesRefKey, empresa.meta_mensal),
     ] as const);
     const isOwnerCarga = resultado[10];
 
     // Erro em qualquer consulta direta aborta a carga (sem isso viraria "sem dados").
-    for (const r of [resultado[0], resultado[1]]) {
+    for (const r of [resultado[0], resultado[1], resultado[14], resultado[15]]) {
       if (r.error) throw r.error;
     }
     carga = { resultado, isOwnerCarga, nome: (await perfil).nome };
@@ -173,41 +230,42 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     agendamentosHoje, estoqueBaixo, despVencendo,
     ultimasVisitas, clientesComAniversario,
     dados, dadosDeHoje, comissoesPendentesRows, retiradasDados, comandasRows,
-    , resumoAgendadas, agsMesFuturo,
+    , resumoAgendadas, agsMarcados, extrasDoDia, comandasAntigas, pedidosBloqueio, metaDoMes,
   ] = carga.resultado;
-  const receitaPrevista = agsMesFuturo ? resumoDoDia(agsMesFuturo).receitaPrevista : null;
+  const totalMarcado    = agsMarcados ? resumoDoDia(agsMarcados).receitaPrevista : 0;
+  const receitaPrevista = nav.isFuturo ? totalMarcado : null;
 
   // KPIs — mesmas funções do Financeiro, Relatórios e app mobile.
   const kpis     = calcularKpisFinanceiros(dados, limMes);
   const kpisAnt  = calcularKpisFinanceiros(dados, limAnt);
   const kpisHoje = calcularKpisFinanceiros(dadosDeHoje ?? dados, limHoje);
   const { bruto, lucro } = kpis;
-  const pctBruto = variacaoPercentual(bruto, kpisAnt.bruto);
 
   // Retiradas/empréstimos da dona (owner-only) — linhas ADITIVAS, não mudam o lucro.
   const retiradasMes       = retiradasDoPeriodo(retiradasDados.rows, retiradasDados.devs, limMes);
   const emprestimosAbertos = saldoDevedorTotal(retiradasDados.rows, somaDevolucoesPorRetirada(retiradasDados.devs));
 
-  const agsHoje       = atendimentosDoPainel((agendamentosHoje.data ?? []) as unknown as LinhaAtendimento[], user.id, permissoes);
-  const agsConcluidos = agsHoje.filter(a => a.status === 'concluido');
-  const fatHoje       = kpisHoje.bruto;
+  const linhasHoje = (agendamentosHoje.data ?? []) as unknown as LinhaAtendimento[];
+  const agsHoje    = atendimentosDoPainel(linhasHoje, user.id, permissoes, extrasDoDia.categorias);
   // Clientes distintas com atendimento concluído no mês exibido (com ou sem pacote).
   const clientesAtendidosMes = clientesAtendidosNoPeriodo(recortarDados(dados, limMes).agendamentos).length;
 
   const estoqueBaixoItems  = estoqueBaixo.data ?? [];
-  const despPendentesItems = despVencendo;
   const totalComPendente   = resumoComissoesPendentes(comissoesPendentesRows).total;
   // Só quem fecha comanda recebe o alerta (hoje: owner/gestor, que já veem o Dashboard financeiro).
   const comandas           = pode(permissoes, 'comanda.fechar')
     ? resumoComandasNaoFechadas(comandasRows)
     : { quantidade: 0, maisAntiga: null };
-  const totalAlertas       = (estoqueBaixoItems.length > 0 ? 1 : 0) + despPendentesItems.length + (totalComPendente > 0 ? 1 : 0)
-    + (comandas.quantidade > 0 ? 1 : 0);
+  const comandasListadas = comandas.quantidade > 0
+    ? (comandasAntigas.data ?? []) as unknown as { id: string; data_hora_inicio: string; cliente: { nome: string } | null }[] : [];
+  const pedidos = (pedidosBloqueio.data ?? []) as unknown as {
+    id: string; titulo: string; data_inicio: string; data_fim: string; autor: { nome: string } | null;
+  }[];
 
   // Reconquista (inativos > 45 dias) e aniversariantes (7 dias): regras únicas de shared, em Brasília.
   const clientesInativos = clientesParaReconquistar(ultimasVisitas, hojeStr);
   const aniversariantes  = aniversariantesProximos(clientesComAniversario, hojeStr);
-  const meta             = progressoMetaEmpresa(bruto, empresa.meta_mensal);
+  const meta             = progressoMetaEmpresa(bruto, metaDoMes);
   const cartoesMes = cartoesKpiDashboard(kpis, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt }).map(cartao => {
     if (cartao.id === 'cancelamento') return {
       ...cartao, rotulo: 'Faltas e cancelamentos', valor: cartao.valor.replace('.', ','),
@@ -218,6 +276,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     };
     return cartao;
   });
+  // Contagem de clientes do mês: quem já veio e quem está na agenda.
+  const cartaoClientes = {
+    id: 'clientes', rotulo: 'Clientes atendidas', valor: String(clientesAtendidosMes), subDestaque: false, delta: null, tom: 'primario' as const,
+    sub: `${resumoAgendadas.mes.clientes} ${resumoAgendadas.mes.clientes === 1 ? 'agendada' : 'agendadas'} no mês`
+      + (isMesAtual ? `, ${resumoAgendadas.semana.clientes} nesta semana` : ''),
+  };
+  const numerosMes = [...cartoesMes, cartaoClientes];
 
   // Linha de desempenho: receita acumulada dia a dia do mês exibido (mês atual: até hoje) contra o
   // mês anterior completo, em Brasília. Mês futuro não tem linha (nada faturado ainda).
@@ -226,11 +291,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const diasDoMes     = Number(limMes.endDate.slice(8, 10));
   const nomeMes       = (chave: string) => format(new Date(`${chave}-01T12:00:00`), 'MMMM', { locale: ptBR });
 
+  // Mês em curso contra o MESMO trecho do anterior: 17 dias contra o mês cheio parecia sempre queda.
+  // Com fechamento importado as curvas não têm o mês inteiro, e vale a comparação dos totais.
+  const mesmoTrecho = isMesAtual && kpis.mesesComFechamento.length === 0 && kpisAnt.mesesComFechamento.length === 0;
+  const pctBruto    = mesmoTrecho ? variacaoMesmoTrecho(linhaAtual, linhaAnterior) : variacaoPercentual(bruto, kpisAnt.bruto);
+  const projecao    = mesmoTrecho ? projecaoDoMes(bruto, hojeStr) : null;
 
   const diaCapitalizado = diaLabel.charAt(0).toUpperCase() + diaLabel.slice(1);
   const valorReceita    = receitaPrevista ?? bruto;
-  const temPendencias   = totalAlertas > 0;
   const temContatos     = clientesInativos.length > 0 || aniversariantes.length > 0;
+
+  // O dia é sempre o de hoje: abre a tela no mês atual e fica no fim ao olhar outro mês.
+  const oDia = (
+    <DiaNoEstudio key={hojeStr} itens={agsHoje} bloqueios={extrasDoDia.bloqueios} hoje={hojeStr}
+      horaInicial={horaBRT(new Date().toISOString())} previsto={faturamentoPrevistoDia(linhasHoje)} faturado={kpisHoje.bruto}
+      restricoes={extrasDoDia.restricoes} />
+  );
 
   return (
     <div className="bm-page max-w-6xl mx-auto w-full">
@@ -264,7 +340,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <NavegacaoMes />
             <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
             <Link href="/agenda?novo=1"
-              className="hidden lg:inline-flex bm-criar press items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-white text-sm font-semibold"
+              className="hidden lg:inline-flex bm-criar press items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-on-solid text-sm font-semibold"
               style={{ background: 'var(--color-primary)' }}>
               <CalendarPlus size={16} strokeWidth={2} />
               Agendar
@@ -273,8 +349,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
+      {isMesAtual && oDia}
+
       <ConteudoMes>
-      {/* ── Receita do mês (com a evolução dia a dia) + Hoje ── */}
+      {/* ── Receita do mês (com a evolução dia a dia) + Para resolver ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <section className={`${PAINEL} lg:col-span-2 p-4 lg:p-5`} aria-label="Receita do mês">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -294,7 +372,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       style={{ color: pctBruto >= 0 ? 'var(--color-green)' : 'var(--color-rose)' }}>
                       {pctBruto >= 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
                       <Secret>{Math.abs(pctBruto).toFixed(0)}%</Secret>
-                      <span className="font-normal ml-1" style={{ color: 'var(--color-ink3)' }}>vs <span className="capitalize">{nomeMes(paramAnterior)}</span></span>
+                      <span className="font-normal ml-1" style={{ color: 'var(--color-ink3)' }}>
+                        {mesmoTrecho ? 'sobre o mesmo período de' : 'sobre'} {nomeMes(paramAnterior)}
+                      </span>
                     </span>
                   )}
                   <span style={{ color: 'var(--color-ink3)' }}>
@@ -304,9 +384,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               )}
             </div>
 
-            {/* ── Meta do mês ── */}
-            {meta.temMeta && (
+            {/* ── Meta do mês, com o ritmo e o que já está marcado ── */}
+            {(meta.temMeta || projecao !== null || (isMesAtual && totalMarcado > 0)) && (
               <div className="w-full sm:w-64">
+                {meta.temMeta && <>
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-[13px] font-medium" style={{ color: 'var(--color-ink3)' }}>Meta do mês</p>
                   <p className="text-[13px] font-semibold tabular-nums" style={{ color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink2)' }}>
@@ -320,13 +401,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <p className="text-[12px] mt-1.5 tabular-nums" style={{ color: meta.atingida ? 'var(--color-green)' : 'var(--color-ink3)', fontWeight: meta.atingida ? 600 : 400 }}>
                   <Secret>{rotuloProgressoMeta(meta, fmt)}</Secret>
                 </p>
+                </>}
+                {(projecao !== null || (isMesAtual && totalMarcado > 0)) && (
+                  <p className="receita-ritmo">
+                    {projecao !== null && <>Neste ritmo, o mês fecha perto de <b><Secret>{fmt(projecao)}</Secret></b>. </>}
+                    {isMesAtual && totalMarcado > 0 && <>De amanhã até o dia {diasDoMes} já há <b><Secret>{fmt(totalMarcado)}</Secret></b> marcados.</>}
+                  </p>
+                )}
               </div>
             )}
           </div>
 
           {receitaPrevista === null && (
             <LinhaDesempenho key={mesRefKey} tema="claro" atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
-              rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)} />
+              rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)}
+              meta={meta.temMeta ? metaDoMes : undefined} />
           )}
           {kpis.mesesComFechamento.length > 0 && (
             <p className="text-[12px] mt-2" style={{ color: 'var(--color-ink3)' }}>
@@ -335,36 +424,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </section>
 
-        <section className={PAINEL} aria-label="Hoje">
-          <ResumoHoje key={hojeStr} hoje={hojeStr} itens={agsHoje} horaInicial={horaBRT(new Date().toISOString())}>
-            <dl>
-              {[
-                { rotulo: 'Na agenda', valor: String(agsHoje.length),
-                  sub: `${agsConcluidos.length} ${agsConcluidos.length === 1 ? 'concluído' : 'concluídos'}` },
-                { rotulo: 'Faturado hoje', valor: fmt(fatHoje) },
-                { rotulo: 'Clientes atendidas no mês', valor: String(clientesAtendidosMes) },
-                { rotulo: 'Clientes agendadas', valor: String(resumoAgendadas.mes.clientes),
-                  sub: isMesAtual ? `${resumoAgendadas.semana.clientes} nesta semana` : nav.isFuturo ? 'Agendadas até agora' : 'No mês' },
-              ].map(({ rotulo, valor, sub }, i) => (
-                <div key={rotulo} className="flex items-center justify-between gap-3"
-                  style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
-                  <dt className="min-w-0 text-[13.5px] font-medium max-sm:contents">
-                    <span>{rotulo}</span>
-                    {sub && <span className="block text-[12px] font-normal text-text-3 max-sm:order-2"><Secret>{sub}</Secret></span>}
-                  </dt>
-                  <dd className="font-semibold tabular-nums"><Secret>{valor}</Secret></dd>
-                </div>
-              ))}
-            </dl>
-          </ResumoHoje>
-        </section>
+        <ParaResolver key={hojeStr} hoje={hojeStr} meuId={user.id} podePagar={pode(permissoes, 'despesas.gerenciar')} itens={{
+          comandas: comandasListadas.map(c => ({
+            id: c.id, titulo: `Comanda de ${c.cliente?.nome || 'Cliente'}`, detalhe: `Atendimento de ${rotuloDataHoraBRT(c.data_hora_inicio)}`,
+          })),
+          outrasComandas: comandas.quantidade - comandasListadas.length,
+          bloqueios: pedidos.slice(0, MAX_BLOQUEIOS).map(b => ({
+            id: b.id, titulo: `${primeiroNome(b.autor?.nome) ?? 'Alguém'} pediu um bloqueio`,
+            detalhe: `${b.titulo}, ${periodoDoBloqueio(b.data_inicio, b.data_fim)}`,
+          })),
+          outrosBloqueios: Math.max(0, pedidos.length - MAX_BLOQUEIOS),
+          despesas: despVencendo.map(d => ({ id: d.id, descricao: d.descricao, valor: Number(d.valor), vencimento: d.data_vencimento })),
+          comissoes: totalComPendente,
+          // Só os 2 primeiros nomes: a lista inteira fica no Estoque.
+          estoque: {
+            quantidade: estoqueBaixoItems.length,
+            nomes: estoqueBaixoItems.slice(0, 2).map(p => p.nome).join(', ') + (estoqueBaixoItems.length > 2 ? ` e mais ${estoqueBaixoItems.length - 2}` : ''),
+          },
+        }} />
       </div>
 
       {/* ── Números do mês: uma faixa só, divisórias finas ── */}
       {/* "Fat. Bruto" saiu daqui: repete o valor da Receita logo acima. */}
-      <section className={`rounded-[10px] border border-[var(--color-border)] grid gap-px grid-cols-2 ${COLUNAS_FAIXA[Math.min(cartoesMes.length, 5)] ?? 'lg:grid-cols-4'} mb-4 overflow-hidden`}
+      <section className={`rounded-[10px] border border-[var(--color-border)] grid gap-px grid-cols-2 ${COLUNAS_FAIXA[numerosMes.length] ?? 'lg:grid-cols-4'} mb-4 overflow-hidden`}
         style={{ background: 'var(--color-border-soft)' }} aria-label="Números do mês">
-        {cartoesMes.map(({ id, rotulo, valor, sub, subDestaque, delta, tom }, i, arr) => {
+        {numerosMes.map(({ id, rotulo, valor, sub, subDestaque, delta, tom }, i, arr) => {
           const color = tom === 'negativo' ? 'var(--color-rose)' : tom === 'alerta' ? 'var(--color-amber)' : 'var(--color-ink)';
           return (
           <div key={id} style={{ background: 'var(--color-surface)' }} className={`p-4 min-w-0 ${
@@ -388,91 +472,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         })}
       </section>
 
-      {/* ── Agenda de hoje + Pendências ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-        <section className={`${PAINEL} lg:col-span-2 overflow-hidden`} aria-label="Agenda de hoje">
-          <TituloPainel acao={<LinkVer href="/agenda">Abrir agenda</LinkVer>}>Agenda de hoje</TituloPainel>
-          {agsHoje.length > 0 ? (
-            <FilaHoje itens={agsHoje} />
-          ) : (
-            <div className="px-5 py-10 text-center">
-              <p className="text-[14px]" style={{ color: 'var(--color-ink3)' }}>Nenhum atendimento marcado para hoje.</p>
-              <Link href="/agenda?novo=1" className="inline-block mt-2 text-[13.5px] font-semibold hover:underline" style={{ color: 'var(--color-primary)' }}>
-                Agendar um horário
-              </Link>
-            </div>
-          )}
-        </section>
-
-        <section className={`${PAINEL} overflow-hidden`} aria-label="Pendências">
-          <TituloPainel acao={temPendencias ? (
-            <span className="text-[12px] font-bold text-white px-1.5 py-[3px] rounded-[5px] tabular-nums leading-none" style={{ background: 'var(--color-rose)' }}>{totalAlertas}</span>
-          ) : undefined}>Pendências</TituloPainel>
-          {temPendencias ? (
-            <ul>
-              {comandas.quantidade > 0 && comandas.maisAntiga && (
-                <li>
-                  <Link href="/comanda" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
-                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-rose)' }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>
-                        {comandas.quantidade} {comandas.quantidade === 1 ? 'comanda não fechada' : 'comandas não fechadas'}
-                      </p>
-                      <p className="text-[12.5px]" style={{ color: 'var(--color-ink3)' }}>Mais antiga: {rotuloDataHoraBRT(comandas.maisAntiga.data_hora_inicio)}</p>
-                    </div>
-                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
-                  </Link>
-                </li>
-              )}
-              {totalComPendente > 0 && (
-                <li style={{ borderTop: comandas.quantidade > 0 ? '1px solid var(--color-border-soft)' : undefined }}>
-                  <Link href="/comissoes" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
-                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-amber)' }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>Comissões a pagar</p>
-                      <p className="text-[12.5px]" style={{ color: 'var(--color-ink3)' }}><Secret>{fmt(totalComPendente)}</Secret> pendentes</p>
-                    </div>
-                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
-                  </Link>
-                </li>
-              )}
-              {despPendentesItems.map((d: any, i: number) => (
-                <li key={d.id} style={{ borderTop: i === 0 && comandas.quantidade === 0 && totalComPendente === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
-                  <Link href="/financeiro" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
-                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-rose)' }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--color-ink)' }}>{d.descricao}</p>
-                      <p className="text-[12.5px] tabular-nums" style={{ color: 'var(--color-ink3)' }}>
-                        Vence {d.data_vencimento.slice(8, 10)}/{d.data_vencimento.slice(5, 7)} · <Secret>{fmt(Number(d.valor))}</Secret>
-                      </p>
-                    </div>
-                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
-                  </Link>
-                </li>
-              ))}
-              {/* Estoque baixo numa linha só (com os 2 primeiros nomes): a lista inteira fica no Estoque. */}
-              {estoqueBaixoItems.length > 0 && (
-                <li style={{ borderTop: comandas.quantidade === 0 && totalComPendente === 0 && despPendentesItems.length === 0 ? undefined : '1px solid var(--color-border-soft)' }}>
-                  <Link href="/estoque" className="bm-linha-pendencia flex items-start gap-3 px-4 lg:px-5 py-3">
-                    <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--color-amber)' }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold" style={{ color: 'var(--color-ink)' }}>
-                        {estoqueBaixoItems.length} {estoqueBaixoItems.length === 1 ? 'produto com estoque baixo' : 'produtos com estoque baixo'}
-                      </p>
-                      <p className="text-[12.5px] truncate" style={{ color: 'var(--color-ink3)' }}>
-                        {estoqueBaixoItems.slice(0, 2).map((p: any) => p.nome).join(', ')}{estoqueBaixoItems.length > 2 ? ` e mais ${estoqueBaixoItems.length - 2}` : ''}
-                      </p>
-                    </div>
-                    <ChevronRight size={15} className="mt-1 flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
-                  </Link>
-                </li>
-              )}
-            </ul>
-          ) : (
-            <p className="px-5 py-10 text-center text-[14px]" style={{ color: 'var(--color-ink3)' }}>Nada pendente por aqui.</p>
-          )}
-        </section>
-      </div>
+      {!isMesAtual && oDia}
 
       {/* ── Contatar esta semana: aniversariantes e quem sumiu ── */}
       {temContatos && (
@@ -486,23 +486,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </p>
                 <ul>
                   {aniversariantes.map(c => {
-                    const wa = linkWhatsApp(c.telefone);
                     const dataStr = `${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)}`;
                     return (
                       <li key={c.id} className="flex items-center gap-3 px-4 lg:px-5 py-2.5">
-                        <Cake size={15} className="flex-shrink-0" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink4)' }} />
-                        <Link href={`/clientes/${c.id}`} className="min-w-0 flex-1 hover:underline">
-                          <span className="text-[13.5px] font-medium truncate block" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
-                        </Link>
-                        <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink3)', fontWeight: c.diasAte === 0 ? 600 : 400 }}>
-                          {dataStr} · {c.rotulo}
-                        </span>
-                        {wa && (
-                          <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${c.nome}`}
-                            className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 hover:bg-[var(--color-green-soft)]">
-                            <MessageCircle size={15} style={{ color: 'var(--color-green)' }} />
-                          </a>
-                        )}
+                        <Cake size={16} className="flex-shrink-0" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink4)' }} />
+                        <ContatoDaCliente id={c.id} nome={c.nome} destaque={c.diasAte === 0}>{dataStr} · {c.rotulo}</ContatoDaCliente>
+                        <Chamar id={c.id} nome={c.nome} telefone={c.telefone} />
                       </li>
                     );
                   })}
@@ -516,14 +505,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </p>
                 <ul>
                   {clientesInativos.map(c => (
-                    <li key={c.clienteId}>
-                      <Link href={`/clientes/${c.clienteId}`} className="bm-linha-pendencia flex items-center gap-3 px-4 lg:px-5 py-2.5">
-                        <span className="text-[13.5px] font-medium truncate flex-1 min-w-0" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
-                        <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink3)' }}>
-                          {c.diasSemVisita} dias sem vir
-                        </span>
-                        <ChevronRight size={15} className="flex-shrink-0" style={{ color: 'var(--color-ink4)' }} />
-                      </Link>
+                    <li key={c.clienteId} className="flex items-center gap-3 px-4 lg:px-5 py-2.5">
+                      <ContatoDaCliente id={c.clienteId} nome={c.nome}>{c.diasSemVisita} dias sem vir</ContatoDaCliente>
+                      <Chamar id={c.clienteId} nome={c.nome} telefone={c.telefone} />
                     </li>
                   ))}
                 </ul>

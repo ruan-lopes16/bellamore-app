@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import {
   CATALOGO_PERMISSOES, CHAVES_PERMISSAO, podeArquivarCliente, podeEditarAnamnese,
   type Acesso, type ChavePermissao,
@@ -110,8 +110,6 @@ describe('matriz de permissões — UPDATE/DELETE sempre com .select (sem sucess
   const EXCECOES: Record<string, string> = {
     'web/app/(app)/agenda/page.tsx agendamento_servicos.delete': 'apagar 0 linhas é legítimo (atendimento sem linhas); erro conferido',
     'web/app/(app)/comanda/page.tsx pagamentos.delete': 'conferido logo depois por contagem (conferirDeleteVazio)',
-    'web/app/(app)/configuracoes/page.tsx empresas.update': 'logo da empresa: só a dona chega aqui',
-    'web/app/(app)/configuracoes/page.tsx users.update': 'perfil da própria pessoa',
     'web/app/(app)/notificacoes/page.tsx notificacoes.update': 'notificações da própria pessoa',
     'web/app/api/convites/route.ts users.update': 'service role',
     'web/lib/push/expo.ts web_push_subscriptions.delete': 'service role (crons): inscrição web que não existe mais (404/410)',
@@ -174,18 +172,18 @@ describe('matriz de permissões — correções de tela', () => {
   });
 
   it('excluir despesa só para a dona, com .select (D9)', () => {
-    const web = tela('web/app/(app)/financeiro/page.tsx');
+    const web = tela('web/app/(app)/financeiro/DespesaGaveta.tsx');
     const app = tela('mobile/app/(empresa)/financeiro.tsx');
     for (const src of [web, app]) {
       expect(src).toContain("const podeExcluir = pode('dona');");
-      expect(src).toMatch(/\{podeExcluir && <(div|View)/);
+      expect(src).toMatch(/\{podeExcluir && <(button|View)/);
       expect(src).toMatch(/from\('despesas'\)\.delete\(\)\.eq\('id', \w+\.id\)\.select\('id'\)/);
     }
     expect(app).not.toContain('Só gestores podem excluir despesas');
   });
 
   it('vincular atendimento ao pacote: vínculo conferido antes de lançar a sessão (D8)', () => {
-    for (const p of ['web/components/pacotes/GerenciarSessoes.tsx', 'mobile/app/(empresa)/pacotes.tsx']) {
+    for (const p of ['web/components/pacotes/GerenciarSessoes.tsx', 'mobile/components/pacotes/GerenciarSessoes.tsx']) {
       const src = tela(p);
       const ini = src.indexOf('async function vincularAtendimento');
       const corpo = src.slice(ini, src.indexOf('\n  }', ini));
@@ -209,7 +207,7 @@ describe('matriz de permissões — correções de tela', () => {
     // Gravação única em shared (web e app), por diferença e com o erro conferido.
     const shared = readFileSync(join(raiz, 'shared/servicos-consultas.ts'), 'utf8');
     expect(shared).toMatch(/export async function sincronizarInsumos\([\s\S]*?\): Promise<string \| null>/);
-    for (const p of ['web/app/(app)/servicos/page.tsx', 'mobile/components/servicos/ServicoForm.tsx']) {
+    for (const p of ['web/app/(app)/servicos/ServicoGaveta.tsx', 'mobile/components/servicos/ServicoForm.tsx']) {
       expect(tela(p)).toMatch(/const errIns = await sincronizarInsumos\(supabase/);
     }
   });

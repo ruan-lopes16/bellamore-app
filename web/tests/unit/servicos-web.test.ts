@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 
 // As gravações (exclusão conferida, insumos por diferença) estão em shared/servicos-consultas.ts,
 // testadas em servicos-consultas.test.ts. Aqui: a tela do web usa a regra única.
-const pagina = readFileSync(resolve(__dirname, '../../app/(app)/servicos/page.tsx'), 'utf8');
+// Etapa 5 do protótipo: a lista, a gaveta do serviço e a das categorias ficam em arquivos próprios.
+const arquivos = ['page.tsx', 'ListaServicos.tsx', 'ServicoGaveta.tsx', 'CategoriasGaveta.tsx'];
+const pagina = arquivos.map(f => readFileSync(resolve(__dirname, '../../app/(app)/servicos', f), 'utf8')).join('\n');
 
 describe('tela de Serviços (web)', () => {
   it('usa as regras compartilhadas', () => {
@@ -19,13 +21,15 @@ describe('tela de Serviços (web)', () => {
     expect(pagina).not.toContain("from('servico_produtos').delete()");
     expect(existsSync(resolve(__dirname, '../../lib/servicos-web.ts'))).toBe(false);
   });
-  it('mesmo texto do app no atalho de duração livre', () => {
-    expect(pagina).toContain('Personalizada');
-    expect(pagina).not.toMatch(/>\s*Personalizado\s*</);
+  it('duração livre sempre à vista: atalhos, régua e os campos de hora e minuto', () => {
+    expect(pagina).toMatch(/DURACOES_PADRAO\.map/);
+    expect(pagina).toContain('<Deslizante');
+    expect(pagina).toMatch(/aria-label="Horas"/);
+    expect(pagina).toMatch(/aria-label="Minutos"/);
   });
   it('exclusão recusada por uso oferece Desativar', () => {
     expect(pagina).toContain('MSG_SERVICO_USADO');
-    expect(pagina).toMatch(/usadoServico[\s\S]{0,1500}Desativar/);
+    expect(pagina).toMatch(/const usado = erro === MSG_SERVICO_USADO;[\s\S]{0,1500}onDesativar\(servico\)\}>Desativar</);
   });
   it('confere o erro das cargas (serviços, categorias, produtos, insumos) e nunca mostra zeros com erro', () => {
     expect(pagina).toMatch(/errServs/);

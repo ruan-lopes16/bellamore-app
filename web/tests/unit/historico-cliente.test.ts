@@ -34,8 +34,8 @@ describe('modal de detalhe do atendimento no web', () => {
   it('existe e usa a trava de scroll dos demais modais', () => {
     const src = read(arquivo);
     expect(src).toContain('function DetalheAtendimentoModal(');
-    // 3 chamadas: NovoAgModal, modalRemover e o modal novo
-    expect((src.match(/useScrollLock\(/g) ?? []).length).toBe(3);
+    // 2 chamadas: NovoAgModal e este (remover cliente usa ConfirmDialog, que tem a própria trava)
+    expect((src.match(/useScrollLock\(/g) ?? []).length).toBe(2);
   });
 
   it('consulta a comanda com maybeSingle para distinguir RLS de erro', () => {

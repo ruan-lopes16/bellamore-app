@@ -49,7 +49,7 @@ describe('agenda: NovoBloqueioModal reescrito (escopo + motivo + papel)', () => 
     expect(src).toMatch(/meuNome=\{membrosAtivos\.find\(m => m\.id === meuUserId\)\?\.nome \?\? 'Você'\}/);
   });
   it('pedido pendente dispara toast neutro no call site', () => {
-    expect(src).toMatch(/if \(b\.situacao === 'pendente'\) showErro\('Pedido de bloqueio enviado para aprovação\.'\)/);
+    expect(src).toMatch(/if \(b\.situacao === 'pendente'\) avisar\('Pedido de bloqueio enviado para aprovação\.'\)/);
   });
 });
 
@@ -79,8 +79,8 @@ describe('agenda: pílula + modal de bloqueios pendentes (aprovar/recusar)', () 
 
 describe('agenda: TimelineView desenha bloqueio pendente + trava do remover', () => {
   it('TimelineView recebe meuUserId e consulta a permissão pelo contexto (destructure + type + call site)', () => {
-    expect(src).toMatch(/function TimelineView\(\{[\s\S]*?onAvisoBloqueio, meuUserId,[\s\S]*?\}: \{/);
-    expect(src).toMatch(/onPedirRemoverBloqueio: \(b: Bloqueio\) => void;\s*onAvisoBloqueio: \(msg: string\) => void;\s*meuUserId: string;\s*(?:\/\*\*[\s\S]*?\*\/\s*podeAlterar: \(ag: Ag\) => boolean;\s*)?\}\) \{\s*const \{ pode \} = usePermissoes\(\);\s*const podeAprovarBloqueios = pode\('agenda\.aprovar_bloqueios'\);/);
+    expect(src).toMatch(/function TimelineView\(\{[\s\S]*?onAvisoBloqueio,[\s\S]*?meuUserId,[\s\S]*?\}: \{/);
+    expect(src).toMatch(/onPedirRemoverBloqueio: \(b: Bloqueio\) => void;\s*onAvisoBloqueio: \(msg: string\) => void;\s*meuUserId: string;\s*(?:\/\*\*[\s\S]*?\*\/\s*podeAlterar: \(ag: Ag\) => boolean;)?[^{}]*\}\) \{\s*const \{ pode \} = usePermissoes\(\);\s*const podeAprovarBloqueios = pode\('agenda\.aprovar_bloqueios'\);/);
     expect(src).toMatch(/<TimelineView[\s\S]*?meuUserId=\{meuUserId\}[\s\S]*?\/>/);
   });
 
@@ -89,7 +89,7 @@ describe('agenda: TimelineView desenha bloqueio pendente + trava do remover', ()
     // chamar onNovo; batendo, chama onAvisoBloqueio e retorna.
     expect(src).toMatch(/function abrirHorario\(horaStr: string, profissionalId: string\) \{[\s\S]{0,200}?const bl = bloqueioNoInstante\(bloqueios, profissionalId, instante\.toISOString\(\)\);\s*if \(bl\) \{\s*onAvisoBloqueio\([^;]*\);\s*return;\s*\}\s*onNovo\(/);
     // Nenhum caminho da Timeline abre o agendamento sem passar por ela.
-    const timeline = src.slice(src.indexOf('function TimelineView('), src.indexOf('function DetalheDaSemana('));
+    const timeline = src.slice(src.indexOf('function TimelineView('), src.indexOf('function DetalheEmGaveta('));
     expect(timeline.match(/\bonNovo\(/g)).toHaveLength(1);
     expect(timeline.match(/\babrirHorario\([^)]*prof\.id\)/g)).toHaveLength(2);
     // O corpo do bloco não borbulha o clique para a coluna.
@@ -111,9 +111,12 @@ describe('agenda: TimelineView desenha bloqueio pendente + trava do remover', ()
 
   it('bloqueio hachurado; pendente com contorno âmbar + "aguardando aprovação" (redesign Fichário, 2026-12)', () => {
     expect(src).toMatch(/const pendente\s+= bl\.situacao === 'pendente'/);
-    expect(src).toMatch(/background: 'repeating-linear-gradient\(135deg[^']*'/);
-    expect(src).toMatch(/border: pendente \? '1px solid var\(--color-amber\)' : '1px solid var\(--color-border\)'/);
-    expect(src).toMatch(/\{pendente && \([\s\S]*?aguardando aprovação/);
+    expect(src).toMatch(/bloqueio-dia\$\{pendente \? ' pendente' : ''\}/);
+    expect(src).toMatch(/\{pendente && ', aguardando aprovação'\}/);
+    // Hachura e contorno são da folha da Agenda (valem para o Dia e para a Semana).
+    const css = readFileSync(join(process.cwd(), 'app', 'agenda.css'), 'utf8');
+    expect(css).toMatch(/\.bloqueio-dia,[^{]*\{[^}]*border: 1px solid var\(--color-border\);[^}]*repeating-linear-gradient\(135deg/);
+    expect(css).toMatch(/\.bloqueio-dia\.pendente,[^{]*\{[^}]*border-color:[^;]*--color-amber[^}]*repeating-linear-gradient\(135deg/);
   });
 
   it('deletarBloqueio: guarda estado anterior, .select(\'id\'), restaura em zero linhas e limpa pendentes no sucesso', () => {

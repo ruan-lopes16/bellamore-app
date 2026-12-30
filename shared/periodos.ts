@@ -199,6 +199,8 @@ export const ROTULO_COMPARACAO: Record<PeriodoRelatorio, string> = {
 };
 
 export type OpcoesPeriodo = {
+  /** Meses a partir do atual (0 = este, −1 = passado, 1 = próximo). Só em 'mes'. */
+  mesOffset?: number;
   /** Semanas a partir da atual (0 = esta, −1 = passada). Só em 'semana'. */
   semanaOffset?: number;
   /** Anos a partir do atual. Só em 'ano'. */
@@ -242,8 +244,10 @@ export function limitesDoPeriodo(
         anterior: limitesDias(somarDias(ini, -7), somarDias(ini, -1)),
       };
     }
-    case 'mes':
-      return { atual: limitesMes(mes), anterior: limitesMes(somarMeses(mes, -1)) };
+    case 'mes': {
+      const alvo = somarMeses(mes, opcoes.mesOffset ?? 0);
+      return { atual: limitesMes(alvo), anterior: limitesMes(somarMeses(alvo, -1)) };
+    }
     case 'mes_anterior':
       return { atual: limitesMes(somarMeses(mes, -1)), anterior: limitesMes(somarMeses(mes, -2)) };
     case 'proximo_mes':
@@ -459,4 +463,9 @@ export function atalhosVisaoGeral(hoje: string, inicio: string | null): AtalhoVi
     { key: '6m', rotulo: 'Últimos 6 meses', ini: `${somarMeses(mes, -5)}-01`, fim: hoje },
     { key: 'mes_anterior', rotulo: 'Mês anterior', ini: `${mesAnterior}-01`, fim: ultimoDiaDoMes(mesAnterior) },
   ];
+}
+
+/** O período em datas: '12 de dezembro de 2026' ou 'De 01/12/2026 a 31/12/2026'. */
+export function datasDoPeriodo(l: Limites): string {
+  return l.startDate === l.endDate ? rotuloDiaExtenso(l.startDate) : `De ${rotuloDataBR(l.startDate)} a ${rotuloDataBR(l.endDate)}`;
 }

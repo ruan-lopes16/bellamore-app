@@ -34,7 +34,6 @@ describe('app: permissões na sessão', () => {
 
 describe('app: botões consultam a chave certa', () => {
   const esperado: [string, string[]][] = [
-    ['app/(empresa)/_layout.tsx', ['financeiro.ver']],
     ['app/(empresa)/agendamento/[id].tsx', ['agenda.excluir']],
     ['app/(empresa)/comissoes.tsx', ['comissoes.ver_todas', 'comissoes.pagar']],
     ['app/(empresa)/agenda.tsx', ['agenda.ver_equipe']],

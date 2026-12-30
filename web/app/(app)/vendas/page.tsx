@@ -5,16 +5,20 @@
  * Módulo de Vendas Avulsas — PDV para produtos fora de agendamentos.
  *
  * ## Abas
- * - Vender    : catálogo em grade (estoque visível) + carrinho com pagamento e total no rodapé (produtos → pagamento → finalizar)
- * - Histórico : vendas do dia escolhido (em Brasília), com itens, formas de pagamento e exportação
- *               — o mesmo conteúdo do app (mobile/app/(empresa)/vendas.tsx)
- * - Pós-venda : tela de sucesso com itens/pagamentos, aviso de estoque e recibo por WhatsApp
- *               quando a cliente tem telefone (gerarTextoRecibo com tipo "compra")
+ * - Vender    : catálogo em grade (estoque visível) + carrinho com pagamento e total. No computador o
+ *               carrinho fica ao lado; em telas menores abre numa gaveta, pelo botão "Ver carrinho"
+ * - Histórico : vendas do dia ou do mês escolhido (em Brasília), com o recibo de cada uma e exportação
+ * - Pós-venda : recibo no lugar do carrinho, aviso de estoque e envio por WhatsApp quando a cliente
+ *               tem telefone (gerarTextoRecibo com tipo "compra"). Tocar num produto já começa outra
+ *
+ * ## Teclado
+ * `/` busca, setas percorrem os produtos, Enter adiciona, 1 a 5 escolhem o pagamento e F finaliza.
  *
  * ## Regras (as mesmas do app e da comanda)
  * - carrinho com limite de estoque     = shared/venda.ts (adicionarAoCarrinho, alterarQuantidade)
  * - desconto % ou R$ (gravado em R$)   = calcularDesconto (shared/comanda-fechamento.ts)
  * - total, falta, troco, cortesia      = resumoComanda (descontoReserva sempre 0 na venda)
+ * - formas com um toque                = tocarForma / acompanharTotal (shared/comanda-pagamento.ts)
  * - cartão: maquininha/bandeira/parcelas/taxa da configuração (shared/taxas-cartao.ts)
  * - gravação vendas → venda_itens → estoque_movimentos → pagamentos = gravarVenda
  *   (estoque_atual decrementado pelo trigger trg_atualizar_estoque)
@@ -23,16 +27,14 @@
  */
 
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import {
-  Search, Plus, Minus, X, Trash2,
-  Banknote, Zap, CreditCard, Gift, Package,
-  AlertCircle, Check, History, ChevronLeft, ChevronRight, Share2,
+  Search, Plus, Minus, X, Trash2, Package, ShoppingCart, SearchX,
+  AlertCircle, Check, ChevronRight, SplitSquareHorizontal,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
 import { definicaoVendas, linhasVendas } from '@shared/exportacao/vendas';
 import { createClient } from '@/lib/supabase/client';
-import type { PostgrestResponse } from '@supabase/supabase-js';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import type { Cliente as ClienteBase } from '@/types';
 import { Sk } from '@/components/Skeleton';
@@ -40,8 +42,19 @@ import { Secret } from '@/components/privacy';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { SearchSelect } from '@/components/SearchSelect';
 import { SucessoCheck } from '@/components/SucessoCheck';
+import { Gaveta } from '@/components/Gaveta';
+import { IconeWhats } from '@/components/IconeWhats';
+import { SeletorMes } from '@/components/SeletorMes';
+import { SeletorPeriodo } from '@/components/SeletorPeriodo';
+import { Vazio } from '@/components/Vazio';
+import { fundoNoTema, tintaNoTema } from '@/lib/cores';
+import { percorrerItens } from '@/lib/atalhosTeclado';
+import { useAtalhos } from '@/lib/useAtalhos';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { filtrarPorBusca } from '@shared/busca';
-import { Embalagem, indicarCarrinho, CarregandoProdutos, prefereMenosMovimento } from './Vitrine';
+import { Embalagem, indicarCarrinho, CarregandoProdutos } from './Vitrine';
+import { Recibo } from '../comanda/Recibo';
+import { DetalheVenda, nomeDaVenda, veioDaComanda, type VendaHistorico } from './DetalheVenda';
 import { statusEstoque, rotuloCategoriaProduto, formatarQuantidadeBR } from '@shared/estoque';
 import {
   fmtTaxa, valorLiquido, configIndisponivel, AVISO_CARTOES_SEM_TAXA, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas,
@@ -57,7 +70,9 @@ import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { mensagemErroBanco } from '@shared/erros';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
-import { hojeBRT, somarDias, limitesDias, rotuloDiaExtenso, rotuloDataHoraBRT } from '@shared/periodos';
+import { acompanharTotal, dividirEmDuas, podeDividir, tocarForma, type FormaNaTela } from '@shared/comanda-pagamento';
+import { chaveDiaBRT, chaveMesBRT, hojeBRT, horaBRT, limitesDias, rotuloDataHoraBRT, rotuloDiaCurto, rotuloDiaExtenso, rotuloMesAno, somarDias, somarMeses, ultimoDiaDoMes } from '@shared/periodos';
+import { METODOS_PAG as FORMAS } from '@/lib/formas-pagamento';
 
 const supabase = createClient();
 
@@ -76,24 +91,16 @@ type Produto = {
 };
 
 /** Pagamento na tela (valor como texto). Métodos podem se repetir (ex.: dois cartões). */
-type Split = { metodo: string; valor: string; bandeira?: string; parcelas?: number; maquininhaId?: string | null };
+type Split = FormaNaTela & { bandeira?: string; parcelas?: number; maquininhaId?: string | null };
 
 type Cliente = Pick<ClienteBase, 'id' | 'nome' | 'telefone'>;
 
-type VendaHistorico = {
-  id: string;
-  created_at: string;
-  cliente: { nome: string } | null;
-  valor_total: number;
-  desconto: number;
-  valor_final: number;
-  itens: { produto: { nome: string } | null; quantidade: number; preco_unitario: number }[];
-  pagamentos_venda: { metodo: string; valor: number; bandeira: string | null; parcelas: number | null }[];
-};
+/** Referência estável: foca uma vez, quando o recibo entra. */
+const focarRecibo = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
 /** Venda recém-finalizada (tela de sucesso e recibo por WhatsApp, igual ao app). */
 type Sucesso = {
-  total: number; desconto: number; dataIso: string;
+  total: number; subtotal: number; desconto: number; troco: number; dataIso: string;
   cliente: Cliente | null;
   itens: { descricao: string; quantidade: number; valor: number }[];
   splits: Split[];
@@ -102,13 +109,15 @@ type Sucesso = {
 
 // ── Constantes ────────────────────────────────────────────────
 
-const METODOS_PAG = [
-  { id: 'pix',      label: 'PIX',      icon: Zap        },
-  { id: 'dinheiro', label: 'Dinheiro', icon: Banknote   },
-  { id: 'credito',  label: 'Crédito',  icon: CreditCard },
-  { id: 'debito',   label: 'Débito',   icon: CreditCard },
-  { id: 'cortesia', label: 'Cortesia', icon: Gift       },
-];
+const METODOS_PAG = FORMAS.map(({ key: id, ...forma }) => ({ id, ...forma }));
+
+/** A partir daqui o carrinho cabe ao lado dos produtos (o `lg` do Tailwind). */
+const LADO_A_LADO = '(min-width: 1024px)';
+const ouvirLargura = (avisar: () => void) => {
+  const m = window.matchMedia(LADO_A_LADO);
+  m.addEventListener('change', avisar);
+  return () => m.removeEventListener('change', avisar);
+};
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -143,8 +152,12 @@ export default function VendasPage() {
   const [categoriaFiltro, setCategoriaFiltro] = useState<string | null>(null);
   // Desconto recolhido no rodapé do carrinho até "Adicionar" (igual ao protótipo).
   const [descontoAberto, setDescontoAberto] = useState(false);
-  // Celular: "Ver carrinho" rola até o painel do carrinho.
-  const carrinhoRef = useRef<HTMLElement>(null);
+  const campoBusca = useRef<HTMLInputElement>(null);
+  // Em telas menores o carrinho abre numa gaveta, pelo "Ver carrinho".
+  const aoLado = useSyncExternalStore(ouvirLargura, () => window.matchMedia(LADO_A_LADO).matches, () => true);
+  const [gaveta, setGaveta] = useState(false);
+  const gavetaAberta = gaveta && !aoLado;
+  useScrollLock(gavetaAberta);
 
   // Carrinho
   const [cart,       setCart]       = useState<ItemVenda[]>([]);
@@ -152,7 +165,9 @@ export default function VendasPage() {
   // Desconto: o que a pessoa digitou + se é % ou R$ (grava-se sempre o valor em reais)
   const [descontoEntrada, setDescontoEntrada] = useState('');
   const [descontoModo,    setDescontoModo]    = useState<ModoDesconto>('percentual');
-  const [splits,     setSplits]     = useState<Split[]>([]);
+  const [formas,     setFormas]     = useState<Split[]>([]);
+  /** O próximo pagamento posto entra com o valor selecionado, pronto para digitar o recebido. */
+  const focarValor = useRef(false);
   const [finalizando,setFinalizando]= useState(false);
   const [erro,       setErro]       = useState('');
   // Falha ao carregar produtos/clientes: separada de `erro` para não apagar (nem ser apagada por) a mensagem de finalização.
@@ -172,13 +187,16 @@ export default function VendasPage() {
   const [aviso, setAviso] = useState('');
   const carrinhoTravado = !!vendaIncompleta || !!pendente;
 
-  // Histórico: vendas do dia escolhido (chave 'yyyy-MM-dd' em Brasília)
+  // Histórico: vendas do dia escolhido (chave 'yyyy-MM-dd' em Brasília) ou do mês dele
+  const [visaoHist,     setVisaoHist]     = useState<'dia' | 'mes'>('dia');
   const [diaHist,       setDiaHist]       = useState<string>(() => hojeBRT());
-  const [vendas, setVendas] = useState<VendaHistorico[]>([]);
-  const [erroVendas, setErroVendas] = useState<string | null>(null);
-  const [diaConsultado, setDiaConsultado] = useState<string | null>(null);
-  // Trocar a data oculta o resultado antigo de imediato. Reabrir o mesmo dia preserva a lista.
-  const loadingVendas = mostrarSpinnerHistorico(diaConsultado, diaHist);
+  const [abrirVenda,    setAbrirVenda]    = useState<VendaHistorico | null>(null);
+  // Vendas de hoje, na linha de apoio do título. Sem ela (erro de carga), fica o texto de sempre.
+  const [hoje,          setHoje]          = useState<{ n: number; total: number } | null>(null);
+  const [vendas,        setVendas]        = useState<VendaHistorico[]>([]);
+  const [erroVendas,    setErroVendas]    = useState<string | null>(null);
+  /** Período ('de|até') da última consulta que voltou, com vendas ou com erro. */
+  const [periodoConsultado, setPeriodoConsultado] = useState<string | null>(null);
   // Contador de requisição: troca rápida de dia nunca mostra as vendas de outro dia
   const reqVendasRef = useRef(0);
 
@@ -208,7 +226,16 @@ export default function VendasPage() {
     setLoading(false);
   }, []);
 
-  // A sessão válida libera as duas consultas em paralelo para a empresa resolvida no servidor.
+  /** Quantas vendas e quanto entrou hoje. É só apoio: com erro, o cabeçalho fica sem os números. */
+  const carregarHoje = useCallback(async (empId: string) => {
+    const { startIso, endIso } = limitesDias(hojeBRT(), hojeBRT());
+    const { data, error } = await supabase.from('vendas').select('valor_final')
+      .eq('empresa_id', empId).gte('created_at', startIso).lte('created_at', endIso);
+    const valores = (data ?? []) as { valor_final: number }[];
+    setHoje(error ? null : { n: valores.length, total: valores.reduce((s, v) => s + Math.round(Number(v.valor_final) * 100), 0) / 100 });
+  }, []);
+
+  // A sessão válida libera as consultas em paralelo para a empresa resolvida no servidor.
   useEffect(() => {
     let ativo = true;
     const id = empresaAtiva.empresaId;
@@ -217,6 +244,7 @@ export default function VendasPage() {
       if (!ativo || !user) return;
       setEmpresaId(id);
       void carregar(id);
+      void carregarHoje(id);
       try {
         const taxas = await carregarConfigCartoes(supabase, id);
         if (ativo) setConfig(taxas);
@@ -231,32 +259,49 @@ export default function VendasPage() {
     }
     void iniciar();
     return () => { ativo = false; };
-  }, [empresaAtiva.empresaId, carregar]);
+  }, [empresaAtiva.empresaId, carregar, carregarHoje]);
 
-  // ── Vendas do dia escolhido (limites do dia em Brasília, igual ao app)
-  const carregarVendas = useCallback(async (empId: string, dia: string) => {
+  // ── Vendas do período escolhido (limites do dia em Brasília, igual ao app)
+  const mesHist = diaHist.slice(0, 7);
+  const [de, ate] = visaoHist === 'dia' ? [diaHist, diaHist] : [`${mesHist}-01`, ultimoDiaDoMes(diaHist)];
+  // Trocar o período oculta o resultado antigo de imediato. Reabrir o mesmo período preserva a lista.
+  const loadingVendas = mostrarSpinnerHistorico(periodoConsultado, `${de}|${ate}`);
+  const carregarVendas = useCallback(async (empId: string, primeiro: string, ultimo: string) => {
     const req = ++reqVendasRef.current;
-    const { startIso, endIso } = limitesDias(dia, dia);
-    const { data, error }: PostgrestResponse<VendaHistorico> = await supabase
-      .from('vendas')
-      .select(`
-        id, created_at, valor_total, desconto, valor_final,
-        cliente:clientes(nome),
-        itens:venda_itens(quantidade, preco_unitario, produto:produtos(nome)),
-        pagamentos_venda:pagamentos!pagamentos_venda_id_fkey(metodo, valor, bandeira, parcelas)
-      `)
-      .eq('empresa_id', empId)
-      .gte('created_at', startIso).lte('created_at', endIso)
-      .order('created_at', { ascending: false });
-    if (req !== reqVendasRef.current) return; // resposta de um dia que já não está na tela
-    setVendas(data ?? []);
-    setErroVendas(error ? mensagemErroBanco(error, 'carregar as vendas') : null);
-    setDiaConsultado(dia);
-  }, [setDiaConsultado]);
+    const { startIso, endIso } = limitesDias(primeiro, ultimo);
+    let lista: VendaHistorico[] = [];
+    let falha: string | null = null;
+    try {
+      // Paginada: um mês cheio passa do limite de linhas do PostgREST.
+      lista = await buscarTodasOuLancar<VendaHistorico>((i, f) => supabase
+        .from('vendas')
+        .select(`
+          id, created_at, observacao, valor_total, desconto, valor_final,
+          cliente:clientes(id, nome, telefone),
+          itens:venda_itens(quantidade, preco_unitario, produto:produtos(nome)),
+          pagamentos_venda:pagamentos!pagamentos_venda_id_fkey(metodo, valor, bandeira, parcelas)
+        `)
+        .eq('empresa_id', empId)
+        .gte('created_at', startIso).lte('created_at', endIso)
+        .order('created_at', { ascending: false }).order('id')
+        .range(i, f) as unknown as PromiseLike<{ data: VendaHistorico[] | null; error: { message: string } | null }>);
+    } catch (e) {
+      falha = mensagemErroBanco(e as { message?: string }, 'carregar as vendas');
+    }
+    if (req !== reqVendasRef.current) return; // resposta de um período que já não está na tela
+    setVendas(lista);
+    setErroVendas(falha);
+    setPeriodoConsultado(`${primeiro}|${ultimo}`);
+  }, [setPeriodoConsultado]);
 
   useEffect(() => {
-    if (aba === 'historico' && empresaId) carregarVendas(empresaId, diaHist);
-  }, [aba, empresaId, diaHist, carregarVendas]);
+    if (aba === 'historico' && empresaId) carregarVendas(empresaId, de, ate);
+  }, [aba, empresaId, de, ate, carregarVendas]);
+
+  function passarPeriodo(passo: 1 | -1) {
+    if (visaoHist === 'dia') setDiaHist(d => (passo > 0 && d >= hojeBRT() ? d : somarDias(d, passo)));
+    else setDiaHist(d => (passo > 0 && d.slice(0, 7) >= chaveMesBRT(new Date()) ? d : `${somarMeses(d.slice(0, 7), passo)}-01`));
+  }
 
   // ── Filtro de produtos (local)
   const categorias = useMemo(
@@ -273,21 +318,33 @@ export default function VendasPage() {
   const subtotal = subtotalVenda(cart);
   const descontoEntradaN = parseValorBR(descontoEntrada);
   const { valor: descontoN, erro: erroDesconto } = calcularDesconto(subtotal, descontoEntradaN, descontoModo);
+  // O pagamento posto com um toque acompanha o total enquanto a venda muda; o digitado não.
+  const aPagar = Math.max(0, Math.round((subtotal - descontoN) * 100) / 100);
+  const splits = useMemo(() => acompanharTotal(formas, aPagar), [formas, aPagar]);
+  /** Mexe nos pagamentos a partir do que está na tela. */
+  const setSplits = (mudar: (lista: Split[]) => Split[]) => { setErro(''); setFormas(mudar(splits)); };
   const splitsNumericos = splits.map(s => ({ ...s, valor: parseValorBR(s.valor) }));
   const resumo = resumoComanda({ subtotal, desconto: descontoN, erroDesconto, descontoReserva: 0, splits: splitsNumericos });
   const { total, recebido, falta, troco } = resumo;
 
-  // ── Pagamento (métodos podem se repetir)
-  function adicionarSplit(metodo: string) {
+  // ── Pagamento (métodos podem se repetir): um toque põe o que falta, outro na mesma forma tira
+  function escolherForma(metodo: string) {
+    if (carrinhoTravado || cart.length === 0) return;
     const cartao = metodo === 'credito' || metodo === 'debito';
-    setSplits(prev => [...prev, {
-      metodo,
-      valor: falta > 0 ? falta.toFixed(2).replace('.', ',') : '',
-      ...(cartao ? { maquininhaId: maquininhaPadrao(config)?.id ?? null } : {}),
-    }]);
+    // Em dinheiro quase sempre se digita o valor recebido. No toque não, para o teclado não cobrir a tela.
+    focarValor.current = metodo === 'dinheiro' && total >= 0.01 && !splits.some(s => s.metodo === metodo) && !!window.matchMedia?.('(pointer: fine)').matches;
+    setSplits(prev => tocarForma<Split>(prev, metodo, total, valor => ({
+      metodo, valor, ...(cartao ? { maquininhaId: maquininhaPadrao(config)?.id ?? null } : {}),
+    })));
   }
+  useEffect(() => {
+    if (!focarValor.current) return;
+    focarValor.current = false;
+    const campos = document.querySelectorAll<HTMLInputElement>('[data-valor-pagamento]');
+    campos[campos.length - 1]?.select();
+  }, [splits]);
   function atualizarSplit(idx: number, valor: string) {
-    setSplits(prev => prev.map((s, i) => i === idx ? { ...s, valor } : s));
+    setSplits(prev => prev.map((s, i) => i === idx ? { ...s, valor, auto: false } : s));
   }
   function removerSplit(idx: number) {
     setSplits(prev => prev.filter((_, i) => i !== idx));
@@ -313,7 +370,7 @@ export default function VendasPage() {
   }
 
   function limparVenda() {
-    setCart([]); setClienteId(''); setDescontoEntrada(''); setDescontoAberto(false); setSplits([]);
+    setCart([]); setClienteId(''); setDescontoEntrada(''); setDescontoAberto(false); setFormas([]);
     setVendaIncompleta(null); setPendente(null); setErro('');
   }
 
@@ -331,7 +388,7 @@ export default function VendasPage() {
       else { setPendente(null); setErro(''); }
       if (gravou) {
         setAviso(AVISO_VENDA_JA_GRAVADA);
-        if (empresaId) { carregar(empresaId); carregarVendas(empresaId, diaHist); }
+        if (empresaId) { carregar(empresaId); carregarHoje(empresaId); carregarVendas(empresaId, de, ate); }
       }
     } catch (e) {
       setErro(e instanceof Error && e.message ? e.message : 'Não foi possível conferir a venda.');
@@ -367,7 +424,7 @@ export default function VendasPage() {
       const r = await gravarVenda(supabase, { ...dados, vendaId: chave });
       const lancados = splits.filter(sp => parseValorBR(sp.valor) > 0);
       setSucesso({
-        total, desconto: descontoN, dataIso: new Date().toISOString(),
+        total, subtotal, desconto: descontoN, troco: troco > 0.01 ? troco : 0, dataIso: new Date().toISOString(),
         cliente: clientes.find(c => c.id === clienteId) ?? null,
         itens: cart.map(i => ({ descricao: i.nome, quantidade: i.quantidade, valor: i.precoUnitario })),
         splits: lancados.length === 0 && resumo.cortesiaAutomatica ? [{ metodo: 'cortesia', valor: '0,00' }] : lancados,
@@ -375,6 +432,7 @@ export default function VendasPage() {
       });
       limparVenda();
       carregar(empresaId); // atualiza o estoque nos cards
+      carregarHoje(empresaId);
     } catch (e) {
       if (e instanceof ErroVenda) {
         // Qualquer erro da gravação (estoque insuficiente, produto indisponível, sem resposta do
@@ -396,177 +454,405 @@ export default function VendasPage() {
     }
   }
 
+  // ── Teclado: fora dos campos e sem janela aberta (lib/useAtalhos)
+  const formasPag = METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia');
+  const vendendo = aba === 'pdv';
+  useAtalhos({
+    '/': vendendo && (() => campoBusca.current?.focus()),
+    // Só leva ao botão: quem registra a venda é o Enter, como na Comanda.
+    f: vendendo && cart.length > 0 && (() => document.querySelector<HTMLElement>('[data-finalizar]:not(:disabled)')?.focus()),
+    n: vendendo ? !!sucesso && comecarOutra : () => setAba('pdv'),
+    '[': !vendendo && (() => passarPeriodo(-1)),
+    ']': !vendendo && (() => passarPeriodo(1)),
+    ...(vendendo && cart.length > 0 ? Object.fromEntries(formasPag.map((m, i) => [String(i + 1), () => escolherForma(m.id)])) : {}),
+  });
+
+  /** Sai do recibo e volta para a vitrine. */
+  function comecarOutra() {
+    setSucesso(null); setAviso(''); setGaveta(false);
+    if (aoLado) campoBusca.current?.focus();
+  }
+
+  function por(p: Produto, botao?: HTMLElement) {
+    if (carrinhoTravado || p.estoque_atual <= 0) return;
+    setSucesso(null); setAviso(''); setErro('');
+    setCart(prev => adicionarAoCarrinho(prev, p));
+    if (botao) indicarCarrinho(botao);
+  }
+  function mudarQuantidade(produtoId: string, quantidade: number) {
+    setErro('');
+    setCart(prev => alterarQuantidade(prev, produtoId, quantidade));
+  }
+
+  function enviarRecibo(telefone: string, dados: Omit<Parameters<typeof gerarTextoRecibo>[0], 'tipo' | 'descontoReserva' | 'nomeBandeira'>) {
+    const texto = gerarTextoRecibo({ tipo: 'compra', ...dados, descontoReserva: 0, nomeBandeira: chave => nomeBandeira(config, chave) });
+    window.open(linkWhatsAppRecibo(telefone, texto), '_blank');
+  }
+
   // ── Render ────────────────────────────────────────────────────
   const qtdItens = cart.reduce((acc, i) => acc + i.quantidade, 0);
   const rotuloItens = `${qtdItens} ${qtdItens === 1 ? 'item' : 'itens'}`;
-  const panel = 'rounded-[10px] border border-border bg-surface';
+  const desenhoDe = (nome: string, id?: string) => produtos.find(p => (id ? p.id === id : p.nome === nome)) ?? { nome };
+  const totalHist = vendas.reduce((acc, v) => acc + Math.round(Number(v.valor_final) * 100), 0) / 100;
+  const temBusca = !!(busca.trim() || categoriaFiltro);
 
-  return (
-    <div className="bm-page">
-      {/* Cabeçalho: a tela já abre vendendo; o histórico fica no seletor ao lado do título. */}
-      <CabecalhoTela
-        titulo="Vendas"
-        apoio={aba === 'pdv' ? 'Venda de produtos fora do atendimento' : undefined}
-        acoesTopo={
-          <div role="tablist" aria-label="Vendas" className="inline-flex h-10 p-1 rounded-lg border border-border bg-surface">
-            {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
-              <button key={k} type="button" role="tab" aria-selected={aba === k} tabIndex={aba === k ? 0 : -1}
-                onClick={() => {
-                  if (k !== aba && erroVendas) setDiaConsultado(null);
-                  setAba(k);
-                }}
-                className={`px-3 rounded-md text-[13px] font-medium transition ${aba === k ? 'text-white' : 'text-text-3 hover:text-text'}`}
-                style={aba === k ? { background: 'var(--color-primary)' } : undefined}>
-                {rot}
-              </button>
-            ))}
-          </div>
-        }
+  /* Recibo no lugar do carrinho */
+  const concluida = sucesso && (
+    <div className="vd-pronta">
+      <SucessoCheck tamanho={76} icone={38} cor="var(--color-on-solid)" fundo="var(--color-green)" />
+      {/* O botão que tinha o foco saiu da tela: o recibo assume, e Tab segue para as ações. */}
+      <h2 tabIndex={-1} ref={focarRecibo}>Venda finalizada</h2>
+      <Recibo
+        quando={rotuloDataHoraBRT(sucesso.dataIso)} cliente={sucesso.cliente ? sucesso.cliente.nome : 'Venda avulsa'}
+        itens={sucesso.itens.map((i, k) => ({ id: String(k), nome: `${i.quantidade > 1 ? `${i.quantidade}× ` : ''}${i.descricao}`, valor: i.valor * i.quantidade }))}
+        subtotal={sucesso.subtotal} desconto={sucesso.desconto} reserva={0} total={sucesso.total} troco={sucesso.troco}
+        pagamentos={sucesso.splits.map((sp, k) => ({
+          id: String(k), valor: parseValorBR(sp.valor),
+          nome: rotuloPagamento(config, { metodo: sp.metodo, valor: 0, bandeira: sp.bandeira ?? null, parcelas: sp.parcelas ?? null }),
+        }))}
       />
+      {sucesso.avisoEstoque && <p className="pc-nota ambar"><AlertCircle size={17}/><span>{sucesso.avisoEstoque}</span></p>}
+      <div className="vd-pronta-acoes">
+        {!!sucesso.cliente?.telefone && (
+          <button type="button" className="cmd-botao" onClick={() => enviarRecibo(sucesso.cliente!.telefone!, {
+            nome: sucesso.cliente!.nome, valor: sucesso.total, dataIso: sucesso.dataIso, itens: sucesso.itens, desconto: sucesso.desconto,
+            splits: sucesso.splits.map(sp => ({ metodo: sp.metodo, valor: parseValorBR(sp.valor), bandeira: sp.bandeira, parcelas: sp.parcelas })),
+          })}>
+            <IconeWhats tam={18}/>Enviar recibo
+          </button>
+        )}
+        <button type="button" className="cmd-botao cheio" onClick={comecarOutra}>Nova venda</button>
+      </div>
+    </div>
+  );
 
-      {/* ══════════ PÓS-VENDA (igual ao app) ══════════ */}
-      {aba === 'pdv' && sucesso && (
-        <div className={`max-w-md mx-auto ${panel} p-6 flex flex-col items-center gap-4`}>
-          <SucessoCheck tamanho={48} icone={24} />
-          <div className="text-center" role="status">
-            <p className="text-[18px] font-semibold text-text">Venda finalizada</p>
-            <p className="text-[22px] font-semibold text-text mt-1 whitespace-nowrap"><Secret>{fmtBRL(sucesso.total)}</Secret></p>
-            <p className="text-[12.5px] text-text-3 mt-0.5">{sucesso.cliente ? sucesso.cliente.nome : 'Venda avulsa'} · {rotuloDataHoraBRT(sucesso.dataIso)}</p>
-          </div>
-
-          <div className="w-full rounded-lg border border-border divide-y divide-[var(--color-border-soft)]">
-            {sucesso.itens.map((i, idx) => (
-              <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 text-[13.5px]">
-                <span className="text-text break-words">{i.descricao} × {i.quantidade}</span>
-                <span className="font-medium text-text flex-shrink-0 whitespace-nowrap"><Secret>{fmtBRL(i.valor * i.quantidade)}</Secret></span>
-              </div>
+  /* Itens, cliente, desconto e pagamento (rolam); total e Finalizar ficam presos embaixo */
+  const conta = (
+    <>
+      <div className="vd-conta">
+        {cart.length === 0 ? (
+          <Vazio icone={ShoppingCart} titulo="Toque em um produto">Ele vem para cá e o total aparece na hora.</Vazio>
+        ) : (
+          <ul className="vd-itens">
+            {cart.map(item => (
+              <li key={item.produtoId}>
+                <Embalagem produto={desenhoDe(item.nome, item.produtoId)}/>
+                <span className="vd-item-nome">
+                  <b>{item.nome}</b>
+                  <small>{fmtBRL(item.precoUnitario * item.quantidade)}{item.quantidade > 1 && `, ${item.quantidade} × ${fmtBRL(item.precoUnitario)}`}</small>
+                </span>
+                <span className="vd-qtd">
+                  <button type="button" onClick={() => mudarQuantidade(item.produtoId, item.quantidade - 1)} disabled={carrinhoTravado}
+                    aria-label={item.quantidade > 1 ? `Diminuir ${item.nome}` : `Remover ${item.nome}`}>
+                    {item.quantidade > 1 ? <Minus size={15}/> : <Trash2 size={15}/>}
+                  </button>
+                  <b aria-label={`Quantidade ${item.quantidade}`}>{item.quantidade}</b>
+                  <button type="button" onClick={() => mudarQuantidade(item.produtoId, item.quantidade + 1)}
+                    disabled={item.quantidade >= item.estoqueAtual || carrinhoTravado} aria-label={`Aumentar ${item.nome}`}
+                    title={item.quantidade >= item.estoqueAtual ? 'Limite do estoque' : undefined}>
+                    <Plus size={15}/>
+                  </button>
+                </span>
+              </li>
             ))}
-            {sucesso.desconto > 0 && (
-              <div className="flex items-center justify-between px-3 py-2 text-[13.5px] text-green font-medium">
-                <span>Desconto</span><span className="whitespace-nowrap"><Secret>− {fmtBRL(sucesso.desconto)}</Secret></span>
+          </ul>
+        )}
+
+        {cart.length > 0 && (
+          <fieldset disabled={carrinhoTravado} className="vd-dados">
+            <div className="pc-campo" role="group" aria-label="Cliente"><span>Cliente <i>(opcional)</i></span>
+              <SearchSelect
+                options={clientes.map(c => ({ value: c.id, label: c.nome, sub: c.telefone ?? undefined }))}
+                value={clienteId} onChange={setClienteId} aria-label="Cliente"
+                placeholder="Sem cliente"
+              />
+            </div>
+
+            {/* Desconto (só com comanda.desconto, igual à comanda): fica recolhido até "Adicionar". */}
+            {podeDesconto && (
+              descontoAberto || descontoEntrada ? (
+                <div className="vd-desconto">
+                  <span>Desconto</span>
+                  {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
+                  <div className="ag-visao" role="group" aria-label="Tipo de desconto">
+                    {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
+                      <button key={modo} type="button" aria-pressed={descontoModo === modo}
+                        onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}>{rotulo}</button>
+                    ))}
+                  </div>
+                  <input value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)} autoFocus={descontoAberto}
+                    inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} aria-label="Desconto"
+                    aria-invalid={!!erroDesconto} className="pc-entrada"/>
+                  {erroDesconto && <p role="alert">{erroDesconto}</p>}
+                </div>
+              ) : (
+                <button type="button" onClick={() => setDescontoAberto(true)} className="pc-link vd-mais"><Plus size={15}/>Adicionar desconto</button>
+              )
+            )}
+
+            {/* Um toque põe tudo o que falta na forma (pode repetir). Cortesia só com comanda.desconto. */}
+            {total >= 0.01 && (
+              <div className="cmd-formas" role="group" aria-label="Forma de pagamento" title="Teclas 1 a 5" style={{ '--n': formasPag.length } as CSSProperties}>
+                {METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia').map(({ id, label, icon: Icon, cor }, i) => (
+                  <button key={id} type="button" aria-label={label} aria-keyshortcuts={String(i + 1)}
+                    aria-pressed={splits.some(s => s.metodo === id)} onClick={() => escolherForma(id)}>
+                    <Icon size={21} strokeWidth={2} style={{ color: tintaNoTema(cor) }}/>
+                    <b>{label}</b>
+                  </button>
+                ))}
               </div>
             )}
-            {sucesso.splits.map((sp, idx) => (
-              <div key={`p${idx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
-                <span className="text-text-2">{rotuloPagamento(config, { metodo: sp.metodo, valor: 0, bandeira: sp.bandeira ?? null, parcelas: sp.parcelas ?? null })}</span>
-                <span className="text-text-3 whitespace-nowrap"><Secret>{fmtBRL(parseValorBR(sp.valor))}</Secret></span>
-              </div>
-            ))}
-          </div>
 
-          {sucesso.avisoEstoque && (
-            <div className="w-full flex items-start gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-amber-soft)' }}>
-              <AlertCircle size={14} className="text-amber flex-shrink-0 mt-0.5"/>
-              <p className="text-[12.5px] font-medium text-amber">{sucesso.avisoEstoque}</p>
+            {splits.length > 0 && (
+              <ul className="cmd-pagos">
+                {splits.map((sp, i) => {
+                  const m      = METODOS_PAG.find(x => x.id === sp.metodo) ?? METODOS_PAG[0];
+                  const isCard = sp.metodo === 'credito' || sp.metodo === 'debito';
+                  return (
+                    <li key={i}>
+                      <div className="cmd-pago">
+                        <span className="cmd-pago-icone" style={{ background: fundoNoTema(m.cor, m.bg), color: tintaNoTema(m.cor) }}><m.icon size={17}/></span>
+                        <b>{m.label}</b>
+                        <label className="cmd-dinheiro"><span aria-hidden>R$</span>
+                          <input data-valor-pagamento aria-label={`Valor do pagamento em ${m.label}`} value={sp.valor}
+                            onChange={e => atualizarSplit(i, e.target.value)} inputMode="decimal" placeholder="0,00"
+                            onKeyDown={e => {
+                              // Enter leva ao botão de finalizar; o segundo Enter conclui.
+                              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                              e.preventDefault();
+                              document.querySelector<HTMLElement>('[data-finalizar]:not(:disabled)')?.focus();
+                            }}/>
+                        </label>
+                        <button type="button" className="cmd-icone tirar" onClick={() => removerSplit(i)} aria-label={`Remover ${m.label}`}><X size={16}/></button>
+                      </div>
+                      {isCard && (
+                        <div className="cmd-cartao">
+                          {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica && <p>{opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica}</p>}
+                          <div className="cmd-bandeiras" role="group" aria-label={`Bandeira do pagamento em ${m.label}`}>
+                            {bandeirasAtivas(config).map(b => (
+                              <button key={b.chave} type="button" aria-pressed={sp.bandeira === b.chave} onClick={() => atualizarSplitBandeira(i, b.chave)}>{b.nome}</button>
+                            ))}
+                          </div>
+                          <div className="cmd-cartao-campos">
+                            {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).mostrarSeletor && (
+                              <label>Maquininha
+                                <select className="pc-entrada" aria-label={`Maquininha do pagamento em ${m.label}`} value={maquininhaDoSplit(sp)?.id ?? ''} onChange={e => atualizarSplitMaquininha(i, e.target.value)}>
+                                  {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
+                                </select>
+                              </label>
+                            )}
+                            {sp.metodo === 'credito' && (
+                              <label>Parcelas
+                                <select className="pc-entrada" aria-label="Parcelas no crédito" value={sp.parcelas ?? 1} onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}>
+                                  {(() => {
+                                    const maq = maquininhaDoSplit(sp);
+                                    return (maq ? parcelasDisponiveis(maq) : [1]).map(n => (
+                                      <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ` de ${fmtBRL(parseValorBR(sp.valor) / n)}`}</option>
+                                    ));
+                                  })()}
+                                </select>
+                              </label>
+                            )}
+                          </div>
+                          {(() => {
+                            const valorN = parseValorBR(sp.valor);
+                            const taxa   = taxaDoSplit(sp, config);
+                            // Taxa nunca inventada: a venda fecha normalmente, gravando o pagamento sem taxa.
+                            if (taxa === null) return <p className="ambar"><AlertCircle size={13}/>Taxa não cadastrada para esta combinação</p>;
+                            if (!valorN) return null;
+                            return <p>Taxa {fmtTaxa(taxa)}. O salão recebe <b><Secret>{fmtBRL(valorLiquido(valorN, taxa))}</Secret></b>.</p>;
+                          })()}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {podeDividir(splits, total) && (
+              <button type="button" className="cmd-dividir" onClick={() => setSplits(prev => dividirEmDuas(prev, total))}>
+                <SplitSquareHorizontal size={16}/>Dividir em duas formas
+              </button>
+            )}
+          </fieldset>
+        )}
+      </div>
+
+      {/* Total e Finalizar */}
+      {(cart.length > 0 || erro || aviso || carrinhoTravado) && (
+        <div className="vd-fecho">
+          {cart.length > 0 && (
+            <>
+              {descontoN > 0 && (
+                <>
+                  <p className="vd-linha"><span>Subtotal</span><b><Secret>{fmtBRL(subtotal)}</Secret></b></p>
+                  <p className="vd-linha verde">
+                    <span>Desconto{descontoModo === 'percentual' && <> (<Secret>{String(descontoEntradaN).replace('.', ',')}%</Secret>)</>}</span>
+                    <b>− <Secret>{fmtBRL(descontoN)}</Secret></b>
+                  </p>
+                </>
+              )}
+              <p className="vd-total"><span>Total</span><b><Secret>{fmtBRL(total)}</Secret></b></p>
+              {splits.length > 0 && Math.abs(recebido - total) > 0.01 && (
+                <p className="vd-linha"><span>Recebido</span><b><Secret>{fmtBRL(recebido)}</Secret></b></p>
+              )}
+              {troco > 0.01 && <p className="vd-linha marca"><span>Troco</span><b><Secret>{fmtBRL(troco)}</Secret></b></p>}
+              {resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
+                <p className="vd-dica">Total R$ 0: será registrado como Cortesia</p>
+              )}
+            </>
+          )}
+
+          {erro && <p role="alert" className="pc-nota rosa"><AlertCircle size={17}/><span>{erro}</span></p>}
+
+          {/* Venda já registrada (conferida no "Recarregar"/"Nova venda") */}
+          {aviso && <p role="status" className="pc-nota marca"><Check size={17}/><span>{aviso} Confira no Histórico.</span></p>}
+
+          {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade */}
+          {carrinhoTravado && (
+            <div className="pc-nota ambar">
+              <AlertCircle size={17}/>
+              <span>
+                {pendente
+                  ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
+                  : 'Esta venda já foi registrada. Confira em Financeiro.'}
+                <span className="vd-saidas">
+                  {pendente && <button type="button" onClick={() => conferirPendente(false)} disabled={conferindo}>{conferindo ? 'Conferindo...' : 'Recarregar'}</button>}
+                  <button type="button" onClick={novaVenda} disabled={conferindo}>Nova venda</button>
+                </span>
+              </span>
             </div>
           )}
 
-          <div className="w-full flex flex-col gap-2">
-            {!!sucesso.cliente?.telefone && (
-              <button
-                onClick={() => {
-                  const texto = gerarTextoRecibo({
-                    tipo: 'compra',
-                    nome: sucesso.cliente!.nome, valor: sucesso.total, dataIso: sucesso.dataIso, itens: sucesso.itens,
-                    splits: sucesso.splits.map(sp => ({ metodo: sp.metodo, valor: parseValorBR(sp.valor), bandeira: sp.bandeira, parcelas: sp.parcelas })),
-                    desconto: sucesso.desconto, descontoReserva: 0,
-                    nomeBandeira: chave => nomeBandeira(config, chave),
-                  });
-                  window.open(linkWhatsAppRecibo(sucesso.cliente!.telefone!, texto), '_blank');
-                }}
-                className="w-full h-11 rounded-lg border border-border bg-surface text-[13.5px] font-medium text-text-2 flex items-center justify-center gap-2 hover:border-[var(--color-ink4)] transition">
-                <Share2 size={15}/> Enviar recibo por WhatsApp
-              </button>
-            )}
-            <button onClick={() => { setSucesso(null); setAviso(''); }}
-              className="press w-full h-11 rounded-lg text-white text-[14px] font-semibold"
-              style={{ background: 'var(--color-primary)' }}>
-              Nova venda
+          {cart.length > 0 && (
+            <button type="button" data-finalizar className="cmd-fechar press" aria-keyshortcuts="F" onClick={finalizar}
+              disabled={finalizando || !configPronta || cart.length === 0 || !empresaId || !resumo.podeFechar || !!vendaIncompleta}>
+              {finalizando ? 'Finalizando...'
+                : !configPronta ? 'Carregando as taxas dos cartões'
+                : erroDesconto ? 'Confira o desconto'
+                : splits.length === 0 && falta > 0.01 ? 'Escolha a forma de pagamento'
+                : falta > 0.01 ? <>Falta <Secret>{fmtBRL(falta)}</Secret></>
+                : <><Check size={18} strokeWidth={2.4}/>Finalizar venda<kbd aria-hidden>F</kbd></>}
             </button>
-          </div>
+          )}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className="bm-page" onKeyDown={e => percorrerItens(e, vendendo)}>
+      {/* Cabeçalho: a tela já abre vendendo; o histórico fica no seletor, junto da busca ou do período. */}
+      <CabecalhoTela
+        titulo="Vendas"
+        apoio={hoje ? <>{hoje.n} {hoje.n === 1 ? 'venda' : 'vendas'} hoje{hoje.n > 0 && <>, <Secret>{fmtBRL(hoje.total)}</Secret></>}</> : 'Venda de produtos fora do atendimento'}
+        acoesTopo={!vendendo && (
+          <ExportButton
+            disabled={loadingVendas || !!erroVendas || vendas.length === 0}
+            variant="icone"
+            definicao={definicaoVendas()}
+            getLinhas={() => linhasVendas(vendas, m => METODOS_PAG.find(x => x.id === m)?.label ?? m)}
+          />
+        )}>
+        <div className="ag-visao vd-abas" role="group" aria-label="Vendas">
+          {([['pdv', 'Vender'], ['historico', 'Histórico']] as const).map(([k, rot]) => (
+            <button key={k} type="button" aria-pressed={aba === k}
+              onClick={() => {
+                if (k !== aba && erroVendas) setPeriodoConsultado(null);
+                setAba(k);
+              }}>{rot}</button>
+          ))}
+        </div>
+        {vendendo ? (
+          <div className="ag-busca pc-busca relative sm:max-w-md">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 pointer-events-none" strokeWidth={2}/>
+            <input ref={campoBusca} data-busca type="search" value={busca} onChange={e => setBusca(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape' && busca) { e.preventDefault(); setBusca(''); }
+                // Enter põe no carrinho o primeiro produto disponível da busca.
+                else if (e.key === 'Enter' && busca.trim() && !e.nativeEvent.isComposing) {
+                  const p = produtosFiltrados.find(x => x.estoque_atual > 0);
+                  if (p) { por(p); e.currentTarget.select(); }
+                }
+              }}
+              aria-label="Buscar produto" placeholder="Buscar produto"
+              className="w-full pl-9 pr-3 border border-border bg-surface text-[16px] sm:text-[14px] text-text placeholder:text-text-3 focus:outline-none focus:border-accent transition"/>
+            <kbd aria-hidden>/</kbd>
+          </div>
+        ) : (
+          <>
+            <div className="ag-visao vd-abas" role="group" aria-label="Período do histórico">
+              {([['dia', 'Dia'], ['mes', 'Mês']] as const).map(([k, rot]) => (
+                <button key={k} type="button" aria-pressed={visaoHist === k} onClick={() => setVisaoHist(k)}>{rot}</button>
+              ))}
+            </div>
+            {visaoHist === 'dia' ? (
+              <SeletorPeriodo dia={diaHist} periodo="dia" rotulo={diaHist === hojeBRT() ? `Hoje, ${rotuloDiaExtenso(diaHist)}` : rotuloDiaExtenso(diaHist)}
+                aoPassar={passarPeriodo} aoEscolher={d => setDiaHist(d > hojeBRT() ? hojeBRT() : d)}/>
+            ) : (
+              <SeletorMes rotulo={rotuloMesAno(mesHist)} onAnterior={() => passarPeriodo(-1)} ocupado={loadingVendas}
+                onSeguinte={mesHist >= chaveMesBRT(new Date()) ? null : () => passarPeriodo(1)}/>
+            )}
+          </>
+        )}
+      </CabecalhoTela>
 
       {/* ══════════ VENDER ══════════ */}
-      {aba === 'pdv' && !sucesso && (
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-
-          {/* ── Produtos ── */}
-          <section className="flex flex-col gap-3 min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <div className="relative flex-1">
-                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-4 pointer-events-none"/>
-                <input
-                  value={busca}
-                  onChange={e => setBusca(e.target.value)}
-                  aria-label="Buscar produto"
-                  placeholder="Buscar produto"
-                  className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-border bg-surface text-text text-[16px] sm:text-sm placeholder:text-text-4 focus:outline-none focus:border-[var(--color-primary)] transition"
-                />
-              </div>
-              {categorias.length > 1 && (
-                <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-                  {[null, ...categorias].map(c => (
-                    <button key={c ?? 'todos'} type="button" aria-pressed={categoriaFiltro === c} onClick={() => setCategoriaFiltro(c)}
-                      className={`h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap border transition ${
-                        categoriaFiltro === c ? 'text-white border-transparent' : 'bg-surface border-border text-text-2 hover:border-[var(--color-ink4)]'
-                      }`}
-                      style={categoriaFiltro === c ? { background: 'var(--color-primary)' } : undefined}>
-                      {c ? rotuloCategoriaProduto(c) : 'Todos'}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {erroCarga && (
-              <div role="alert" className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-red-soft)' }}>
-                <AlertCircle size={14} className="text-red flex-shrink-0"/>
-                <p className="text-[13px] text-red flex-1">{erroCarga}</p>
+      {vendendo && (
+        <div className="vd">
+          <section className="min-w-0">
+            {categorias.length > 1 && (
+              <div className="pc-filtros" role="group" aria-label="Categoria">
+                {[null, ...categorias].map(c => (
+                  <button key={c ?? 'todos'} type="button" aria-pressed={categoriaFiltro === c} onClick={() => setCategoriaFiltro(c)}>
+                    {c ? rotuloCategoriaProduto(c) : 'Todos'}
+                  </button>
+                ))}
               </div>
             )}
 
-            {loading ? (
+            {erroCarga && (
+              <div role="alert" className="cmd-aviso erro">
+                <AlertCircle size={18}/><p>{erroCarga}</p>
+                {empresaId && <button type="button" className="cmd-botao" onClick={() => carregar(empresaId)}>Tentar de novo</button>}
+              </div>
+            )}
+
+            {loading && produtos.length === 0 ? (
               <CarregandoProdutos />
             ) : produtosFiltrados.length === 0 ? (
-              <div className={`${panel} text-center py-12`}>
-                <Package size={24} className="mx-auto mb-2 text-text-4"/>
-                <p className="text-[13.5px] text-text-3">
-                  {busca || categoriaFiltro ? 'Nenhum produto encontrado' : 'Nenhum produto de venda cadastrado'}
-                </p>
+              <div className="pc-painel">
+                {temBusca ? (
+                  <Vazio icone={SearchX} titulo="Nenhum produto encontrado" acao={
+                    <button type="button" className="cmd-botao" onClick={() => { setBusca(''); setCategoriaFiltro(null); }}>Ver todos</button>
+                  }>Tente outro nome ou categoria.</Vazio>
+                ) : !erroCarga && (
+                  <Vazio icone={Package} titulo="Nenhum produto de venda cadastrado">Marque um produto do Estoque como venda e ele aparece aqui.</Vazio>
+                )}
               </div>
             ) : (
-              <div className={`${panel} divide-y divide-[var(--color-border-soft)] sm:divide-y-0 sm:border-0 sm:bg-transparent sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 sm:gap-2.5`}>
+              <div className="vd-vitrine">
                 {produtosFiltrados.map(p => {
-                  const noCart = cart.find(i => i.produtoId === p.id);
-                  const status = statusEstoque(p.estoque_atual, p.estoque_minimo ?? 0);
+                  const noCart = cart.find(i => i.produtoId === p.id)?.quantidade ?? 0;
                   const semEstoque = p.estoque_atual <= 0;
-                  const limite = !!noCart && noCart.quantidade >= p.estoque_atual;
-                  const acabando = status !== 'ok';
+                  const limite = noCart > 0 && noCart >= p.estoque_atual;
+                  const restam = p.estoque_atual - noCart;
+                  const acabando = statusEstoque(restam, p.estoque_minimo ?? 0) !== 'ok';
                   return (
-                    <button key={p.id} type="button" onClick={evento => {
-                        setCart(prev => adicionarAoCarrinho(prev, p));
-                        if (evento.detail) indicarCarrinho(evento.currentTarget);
-                      }}
-                      disabled={semEstoque || carrinhoTravado || limite}
-                      className={`w-full text-left transition flex items-center gap-3 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5 sm:min-h-[104px] sm:rounded-[10px] sm:border sm:bg-surface ${
-                        semEstoque ? 'opacity-50 cursor-not-allowed' : limite || carrinhoTravado ? 'cursor-not-allowed' : 'hover:bg-bg sm:hover:border-[var(--color-ink4)]'
-                      } ${noCart ? 'sm:border-[var(--color-primary)] sm:shadow-[inset_0_0_0_1px_var(--color-primary)]' : 'sm:border-border'}`}>
+                    // `aria-disabled` no limite: o botão continua com o foco de quem usa as setas.
+                    <button key={p.id} type="button" data-item className="vd-produto" aria-pressed={noCart > 0}
+                      disabled={semEstoque || carrinhoTravado} aria-disabled={limite || undefined}
+                      onClick={evento => { if (!limite) por(p, evento.detail ? evento.currentTarget : undefined); }}>
                       <Embalagem produto={p}/>
-                      <div className="flex-1 min-w-0 sm:flex-none sm:w-full">
-                        <p className="text-[13.5px] font-semibold text-text [overflow-wrap:anywhere] sm:whitespace-normal sm:line-clamp-2">{p.nome}</p>
-                        <p className={`text-[12px] ${acabando ? 'font-medium' : 'text-text-3'}`} style={acabando ? { color: 'var(--color-rose)' } : undefined}>
-                          {semEstoque ? 'Sem estoque' : limite ? 'Limite do estoque' : `${acabando ? 'Acabando: ' : ''}${formatarQuantidadeBR(p.estoque_atual)} ${p.unidade}`}
-                        </p>
-                      </div>
-                      <p className="text-[14px] font-semibold text-text whitespace-nowrap sm:mt-auto sm:pt-2">{fmtBRL(p.preco_venda)}</p>
-                      {noCart && (
-                        <span className="sm:hidden w-7 h-7 rounded-lg flex items-center justify-center text-[12.5px] font-semibold text-white flex-shrink-0"
-                          style={{ background: 'var(--color-primary)' }}>{noCart.quantidade}</span>
-                      )}
-                      {noCart && (
-                        <span className="hidden sm:block text-[11.5px] font-medium text-primary">{noCart.quantidade} no carrinho</span>
-                      )}
+                      {noCart > 0 && <span key={noCart} className="vd-conta-item">{noCart}<span className="sr-only"> no carrinho</span></span>}
+                      <b>{p.nome}</b>
+                      <span className="vd-preco">
+                        <b>{fmtBRL(p.preco_venda)}</b>
+                        <small className={semEstoque ? 'rosa' : limite || acabando ? 'ambar' : undefined}>
+                          {semEstoque ? 'Sem estoque' : limite ? 'Limite do estoque' : `${acabando ? (restam === 1 ? 'Resta ' : 'Restam ') : ''}${formatarQuantidadeBR(restam)} ${p.unidade}`}
+                        </small>
+                      </span>
                     </button>
                   );
                 })}
@@ -574,410 +860,104 @@ export default function VendasPage() {
             )}
           </section>
 
-          {/* ── Carrinho: itens, cliente, pagamento e total num painel só (igual à comanda) ── */}
-          <section ref={carrinhoRef} className={`${panel} flex flex-col lg:sticky lg:top-6 lg:max-h-[calc(100dvh-48px)] min-w-0 scroll-mt-4`}>
-            <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
-              <h2 data-carrinho className="text-[14.5px] font-semibold text-text">Carrinho</h2>
-              <div className="flex items-center gap-3">
-                <span className="text-[12.5px] text-text-3" role="status">{rotuloItens}<span className="sr-only"> no carrinho</span></span>
-                {cart.length > 0 && !carrinhoTravado && (
-                  <button onClick={() => setCart([])} className="text-[12.5px] text-text-3 hover:text-red transition">Limpar</button>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:overflow-y-auto lg:min-h-0 flex-1">
-              {/* Cliente (opcional), travado com o carrinho */}
-              <fieldset disabled={carrinhoTravado} className={`min-w-0 m-0 px-4 pb-3 border-0 ${carrinhoTravado ? 'opacity-60' : ''}`}>
-                <label className="block text-[12px] text-text-3 mb-1">Cliente (opcional)</label>
-                <SearchSelect
-                  options={clientes.map(c => ({ value: c.id, label: c.nome }))}
-                  value={clienteId} onChange={setClienteId}
-                  placeholder="Sem cliente"
-                />
-              </fieldset>
-
-              {cart.length === 0 ? (
-                <p className="px-4 py-6 text-center text-[13px] text-text-4 border-t border-[var(--color-border-soft)]">
-                  Toque nos produtos para adicionar
-                </p>
-              ) : (
-                <div className="border-t border-[var(--color-border-soft)] divide-y divide-[var(--color-border-soft)]">
-                  {cart.map(item => (
-                    <div key={item.produtoId} className="px-4 py-2.5">
-                      <div className="flex items-start gap-2">
-                        <p className="flex-1 min-w-0 text-[13.5px] font-medium text-text leading-snug line-clamp-2 break-words">{item.nome}</p>
-                        <p className="text-[13.5px] font-semibold text-text whitespace-nowrap">{fmtBRL(item.precoUnitario * item.quantidade)}</p>
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <p className="flex-1 min-w-0 text-[12px] text-text-3 break-words">{item.quantidade} × {fmtBRL(item.precoUnitario)}</p>
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <button type="button"
-                            onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade - 1))}
-                            disabled={carrinhoTravado} aria-label={item.quantidade > 1 ? 'Diminuir quantidade' : `Remover ${item.nome}`}
-                            className="w-7 h-7 rounded-md border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
-                            {item.quantidade > 1 ? <Minus size={12}/> : <Trash2 size={12}/>}
-                          </button>
-                          <span className="w-6 text-center text-[13px] font-semibold text-text tabular-nums">{item.quantidade}</span>
-                          <button type="button"
-                            onClick={() => setCart(prev => alterarQuantidade(prev, item.produtoId, item.quantidade + 1))}
-                            disabled={item.quantidade >= item.estoqueAtual || carrinhoTravado} aria-label="Aumentar quantidade"
-                            className="w-7 h-7 rounded-md border border-border text-text-2 flex items-center justify-center hover:bg-bg transition disabled:opacity-30">
-                            <Plus size={12}/>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Rodapé: pagamento, desconto, total e Finalizar (travado com o carrinho) */}
-            <div className="border-t border-border px-4 py-3 flex flex-col gap-2.5 rounded-b-[10px]" style={{ background: 'var(--color-bg)' }}>
-              <fieldset disabled={carrinhoTravado} className="min-w-0 m-0 p-0 border-0 flex flex-col gap-2.5">
-                {/* Cada toque adiciona um pagamento (pode repetir). Cortesia só com comanda.desconto. */}
-                <div className="flex gap-1.5 flex-wrap">
-                  {METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia').map(({ id, label }) => (
-                    <button key={id} type="button" onClick={() => adicionarSplit(id)}
-                      disabled={carrinhoTravado}
-                      className="h-8 px-3 rounded-full text-[12.5px] font-medium border transition bg-surface border-border text-text-2 hover:border-[var(--color-ink4)] disabled:opacity-40">
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {splits.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    {splits.map((sp, i) => {
-                      const m      = METODOS_PAG.find(x => x.id === sp.metodo) ?? METODOS_PAG[0];
-                      const isCard = sp.metodo === 'credito' || sp.metodo === 'debito';
-                      return (
-                        <div key={i} className="flex flex-col gap-2 rounded-lg px-3 py-2 border border-border bg-surface">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-medium text-text flex-1">{m.label}</span>
-                            <span className="text-[12px] text-text-3">R$</span>
-                            <input
-                              value={sp.valor}
-                              onChange={e => atualizarSplit(i, e.target.value)}
-                              inputMode="decimal" placeholder="0,00"
-                              className="w-24 h-8 px-2 text-[16px] sm:text-sm text-right rounded-md border border-border bg-surface text-text focus:outline-none focus:border-[var(--color-primary)] transition font-medium"
-                            />
-                            <button type="button" onClick={() => removerSplit(i)} aria-label={`Remover ${m.label}`}
-                              className="w-6 h-6 rounded-md flex items-center justify-center text-text-4 hover:text-red transition flex-shrink-0">
-                              <X size={12}/>
-                            </button>
-                          </div>
-                          {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica && (
-                            <span className="text-[12px] text-text-3">{opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).textoUnica}</span>
-                          )}
-                          {isCard && opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).mostrarSeletor && (
-                            <div className="flex items-center gap-2">
-                              <span className="text-[12px] text-text-3 flex-shrink-0">Maquininha:</span>
-                              <select
-                                value={maquininhaDoSplit(sp)?.id ?? ''}
-                                onChange={e => atualizarSplitMaquininha(i, e.target.value)}
-                                className="h-7 px-2 rounded-md border border-border bg-surface text-[12px] font-medium text-text-2 focus:outline-none">
-                                {opcoesMaquininha(config, maquininhaDoSplit(sp)?.id).opcoes.map(mq => <option key={mq.id} value={mq.id}>{mq.rotulo}</option>)}
-                              </select>
-                            </div>
-                          )}
-                          {isCard && (
-                            <div className="flex gap-1.5 flex-wrap">
-                              {bandeirasAtivas(config).map(b => (
-                                <button key={b.chave} type="button" onClick={() => atualizarSplitBandeira(i, b.chave)}
-                                  className={`px-2 py-0.5 rounded-[5px] text-[11.5px] font-medium border transition ${
-                                    sp.bandeira === b.chave
-                                      ? 'border-[var(--color-primary)] text-primary bg-[var(--color-primary-soft)]'
-                                      : 'border-border text-text-3 hover:text-text-2'
-                                  }`}>
-                                  {b.nome}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {sp.metodo === 'credito' && (
-                            <div className="flex items-center gap-2">
-                              <span className="text-[12px] text-text-3 flex-shrink-0">Parcelas:</span>
-                              <select
-                                value={sp.parcelas ?? 1}
-                                onChange={e => atualizarSplitParcelas(i, Number(e.target.value))}
-                                className="h-7 px-2 rounded-md border border-border bg-surface text-[12px] font-medium text-text-2 focus:outline-none">
-                                {(() => {
-                                  const maq = maquininhaDoSplit(sp);
-                                  return (maq ? parcelasDisponiveis(maq) : [1]).map(n => (
-                                    <option key={n} value={n}>{n}x{n === 1 ? ' (à vista)' : ''}</option>
-                                  ));
-                                })()}
-                              </select>
-                            </div>
-                          )}
-                          {isCard && (() => {
-                            const valorN = parseValorBR(sp.valor);
-                            const taxa   = taxaDoSplit(sp, config);
-                            if (taxa === null) {
-                              // Taxa nunca inventada: a venda fecha normalmente, gravando o pagamento sem taxa.
-                              return (
-                                <div className="flex items-center gap-1.5 text-[12px] font-medium text-amber">
-                                  <AlertCircle size={12}/>
-                                  <span>Taxa não cadastrada para esta combinação</span>
-                                </div>
-                              );
-                            }
-                            if (!valorN) return null;
-                            return (
-                              <div className="flex items-center justify-between text-[12px] text-text-3">
-                                <span>Taxa {fmtTaxa(taxa)}</span>
-                                <span>Líquido {fmtBRL(valorLiquido(valorN, taxa))}</span>
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      );
-                    })}
+          {/* ── Carrinho ao lado (computador) ── */}
+          {aoLado && (
+            <aside aria-label="Carrinho" className="pc-painel vd-carrinho ao-lado">
+              {concluida || (
+                <>
+                  <div className="pc-topo">
+                    <h2 data-carrinho>Carrinho{qtdItens > 0 && <span className="sr-only" role="status">, {rotuloItens}</span>}</h2>
+                    {cart.length > 0 && !carrinhoTravado && <button type="button" className="pc-link" onClick={limparVenda}>Limpar</button>}
                   </div>
-                )}
-
-                {/* Desconto (só com comanda.desconto, igual à comanda): fica recolhido até "Adicionar". */}
-                {podeDesconto && (
-                  descontoAberto || descontoEntrada ? (
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] text-text-2 flex-1">Desconto</span>
-                        {/* Seletor % / R$ — trocar o modo limpa o valor para não reinterpretar o número */}
-                        <div className="flex rounded-md border border-border overflow-hidden flex-shrink-0">
-                          {([['percentual', '%'], ['valor', 'R$']] as const).map(([modo, rotulo]) => (
-                            <button key={modo} type="button"
-                              onClick={() => { if (descontoModo !== modo) { setDescontoModo(modo); setDescontoEntrada(''); } }}
-                              aria-pressed={descontoModo === modo}
-                              className={`h-8 px-2.5 text-[12px] font-semibold transition ${descontoModo === modo ? 'text-white' : 'bg-surface text-text-3 hover:text-text'}`}
-                              style={descontoModo === modo ? { background: 'var(--color-primary)' } : undefined}>
-                              {rotulo}
-                            </button>
-                          ))}
-                        </div>
-                        <input value={descontoEntrada} onChange={e => setDescontoEntrada(e.target.value)}
-                          inputMode="decimal" placeholder={descontoModo === 'percentual' ? '0' : '0,00'} aria-label="Desconto"
-                          className={`w-20 h-8 px-2 text-[16px] sm:text-sm text-right rounded-md border bg-surface text-text focus:outline-none focus:border-[var(--color-primary)] transition ${erroDesconto ? 'border-red' : 'border-border'}`}/>
-                      </div>
-                      {erroDesconto && <p className="text-[12px] text-red font-medium mt-1.5">{erroDesconto}</p>}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[13px] text-text-2">Desconto</span>
-                      <button type="button" onClick={() => setDescontoAberto(true)} className="text-[13px] font-medium text-primary hover:underline">Adicionar</button>
-                    </div>
-                  )
-                )}
-              </fieldset>
-
-              {/* Totais */}
-              <div className="flex flex-col gap-1">
-                {descontoN > 0 && (
-                  <>
-                    <div className="flex items-center justify-between text-[12.5px] text-text-3">
-                      <span>Subtotal</span><span className="whitespace-nowrap"><Secret>{fmtBRL(subtotal)}</Secret></span>
-                    </div>
-                    <div className="flex items-center justify-between text-[12.5px] text-green font-medium">
-                      <span>Desconto{descontoModo === 'percentual' && <> (<Secret>{String(descontoEntradaN).replace('.', ',')}%</Secret>)</>}</span>
-                      <span className="whitespace-nowrap">− <Secret>{fmtBRL(descontoN)}</Secret></span>
-                    </div>
-                  </>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-[14px] font-semibold text-text">Total</span>
-                  <span className="text-[22px] font-semibold text-text whitespace-nowrap" style={{ letterSpacing: '-0.01em' }}><Secret>{fmtBRL(total)}</Secret></span>
-                </div>
-                {splits.length > 0 && (
-                  <>
-                    <div className="flex items-center justify-between text-[12.5px] text-text-2">
-                      <span>Recebido</span><span className="whitespace-nowrap"><Secret>{fmtBRL(recebido)}</Secret></span>
-                    </div>
-                    {falta > 0.01 && (
-                      <div className="flex items-center justify-between text-[12.5px] font-medium text-amber">
-                        <span>Falta</span><span className="whitespace-nowrap"><Secret>{fmtBRL(falta)}</Secret></span>
-                      </div>
-                    )}
-                    {troco > 0.01 && (
-                      <div className="flex items-center justify-between text-[12.5px] font-medium text-primary">
-                        <span>Troco</span><span className="whitespace-nowrap"><Secret>{fmtBRL(troco)}</Secret></span>
-                      </div>
-                    )}
-                    {falta <= 0.01 && troco <= 0.01 && (
-                      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-green">
-                        <Check size={13} strokeWidth={2.6}/> Valor quitado
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {erro && (
-                <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-red">
-                  <AlertCircle size={13} className="flex-shrink-0 mt-0.5"/>{erro}
-                </p>
+                  {conta}
+                </>
               )}
+            </aside>
+          )}
 
-              {/* Venda já registrada (conferida no "Recarregar"/"Nova venda") */}
-              {aviso && (
-                <p className="flex items-start gap-1.5 text-[12.5px] text-green">
-                  <Check size={13} className="flex-shrink-0 mt-0.5"/>{aviso} Confira no Histórico.
-                </p>
-              )}
-
-              {/* Carrinho travado: venda sem resposta (confere antes) ou gravada pela metade */}
-              {carrinhoTravado && (
-                <div className="flex flex-col gap-1.5 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-amber-soft)' }}>
-                  <p className="text-[12.5px] text-amber">
-                    {pendente
-                      ? 'A venda anterior ficou sem resposta e pode ter sido registrada. Repita sem mudar nada, ou confira antes.'
-                      : 'Esta venda já foi registrada. Confira em Financeiro.'}
-                  </p>
-                  <div className="flex gap-3">
-                    {pendente && (
-                      <button onClick={() => conferirPendente(false)} disabled={conferindo}
-                        className="text-[12.5px] font-semibold text-primary underline disabled:opacity-50">
-                        {conferindo ? 'Conferindo...' : 'Recarregar'}
-                      </button>
-                    )}
-                    <button onClick={novaVenda} disabled={conferindo}
-                      className="text-[12.5px] font-semibold text-primary underline disabled:opacity-50">
-                      Nova venda
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={finalizar}
-                disabled={finalizando || !configPronta || cart.length === 0 || !empresaId || !resumo.podeFechar || !!vendaIncompleta}
-                className="press w-full h-11 rounded-lg text-white text-[14px] font-semibold disabled:opacity-40 whitespace-nowrap"
-                style={{ background: 'var(--color-primary)' }}>
-                {finalizando ? 'Finalizando...' : <>Finalizar venda · <Secret>{fmtBRL(total)}</Secret></>}
-              </button>
-              {cart.length > 0 && !configPronta && (
-                <p className="text-[12px] text-center text-text-3">Carregando as taxas dos cartões…</p>
-              )}
-              {cart.length > 0 && !vendaIncompleta && resumo.motivo && (
-                <p className={`text-[12px] text-center font-medium ${erroDesconto ? 'text-red' : 'text-amber'}`}>
-                  {resumo.motivo}
-                </p>
-              )}
-              {cart.length > 0 && !vendaIncompleta && resumo.podeFechar && resumo.cortesiaAutomatica && splits.length === 0 && (
-                <p className="text-[12px] text-text-4 text-center">
-                  Total R$ 0 — será registrado como Cortesia
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Celular: barra fixa acima do menu com itens, total e "Ver carrinho" */}
-          {cart.length > 0 && (
+          {/* Telas menores: botão fixo acima do menu, que abre o carrinho */}
+          {!aoLado && qtdItens > 0 && (
             <>
-              <div className="lg:hidden h-16" aria-hidden/>
-              <div className="lg:hidden fixed inset-x-0 z-30 px-4 pb-2" style={{ bottom: 'var(--bm-mobile-nav-space)' }}>
-                <div className="flex items-center gap-3 rounded-[12px] border border-border bg-surface px-4 py-2.5 shadow-[0_6px_24px_rgba(44,23,80,0.12)]">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[12px] text-text-3">{rotuloItens}</p>
-                    <p className="text-[18px] font-semibold text-text whitespace-nowrap leading-tight"><Secret>{fmtBRL(total)}</Secret></p>
-                  </div>
-                  <button type="button" data-carrinho onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: prefereMenosMovimento() ? 'instant' : 'smooth', block: 'start' })}
-                    className="press h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold"
-                    style={{ background: 'var(--color-primary)' }}>
-                    Ver carrinho
-                  </button>
-                </div>
-              </div>
+              <div className="lg:hidden h-20" aria-hidden/>
+              <button type="button" data-carrinho className="vd-ver lg:hidden press" onClick={() => setGaveta(true)}>
+                <ShoppingCart size={19}/>{rotuloItens}<span className="sr-only">. Ver carrinho</span>
+                <b><Secret>{fmtBRL(total)}</Secret></b><ChevronRight size={18}/>
+              </button>
             </>
+          )}
+          {gavetaAberta && (
+            <Gaveta titulo={sucesso ? 'Recibo' : 'Carrinho'} apoio={sucesso ? undefined : rotuloItens} rotulo="Carrinho" focoNoFechar
+              aoFechar={() => { if (sucesso) comecarOutra(); else setGaveta(false); }}>
+              <div className="vd-carrinho na-gaveta">{concluida || conta}</div>
+            </Gaveta>
           )}
         </div>
       )}
 
       {/* ══════════ HISTÓRICO ══════════ */}
-      {aba === 'historico' && (
-        <div className="flex flex-col gap-3">
-          {/* Seletor de dia (Brasília), igual ao app */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center h-10 rounded-lg border border-border bg-surface">
-              <button onClick={() => setDiaHist(d => somarDias(d, -1))} aria-label="Dia anterior"
-                className="w-10 h-full flex items-center justify-center text-text-2 hover:text-text transition">
-                <ChevronLeft size={16}/>
-              </button>
-              <p className="w-[210px] text-center text-[13.5px] font-medium text-text">
-                {diaHist === hojeBRT() ? `Hoje, ${rotuloDiaExtenso(diaHist)}` : rotuloDiaExtenso(diaHist)}
-              </p>
-              <button onClick={() => setDiaHist(d => somarDias(d, 1))} disabled={diaHist >= hojeBRT()} aria-label="Próximo dia"
-                className="w-10 h-full flex items-center justify-center text-text-2 hover:text-text transition disabled:opacity-30">
-                <ChevronRight size={16}/>
-              </button>
-            </div>
-            {!loadingVendas && !erroVendas && vendas.length > 0 && (
-              <div className="flex items-center gap-3 ml-auto">
-                <p className="text-[13px] text-text-3">
-                  {vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · <span className="font-semibold text-text whitespace-nowrap"><Secret>{fmtBRL(vendas.reduce((acc, v) => acc + Math.round(Number(v.valor_final) * 100), 0) / 100)}</Secret></span>
-                </p>
-                <ExportButton
-                  disabled={loadingVendas || !!erroVendas}
-                  variant="icone"
-                  definicao={definicaoVendas()}
-                  getLinhas={() => linhasVendas(vendas, m => METODOS_PAG.find(x => x.id === m)?.label ?? m)}
-                />
-              </div>
-            )}
+      {!vendendo && (
+        loadingVendas ? (
+          <div className="pc-painel">
+            {[1,2,3,4,5].map(i => (
+              <div key={i} className="pc-linha"><Sk className="w-[42px] h-[42px] rounded-xl"/><div className="flex-1 flex flex-col gap-1.5"><Sk className="h-3.5 w-48 max-w-full"/><Sk className="h-3 w-28"/></div><Sk className="h-4 w-16"/></div>
+            ))}
           </div>
-          {loadingVendas ? (
-            <div className={`${panel} p-4 flex flex-col gap-3`}>
-              {[1,2,3,4].map(i => <Sk key={i} className="h-10"/>)}
+        ) : erroVendas ? (
+          <div role="alert" className="cmd-aviso erro">
+            <AlertCircle size={18}/><p>{erroVendas}</p>
+            <button type="button" className="cmd-botao" onClick={() => {
+              if (!empresaId) return;
+              setPeriodoConsultado(null);
+              void carregarVendas(empresaId, de, ate);
+            }}>Tentar de novo</button>
+          </div>
+        ) : vendas.length === 0 ? (
+          <div className="pc-painel">
+            <Vazio icone={ShoppingCart} titulo={visaoHist === 'dia' ? 'Nenhuma venda neste dia' : 'Nenhuma venda neste mês'} acao={
+              <button type="button" className="cmd-botao cheio" onClick={() => setAba('pdv')}>Nova venda</button>
+            }>As vendas de produtos aparecem aqui.</Vazio>
+          </div>
+        ) : (
+          <section className="pc-painel">
+            {vendas.map((v, i) => {
+              const dia = chaveDiaBRT(v.created_at);
+              const pagamento = v.pagamentos_venda.length ? v.pagamentos_venda.map(p => rotuloPagamento(config, p)).join(' + ') : veioDaComanda(v) ? 'Na comanda' : '';
+              return (
+                <Fragment key={v.id}>
+                  {visaoHist === 'mes' && dia !== (vendas[i - 1] && chaveDiaBRT(vendas[i - 1].created_at)) && (
+                    <h2 className="pc-dia">{dia === hojeBRT() ? 'Hoje' : rotuloDiaCurto(dia)}</h2>
+                  )}
+                  <button type="button" className="pc-linha" data-item onClick={() => setAbrirVenda(v)}>
+                    <Embalagem produto={desenhoDe(v.itens[0]?.produto?.nome ?? '')}/>
+                    <span className="pc-meio">
+                      <b>{nomeDaVenda(v)}</b>
+                      <small>{horaBRT(v.created_at)}, {v.cliente ? v.cliente.nome : 'venda avulsa'}<span className="sm:hidden">{pagamento && `, ${pagamento}`}</span></small>
+                    </span>
+                    {pagamento && <span className="pc-selo max-sm:!hidden">{pagamento}</span>}
+                    <span className="pc-valor">
+                      <Secret>{fmtBRL(v.valor_final)}</Secret>
+                      {v.desconto > 0 && <s><span className="sr-only">Sem desconto: </span><Secret>{fmtBRL(v.valor_total)}</Secret></s>}
+                    </span>
+                    <ChevronRight size={17} className="text-text-3 flex-shrink-0"/>
+                  </button>
+                </Fragment>
+              );
+            })}
+            <div className="pc-rodape">
+              <span>{vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'}</span>
+              <b className="text-text"><Secret>{fmtBRL(totalHist)}</Secret></b>
             </div>
-          ) : erroVendas ? (
-            <div role="alert" className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: 'var(--color-red-soft)' }}>
-              <AlertCircle size={14} className="text-red flex-shrink-0"/>
-              <p className="text-[13px] text-red flex-1">{erroVendas}</p>
-              <button onClick={() => {
-                if (!empresaId) return;
-                setDiaConsultado(null);
-                void carregarVendas(empresaId, diaHist);
-              }}
-                className="text-[12.5px] font-semibold text-primary underline flex-shrink-0">
-                Tentar de novo
-              </button>
-            </div>
-          ) : vendas.length === 0 ? (
-            <div className={`${panel} text-center py-14`}>
-              <History size={24} className="mx-auto mb-2 text-text-4"/>
-              <p className="text-[13.5px] text-text-3">Nenhuma venda neste dia.</p>
-              <button onClick={() => setAba('pdv')}
-                className="press mt-4 h-10 px-4 rounded-lg text-white text-[13.5px] font-semibold"
-                style={{ background: 'var(--color-primary)' }}>
-                Nova venda
-              </button>
-            </div>
-          ) : (
-            <div className={`${panel} divide-y divide-[var(--color-border-soft)]`}>
-              {vendas.map(v => (
-                <div key={v.id} className="px-4 py-3 flex items-start gap-4">
-                  <p className="text-[13px] font-medium text-text-2 w-12 flex-shrink-0 pt-px">{rotuloDataHoraBRT(v.created_at).slice(-5)}</p>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13.5px] font-semibold text-text break-words">{v.cliente ? v.cliente.nome : 'Venda avulsa'}</p>
-                    <p className="text-[12.5px] text-text-3 break-words">
-                      {v.itens.map(i => `${i.produto?.nome ?? '?'} × ${i.quantidade}`).join(' · ')}
-                    </p>
-                    {/* Formas de pagamento (métodos podem se repetir) */}
-                    <p className="text-[12px] text-text-3 mt-0.5">
-                      {v.pagamentos_venda.map(p => `${rotuloPagamento(config, p)} ${fmtBRL(p.valor)}`).join(' · ')}
-                    </p>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-[14px] font-semibold text-text whitespace-nowrap"><Secret>{fmtBRL(v.valor_final)}</Secret></p>
-                    {v.desconto > 0 && (
-                      <p className="text-[12px] text-text-4 line-through whitespace-nowrap"><Secret>{fmtBRL(v.valor_total)}</Secret></p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+          </section>
+        )
+      )}
+
+      {abrirVenda && (
+        <DetalheVenda venda={abrirVenda} rotuloPagamento={p => rotuloPagamento(config, p)} aoFechar={() => setAbrirVenda(null)}
+          aoEnviar={v => enviarRecibo(v.cliente!.telefone!, {
+            nome: v.cliente!.nome, valor: Number(v.valor_final), dataIso: v.created_at, desconto: Number(v.desconto),
+            itens: v.itens.map(i => ({ descricao: i.produto?.nome ?? 'Produto', quantidade: i.quantidade, valor: Number(i.preco_unitario) })),
+            splits: v.pagamentos_venda.map(p => ({ metodo: p.metodo, valor: Number(p.valor), bandeira: p.bandeira ?? undefined, parcelas: p.parcelas ?? undefined })),
+          })}/>
       )}
     </div>
   );

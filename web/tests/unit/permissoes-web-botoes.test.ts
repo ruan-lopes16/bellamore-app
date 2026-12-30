@@ -13,7 +13,7 @@ const esperado: [string, string[]][] = [
   ['clientes/[id]/page.tsx', ['clientes.editar', 'clientes.arquivar', 'clientes.excluir', 'anamnese.ver', 'anamnese.editar', 'agenda.gerenciar_outras']],
   ['comanda/page.tsx', ['comanda.desconto', 'comanda.editar_fechada', 'comanda.fechar', 'pacotes.vender']],
   ['comissoes/ComissoesGestorView.tsx', ['comissoes.pagar']],
-  ['equipe/page.tsx', ['comissoes.pagar']],
+  ['equipe/PessoaGaveta.tsx', ['comissoes.pagar']],
   ['pacotes/page.tsx', ['pacotes.gerenciar', 'pacotes.vender']],
   ['financeiro/page.tsx', ['despesas.gerenciar', 'taxas.marcar_pagas', 'dona']],
   ['configuracoes/page.tsx', ['config.taxas', 'dona']],

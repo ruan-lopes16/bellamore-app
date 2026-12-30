@@ -10,6 +10,8 @@ type Props = {
   totalDias: number;
   rotuloAtual: string;
   rotuloAnterior: string;
+  /** Meta do mês: linha tracejada. Some quando está tão acima que achataria as curvas. */
+  meta?: number;
   tema?: 'escuro' | 'claro';
 };
 
@@ -37,11 +39,13 @@ function valor(v: number | undefined) {
 }
 
 /** Compara o acumulado do mesmo dia em dois meses, sem projetar receita nos dias futuros. */
-export function LinhaDesempenho({ atual, anterior, totalDias, rotuloAtual, rotuloAnterior, tema = 'escuro' }: Props) {
+export function LinhaDesempenho({ atual, anterior, totalDias, rotuloAtual, rotuloAnterior, meta, tema = 'escuro' }: Props) {
   const { hidden } = usePrivacy();
   const [dia, selecionar] = useState<number | null>(null);
   const fim = Math.max(totalDias, anterior.length, atual.length, 2) - 1;
-  const max = Math.max(1, ...atual, ...anterior) * 1.08;
+  const pico = Math.max(1, ...atual, ...anterior);
+  const alvo = meta && meta > 0 && meta <= pico * 2.2 ? meta : null;
+  const max = Math.max(pico, alvo ?? 0) * 1.08;
   const min = Math.min(0, ...atual, ...anterior);
   const limitar = (i: number) => Math.max(0, Math.min(i, fim));
   const x = (i: number) => i / fim * LARGURA;
@@ -82,7 +86,7 @@ export function LinhaDesempenho({ atual, anterior, totalDias, rotuloAtual, rotul
         onPointerDown={e => { e.currentTarget.focus({ preventScroll: true }); peloPonteiro(e); }}
         onPointerCancel={() => selecionar(null)} onBlur={() => selecionar(null)}>
         <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} preserveAspectRatio="none" aria-hidden>
-          {[8, 53, 98, 143].map(n => (
+          {(alvo === null ? [8, 53, 98, 143] : [53, 98, 143]).map(n => (
             <path key={n} d={`M0 ${n}H${LARGURA}`} stroke="var(--grade)" strokeDasharray="3 4" />
           ))}
           {anterior.length > 0 && (
@@ -95,6 +99,7 @@ export function LinhaDesempenho({ atual, anterior, totalDias, rotuloAtual, rotul
             </g>
           )}
         </svg>
+        {alvo !== null && <span className="linha-meta" style={{ top: `${y(alvo) / ALTURA * 100}%` }} aria-hidden><b>Meta</b></span>}
         {ponto != null && <i className="ponto" style={{ left: posicao, top: `${y(ponto) / ALTURA * 100}%` }} />}
         {dia !== null && !hidden && (
           <>

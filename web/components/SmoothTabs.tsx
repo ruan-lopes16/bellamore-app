@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { movimentoReduzido } from '@/lib/aparelho';
 
 export type SmoothTabItem = {
   key: string;
@@ -43,6 +44,17 @@ export function SmoothTabs({
       setIndicator({ left: bRect.left - cRect.left, width: bRect.width });
     }
   }, [active, tabs]);
+
+  // No celular a aba ativa pode estar cortada na borda: rola só a barra, com folga para ver que há mais.
+  useEffect(() => {
+    const btn = btnRefs.current[active];
+    const rolo = containerRef.current?.parentElement;
+    if (!btn || !rolo || rolo.scrollWidth <= rolo.clientWidth) return;
+    const b = btn.getBoundingClientRect();
+    const r = rolo.getBoundingClientRect();
+    const left = b.right + 40 > r.right ? b.right + 40 - r.right : Math.min(0, b.left - 40 - r.left);
+    if (left) rolo.scrollBy({ left, behavior: movimentoReduzido() ? 'auto' : 'smooth' });
+  }, [active, tabs.length]);
 
   const isPill = variant === 'pill';
   const activeItem = tabs.find(t => t.key === active);
@@ -103,7 +115,7 @@ export function SmoothTabs({
             style={active === t.key && !isPill ? { color: t.activeColor ?? 'var(--color-accent)' } : undefined}
             className={
               isPill
-                ? `relative z-10 flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors duration-200 ${active === t.key ? 'text-white' : `${fundo === 'neutro' ? 'text-text-3' : 'text-text-2'} hover:text-text`}`
+                ? `relative z-10 flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors duration-200 ${active === t.key ? 'text-on-solid' : `${fundo === 'neutro' ? 'text-text-3' : 'text-text-2'} hover:text-text`}`
                 :`relative z-10 flex-shrink-0 flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold transition-colors duration-200 ${active === t.key ? '' : 'text-text-3 hover:text-text'}`
             }
           >

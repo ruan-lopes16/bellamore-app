@@ -17,7 +17,7 @@ export default function ErroPermissoes() {
       </p>
       <button type="button" onClick={() => window.location.reload()}
         className="press px-4 h-10 rounded-2xl text-sm font-bold"
-        style={{ background: 'var(--color-primary)', color: '#fff', fontFamily: 'var(--font-sans)' }}>
+        style={{ background: 'var(--color-primary)', color: 'var(--color-on-solid)', fontFamily: 'var(--font-sans)' }}>
         Tentar de novo
       </button>
     </div>

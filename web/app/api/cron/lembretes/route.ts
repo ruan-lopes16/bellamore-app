@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Motor de lembretes de atendimento. Chamado a cada ~5 min pelo pg_cron
- * (migration 071). Envia 1 push único, 30 min antes de cada atendimento
- * (agendado ou confirmado), pelo web push e pelo app nativo (Expo, só nos
- * aparelhos da mesma empresa — tabela push_dispositivos, migration 097).
+ * (migration 071). Envia 1 push único antes de cada atendimento (agendado ou
+ * confirmado), com a antecedência da empresa e a observação da cliente
+ * (migration 115), pelo web push e pelo app nativo (Expo, só nos aparelhos da
+ * mesma empresa — tabela push_dispositivos, migration 097).
  *
  * Idempotente: `agendamentos.lembrete_30min_em` é marcado antes de enviar e
  * só se ainda estiver vazio, então o lembrete nunca repete; cada canal falha

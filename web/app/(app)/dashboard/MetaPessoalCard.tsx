@@ -63,7 +63,7 @@ export default function MetaPessoalCard({ metaInicial, faturamentoBrutoMes, empr
               className="w-full h-10 pl-9 pr-3.5 rounded-xl border border-border bg-bg text-text text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"/>
           </div>
           <button onClick={salvar} disabled={salvando}
-            className="h-10 px-4 rounded-xl bg-primary text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-50">
+            className="h-10 px-4 rounded-xl bg-primary text-on-solid text-sm font-semibold hover:opacity-90 transition disabled:opacity-50">
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
           <button onClick={() => setEditando(false)}

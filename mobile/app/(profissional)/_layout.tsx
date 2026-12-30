@@ -1,30 +1,27 @@
 import { View } from 'react-native';
-import { Home, CalendarDays, Tag, Package, Percent, Settings } from 'lucide-react-native';
+import { CalendarDays, LayoutDashboard, Package, Percent, Settings, Tag } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import { BannerConvites } from '@/components/BannerConvites';
-import { usePreferenciaTema, PALETA_ESCURA } from '@/lib/tema';
+import { useTemaGlobal } from '@/lib/tema';
+import { BarraAbas, type Aba } from '@/components/BarraAbas';
+
+const ABAS: Aba[] = [
+  { rota: 'inicio', nome: 'Início', icone: LayoutDashboard },
+  { rota: 'agenda', nome: 'Agenda', icone: CalendarDays },
+  { rota: 'servicos', nome: 'Serviços', icone: Tag },
+  { rota: 'pacotes', nome: 'Pacotes', icone: Package },
+  { rota: 'comissoes', nome: 'Comissões', icone: Percent },
+  { rota: 'configuracoes', nome: 'Ajustes', icone: Settings },
+];
+/** Detalhe e formulário acendem Agenda; os avisos, abertos pelo sino, acendem Início. */
+const donaDaRota = (rota: string) => (rota === 'notificacoes' ? 'inicio' : 'agenda');
 
 export default function ProfissionalLayout() {
-  // Barra de abas no tema da pessoa (modo escuro); as telas não migradas seguem claras.
-  const escuro = usePreferenciaTema().esquema === 'escuro';
+  const { C } = useTemaGlobal();
   return (
-    <View style={{ flex: 1 }}>
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: escuro ? PALETA_ESCURA.accent : '#2C1750',
-        tabBarInactiveTintColor: escuro ? PALETA_ESCURA.text3 : '#685E79',
-        tabBarStyle: escuro
-          ? { borderTopColor: PALETA_ESCURA.border, backgroundColor: PALETA_ESCURA.surface }
-          : { borderTopColor: '#f3e8ff' },
-      }}
-    >
-      <Tabs.Screen name="inicio"        options={{ title: 'Início',       tabBarIcon: ({ color }) => <Home color={color} size={20} /> }} />
-      <Tabs.Screen name="agenda"        options={{ title: 'Agenda', tabBarIcon: ({ color }) => <CalendarDays color={color} size={20} /> }} />
-      <Tabs.Screen name="servicos"      options={{ title: 'Serviços',     tabBarIcon: ({ color }) => <Tag color={color} size={20} /> }} />
-      <Tabs.Screen name="pacotes"       options={{ title: 'Pacotes',      tabBarIcon: ({ color }) => <Package color={color} size={20} /> }} />
-      <Tabs.Screen name="comissoes"     options={{ title: 'Comissões',    tabBarIcon: ({ color }) => <Percent color={color} size={20} /> }} />
-      <Tabs.Screen name="configuracoes" options={{ title: 'Ajustes',      tabBarIcon: ({ color }) => <Settings color={color} size={20} /> }} />
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <Tabs screenOptions={{ headerShown: false }} tabBar={p => <BarraAbas {...p} abas={ABAS} dona={donaDaRota} />}>
+      {ABAS.map(a => <Tabs.Screen key={a.rota} name={a.rota} options={{ title: a.nome }} />)}
       {/* Rota que não é aba */}
       <Tabs.Screen name="agendamento/[id]" options={{ href: null }} />
       {/* Exceção à decisão de 02/10 (sem telas novas aqui): só o botão do horário vazio e o "Editar" chegam nela. */}

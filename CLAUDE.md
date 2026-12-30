@@ -63,7 +63,15 @@
 - Menu do web: tela atual em cor cheia com o menu aberto e só o ícone aceso com ele recolhido. O nome do estúdio nunca é cortado (quebra em linhas), o botão de recolher fica no topo, e a barra de cima vai de ponta a ponta, com o perfil na borda direita (2026-12-26).
 - Comissões (gestão): entra nos 3 números e na lista fechada; tocar na profissional mostra bruto, comissão e serviços feitos (cada serviço conta, inclusive o extra da comanda); as comissões uma a uma ficam em "Ver histórico" (2026-12-26).
 - Trava de acesso: sem login, vínculo ativo ou permissão, nada abre nem grava (web, app e banco). Últimos 5 logins ficam na Equipe: a dona sempre vê; a gestora só com a permissão extra "Ver últimos acessos", desligada por padrão (2026-12-26).
+- Modo escuro do web segue o protótipo aprovado (tons de ameixa), e o PIX usa o símbolo oficial, nunca o raio. O redesenho das telas entra em etapas, cada uma com o aval do dono (2026-12-27).
 - Ícone do produto no PDV: escolhido por produto (desenho e cor), no web e no app; sem escolha, sai do nome (2026-12-26).
+- Observações de atendimento: uma por cliente e procedimento, com campos montados por categoria ou serviço; aparecem ao agendar e no aviso antes do horário. Anotar exige `clientes.editar`; montar os campos, `servicos.gerenciar`; antecedência e observação no aviso, só a dona (2026-12-27).
+- Meta do estúdio por mês: cada mês pode ter a própria; sem ela vale a meta geral (2026-12-30).
+- "Esqueci a senha" confere se o e-mail tem conta e só então envia o link (2026-12-30).
+- Ícones seguem um padrão só: lucide, traço 2; marca que o lucide não tem (PIX, WhatsApp) é desenhada em linha na mesma grade, nunca preenchida nem de outra coleção (2026-12-30).
+- No Início do celular, a próxima cliente é um card (2026-12-30).
+- No Novo agendamento, Serviço vem antes de Pacote (2026-12-30).
+- Categorias de serviço são da empresa, todas com editar e excluir, sem cadeado: as que vinham prontas viraram sugestões (na criação do estúdio, em Serviços e no cadastro do serviço). Categoria com serviços não pode ser excluída, e a tela diz quantos são (2026-12-30).
 
 ---
 
@@ -225,3 +233,84 @@
 - O ícone aparece em Vendas e no cadastro do produto. Produto criado pelo "Comprei" nasce no automático; a escolha é feita ao editar.
 - Na Comanda os produtos continuam numa lista só de nomes.
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos.
+
+### 2026-12-27 — Modo escuro e símbolo do PIX no web (etapa 1 do protótipo)
+- O app do celular continua com as cores antigas no escuro e com o ícone de PIX errado no Financeiro (etapa 6).
+- Item inativo ou já lido fica esmaecido de propósito, abaixo de 4,5:1 nos dois temas.
+- Conferido no navegador com dados fictícios (claro, escuro, computador, tablet e celular), sem aparelho de verdade nem Safari.
+
+### 2026-12-27 — Início, Agenda e Comanda no web (etapa 2 do protótipo)
+- Sem migration. O app do celular não mudou: ele ainda compara a receita com o mês anterior inteiro (etapa 6).
+- Comanda sem horário com produto, fechada por profissional sem permissão de estoque ou vendas: o banco recusa a baixa (F3, já existia).
+- Trocar de dia com uma comanda aberta descarta o que não foi salvo (já era assim); pelo teclado, a troca fica desligada enquanto ela está aberta.
+- Ficaram fora do protótipo, de propósito: a frase de comissão e o avanço da meta na tela de comanda fechada.
+- `html` e `body` usam `overflow-x: clip`: com `hidden`, nenhum `position: sticky` funcionava. Não voltar para `hidden`.
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Clientes, Vendas e Estoque no web (etapa 3 do protótipo)
+- Sem migration. O app do celular não mudou (etapa 6).
+- Ritmo de retorno usa a média entre as visitas concluídas; média fora de 7 a 119 dias não gera previsão, e serviço extra ou venda avulsa não contam como visita.
+- Aviso de telefone repetido no cadastro da cliente é só aviso, e compara apenas com as clientes que a pessoa pode ver.
+- Na ficha em edição, Esc não descarta o que foi digitado: use "Cancelar".
+- "Comprei a lista toda" traz os produtos sem quantidade: a sugestão de compra aparece só na lista de Hoje.
+- Em Vendas, F leva ao botão "Finalizar venda"; quem registra é o Enter, como na Comanda.
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Financeiro, Comissões e Relatórios no web (etapa 4 do protótipo)
+- Sem migration. No app do celular só mudou o ponto decimal das porcentagens ("33,3%"); o resto fica para a etapa 6.
+- Em Relatórios, "Mês anterior" e "Próximo mês" viraram as setas do Mês, que vão quantos meses para trás for preciso e só um para a frente.
+- Insumos consumidos: a ordem e as barras são por custo (gramas não se comparam com unidades).
+- "Quando o estúdio enche" conta todo atendimento marcado, menos cancelado e falta; o que cruza a meia-noite fica no dia em que começou.
+- "Horas por dia trabalhado" soma a duração marcada dos concluídos, não o tempo real; dois atendimentos ao mesmo tempo somam os dois.
+- "Produtos vendidos" junta venda avulsa e da comanda e usa o preço da venda; "Parado em estoque" e a margem usam o custo de hoje.
+- "Situação da carteira" é sempre a de hoje, não a do período, e a mesma cliente pode estar em mais de um grupo.
+- `FinanceMonthCalendar` não é mais usado pelo Financeiro do web (ficou com o teste dele).
+- Conferido no navegador com dados fictícios (teclado, toque, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, aparelho de verdade nem Safari.
+
+### 2026-12-27 — Serviços, Equipe, Configurações, Notificações e entrada no web (etapa 5 do protótipo)
+- Sem migration. O app do celular não mudou (etapa 6).
+- Do protótipo ficaram de fora, por falta de suporte no sistema: "Reenviar convite", "Enviar link de senha" pela Equipe, "Serviços que faz" e o código de 6 dígitos para a senha (o app usa link por e-mail).
+- Em Configurações, a barra "Salvar" vale para os dados do estúdio e o perfil; Cartões, Permissões, Observações no aviso e Aparência gravam no próprio lugar. Alteração por salvar continua ao trocar de assunto, menos a das Permissões, que pede confirmação.
+- O texto antigo dizia que a taxa de cancelamento era cobrada sozinha; o sistema pergunta antes, e a tela agora diz isso.
+- Criar o estúdio virou dois passos (nome; telefone e endereço); nada é gravado antes do último.
+- Os serviços que passam na capa da entrada são enfeite fixo, não dados do estúdio.
+- A tela de entrar continua sem link para "Criar conta": o cadastro é por convite (já era assim).
+- `tests/e2e/smoke.spec.ts` foi ajustado ao novo título, mas não foi rodado.
+- Conferido no navegador com dados fictícios (teclado, toque, movimento reduzido, contraste, claro, escuro, computador, tablet, celular, dona, gestão e profissional), sem banco real, e-mail de verdade, aparelho de verdade nem Safari.
+
+### 2026-12-28 — App do celular (etapa 6 do protótipo)
+- Sem migration e sem biblioteca nova. As fontes Fraunces e Plus Jakarta Sans saíram do `package.json`; a Schibsted Grotesk vem de `mobile/assets/fonts`.
+- Na barra de baixo da gestão, a Comanda entrou no lugar do Financeiro, que agora fica em Mais.
+- No Início, o mês é comparado com o mesmo trecho do mês anterior (igual ao web), não mais com o mês inteiro.
+- O detalhe do atendimento da profissional mostrava o valor cheio do serviço como comissão; agora mostra a comissão dela.
+- CNPJ: o app só confere os números quando ele foi alterado; o web confere sempre.
+- Semana em faixas, arrastar para mudar de horário e escolha de profissionais por checkbox continuam só no web.
+- O app roda no Hermes: `findLast`, `toSorted`, `structuredClone` e `\p{…}` podem faltar lá, e o teste `app-motor-hermes` recusa esses usos em `mobile/` e `shared/`.
+- Conferido numa prévia no navegador com dados fictícios (claro, escuro, gestão e profissional) e com o pacote Android e iOS montado pelo Metro/Hermes sem erro. Falta conferir em aparelho de verdade (teclado, voltar do Android, leitor de tela, câmera e galeria) e com o banco real.
+
+### 2026-12-27 — Observações de atendimento (115)
+- A 115 precisa ser aplicada depois da 114. Em banco sem ela, as telas escondem as observações, a nota do horário segue como antes e o aviso sai 30 min antes, sem observação.
+- O texto da observação aparece na tela bloqueada do celular; a dona pode desligar em Configurações → Notificações.
+- As fotos de uma cliente excluída continuam no Storage.
+- No app, a foto vem só da galeria e vai comprimida, sem reduzir as dimensões. O texto da permissão de fotos mudou no `app.json` e só vale num build novo.
+- `mobile/app.json` aponta para `./assets/icon.png`, `splash.png`, `adaptive-icon.png` e `favicon.png`, que não estão no repositório (já era assim).
+- Web conferido no navegador com dados fictícios (claro, escuro, computador, tablet e celular). O app foi conferido numa prévia no navegador, nos dois temas, não em aparelho; o envio do aviso foi coberto por testes, sem push de verdade.
+
+### 2026-12-30 — Ajustes do PWA, metas por mês (116) e e-mail conferido (117)
+- A 116 e a 117 precisam ser aplicadas. Sem a 116, a tela mostra só a meta geral; sem a 117, o link é enviado como antes, com a mensagem antiga.
+- Conferir o e-mail revela a quem perguntar se ele tem conta. A 117 limita a 10 consultas por 15 minutos em cada endereço de internet; várias pessoas na mesma rede dividem esse limite.
+- As metas por mês são do estúdio; a meta pessoal da profissional continua uma só.
+- Na Agenda do celular (até 1023 px) quem rola é a página, e a tela abre no alto do dia; "Agora" leva ao horário. No computador a grade continua com rolagem própria.
+- Em tela de toque a data aparece como dd/mm/aaaa; no computador segue o campo do navegador. O campo de horário não mudou.
+- Web conferido no navegador com dados fictícios (claro, escuro, celular e computador), sem iPhone de verdade nem banco real. O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-30 — Categorias editáveis (118), topo do PWA, atalhos e avisos
+- A 118 precisa ser aplicada depois da 117. Sem ela, dá para criar, editar e excluir as categorias da empresa, mas as antigas em uso aparecem sem os botões até a migration convertê-las.
+- Topo do PWA no iPhone: mesmo com status bar `default`, faixa opaca e o app reinstalado, o iPhone do dono (390x844, 2026-12-30) abre a página por baixo do relógio com safe area 0, e o iOS desenha uma névoa clara até uns 80px. Nada na página a desliga. `TOPO_NOFLASH_SCRIPT` (`web/lib/aparelho.ts`) reconhece esse modo e reserva a altura do relógio do modelo mais 30px, então a faixa roxa fica mais alta e a névoa continua atrás do relógio. Janela ou aviso que abre no alto precisa descontar `var(--bm-topo-seguro)`. Se a Apple corrigir a safe area, a reserva sai sozinha.
+- Linha do dia no Início: horários perto um do outro descem de linha quando o nome não cabe ao lado (`pistas.ts`, largura estimada por letra), então dias cheios ficam mais altos.
+- "Outros" virou "Sem categoria" em todas as telas, inclusive para os serviços antigos marcados como "outros".
+- Se as categorias falharem na criação do estúdio, ele abre sem elas e sem aviso; as sugestões continuam em Serviços.
+- Além do resumo do dia e do aviso antes do atendimento, o push também sai para bloqueio de agenda (pedido, aprovado, recusado) e troca de login.
+- O resumo das 07:00 da profissional mostra a comissão do dia, que nesse horário costuma ser R$ 0,00.
+- Lembretes (branch `fix/lembretes-pwa`, trazida para cá): a 115 dela ficou de fora, porque `trg_agendamento_novo_aviso` já refaz o aviso ao remarcar. O aviso vale até a hora do início; quem marca com menos de 5 minutos pode não receber, porque o cron roda a cada 5. Só o web push repete a tentativa em falha passageira; o app nativo, não.
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.

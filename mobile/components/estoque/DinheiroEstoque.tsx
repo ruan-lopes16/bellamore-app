@@ -1,9 +1,11 @@
 /** Aba "Dinheiro" do Estoque no app (igual ao web; exige `financeiro.ver`). */
 import { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Banknote, CheckCircle2, PackageCheck } from 'lucide-react-native';
 import { useTema } from '@/lib/tema';
 import { useDinheiroEstoque } from '@/hooks/useEstoque';
-import { SkLista } from '@/components/Esqueleto';
+import { Sk } from '@/components/Esqueleto';
+import { Atalho, Erro, F, Linha, Numeros, Painel, QuadroIcone, TituloPainel, Vazio } from '@/components/Pecas';
 import { SecretText } from '@/components/Secret';
 import { SeletorMes } from '@/components/SeletorMes';
 import { formatarMoeda } from '@shared/moeda';
@@ -20,95 +22,72 @@ export function DinheiroEstoque({ valorParado, onFinanceiro }: {
   const { data: dados, error, refetch } = useDinheiroEstoque(mes);
   const hoje = hojeBRT();
   const erro = error ? (error instanceof Error ? error.message : 'Não foi possível carregar o dinheiro do estoque.') : '';
-  const texto = (size: number, cor: string, forte = false) =>
-    ({ fontFamily: forte ? 'PlusJakartaSans_600SemiBold' : 'PlusJakartaSans_400Regular', fontSize: size, color: cor }) as const;
-  const painel = { marginHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' as const };
-  const cartoes: { rotulo: string; valor: number | null; apoio: string }[] = [
-    { rotulo: 'Parado em produtos', valor: valorParado, apoio: 'O que tem hoje, a preço de custo' },
-    { rotulo: 'Compras pagas', valor: dados?.pagas ?? null, apoio: 'Saiu do caixa neste mês' },
-    { rotulo: 'Falta pagar', valor: dados?.aPagar ?? null, apoio: 'Todas as contas de produtos em aberto' },
-    { rotulo: 'Ganho com revenda', valor: dados ? dados.vendas - dados.custoVendido : null, apoio: dados ? `Vendeu ${formatarMoeda(dados.vendas)}, custou ${formatarMoeda(dados.custoVendido)}` : '' },
-  ];
+  const valor = (v: number | null) => (v === null ? '—' : formatarMoeda(v));
   const maior = Math.max(1, ...(dados?.motivos.map(m => m.custo) ?? []));
-  const titulo = { ...texto(15, C.text, true), marginHorizontal: 16, marginTop: 22, marginBottom: 6 };
+  const linhas = { paddingHorizontal: 16, paddingBottom: 16, gap: 10 } as const;
 
   return (
-    <View>
-      <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: 'row' }}>
+    <View style={{ gap: 14, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row' }}>
         <SeletorMes rotulo={rotuloMesAno(mes)} onAnterior={() => setMes(m => somarMeses(m, -1))}
           onSeguinte={mes < chaveMesBRT(new Date()) ? () => setMes(m => somarMeses(m, 1)) : null} />
       </View>
-      {!!erro && (
-        <View style={{ ...painel, padding: 14, gap: 8, marginBottom: 12 }}>
-          <Text accessibilityRole="alert" style={texto(13, C.redTexto)}>{erro}</Text>
-          <TouchableOpacity onPress={() => { refetch(); }}><Text style={texto(13, C.primaryTexto, true)}>Tentar de novo</Text></TouchableOpacity>
-        </View>
-      )}
-      <View style={painel}>
-        {cartoes.map((c, i) => (
-          <View key={c.rotulo} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
-            <View style={{ flex: 1 }}>
-              <Text style={texto(13.5, C.text, true)}>{c.rotulo}</Text>
-              {!!c.apoio && <SecretText style={{ ...texto(12, C.text3), marginTop: 2 }}>{c.apoio}</SecretText>}
-            </View>
-            {c.valor === null ? <Text style={texto(17, C.text4, true)}>—</Text> : <SecretText style={texto(17, C.text, true)}>{formatarMoeda(c.valor)}</SecretText>}
-          </View>
-        ))}
-      </View>
+      {!!erro && <Painel style={{ padding: 16 }}><Erro texto={erro} aoTentar={() => { refetch(); }} /></Painel>}
+      <Numeros itens={[
+        { rotulo: 'Parado em produtos', valor: valor(valorParado), sigiloso: valorParado !== null, apoio: 'Hoje, a preço de custo' },
+        { rotulo: 'Compras pagas', valor: valor(dados?.pagas ?? null), sigiloso: !!dados, apoio: 'Saiu do caixa neste mês' },
+        { rotulo: 'Falta pagar', valor: valor(dados?.aPagar ?? null), sigiloso: !!dados, apoio: 'Todas as contas de produtos em aberto' },
+        { rotulo: 'Ganho com revenda', valor: valor(dados ? dados.vendas - dados.custoVendido : null), sigiloso: !!dados,
+          apoio: dados ? <SecretText style={{ fontFamily: F.normal, fontSize: 12.5, color: C.text3 }}>{`Vendeu ${formatarMoeda(dados.vendas)}, custou ${formatarMoeda(dados.custoVendido)}`}</SecretText> : undefined },
+      ]} />
 
       {!erro && (
         <>
-          <Text style={titulo}>Para onde foi, sem ser venda</Text>
-          <Text style={{ ...texto(12.5, C.text3), marginHorizontal: 16, marginBottom: 10 }}>
-            A preço de custo. É só para acompanhar: o gasto já entrou no lucro quando a compra foi paga.
-          </Text>
-          {!dados ? <SkLista linhas={3} /> : dados.motivos.length === 0 ? <Text style={{ ...texto(13.5, C.text3), marginHorizontal: 16 }}>Nenhuma saída neste mês.</Text> : (
-            <View style={{ ...painel, padding: 14, gap: 16 }}>
-              {GRUPOS_MOTIVO.filter(g => dados.motivos.some(m => m.grupo === g.key)).map(g => {
-                const lista = dados.motivos.filter(m => m.grupo === g.key);
-                return (
-                  <View key={g.key} style={{ gap: 10 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={texto(13.5, C.text, true)}>{g.rotulo}</Text>
-                      <SecretText style={texto(13.5, C.text, true)}>{formatarMoeda(lista.reduce((s, m) => s + m.custo, 0))}</SecretText>
-                    </View>
-                    {lista.map(m => (
-                      <View key={m.key}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-                          <Text style={{ ...texto(13, C.text2), flex: 1 }}>{m.rotulo} ({m.saidas})</Text>
-                          <SecretText style={texto(13, C.text2)}>{formatarMoeda(m.custo)}</SecretText>
-                        </View>
-                        <View style={{ height: 6, borderRadius: 3, backgroundColor: C.bg, marginTop: 4 }}>
-                          <View style={{ height: 6, borderRadius: 3, width: `${(m.custo / maior) * 100}%`, backgroundColor: g.key === 'perda' ? C.rose : C.primary }} />
-                        </View>
+          <Painel>
+            <TituloPainel titulo="Para onde foi, sem ser venda" apoio="A preço de custo. É só para acompanhar: o gasto já entrou no lucro quando a compra foi paga." />
+            {!dados ? <View style={linhas}><Sk h={14} /><Sk h={14} w="70%" /></View> : dados.motivos.length === 0 ? <Vazio icone={PackageCheck} titulo="Nenhuma saída neste mês." /> : (
+              <View style={{ ...linhas, gap: 18, paddingTop: 6 }}>
+                {GRUPOS_MOTIVO.filter(g => dados.motivos.some(m => m.grupo === g.key)).map(g => {
+                  const lista = dados.motivos.filter(m => m.grupo === g.key);
+                  return (
+                    <View key={g.key} style={{ gap: 10 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                        <Text style={{ flex: 1, fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{g.rotulo}</Text>
+                        <SecretText style={{ fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{formatarMoeda(lista.reduce((soma, m) => soma + m.custo, 0))}</SecretText>
                       </View>
-                    ))}
-                  </View>
-                );
-              })}
-            </View>
-          )}
+                      {lista.map(m => (
+                        <View key={m.key}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                            <Text style={{ flex: 1, fontFamily: F.normal, fontSize: 14, color: C.text2 }}>{m.rotulo} ({m.saidas})</Text>
+                            <SecretText style={{ fontFamily: F.semi, fontSize: 14, color: C.text2 }}>{formatarMoeda(m.custo)}</SecretText>
+                          </View>
+                          <View style={{ height: 7, borderRadius: 4, backgroundColor: C.trilho, marginTop: 5 }}>
+                            <View style={{ height: 7, borderRadius: 4, width: `${(m.custo / maior) * 100}%`, backgroundColor: g.key === 'perda' ? C.rose : C.accent }} />
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </Painel>
 
-          <Text style={{ ...titulo, marginBottom: 10 }}>Contas de produtos a pagar</Text>
-          {!dados ? <SkLista linhas={3} /> : dados.proximas.length === 0 ? <Text style={{ ...texto(13.5, C.text3), marginHorizontal: 16 }}>Nada a pagar.</Text> : (
-            <View style={painel}>
-              {dados.proximas.slice(0, 6).map((d, i) => {
+          <Painel>
+            <TituloPainel titulo="Contas de produtos a pagar" acao={dados && dados.proximas.length > 0
+              ? <Atalho texto={dados.proximas.length > 6 ? `Mais ${dados.proximas.length - 6} no Financeiro` : 'Abrir Financeiro'} onPress={onFinanceiro} /> : undefined} />
+            {!dados ? <View style={linhas}><Sk h={14} /><Sk h={14} w="70%" /></View> : dados.proximas.length === 0 ? <Vazio icone={CheckCircle2} titulo="Nada a pagar." /> : (
+              dados.proximas.slice(0, 6).map((d, i) => {
                 const atrasada = !!d.vencimento && d.vencimento < hoje;
                 return (
-                  <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.bg }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={texto(13.5, C.text)}>{d.descricao}{d.parcela ? ` (${d.parcela})` : ''}</Text>
-                      <Text style={{ ...texto(12, atrasada ? C.rose : C.text3), marginTop: 2 }}>{d.vencimento ? `${atrasada ? 'Venceu' : 'Vence'} em ${rotuloDataBR(d.vencimento)}` : 'Sem vencimento'}</Text>
-                    </View>
-                    <SecretText style={texto(13.5, C.text, true)}>{formatarMoeda(d.valor)}</SecretText>
-                  </View>
+                  <Linha key={d.id} primeira={i === 0} antes={<QuadroIcone icone={Banknote} tom={atrasada ? 'rosa' : 'ambar'} />} titulo={`${d.descricao}${d.parcela ? ` (${d.parcela})` : ''}`}
+                    depois={<SecretText style={{ fontFamily: F.semi, fontSize: 14.5, color: C.text }}>{formatarMoeda(d.valor)}</SecretText>}>
+                    <Text style={{ fontFamily: atrasada ? F.semi : F.normal, fontSize: 13.5, color: atrasada ? C.rose : C.text3 }}>{d.vencimento ? `${atrasada ? 'Venceu' : 'Vence'} em ${rotuloDataBR(d.vencimento)}` : 'Sem vencimento'}</Text>
+                  </Linha>
                 );
-              })}
-              <TouchableOpacity onPress={onFinanceiro} style={{ minHeight: 46, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: C.bg }}>
-                <Text style={texto(13, C.primaryTexto, true)}>{dados.proximas.length > 6 ? `Ver mais ${dados.proximas.length - 6} no Financeiro` : 'Abrir Financeiro'}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+              })
+            )}
+          </Painel>
         </>
       )}
     </View>

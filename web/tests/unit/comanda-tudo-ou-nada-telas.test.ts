@@ -111,7 +111,7 @@ describe('app', () => {
     // Trava: cliente, desconto, pagamentos e "Limpar"
     expect(vendas).toContain("pointerEvents={travada ? 'none' : 'auto'} style={{ opacity: travada ? 0.6 : 1 }}");
     expect(vendas).toContain('desabilitado={travada}');
-    expect(vendas).toContain('{cart.length > 0 && !travada && (');
+    expect(vendas).toMatch(/acao=\{cart\.length > 0 && !travada \? <Atalho [^\n]*texto="Limpar"/);
   });
 });
 
@@ -217,9 +217,11 @@ describe('web', () => {
     expect(vendas).toContain("tentativaFoiGravada(supabase, 'vendas', pendente.chave)");
     const iNova = vendas.indexOf('function novaVenda()');
     expect(vendas.slice(iNova, iNova + 200)).toContain('if (pendente) { conferirPendente(true); return; }');
-    // Trava: cliente + desconto e pagamentos em <fieldset disabled>, chips e "Limpar".
-    expect(vendas.match(/<fieldset disabled=\{carrinhoTravado\}/g)?.length).toBe(2);
-    expect(vendas).toContain('{cart.length > 0 && !carrinhoTravado && (');
+    // Trava: cliente, desconto e pagamentos no mesmo <fieldset disabled>, teclas 1 a 5 e "Limpar".
+    const travado = vendas.slice(vendas.indexOf('<fieldset disabled={carrinhoTravado}'), vendas.indexOf('</fieldset>'));
+    for (const parte of ['aria-label="Cliente"', 'aria-label="Desconto"', 'aria-label="Forma de pagamento"', 'data-valor-pagamento', 'dividirEmDuas']) expect(travado).toContain(parte);
+    expect(vendas).toMatch(/function escolherForma\([^)]*\) \{\s*if \(carrinhoTravado/);
+    expect(vendas).toMatch(/cart\.length > 0 && !carrinhoTravado && <button[^>]*onClick=\{limparVenda\}/);
   });
 
   it('o web nunca importa mobile/ e preserva CRLF', () => {

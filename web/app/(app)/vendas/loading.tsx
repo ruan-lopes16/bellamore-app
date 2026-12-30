@@ -6,17 +6,13 @@ import { CarregandoProdutos } from './Vitrine';
 export default function VendasLoading() {
   return (
     <div className="bm-page">
-      <SkCabecalho titulo="Vendas" apoio acoes={1} />
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <div>
-          <Sk className="h-10 w-full sm:max-w-md rounded-lg mb-3" />
-          <CarregandoProdutos />
-        </div>
-        <div className="hidden lg:flex flex-col gap-3 rounded-[10px] border border-border bg-surface p-4">
-          <Sk className="h-4 w-24" />
-          <Sk className="h-10 w-full rounded-lg" />
-          <Sk className="h-24 w-full rounded-lg" />
-          <Sk className="h-10 w-full rounded-lg" />
+      <SkCabecalho titulo="Vendas" apoio linha2={
+        <><Sk className="h-[42px] w-44 rounded-[11px]" /><Sk className="h-[42px] flex-1 min-w-[220px] sm:max-w-md rounded-[11px]" /></>
+      } />
+      <div className="vd">
+        <CarregandoProdutos />
+        <div className="hidden lg:flex flex-col gap-3 pc-painel p-5">
+          <Sk className="h-5 w-24" /><Sk className="h-40 w-full rounded-xl" /><Sk className="h-11 w-full rounded-xl" />
         </div>
       </div>
     </div>

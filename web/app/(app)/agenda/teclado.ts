@@ -1,8 +1,10 @@
 'use client';
 
-import { useRef, useState, useLayoutEffect, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useLayoutEffect, type KeyboardEvent } from 'react';
 import { addDays, addMonths, isSameDay } from 'date-fns';
 import { horariosDoDia, type Janela } from '@shared/agenda';
+import { atalhosLigados } from '@/lib/aparelho';
+import { camadaAberta } from '@/lib/atalhosTeclado';
 import { TL_HOUR_H, horaDoClique } from './visoes';
 
 const semAtalhos = (e: KeyboardEvent) =>
@@ -74,6 +76,64 @@ export function navegarSemana(e: KeyboardEvent<HTMLDivElement>) {
   const fim = lista.length - 1;
   const pos = e.key === 'Home' ? 0 : e.key === 'End' ? fim : indice + (e.key === 'ArrowUp' ? -1 : 1);
   lista[pos]?.focus();
+}
+
+/**
+ * No Dia, setas entre os cartões (atendimentos e bloqueios): para cima e para baixo na mesma
+ * profissional, para os lados vai ao cartão mais próximo em horário da coluna vizinha que tiver algum.
+ */
+export function navegarCartoes(e: KeyboardEvent<HTMLElement>) {
+  if (semAtalhos(e) || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  const alvo = (e.target as HTMLElement).closest<HTMLElement>('[data-cartao]');
+  const coluna = alvo?.closest<HTMLElement>('[data-coluna-prof]');
+  if (!alvo || !coluna) return;
+  const topo = (el: HTMLElement) => el.offsetTop;
+  const cartoes = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[data-cartao]')).sort((a, b) => topo(a) - topo(b));
+  const daqui = cartoes(coluna);
+  let destino: HTMLElement | undefined;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const colunas = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-coluna-prof]'));
+    const passo = e.key === 'ArrowRight' ? 1 : -1;
+    for (let i = colunas.indexOf(coluna) + passo; i >= 0 && i < colunas.length && !destino; i += passo) {
+      destino = cartoes(colunas[i]).sort((a, b) => Math.abs(topo(a) - topo(alvo)) - Math.abs(topo(b) - topo(alvo)))[0];
+    }
+  } else {
+    const pos = daqui.indexOf(alvo);
+    destino = daqui[e.key === 'Home' ? 0 : e.key === 'End' ? daqui.length - 1 : pos + (e.key === 'ArrowUp' ? -1 : 1)];
+  }
+  e.preventDefault();
+  const foco = destino?.matches('button') ? destino : destino?.querySelector<HTMLElement>('button');
+  foco?.focus({ preventScroll: true });
+  foco?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+const CAMPOS = 'input, textarea, select, [contenteditable=true]';
+
+export type AtalhosAgenda = {
+  visao: (v: 'timeline' | 'semana' | 'mes') => void;
+  periodo: (passo: 1 | -1) => void;
+  hoje: () => void;
+  buscar: () => void;
+};
+
+/** Uma tecla só: D, S e M trocam a visão, [ e ] o período, H volta para hoje e / leva à busca. */
+export function useAtalhosAgenda(acoes: AtalhosAgenda) {
+  const aoTeclar = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    if ((e.target as Element | null)?.closest?.(CAMPOS) || !atalhosLigados() || camadaAberta()) return;
+    const feito = {
+      d: () => acoes.visao('timeline'), s: () => acoes.visao('semana'), m: () => acoes.visao('mes'),
+      '[': () => acoes.periodo(-1), ']': () => acoes.periodo(1), h: () => acoes.hoje(), '/': () => acoes.buscar(),
+    }[e.key.toLowerCase()];
+    if (!feito) return;
+    e.preventDefault();
+    feito();
+  });
+  useEffect(() => {
+    const ouvir = (e: globalThis.KeyboardEvent) => aoTeclar(e);
+    document.addEventListener('keydown', ouvir);
+    return () => document.removeEventListener('keydown', ouvir);
+  }, []);
 }
 
 type Posicao = { coluna: number; linha: number };

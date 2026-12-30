@@ -34,3 +34,10 @@ export function validarServico(s: { nome: string; preco: number; duracao: number
   if (!duracaoValida(s.duracao)) return 'A duração deve ficar entre 5 minutos e 10 horas.';
   return null;
 }
+
+/** Margem sobre o preço, a partir do custo de insumos informado (null sem custo). */
+export function margemServico(s: { preco: number; custo: number }): number | null {
+  if (!(s.custo > 0) || !(s.preco > 0)) return null;
+  // Com custo, nunca arredonda para 100%.
+  return Math.min(99, Math.round((1 - s.custo / s.preco) * 100));
+}

@@ -97,7 +97,7 @@ export default function ConvitesRecebidosBanner({ semEmpresa = false }: { semEmp
               Recusar
             </button>
             <button type="button" disabled={!!ocupado} onClick={() => responder(c, true)}
-              className="h-9 px-4 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
+              className="h-9 px-4 rounded-xl bg-primary text-on-solid text-sm font-bold hover:bg-primary-dark transition disabled:opacity-50">
               {ocupado === c.id ? 'Aguarde...' : 'Aceitar'}
             </button>
           </div>

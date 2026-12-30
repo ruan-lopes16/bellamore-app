@@ -1,15 +1,24 @@
 import { View, ActivityIndicator } from 'react-native';
-import { Home, CalendarDays, Users, Wallet, MoreHorizontal } from 'lucide-react-native';
+import { CalendarDays, LayoutDashboard, MoreHorizontal, Receipt, Users } from 'lucide-react-native';
 import { Tabs, useSegments } from 'expo-router';
 import { BannerConvites } from '@/components/BannerConvites';
-import { usePreferenciaTema, PALETA_ESCURA } from '@/lib/tema';
+import { useTemaGlobal } from '@/lib/tema';
+import { BarraAbas, type Aba } from '@/components/BarraAbas';
+import { useBadgesMenu } from '@/hooks/useNotificacoes';
 import { SemAcesso } from '@/components/SemAcesso';
 import { usePermissoes } from '@/lib/permissions';
 import { permissaoDaRota } from '@shared/permissoes';
 
+/** A aba que fica acesa nas telas que não são aba: a da área a que a tela pertence. */
+function donaDaRota(rota: string): string {
+  if (rota === 'agendamento/[id]' || rota === 'novo-agendamento') return 'agenda';
+  if (rota === 'novo-cliente' || rota.startsWith('cliente/')) return 'clientes';
+  return 'mais';
+}
+
 export default function EmpresaLayout() {
-  // Barra de abas no tema da pessoa (modo escuro); as telas não migradas seguem claras.
-  const escuro = usePreferenciaTema().esquema === 'escuro';
+  const { C } = useTemaGlobal();
+  const { sino, comandas } = useBadgesMenu();
   const { pode, permissoesCarregadas, permissoesErro } = usePermissoes();
   // Guarda por rota, com o mesmo mapa do `exigirAcesso` do web: protege também o deep link.
   const segments = useSegments();
@@ -19,32 +28,27 @@ export default function EmpresaLayout() {
   const esperando = !!acesso && !permissoesCarregadas && !permissoesErro;
   const semAcesso = !!acesso && permissoesCarregadas && !pode(acesso);
 
+  // As mesmas cinco do web no celular. Financeiro fica em "Mais", com o resto do Caixa.
+  const abas: Aba[] = [
+    { rota: 'dashboard', nome: 'Início', icone: LayoutDashboard },
+    { rota: 'agenda', nome: 'Agenda', icone: CalendarDays, ponto: !!sino },
+    ...(pode('comanda.fechar') ? [{ rota: 'nova-comanda', nome: 'Comanda', icone: Receipt, ponto: !!comandas }] : []),
+    { rota: 'clientes', nome: 'Clientes', icone: Users },
+    { rota: 'mais', nome: 'Mais', icone: MoreHorizontal },
+  ];
+
   return (
-    <View style={{ flex: 1 }}>
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: escuro ? PALETA_ESCURA.accent : '#2C1750',
-        tabBarInactiveTintColor: escuro ? PALETA_ESCURA.text3 : '#685E79',
-        tabBarStyle: escuro
-          ? { borderTopColor: PALETA_ESCURA.border, backgroundColor: PALETA_ESCURA.surface }
-          : { borderTopColor: '#f3e8ff' },
-      }}
-    >
-      <Tabs.Screen name="dashboard"   options={{ title: 'Início',       tabBarIcon: ({ color }) => <Home color={color} size={20} /> }} />
-      <Tabs.Screen name="agenda"      options={{ title: 'Agenda',       tabBarIcon: ({ color }) => <CalendarDays color={color} size={20} /> }} />
-      <Tabs.Screen name="clientes"    options={{ title: 'Clientes',     tabBarIcon: ({ color }) => <Users color={color} size={20} /> }} />
-      <Tabs.Screen name="financeiro"  options={{ title: 'Financeiro',   tabBarIcon: ({ color }) => <Wallet color={color} size={20} />,
-        href: pode('financeiro.ver') ? undefined : null,
-      }} />
-      <Tabs.Screen name="mais"        options={{ title: 'Mais',         tabBarIcon: ({ color }) => <MoreHorizontal color={color} size={20} /> }} />
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <Tabs screenOptions={{ headerShown: false }} tabBar={p => <BarraAbas {...p} abas={abas} dona={donaDaRota} />}>
+      {abas.map(a => <Tabs.Screen key={a.rota} name={a.rota} options={{ title: a.nome }} />)}
+      {!abas.some(a => a.rota === 'nova-comanda') && <Tabs.Screen name="nova-comanda" options={{ href: null }} />}
       {/* Rotas que não são aba: sem isto o expo-router as exibe como abas */}
       {[
         'agendamento/[id]', 'cliente/[id]', 'cliente/[id]/anamnese', 'cliente/[id]/editar',
         'comissoes', 'configuracoes', 'convidar-profissional',
         'editar-pacote/[id]', 'editar-produto/[id]', 'editar-profissional/[id]', 'editar-servico/[id]',
-        'equipe', 'estoque', 'notificacoes', 'nova-comanda', 'nova-despesa', 'nova-retirada',
-        'novo-agendamento', 'novo-cliente', 'novo-pacote', 'novo-produto', 'novo-servico',
+        'equipe', 'estoque', 'financeiro', 'notificacoes', 'nova-despesa', 'nova-retirada',
+        'novo-agendamento', 'novo-cliente', 'novo-pacote', 'novo-produto', 'novo-servico', 'observacoes-servicos',
         'pacotes', 'relatorios', 'servicos', 'vendas',
       ].map((name) => (
         <Tabs.Screen key={name} name={name} options={{ href: null }} />
@@ -52,8 +56,8 @@ export default function EmpresaLayout() {
     </Tabs>
     <BannerConvites />
     {esperando && (
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: escuro ? PALETA_ESCURA.bg : '#F4F1EE', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={escuro ? PALETA_ESCURA.primaryTexto : '#2C1654'} />
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={C.primaryTexto} />
       </View>
     )}
     {semAcesso && <SemAcesso />}

@@ -1,0 +1,1125 @@
+/* Configurações: índice à esquerda, um assunto por vez, barra de salvar presa ao pé. */
+
+.cf {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 760px);
+  gap: 16px;
+  align-items: start;
+}
+.cf-menu {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.cf-menu > div {
+  display: grid;
+  gap: 2px;
+}
+.cf-menu > div + div {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-menu button,
+.cf-esp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--color-ink2);
+  font-size: 14.5px;
+  font-weight: 540;
+  text-align: left;
+  transition: background-color var(--bm-dur-estado), color var(--bm-dur-estado);
+}
+.cf-menu button > span {
+  flex: 1;
+  min-width: 0;
+}
+.cf-menu button > svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.cf-menu button > svg:last-child {
+  display: none;
+}
+/* Falta salvar: ponto no canto do ícone, sem tirar largura do nome. */
+.cf-menu button > i {
+  position: absolute;
+  top: 8px;
+  left: 25px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-rose);
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+.cf-menu button[aria-current] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 640;
+}
+.cf-menu button[aria-current] > svg {
+  color: inherit;
+}
+.cf-lado {
+  min-width: 0;
+}
+.cf-voltar {
+  display: none;
+}
+.cf-painel {
+  /* Sem corte: a barra de salvar e os títulos das colunas ficam presos ao rolar. */
+  overflow: visible;
+  padding: 24px 26px 28px;
+  animation: bm-stagger var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
+}
+.cf-painel > h2 {
+  margin-bottom: 18px;
+  font-size: 21px;
+  font-weight: 670;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.cf-painel h3,
+.gaveta .cf-bloco h3 {
+  margin: 24px 0 6px;
+  color: var(--color-ink);
+  font-size: 15.5px;
+  font-weight: 660;
+}
+.cf-painel .pc-nota {
+  margin-top: 14px;
+}
+.cf-apoio {
+  max-width: 68ch;
+  color: var(--color-ink3);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.cf-certo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-green);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+/* Linhas de liga e desliga viram uma lista com fios. */
+.cf-painel .pc-liga {
+  min-height: 60px;
+  padding: 11px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-painel :is(form, .cf-bloco, .cf-painel) > .pc-liga:first-of-type,
+.cf-painel h3 + .pc-liga,
+.cf-painel > h2 + .pc-liga {
+  border-top: 0;
+}
+.cf-painel .pc-liga small {
+  max-width: 62ch;
+}
+.cf-dentro {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0 20px;
+  animation: bm-stagger var(--bm-dur-estado) var(--bm-curva-chegada) backwards;
+}
+.cf-marcas {
+  display: grid;
+  gap: 2px;
+}
+/* Lado a lado só quando as duas opções cabem inteiras; senão o valor desce para a linha de baixo. */
+.cf-modo {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.cf-modo .pc-alternador button {
+  white-space: nowrap;
+}
+
+/* ── Barra de salvar ── */
+.cf-salvar {
+  position: sticky;
+  bottom: 18px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+  padding: 11px 12px 11px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 15px;
+  background: var(--color-raised);
+  box-shadow: 0 14px 40px #1b0f3326;
+  animation: cf-sobe var(--bm-dur-tela) var(--bm-curva-chegada) backwards;
+}
+@keyframes cf-sobe {
+  from {
+    transform: translateY(calc(14px * var(--bm-move)));
+    opacity: 0;
+  }
+}
+.cf-salvar > p {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 580;
+}
+.cf-salvar > .erro {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-red);
+}
+.cf-salvar > .erro > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.cf-salvar > span {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ── Dados do estúdio ── */
+.cf-campos {
+  display: grid;
+  gap: 15px;
+}
+.cf-campos > h3 {
+  margin: 8px 0 -4px;
+}
+.cf-logo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 4px;
+}
+.cf-logo > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border: 1.5px dashed var(--color-ink4);
+  border-radius: 20px;
+  background: var(--color-bg);
+  color: var(--color-ink3);
+}
+.cf-logo > button.com {
+  border: 1px solid var(--color-border);
+  /* A logo costuma vir com fundo transparente ou branco. */
+  background: #fff;
+}
+.cf-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cf-logo > div {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+.cf-logo b {
+  font-size: 15px;
+  font-weight: 640;
+}
+.cf-logo small {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.cf-logo .cmd-botao {
+  margin-top: 7px;
+}
+.cf-busca,
+.cf-pct,
+.cf-senha {
+  position: relative;
+  display: block;
+}
+.cf-busca > .pc-entrada {
+  padding-right: 38px;
+}
+.cf-busca > svg {
+  position: absolute;
+  top: 14px;
+  right: 13px;
+  color: var(--color-ink3);
+}
+.cf-pct > .pc-entrada {
+  padding-right: 34px;
+}
+.cf-pct > span {
+  position: absolute;
+  inset: 0 13px 0 auto;
+  display: flex;
+  align-items: center;
+  color: var(--color-ink3);
+  font-size: 14px;
+  pointer-events: none;
+}
+.cf-cidade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 76px;
+  gap: 12px;
+}
+
+/* ── Horários ── */
+.cf-dias > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-dias > li:first-child {
+  border-top: 0;
+}
+.cf-dias b {
+  flex: none;
+  width: 112px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.cf-dias .fechado b,
+.cf-fechado {
+  color: var(--color-ink3);
+  font-weight: 480;
+}
+.cf-fechado {
+  font-size: 14px;
+}
+.cf-das {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.cf-das > .pc-entrada {
+  width: 112px;
+  font-variant-numeric: normal;
+}
+.cf-das > [aria-invalid] {
+  border-color: var(--color-red);
+}
+.cf-faixa {
+  position: relative;
+  flex: 1;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--color-bg2);
+}
+.cf-faixa > i {
+  position: absolute;
+  inset: 0 calc((1 - var(--ate)) * 100%) 0 calc(var(--de) * 100%);
+  border-radius: 5px;
+  background: var(--color-accent);
+  transition: inset var(--bm-dur-tela) var(--bm-curva-chegada);
+}
+.cf-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 14.5px;
+}
+.cf-resumo > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cf-resumo b {
+  font-weight: 660;
+}
+
+/* ── Meta ── */
+.cf-valor {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg);
+  color: var(--color-ink3);
+  font-size: 19px;
+  font-weight: 600;
+  transition: border-color var(--bm-dur-estado), box-shadow var(--bm-dur-estado);
+}
+.cf-valor:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+.cf-valor > i {
+  font-style: normal;
+}
+.cf-valor > input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: clamp(30px, 7vw, 42px);
+  font-weight: 690;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  outline: none;
+  font-variant-numeric: normal;
+}
+.cf-pontas {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+
+/* ── Saldo ── */
+.cf-prazo {
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: end;
+}
+.cf-prazo .pc-filtros {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0 0 3px;
+}
+
+/* ── Cartões ── */
+.cf-bloco {
+  margin-top: 26px;
+}
+.cf-bloco h3 {
+  margin: 0 0 4px;
+}
+.cf-bloco-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cf-maquininha {
+  padding: 16px 0 18px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-bloco-topo + .cf-maquininha {
+  border-top: 0;
+}
+.cf-maquininha > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 10px;
+}
+.cf-maquininha > header > div {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cf-maquininha header b,
+.cf-maquininha header small {
+  display: block;
+}
+.cf-maquininha header b {
+  font-size: 15px;
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.cf-maquininha header small {
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.cf-maquininha-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.cf-taxas {
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: normal;
+}
+.cf-taxas th,
+.cf-taxas td {
+  padding: 8px 10px 8px 0;
+  text-align: right;
+}
+.cf-taxas th:first-child {
+  text-align: left;
+}
+.cf-taxas thead th {
+  color: var(--color-ink3);
+  font-size: 13px;
+  font-weight: 560;
+}
+.cf-taxas tbody tr {
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-taxas tbody th {
+  font-weight: 580;
+}
+.cf-taxas :is(th, td):last-child {
+  padding-right: 0;
+}
+.cf-maquininha > .cf-apoio {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cf-removidas {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.cf-bandeira {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+.cf-bandeira.inativa > .pc-entrada {
+  color: var(--color-ink3);
+}
+.cf-bandeira.removida {
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.cf-bandeira.removida > span {
+  flex: 1;
+}
+.cf-bandeira.nova {
+  gap: 8px;
+  margin-top: 6px;
+}
+.cf-bandeira > .cmd-botao {
+  flex: none;
+  min-height: 44px;
+}
+.gaveta.larga {
+  width: min(640px, 100vw);
+}
+.gaveta .cf-bloco {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.cf-nome-max {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 12px;
+}
+.cf-grade {
+  display: grid;
+  gap: 14px;
+}
+.cf-grade legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.cf-grade legend > small {
+  color: var(--color-ink3);
+  font-size: 13px;
+  font-weight: 440;
+}
+.cf-grade fieldset > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px 12px;
+}
+.cf-excecao {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ── Permissões ── */
+.cf-perm-busca {
+  margin: 14px 0 4px;
+}
+.cf-perm > .ag-visao {
+  max-width: 420px;
+}
+.cf-perm-topo,
+.cf-perm-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 88px;
+  align-items: center;
+  gap: 8px;
+}
+.cf-perm-topo {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 13.5px;
+  text-align: center;
+}
+.cf-perm-topo b {
+  font-weight: 620;
+}
+.cf-perm-linha {
+  min-height: 56px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-perm h3 + .cf-perm-linha {
+  border-top: 0;
+}
+.cf-perm-linha > .pc-chave {
+  justify-self: center;
+}
+.cf-perm-linha b,
+.cf-perm-linha small {
+  display: block;
+}
+.cf-perm-linha b {
+  font-size: 14.5px;
+  font-weight: 560;
+}
+.cf-perm-linha small {
+  max-width: 58ch;
+  color: var(--color-ink3);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+.cf-perm-linha.pessoa {
+  grid-template-columns: minmax(0, 1fr) 190px;
+}
+.cf-perm-linha.pessoa > select {
+  min-height: 42px;
+  font-size: 14px;
+}
+.cf-perm-linha.excecao > select {
+  border-color: var(--color-accent);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 620;
+}
+.cf-perm-pessoas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cf-perm-pessoas > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 16px 6px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  transition: background-color var(--bm-dur-estado), border-color var(--bm-dur-estado);
+}
+.cf-perm-pessoas small {
+  display: block;
+  color: var(--color-ink3);
+  font-size: 12.5px;
+  font-weight: 440;
+}
+.cf-perm-pessoas > [aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.cf-perm-pessoas > [aria-pressed='true'] small {
+  color: var(--color-ink2);
+}
+.cf-historico {
+  margin-top: 12px;
+}
+.cf-historico > li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--color-border-soft);
+  font-size: 14px;
+}
+.cf-historico > li:first-child {
+  border-top: 0;
+}
+.cf-historico time {
+  color: var(--color-ink3);
+}
+
+/* ── Meu perfil ── */
+.cf-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.cf-pessoa > .retrato {
+  font-size: 23px;
+}
+.cf-pessoa b {
+  display: block;
+  font-size: 18px;
+  font-weight: 660;
+}
+.cf-pessoa small {
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.cf-linhas > li + li {
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-linhas button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 0;
+  text-align: left;
+}
+.cf-linhas button > span {
+  flex: 1;
+  min-width: 0;
+}
+.cf-linhas svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.cf-linhas b,
+.cf-linhas small {
+  display: block;
+}
+.cf-linhas b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.cf-linhas small {
+  color: var(--color-ink3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cf-linhas .perigo :is(b, svg) {
+  color: var(--color-red);
+}
+.janela.cf-janela {
+  width: min(430px, calc(100vw - 24px));
+}
+.cf-janela > form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.cf-acoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.cf-acoes > * {
+  flex: 1;
+  min-height: 46px;
+}
+.cf-senha > input {
+  padding-right: 48px;
+}
+.cf-senha > button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--color-ink3);
+}
+.cf-forca {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: -4px;
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.cf-forca > i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-border);
+  transition: background-color var(--bm-dur-estado);
+}
+.cf-forca > span {
+  grid-column: 1 / -1;
+}
+.cf-forca[data-n='1'] > i:nth-child(-n + 1) {
+  background: var(--color-red);
+}
+.cf-forca[data-n='2'] > i:nth-child(-n + 2) {
+  background: var(--color-amber);
+}
+.cf-forca[data-n='3'] > i:nth-child(-n + 3),
+.cf-forca[data-n='4'] > i {
+  background: var(--color-green);
+}
+
+/* ── Notificações ── */
+.cf-aparelho {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-surface2);
+}
+.cf-aparelho[data-estado='granted'] {
+  background: var(--color-green-soft);
+}
+.cf-aparelho > div {
+  flex: 1;
+  min-width: 0;
+}
+.cf-aparelho b,
+.cf-aparelho small {
+  display: block;
+}
+.cf-aparelho b {
+  font-size: 14.5px;
+  font-weight: 640;
+}
+.cf-aparelho small {
+  color: var(--color-ink2);
+  font-size: 13.5px;
+  text-wrap: pretty;
+}
+.cf-aparelho small.erro {
+  color: var(--color-red);
+}
+
+/* ── Aparência ── */
+.cf-temas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  max-width: 460px;
+  margin-bottom: 18px;
+}
+.cf-temas > button {
+  display: grid;
+  gap: 10px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+/* As miniaturas mostram cada tema como ele é, esteja qual estiver ligado. */
+.cf-mini {
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  height: 118px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f4f1f8;
+  box-shadow: 0 0 0 1px var(--color-border);
+  transition: box-shadow var(--bm-dur-estado);
+}
+.cf-mini > i {
+  background: #2c1750;
+}
+.cf-mini > span {
+  display: grid;
+  grid-template-rows: auto 1fr 1fr;
+  gap: 8px;
+  padding: 12px;
+}
+.cf-mini u {
+  width: 52%;
+  height: 9px;
+  border-radius: 4px;
+  background: #d9c9f5;
+}
+.cf-mini b {
+  border-radius: 7px;
+  background: #fffefc;
+}
+.cf-mini.escuro {
+  background: #15101f;
+}
+.cf-mini.escuro > i {
+  background: #26163f;
+}
+.cf-mini.escuro u {
+  background: #cdb8ff;
+}
+.cf-mini.escuro b {
+  background: #291f3d;
+}
+.cf-temas > [aria-pressed='true'] > .cf-mini {
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+.cf-temas > [aria-pressed='true'] {
+  color: var(--color-primary);
+}
+.cf-abre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 14.5px;
+}
+.cf-painel .ag-visao button {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.cf-abre > .ag-visao {
+  flex: 0 1 360px;
+}
+
+@media (hover: hover) {
+  .cf-menu button:not([aria-current]):hover {
+    background: var(--color-surface2);
+  }
+  .cf-linhas button:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cf-perm-pessoas > button:not([aria-pressed='true']):hover {
+    background: var(--color-surface2);
+  }
+}
+@media (max-width: 1180px) {
+  .cf {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .cf-faixa {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .cf {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-menu {
+    position: static;
+    gap: 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .cf-menu > div {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+  .cf-menu > div + div {
+    padding-top: 0;
+  }
+  .cf-menu button,
+  .cf-esp {
+    min-height: 54px;
+    padding: 0 16px;
+    border-radius: 0;
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+  .cf-menu button + button {
+    border-top: 1px solid var(--color-border-soft);
+  }
+  .cf-menu button[aria-current] {
+    background: none;
+    color: var(--color-ink);
+    font-weight: 540;
+  }
+  .cf-menu button[aria-current] > svg {
+    color: var(--color-ink3);
+  }
+  .cf-menu button > svg:last-child {
+    display: block;
+  }
+  /* No índice o assunto fica guardado, sem desmontar: um rascunho aberto continua lá. */
+  .cf:not(.no-indice) > .cf-menu,
+  .cf.no-indice > .cf-lado {
+    display: none;
+  }
+  .cf-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    margin: -8px 0 4px -4px;
+    padding-right: 8px;
+    color: var(--color-primary);
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .cf-salvar {
+    bottom: calc(var(--bm-mobile-content-bottom) + 8px);
+  }
+}
+@media (max-width: 639px) {
+  .cf-painel {
+    padding: 18px 16px 22px;
+  }
+  .cf-dias > li {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 12px 0;
+  }
+  .cf-dias b {
+    flex: 1;
+  }
+  .cf-das {
+    flex-basis: 100%;
+  }
+  .cf-das > .pc-entrada {
+    flex: 1;
+    width: auto;
+  }
+  .cf-perm-topo,
+  .cf-perm-linha {
+    grid-template-columns: minmax(0, 1fr) 58px 78px;
+  }
+  .cf-perm-topo {
+    font-size: 12.5px;
+  }
+  .cf-perm-linha.pessoa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-prazo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-cidade {
+    grid-template-columns: minmax(0, 1fr) 76px;
+  }
+  .cf-cidade > :first-child {
+    grid-column: 1 / -1;
+  }
+  .cf-maquininha-acoes {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .cf-abre > .ag-visao {
+    flex-basis: 100%;
+  }
+  .cf-painel .ag-visao button {
+    padding: 0 4px;
+    font-size: 13.5px;
+  }
+  /* 16px é o mínimo para o iPhone não dar zoom; aqui o número é o assunto da tela. */
+  .cf-painel .cf-valor > input[inputmode] {
+    font-size: 32px !important;
+  }
+  .cf-bandeira.nova {
+    flex-wrap: wrap;
+  }
+  .cf-bandeira.nova > * {
+    flex: 1 1 100%;
+  }
+  .cf-aparelho {
+    flex-wrap: wrap;
+  }
+  .cf-aparelho > .cmd-botao {
+    flex-basis: 100%;
+  }
+  .cf-salvar {
+    padding: 12px;
+  }
+  .cf-salvar > span,
+  .cf-salvar .cmd-botao {
+    flex: 1;
+  }
+  .cf-historico > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-painel,
+  .cf-dentro,
+  .cf-salvar {
+    animation: none;
+  }
+}
+
+/* ── Meta de cada mês ── */
+.cf-metas {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-metas-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cf-painel .cf-metas-topo h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 670;
+}
+.cf-metas-ano {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+}
+.cf-metas-ano button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 42px;
+  color: var(--color-ink3);
+}
+.cf-metas-ano b {
+  min-width: 44px;
+  font-size: 14.5px;
+  text-align: center;
+}
+.cf-metas-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr));
+  gap: 14px 12px;
+}
+.cf-metas-lista [data-atual] .pc-entrada {
+  border-color: var(--color-accent);
+}
+.cf-metas-total {
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.cf-metas-total b {
+  color: var(--color-ink);
+}
+
+.cf-so-teclado {
+  display: none;
+}
+@media (any-hover: hover) and (any-pointer: fine) {
+  .cf-so-teclado {
+    display: block;
+  }
+}

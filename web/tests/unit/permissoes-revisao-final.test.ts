@@ -112,7 +112,7 @@ describe('I2 — salvar empresa / estoque não fingem sucesso', () => {
     expect(src).toMatch(/from\('empresas'\)\.update\(payloadEmpresa\)\.eq\('id', empresaAtiva\.id\)\.select\('id'\)/);
   });
   it('web Estoque: excluir/desativar produto confere linhas afetadas', () => {
-    const src = ler('web/app/(app)/estoque/page.tsx');
+    const src = ler('web/app/(app)/estoque/ProdutoModal.tsx');
     const corpo = src.slice(src.indexOf('async function excluir()'));
     expect(corpo.slice(0, 1500)).toMatch(/update\(\{ ativo: false \}\)[\s\S]*\.select\('id'\)/);
   });

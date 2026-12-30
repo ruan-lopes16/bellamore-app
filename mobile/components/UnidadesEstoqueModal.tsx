@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, ActivityIndicator, Alert } from 'react-native';
-import { X } from 'lucide-react-native';
+import { Alert, View } from 'react-native';
 import {
   GRUPOS_UNIDADE, UNIDADES_PRODUTO, UNIDADES_PADRAO, normalizarUnidadesVisiveis,
 } from '@shared/estoque';
-import { useTema } from '@/lib/tema';
+import { Gaveta } from '@/components/Gaveta';
+import { Botao, Campo, Opcoes } from '@/components/Pecas';
 
 
 /**
@@ -21,7 +21,6 @@ export function UnidadesEstoqueModal({ visiveis, onClose, onSalvar, onSalvo }: {
   onSalvar: (lista: string[]) => Promise<string[]>;
   onSalvo: (lista: string[]) => void;
 }) {
-  const { C } = useTema();
   const [ligadas, setLigadas] = useState<string[]>(() => normalizarUnidadesVisiveis(visiveis ?? UNIDADES_PADRAO));
   const [salvando, setSalvando] = useState(false);
   const salvandoRef = useRef(false);
@@ -55,85 +54,19 @@ export function UnidadesEstoqueModal({ visiveis, onClose, onSalvar, onSalvo }: {
   const podeSalvar = ligadas.length > 0 && !salvando;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={fechar}>
-      <View style={{ flex: 1 }}>
-        <TouchableOpacity activeOpacity={1} onPress={fechar} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-        <View style={{
-          backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          paddingTop: 24, paddingHorizontal: 24, paddingBottom: 36, maxHeight: '85%',
-        }}>
-          {/* Header */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 20, color: C.text }}>Unidades de medida</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, marginTop: 2 }}>
-                Escolha as que aparecem ao cadastrar um produto.
-              </Text>
-            </View>
-            <TouchableOpacity onPress={fechar} disabled={salvando} accessibilityLabel="Fechar" style={{ padding: 4, opacity: salvando ? 0.4 : 1 }}>
-              <X size={20} color={C.text3} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 18, paddingBottom: 8 }}>
-            {GRUPOS_UNIDADE.map(g => (
-              <View key={g.key}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text3, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>
-                  {g.label}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {UNIDADES_PRODUTO.filter(u => u.grupo === g.key).map(u => {
-                    const ativo = ligadas.includes(u.key);
-                    return (
-                      <TouchableOpacity
-                        key={u.key}
-                        onPress={() => alternar(u.key)}
-                        accessibilityState={{ selected: ativo }}
-                        style={{
-                          paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1,
-                          backgroundColor: ativo ? C.primarySoft : C.bg,
-                          borderColor: ativo ? C.primaryTexto : C.border,
-                        }}
-                      >
-                        <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? C.primaryTexto : C.text3 }}>
-                          {u.label} ({u.key})
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-
-          {/* Rodapé */}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            <TouchableOpacity
-              onPress={() => { if (!salvandoRef.current) setLigadas(normalizarUnidadesVisiveis(UNIDADES_PADRAO)); }}
-              disabled={salvando}
-              style={{ paddingHorizontal: 12, height: 44, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.5 : 1 }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text3 }}>Restaurar padrão</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={fechar}
-              disabled={salvando}
-              style={{ flex: 1, height: 44, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: salvando ? 0.5 : 1 }}
-            >
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>Cancelar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={salvar}
-              disabled={!podeSalvar}
-              style={{ flex: 1, height: 44, borderRadius: 14, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: podeSalvar ? 1 : 0.5 }}
-            >
-              {salvando
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>Salvar</Text>}
-            </TouchableOpacity>
-          </View>
+    <Gaveta titulo="Unidades de medida" apoio="Escolha as que aparecem ao cadastrar um produto." aoFechar={fechar} corpo={{ gap: 18 }}
+      pe={
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Botao texto="Restaurar padrão" onPress={() => { if (!salvandoRef.current) setLigadas(normalizarUnidadesVisiveis(UNIDADES_PADRAO)); }} disabled={salvando} />
+          <Botao cheio flex={1} texto={salvando ? 'Salvando…' : 'Salvar'} onPress={salvar} disabled={!podeSalvar} />
         </View>
-      </View>
-    </Modal>
+      }>
+      {GRUPOS_UNIDADE.map(g => (
+        <Campo key={g.key} titulo={g.label}>
+          <Opcoes rotulo={g.label} opcoes={UNIDADES_PRODUTO.filter(u => u.grupo === g.key).map(u => ({ valor: u.key, rotulo: `${u.label} (${u.key})` }))}
+            marcada={u => ligadas.includes(u)} aoEscolher={alternar} disabled={salvando} />
+        </Campo>
+      ))}
+    </Gaveta>
   );
 }

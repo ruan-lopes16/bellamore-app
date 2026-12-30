@@ -9,7 +9,9 @@ const root = join(__dirname, '..', '..', '..');
 const ler = (p: string) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
 
 describe('web', () => {
-  const src = ler('web/app/(app)/equipe/page.tsx');
+  // Etapa 5 do protótipo: lista, gaveta da pessoa e convite em arquivos próprios.
+  const src = ['page', 'ListaEquipe', 'PessoaGaveta', 'ConvidarGaveta', 'Embaixo'].map(f => ler(`web/app/(app)/equipe/${f}.tsx`)).join('\n') + ler('web/app/(app)/equipe/tipos.ts');
+  const convidar = ler('web/app/(app)/equipe/ConvidarGaveta.tsx');
 
   it('carrega e grava pelas funções de shared', () => {
     expect(src).toContain('carregarEquipe(');
@@ -27,10 +29,8 @@ describe('web', () => {
     expect(src).toMatch(/reqRef/);
   });
 
-  it('NovoProfModal manda tipo_contrato e comissão nos dois caminhos', () => {
-    const ini = src.indexOf('function NovoProfModal(');
-    const fim = src.indexOf('function camposAlterados(');
-    const novo = src.slice(ini, fim);
+  it('ConvidarGaveta manda tipo_contrato e comissão nos dois caminhos', () => {
+    const novo = convidar;
     expect(novo).toContain('percentual_comissao');
     expect(novo).toContain('Tipo de contrato');
     // um único fetch com o mesmo corpo para convite e senha
@@ -39,9 +39,7 @@ describe('web', () => {
   });
 
   it('PATCH manda empresaId e só o que mudou', () => {
-    const ini = src.indexOf('function camposAlterados(');
-    const fim = src.indexOf('function ProfCard(');
-    const edit = src.slice(ini, fim);
+    const edit = ler('web/app/(app)/equipe/tipos.ts') + ler('web/app/(app)/equipe/PessoaGaveta.tsx');
     expect(edit).toContain('empresaId');
     expect(edit).toContain("method:  'PATCH'");
     expect(edit).toContain('camposAlterados(prof, empresaId');
@@ -56,7 +54,7 @@ describe('web', () => {
 });
 
 describe('app', () => {
-  const equipe = ler('mobile/app/(empresa)/equipe.tsx');
+  const equipe = ler('mobile/app/(empresa)/equipe.tsx') + ler('mobile/components/equipe/PessoaGaveta.tsx');
   // Arquivo novo: lido com fallback para o teste falhar por asserção, não derrubar o arquivo inteiro.
   const editar = (() => { try { return ler('mobile/app/(empresa)/editar-profissional/[id].tsx'); } catch { return ''; } })();
   const convite = ler('mobile/app/(empresa)/convidar-profissional.tsx');
@@ -94,7 +92,7 @@ describe('app', () => {
     expect(equipe).toContain('alterarAtivo(');
     expect(equipe).toContain('alterarPapel(');
     expect(equipe).toContain('meses anteriores');
-    expect(equipe).toContain('Tentar de novo');
+    expect(equipe).toContain('aoTentar='); // botão "Tentar de novo" do aviso de erro
     expect(equipe).toContain('rotuloContrato');
     expect(equipe).toContain('invalidarFinanceiro(qc)');
     expect(equipe).toContain('podeAtribuirRole');

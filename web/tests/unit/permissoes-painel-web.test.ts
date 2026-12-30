@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { telaConfiguracoes } from './fixtures/telas';
 
 const web = join(__dirname, '..', '..');
 const ler = (p: string) => readFileSync(join(web, p), 'utf8');
 
 describe('Configurações → Permissões (web)', () => {
-  const cfg = ler('app/(app)/configuracoes/page.tsx');
+  const cfg = telaConfiguracoes();
   const painel = ler('components/permissoes/PermissoesPanel.tsx');
 
   it('três abas: Empresa (dona ou config.taxas), Permissões (dona/gestora), Meu perfil (todos)', () => {
@@ -29,7 +30,7 @@ describe('Configurações → Permissões (web)', () => {
   });
 
   it('Equipe mostra selo de exceções com atalho para Configurações', () => {
-    const eq = ler('app/(app)/equipe/page.tsx');
+    const eq = ler('app/(app)/equipe/page.tsx') + ler('app/(app)/equipe/PessoaGaveta.tsx');
     expect(eq).toContain('contarExcecoes(');
     expect(eq).toContain('/configuracoes?aba=permissoes&membro=');
   });

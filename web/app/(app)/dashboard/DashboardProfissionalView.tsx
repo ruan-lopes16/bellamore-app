@@ -1,17 +1,17 @@
 import Link from 'next/link';
-import { CalendarDays, Wallet, BadgeDollarSign, AlertTriangle, UserX, Users, CheckCircle2, Receipt, ArrowUp, ArrowDown } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Wallet, BadgeDollarSign, AlertTriangle, UserX, Users, CheckCircle2, Receipt, ArrowUp, ArrowDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Secret, PrivacyToggle } from '@/components/privacy';
 import type { AppContext } from '@/lib/auth/server-context';
 import { obterPerfil } from '@/lib/auth/perfil';
-import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, type LinhaAtendimento } from './atendimentos';
-import { FilaHoje } from './AgendaHoje';
+import { atendimentosDoPainel, CAMPOS_ATENDIMENTO, carregarExtrasDoDia, type LinhaAtendimento } from './atendimentos';
+import { DiaNoEstudio } from './DiaNoEstudio';
 import MetaPessoalCard from './MetaPessoalCard';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
-import { hojeBRT, limitesDias, rotuloMesAno } from '@shared/periodos';
+import { hojeBRT, horaBRT, limitesDias, rotuloMesAno } from '@shared/periodos';
 import { faturamentoPrevistoDia } from '@shared/kpis-financeiros';
 import { classificarClientesReconquista, type VisitaClienteProfissional } from '@shared/dashboard-profissional';
 import { carregarInicioProfissional } from '@shared/inicio-profissional';
@@ -42,13 +42,18 @@ export default async function DashboardProfissionalView({
   const limHoje  = limitesDias(hojeStr, hojeStr);
   const perfil = obterPerfil(supabase, userId);
 
-  const [{ data: agendaHoje, error: erroAgenda }, inicio, { data: membro, error: erroMembro }, { data: historico, error: erroHistorico }] = await Promise.all([
-    supabase.from('agendamentos')
-      .select(`${CAMPOS_ATENDIMENTO},desconto_rateado`)
-      .eq('empresa_id', empresaId).eq('profissional_id', userId)
-      .gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
-      .neq('status', 'cancelado')
-      .order('data_hora_inicio'),
+  // Promise.resolve: o resultado é lido duas vezes e a consulta do Supabase só pode disparar uma.
+  const agendaP = Promise.resolve(supabase.from('agendamentos')
+    .select(`${CAMPOS_ATENDIMENTO},desconto_rateado`)
+    .eq('empresa_id', empresaId).eq('profissional_id', userId)
+    .gte('data_hora_inicio', limHoje.startIso).lte('data_hora_inicio', limHoje.endIso)
+    .neq('status', 'cancelado')
+    .order('data_hora_inicio'));
+
+  const [
+    { data: agendaHoje, error: erroAgenda }, inicio, { data: membro, error: erroMembro }, { data: historico, error: erroHistorico }, extras,
+  ] = await Promise.all([
+    agendaP,
     // Mês exibido (padrão do dono, 2026-12): mesma regra e navegação do app (@shared/inicio-profissional).
     // Falha lança e vai para o error boundary.
     carregarInicioProfissional(supabase, empresaId, userId, mes, hojeStr),
@@ -59,6 +64,7 @@ export default async function DashboardProfissionalView({
       .eq('empresa_id', empresaId).eq('profissional_id', userId).eq('status', 'concluido')
       .order('data_hora_inicio', { ascending: false })
       .limit(2000),
+    carregarExtrasDoDia(supabase, empresaId, hojeStr, agendaP, permissoes),
   ]);
 
   // Nunca mostrar zeros no lugar dos números: o erro vai para o error boundary.
@@ -89,7 +95,7 @@ export default async function DashboardProfissionalView({
 
   const textoSaudacao = saudacao(primeiroNome((await perfil).nome), new Date());
   const ags = (agendaHoje ?? []) as unknown as LinhaAtendimento[];
-  const itens = atendimentosDoPainel(ags, userId, permissoes);
+  const itens = atendimentosDoPainel(ags, userId, permissoes, extras.categorias);
   const concluidos = ags.filter(a => a.status === 'concluido').length;
   // Previsto do dia: sem cancelados, faltas nem sessões de pacote (mesma regra do app).
   const fatHoje   = faturamentoPrevistoDia(ags);
@@ -112,25 +118,41 @@ export default async function DashboardProfissionalView({
   return (
     <div className="painel-pessoal bm-page max-w-5xl mx-auto w-full">
       <TrocaMesProvider mes={mesKey} hoje={hojeStr}>
-      {/* Header (padrão do dono, 2026-12): logo + olho; título com a saudação; mês em pílula. */}
-      <div className="mb-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url ?? null} />
-          <PrivacyToggle />
+      {/* Mesmo cabeçalho do Início da gestão: dia, saudação, mês, olho e "Agendar". */}
+      <div className="bm-faixa mb-5 flex flex-col gap-4">
+        <div className="bm-faixa-acoes flex items-center justify-between gap-3 lg:hidden">
+          <LogoEmpresa nome={empresa.nome} logoUrl={empresa.logo_url ?? null} tamanho={36} />
+          <div className="flex items-center gap-2">
+            <Link href="/agenda?novo=1" className="bm-criar press inline-flex items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-sm font-semibold">
+              <CalendarPlus size={16} strokeWidth={2} />
+              Agendar
+            </Link>
+            <PrivacyToggle />
+          </div>
         </div>
-        <div>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 2 }}>
-            {diaLabel}
-          </p>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(22px, 5.5vw, 30px)', fontWeight: 600, color: 'var(--color-ink)', letterSpacing: '-0.01em', lineHeight: 1.05 }}>
-            Minha agenda
-          </h1>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 600, color: 'var(--color-ink2)', marginTop: 6 }}>
-            {textoSaudacao}
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="bm-faixa-migalha text-[12.5px] font-medium mb-1">{diaLabel.charAt(0).toUpperCase() + diaLabel.slice(1)}</p>
+            <h1 className="bm-faixa-titulo text-[22px] lg:text-[26px] font-bold" style={{ letterSpacing: '-0.015em', lineHeight: 1.15 }}>
+              {textoSaudacao}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <NavegacaoMes />
+            <span className="hidden lg:inline-flex"><PrivacyToggle /></span>
+            <Link href="/agenda?novo=1"
+              className="hidden lg:inline-flex bm-criar press items-center gap-1.5 h-10 pl-3 pr-4 rounded-lg text-on-solid text-sm font-semibold"
+              style={{ background: 'var(--color-primary)' }}>
+              <CalendarPlus size={16} strokeWidth={2} />
+              Agendar
+            </Link>
+          </div>
         </div>
-        <NavegacaoMes />
       </div>
+
+      <DiaNoEstudio key={hojeStr} pessoal itens={itens} hoje={hojeStr} horaInicial={horaBRT(new Date().toISOString())}
+        bloqueios={extras.bloqueios.filter(b => !b.profissionalId || b.profissionalId === userId)}
+        previsto={fatHoje} restricoes={extras.restricoes} />
 
       <ConteudoMes>
       {/* Card roxo: meu faturamento bruto do mês + comissão + linha de desempenho. */}
@@ -182,26 +204,12 @@ export default async function DashboardProfissionalView({
 
       <MetaPessoalCard metaInicial={metaMensalPessoal} faturamentoBrutoMes={inicio.bruto} empresaId={empresaId} />
 
-      <div className="mb-7">
-        <p className="flex items-center justify-between gap-2 font-semibold mb-2.5">
-          Agenda de hoje
-          <Link href="/agenda" className="text-[13px] text-primary hover:underline">Abrir agenda</Link>
-        </p>
-        {ags.length === 0 ? (
-          <div className="rounded-2xl p-6 text-center bg-surface border border-border">
-            <p className="text-[13px] text-text-3">Nenhum atendimento hoje.</p>
-          </div>
-        ) : (
-          <FilaHoje itens={itens} />
-        )}
-      </div>
-
       {(emRisco.length > 0 || naoRetornou.length > 0) && (
         <div className="mb-2">
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: 10.5, fontWeight: 700, color: 'var(--color-ink3)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>
             Clientes para reconquistar
           </p>
-          <div className="flex flex-col gap-2">
+          <div className="grid gap-2 lg:grid-cols-2">
             {naoRetornou.slice(0, 6).map((c) => (
               <Link key={c.clienteId} href={`/clientes/${c.clienteId}`}
                 className="press flex items-center gap-3 p-3.5 rounded-2xl"
@@ -221,7 +229,7 @@ export default async function DashboardProfissionalView({
               <Link key={c.clienteId} href={`/clientes/${c.clienteId}`}
                 className="press flex items-center gap-3 p-3.5 rounded-2xl"
                 style={{ background: 'var(--color-rose-soft)', border: '1px solid rgba(220,38,38,0.15)' }}>
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#fff' }}>
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-surface)' }}>
                   <AlertTriangle size={15} style={{ color: 'var(--color-rose)' }} strokeWidth={2}/>
                 </div>
                 <div className="flex-1 min-w-0">

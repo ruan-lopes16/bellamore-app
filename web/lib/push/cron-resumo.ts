@@ -123,7 +123,7 @@ export async function executarCronResumo(deps: DepsCron & { hoje: string }): Pro
     for (const c of corpos) {
       enviados += await enviarWebPush(
         db, subsPorUser.get(c.userId) ?? [],
-        JSON.stringify({ title: 'Resumo do dia ✦', body: c.corpo, url: '/dashboard' }),
+        JSON.stringify({ title: 'Resumo do dia', body: c.corpo, url: '/dashboard' }),
         deps.enviarWeb,
       );
     }
@@ -132,7 +132,7 @@ export async function executarCronResumo(deps: DepsCron & { hoje: string }): Pro
     const disp = await carregarDispositivosExpo(db, empId, corpos.map(c => c.userId), { legado: true });
     enviados += await enviarPushExpo(
       db, disp,
-      corpos.map(c => ({ userId: c.userId, titulo: 'Resumo do dia ✦', corpo: c.corpo, dados: { tipo: 'resumo', url: '/dashboard' } })),
+      corpos.map(c => ({ userId: c.userId, titulo: 'Resumo do dia', corpo: c.corpo, dados: { tipo: 'resumo', url: '/dashboard' } })),
       opcoesExpo,
     );
 

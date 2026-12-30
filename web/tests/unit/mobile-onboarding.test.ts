@@ -30,6 +30,9 @@ describe('onboarding do app nativo igual ao web', () => {
     expect(src).toMatch(/\[user\?\.id,\s*roleAtivo,\s*isOwner,\s*semEmpresa,\s*erroEmpresas\]/);
   });
   it('login mostra mensagem genérica (não o erro cru do Supabase)', () => {
-    expect(ler('mobile/app/(auth)/login.tsx')).toContain('E-mail ou senha incorretos.');
+    const login = ler('mobile/app/(auth)/login.tsx');
+    expect(login).toContain("mensagemErroEntrada(error, 'entrar')");
+    expect(login).not.toContain('error.message');
+    expect(ler('shared/erros-entrada.ts')).toContain('E-mail ou senha incorretos.');
   });
 });

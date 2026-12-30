@@ -1,125 +1,73 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, TouchableOpacity, Text, ScrollView, type ViewStyle } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
+/**
+ * @file SmoothTabs.tsx
+ * Seletor de opções com a marcada em relevo, deslizando até a escolhida (o mesmo do web):
+ * - `segmented`: trilho com opções de largura igual (Dia / Semana / Mês);
+ * - `pill`: o mesmo trilho rolando na horizontal, para muitas opções (Hoje … Geral).
+ */
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { CURVA } from '@shared/movimento';
+import { DURACAO, curva } from '@/lib/movimento';
+import { FONTE } from '@/lib/fontes';
 import { useTema } from '@/lib/tema';
+import { Toque } from '@/components/Toque';
 
 export type SmoothTabItem = { key: string; label: string };
 
-type Props = {
-  tabs: SmoothTabItem[];
+export function SmoothTabs({ tabs, active, onChange, variant = 'pill', style }: {
+  tabs: readonly SmoothTabItem[];
   active: string;
   onChange: (key: string) => void;
-  /** 'pill' — trilho arredondado que rola horizontalmente (filtros) · 'segmented' — largura igual, sem rolar (período) */
   variant?: 'pill' | 'segmented';
-  activeColor?: string;
-  activeTextColor?: string;
-  inactiveTextColor?: string;
-  trackBg?: string;
-  trackBorder?: string;
-  fontFamily?: string;
-  style?: ViewStyle;
-};
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { C, escuro } = useTema();
+  const medidas = useRef<Record<string, { x: number; w: number }>>({});
+  const rolagem = useRef<ScrollView>(null);
+  const x = useSharedValue(0);
+  const w = useSharedValue(0);
+  const [pronta, setPronta] = useState(false);
+  const marca = useAnimatedStyle(() => ({ left: x.value, width: w.value }));
+  const igual = variant === 'segmented';
 
-/**
- * SmoothTabs — barra de abas/filtros com indicador que desliza suavemente
- * até a opção ativa (equivalente RN do componente web de mesmo nome).
- *
- * Estrutura: um "trilho" com fundo próprio (trackBg/trackBorder) contém os
- * botões, sempre com fundo transparente — só o indicador (Animated.View,
- * pintado ANTES dos botões, portanto atrás) fornece o preenchimento colorido
- * da aba ativa. Se os botões tivessem fundo opaco próprio, cobririam o
- * indicador por trás e ele nunca apareceria.
- */
-export function SmoothTabs({
-  tabs, active, onChange, variant = 'pill',
-  activeColor: activeColorProp,
-  activeTextColor = '#fff',
-  inactiveTextColor: inactiveTextColorProp,
-  trackBg: trackBgProp,
-  trackBorder: trackBorderProp,
-  fontFamily = 'PlusJakartaSans_600SemiBold',
-  style,
-}: Props) {
-  // Cores padrão do tema aplicado (claro nas telas não migradas; escuro só nas que pediram o tema).
-  const { C } = useTema();
-  const activeColor = activeColorProp ?? C.primary;
-  const inactiveTextColor = inactiveTextColorProp ?? C.text3;
-  const trackBg = trackBgProp ?? C.surface;
-  const trackBorder = trackBorderProp ?? C.border;
-  const layouts = useRef<Record<string, { x: number; width: number }>>({});
-  const indicatorX = useSharedValue(0);
-  const indicatorW = useSharedValue(0);
-  const [ready, setReady] = useState(false);
-
-  function onTabLayout(key: string, x: number, width: number) {
-    layouts.current[key] = { x, width };
-    if (key === active && !ready) {
-      indicatorX.value = x;
-      indicatorW.value = width;
-      setReady(true);
-    }
+  function levar(key: string, animar: boolean) {
+    const m = medidas.current[key];
+    if (!m) return;
+    const t = { duration: animar ? DURACAO.tela : 0, easing: curva(CURVA.chegada) };
+    x.value = withTiming(m.x, t);
+    w.value = withTiming(m.w, t);
+    if (!igual) rolagem.current?.scrollTo({ x: Math.max(0, m.x - 70), animated: animar });
+    if (!pronta) setPronta(true);
   }
+  useEffect(() => { levar(active, true); }, [active]);
 
-  useEffect(() => {
-    const l = layouts.current[active];
-    if (l) {
-      indicatorX.value = withTiming(l.x, { duration: 300, easing: Easing.out(Easing.cubic) });
-      indicatorW.value = withTiming(l.width, { duration: 300, easing: Easing.out(Easing.cubic) });
-    }
-  }, [active]);
-
-  const indicatorStyle = useAnimatedStyle(() => ({
-    left: indicatorX.value,
-    width: indicatorW.value,
-  }));
-
-  const isSegmented = variant === 'segmented';
-
-  const track = (
-    <View style={{
-      flexDirection: 'row', padding: 4, gap: 4,
-      borderRadius: isSegmented ? 12 : 999,
-      backgroundColor: trackBg, borderWidth: 1, borderColor: trackBorder,
-      flex: isSegmented ? 1 : undefined, alignSelf: isSegmented ? undefined : 'flex-start',
-    }}>
-      <View style={{ flexDirection: 'row', gap: 4, position: 'relative', flex: isSegmented ? 1 : undefined }}>
-        {ready && (
-          <Animated.View
-            style={[
-              { position: 'absolute', top: 0, bottom: 0, borderRadius: isSegmented ? 8 : 999, backgroundColor: activeColor },
-              indicatorStyle,
-            ]}
-          />
+  const trilho = (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 3, borderRadius: 13, backgroundColor: C.trilho, borderWidth: escuro ? 1 : 0, borderColor: C.linha, flex: igual ? 1 : undefined, alignSelf: igual ? undefined : 'flex-start' }}>
+      <View style={{ flexDirection: 'row', flex: igual ? 1 : undefined }}>
+        {pronta && (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, borderRadius: 10, backgroundColor: C.relevo, shadowColor: '#251C38', shadowOpacity: escuro ? 0 : 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: escuro ? 0 : 1 }, marca]} />
         )}
         {tabs.map(t => {
-          const isActive = t.key === active;
+          const on = t.key === active;
           return (
-            <TouchableOpacity
-              key={t.key}
-              onPress={() => onChange(t.key)}
-              onLayout={e => onTabLayout(t.key, e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
-              style={
-                isSegmented
-                  ? { flex: 1, paddingVertical: 7, paddingHorizontal: 12, alignItems: 'center' }
-                  : { paddingHorizontal: 14, paddingVertical: 7, alignItems: 'center' }
-              }
-            >
-              <Text style={{ fontFamily, fontSize: isSegmented ? 11 : 12, color: isActive ? activeTextColor : inactiveTextColor }}>
-                {t.label}
-              </Text>
-            </TouchableOpacity>
+            <Toque key={t.key} onPress={() => onChange(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              onLayout={e => {
+                const { x: px, width } = e.nativeEvent.layout;
+                const nova = !medidas.current[t.key];
+                medidas.current[t.key] = { x: px, w: width };
+                if (t.key === active) levar(t.key, !nova);
+              }}
+              style={{ flex: igual ? 1 : undefined, minHeight: 36, paddingHorizontal: igual ? 6 : 13, alignItems: 'center', justifyContent: 'center' }}>
+              <Text numberOfLines={1} style={{ fontFamily: on ? FONTE.titulo : FONTE.forte, fontSize: 14, color: on ? C.text : C.text3 }}>{t.label}</Text>
+            </Toque>
           );
         })}
       </View>
     </View>
   );
 
-  // Segmented: linha fixa (largura igual, sem rolagem). Pill: rolagem horizontal.
-  return isSegmented
-    ? <View style={style}>{track}</View>
-    : (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={style}>
-        {track}
-      </ScrollView>
-    );
+  return igual
+    ? <View style={[{ flexDirection: 'row' }, style]}>{trilho}</View>
+    : <ScrollView ref={rolagem} horizontal showsHorizontalScrollIndicator={false} style={[{ flexGrow: 0, borderRadius: 13, overflow: 'hidden' }, style]}>{trilho}</ScrollView>;
 }

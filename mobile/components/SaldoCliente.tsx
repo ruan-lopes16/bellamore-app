@@ -3,9 +3,12 @@
  * "Adicionar saldo" (qualquer membro) e "Devolver ou corrigir" (só gestora/dona; a RLS confere).
  * Regras em `@shared/saldo-cliente`; leituras e gravações em `@shared/saldo-cliente-consultas`.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Modal, Switch, ScrollView, ActivityIndicator } from 'react-native';
-import { Plus, X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { Plus } from 'lucide-react-native';
+import { Atalho, Botao, Campo, CampoTexto, Erro, F, Folha, Linha, Opcoes, Painel, TituloPainel } from '@/components/Pecas';
+import { Interruptor } from '@/components/Formulario';
+import { Sk } from '@/components/Esqueleto';
 import { supabase } from '@/lib/supabase';
 import { useTema } from '@/lib/tema';
 import { SecretText } from '@/components/Secret';
@@ -59,36 +62,21 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
   const porCredito = new Map((creditos ?? []).map(c => [c.credito_id, c]));
   const gravou = () => { setModal(null); setVersao(v => v + 1); onMudou?.(); };
 
-  const txt = (size: number, color: string, peso = '400Regular') =>
-    ({ fontFamily: `PlusJakartaSans_${peso}`, fontSize: size, color });
-
   return (
-    <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}>
-        <Text style={txt(14.5, C.text, '600SemiBold')}>Saldo</Text>
-        <TouchableOpacity onPress={() => setModal('adicionar')} accessibilityRole="button" hitSlop={8}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Plus size={13} color={C.primaryTexto} strokeWidth={2.2}/>
-          <Text style={txt(12.5, C.primaryTexto, '600SemiBold')}>Adicionar saldo</Text>
-        </TouchableOpacity>
-      </View>
+    <Painel>
+      <TituloPainel titulo="Saldo" acao={<Atalho icone={Plus} texto="Adicionar" onPress={() => setModal('adicionar')} />} />
       {creditos === null ? (
-        <View style={{ padding: 14 }}><ActivityIndicator color={C.primary}/></View>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}><Sk w={130} h={28} r={8} /><Sk w="60%" h={12} /></View>
       ) : erro ? (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 6 }}>
-          <Text style={txt(12.5, C.redTexto)}>{erro}</Text>
-          <TouchableOpacity onPress={() => setVersao(v => v + 1)} accessibilityRole="button">
-            <Text style={{ ...txt(12.5, C.redTexto, '600SemiBold'), textDecorationLine: 'underline' }}>Tentar de novo</Text>
-          </TouchableOpacity>
-        </View>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><Erro texto={erro} aoTentar={() => setVersao(v => v + 1)} /></View>
       ) : (
         <>
-          <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-            <SecretText style={txt(22, C.text, '700Bold')}>{formatarMoeda(disponivel)}</SecretText>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+            <SecretText style={{ fontFamily: F.forte, fontSize: 26, letterSpacing: -0.6, color: disponivel > 0 ? C.greenTexto : C.text }}>{formatarMoeda(disponivel)}</SecretText>
             {vencePrimeiro && (
-              <Text style={txt(12, C.text3)}>Vence em {dataBR(vencePrimeiro.expira_em!)}: {formatarMoeda(vencePrimeiro.restante)}</Text>
+              <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>Vence em {dataBR(vencePrimeiro.expira_em!)}: {formatarMoeda(vencePrimeiro.restante)}</Text>
             )}
-            {extrato.length === 0 && <Text style={txt(13, C.text4)}>Sem saldo.</Text>}
+            {extrato.length === 0 && <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>Sem saldo.</Text>}
           </View>
           {extrato.map(m => {
             const credito = m.tipo === 'credito' ? porCredito.get(m.id) : undefined;
@@ -96,24 +84,16 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
             const detalhes = [
               dataBR(dataMovimento(m)),
               m.observacao,
-              credito?.vencido && credito.restante > 0 ? 'Vencido' : null,
+              credito?.vencido && credito.restante > 0 ? 'vencido' : null,
               credito?.expira_em && !credito.vencido ? `vale até ${dataBR(credito.expira_em)}` : null,
-            ].filter(Boolean).join(' · ');
+            ].filter(Boolean).join(', ');
             return (
-              <View key={m.id} style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.bg }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={txt(13, C.text, '600SemiBold')}>{tituloMovimento(m)}</Text>
-                  <Text style={txt(12, C.text3)}>{detalhes}</Text>
-                  {podeAjustar && credito && credito.restante > 0 && (
-                    <TouchableOpacity onPress={() => setModal({ ajustar: credito })} accessibilityRole="button" hitSlop={6}>
-                      <Text style={{ ...txt(12, C.text2, '600SemiBold'), textDecorationLine: 'underline' }}>Devolver ou corrigir</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-                <SecretText style={txt(13, positivo ? C.greenTexto : C.text2, '600SemiBold')}>
+              <Linha key={m.id} titulo={tituloMovimento(m)} apoio={detalhes}
+                depois={<SecretText style={{ fontFamily: F.semi, fontSize: 14.5, color: positivo ? C.greenTexto : C.text2 }}>
                   {`${positivo ? '+' : '−'} ${formatarMoeda(m.valor)}`}
-                </SecretText>
-              </View>
+                </SecretText>}>
+                {podeAjustar && credito && credito.restante > 0 && <Atalho texto="Devolver ou corrigir" onPress={() => setModal({ ajustar: credito })} />}
+              </Linha>
             );
           })}
         </>
@@ -125,47 +105,7 @@ export function SaldoCliente({ empresaId, clienteId, podeAjustar, onMudou }: {
       {modal && modal !== 'adicionar' && (
         <ModalAjustar empresaId={empresaId} clienteId={clienteId} credito={modal.ajustar} onFechar={() => setModal(null)} onGravou={gravou}/>
       )}
-    </View>
-  );
-}
-
-function Folha({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: ReactNode }) {
-  const { C } = useTema();
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onFechar}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' }}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: C.text, flex: 1 }}>{titulo}</Text>
-              <TouchableOpacity onPress={onFechar} accessibilityLabel="Fechar" hitSlop={8}><X size={20} color={C.text3}/></TouchableOpacity>
-            </View>
-            {children}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-function Campo({ rotulo, ...props }: { rotulo: string } & React.ComponentProps<typeof TextInput>) {
-  const { C } = useTema();
-  return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.text2 }}>{rotulo}</Text>
-      <TextInput placeholderTextColor={C.text4} {...props}
-        style={{ height: 42, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text, backgroundColor: C.bg }}/>
-    </View>
-  );
-}
-
-function Botao({ rotulo, onPress, carregando }: { rotulo: string; onPress: () => void; carregando: boolean }) {
-  const { C } = useTema();
-  return (
-    <TouchableOpacity onPress={onPress} disabled={carregando} accessibilityRole="button"
-      style={{ height: 44, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: carregando ? 0.6 : 1 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: '#FFFFFF' }}>{carregando ? 'Salvando' : rotulo}</Text>
-    </TouchableOpacity>
+    </Painel>
   );
 }
 
@@ -210,27 +150,19 @@ function ModalAdicionar({ empresaId, clienteId, onFechar, onGravou }: {
   }
 
   return (
-    <Folha titulo="Adicionar saldo" onFechar={onFechar}>
-      <Campo rotulo="Valor pago (R$)" value={valor} onChangeText={setValor} keyboardType="decimal-pad" placeholder="0,00"/>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {METODOS.map(m => {
-          const ativo = metodo === m.key;
-          return (
-            <TouchableOpacity key={m.key} onPress={() => setMetodo(ativo ? null : m.key)} accessibilityState={{ selected: ativo }}
-              style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: ativo ? C.primary : C.border, backgroundColor: ativo ? C.primary : C.bg }}>
-              <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: ativo ? '#FFFFFF' : C.text2 }}>{m.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
+    <Folha titulo="Adicionar saldo" aoFechar={onFechar} pe={<Botao cheio texto={salvando ? 'Salvando' : 'Adicionar'} onPress={salvar} disabled={salvando} />}>
+      <Campo titulo="Valor pago (R$)"><CampoTexto accessibilityLabel="Valor pago" value={valor} onChangeText={setValor} keyboardType="decimal-pad" placeholder="0,00" /></Campo>
+      <Campo titulo="Como foi pago">
+        <Opcoes rotulo="Forma de pagamento" opcoes={METODOS.map(m => ({ valor: m.key, rotulo: m.label }))} marcada={m => metodo === m}
+          aoEscolher={m => setMetodo(metodo === m ? null : m as MetodoCredito)} />
+      </Campo>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+        <Text style={{ fontFamily: F.medio, fontSize: 15, color: C.text, flex: 1 }}>Não expira</Text>
+        <Interruptor rotulo="Não expira" valor={naoExpira} aoMudar={setNaoExpira} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Switch value={naoExpira} onValueChange={setNaoExpira} trackColor={{ true: C.primary, false: C.border }}/>
-        <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.text2, flex: 1 }}>Não expira</Text>
-      </View>
-      {!naoExpira && <Campo rotulo="Validade (dias)" value={dias} onChangeText={t => setDias(t.replace(/\D/g, ''))} keyboardType="number-pad"/>}
-      <Campo rotulo="Observação (opcional)" value={obs} onChangeText={setObs}/>
-      {!!erro && <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.redTexto }}>{erro}</Text>}
-      <Botao rotulo="Adicionar" onPress={salvar} carregando={salvando}/>
+      {!naoExpira && <Campo titulo="Validade (dias)"><CampoTexto accessibilityLabel="Validade em dias" value={dias} onChangeText={t => setDias(t.replace(/\D/g, ''))} keyboardType="number-pad" /></Campo>}
+      <Campo titulo="Observação (opcional)"><CampoTexto accessibilityLabel="Observação" value={obs} onChangeText={setObs} /></Campo>
+      {!!erro && <Erro texto={erro} />}
     </Folha>
   );
 }
@@ -260,14 +192,13 @@ function ModalAjustar({ empresaId, clienteId, credito, onFechar, onGravou }: {
   }
 
   return (
-    <Folha titulo="Devolver ou corrigir" onFechar={onFechar}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12.5, color: C.text3 }}>
+    <Folha titulo="Devolver ou corrigir" aoFechar={onFechar} pe={<Botao cheio texto={salvando ? 'Salvando' : 'Confirmar'} onPress={salvar} disabled={salvando} />}>
+      <Text style={{ fontFamily: F.normal, fontSize: 14.5, lineHeight: 21, color: C.text2 }}>
         Resta {formatarMoeda(credito.restante)} deste crédito. O valor sai do saldo e do faturamento de hoje. A devolução do dinheiro à cliente é feita por fora.
       </Text>
-      <Campo rotulo="Valor (R$)" value={valor} onChangeText={setValor} keyboardType="decimal-pad"/>
-      <Campo rotulo="Motivo" value={motivo} onChangeText={setMotivo} placeholder="Ex.: devolvido em dinheiro"/>
-      {!!erro && <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, color: C.redTexto }}>{erro}</Text>}
-      <Botao rotulo="Confirmar" onPress={salvar} carregando={salvando}/>
+      <Campo titulo="Valor (R$)"><CampoTexto accessibilityLabel="Valor" value={valor} onChangeText={setValor} keyboardType="decimal-pad" /></Campo>
+      <Campo titulo="Motivo"><CampoTexto accessibilityLabel="Motivo" value={motivo} onChangeText={setMotivo} placeholder="Ex.: devolvido em dinheiro" /></Campo>
+      {!!erro && <Erro texto={erro} />}
     </Folha>
   );
 }

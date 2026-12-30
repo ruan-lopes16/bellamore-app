@@ -16,6 +16,7 @@ import { SemAcesso } from '@/components/SemAcesso';
 import { AvisoTrava } from '@/components/AvisoTrava';
 import { INTERVALO_TRAVA_MS } from '@shared/trava-sessao';
 import { TemaProvider } from '@/lib/tema';
+import { useFonteDoApp } from '@/lib/fontes';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -29,7 +30,12 @@ const queryClient = new QueryClient({
   },
 });
 
+/** A fonte é lida uma vez, aqui. A tela de abertura do sistema cobre a espera (SplashScreen). */
 export default function RootLayout() {
+  return useFonteDoApp() ? <AppComSessao /> : null;
+}
+
+function AppComSessao() {
   const { carregarSessao, roleAtivo, isOwner, user, semEmpresa, erroEmpresas, permissoesErro, empresaAtiva, acessoEncerrado, travaIndisponivel } = useAuthStore();
   /** Quando o aparelho foi registrado pela última vez (renovação ao voltar ao primeiro plano). */
   const ultimoRegistroPushRef = useRef<number | null>(null);
@@ -127,11 +133,12 @@ export default function RootLayout() {
     // Usuário tocou em uma notificação
     responseListener.current = Notifications.addNotificationResponseReceivedListener(
       (response) => {
-        const tipo = response.notification.request.content.data?.tipo as string | undefined;
+        const dados = response.notification.request.content.data;
+        const tipo = dados?.tipo as string | undefined;
         // Área lida na hora do toque (a pessoa pode ter trocado de empresa depois do listener).
         const s = useAuthStore.getState();
         const area = !s.isOwner && s.roleAtivo === 'profissional' ? 'profissional' : 'empresa';
-        const rota = rotaParaNotificacao(tipo, area);
+        const rota = rotaParaNotificacao(tipo, area, dados?.agendamentoId as string | undefined);
         router.push(rota as any);
       }
     );

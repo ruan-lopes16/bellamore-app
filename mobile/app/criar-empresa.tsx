@@ -1,100 +1,49 @@
+/**
+ * @file criar-empresa.tsx
+ * Criação do primeiro estúdio em três passos: o nome, o contato e as categorias de serviço (opcionais),
+ * como no web
+ * (/criar-empresa). Chama a RPC `criar_empresa_completo`; o layout raiz leva para o Início quando o
+ * papel aparece, depois de recarregar a sessão.
+ */
 import { useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform,
-  ActivityIndicator, StatusBar, ScrollView,
-} from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MotiView } from 'moti';
-import { entrada } from '@/lib/movimento';
-import { Building2, Phone, MapPin } from 'lucide-react-native';
-import { useFonts, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
-import { maskPhone } from '@shared/mascaras';
+import { CATEGORIA_LABEL, SUGESTOES_CATEGORIA, type CategoriaServico } from '@shared/categorias';
+import { adicionarCategorias } from '@shared/categorias-consultas';
 import { serializarEnderecoEmpresa } from '@shared/endereco';
-
-import { supabase } from '@/lib/supabase';
-import { useAuthStore } from '@/stores/authStore';
-import { rotaInicial } from '@/lib/permissions';
+import { mensagemErroBanco } from '@shared/erros';
+import { maskPhone } from '@shared/mascaras';
 import { temVinculoAtivo } from '@shared/empresa-ativa';
 import { BannerConvites } from '@/components/BannerConvites';
+import { Quadro, RodapeEntrada, TituloEntrada } from '@/components/entrada/Quadro';
+import { Entrada } from '@/components/Formulario';
+import { Botao, Erro, Opcoes } from '@/components/Pecas';
+import { useSairDaConta } from '@/hooks/useSairDaConta';
+import { rotaInicial } from '@/lib/permissions';
+import { supabase } from '@/lib/supabase';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
+import { useAuthStore } from '@/stores/authStore';
 
-function Campo({
-  label, value, onChangeText, placeholder, keyboardType, icon, maxLength, autoCapitalize,
-}: {
-  label: string; value: string;
-  onChangeText: (v: string) => void;
-  placeholder: string;
-  keyboardType?: any;
-  maxLength?: number;
-  autoCapitalize?: any;
-  icon: React.ReactNode;
-}) {
-  const { C } = useTema();
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: C.text, marginBottom: 6 }}>
-        {label}
-      </Text>
-      <View style={{
-        backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-        borderRadius: 14, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14,
-        shadowColor: C.primary, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
-      }}>
-        <View style={{ marginRight: 10 }}>{icon}</View>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={C.text4}
-          keyboardType={keyboardType}
-          maxLength={maxLength}
-          autoCapitalize={autoCapitalize ?? 'none'}
-          style={{ flex: 1, paddingVertical: 14, fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, color: C.text }}
-        />
-      </View>
-    </View>
-  );
-}
-
-/**
- * Criação do primeiro estúdio (mesmo fluxo do web /criar-empresa).
- * Chama a RPC `criar_empresa_completo`; o _layout raiz redireciona para a home
- * quando o papel aparece após recarregar a sessão.
- */
 function CriarEmpresa() {
   const { C } = useTema();
-  const insets = useSafeAreaInsets();
-  const [nome, setNome]         = useState('');
+  const sairDaConta = useSairDaConta();
+  const [passo, setPasso] = useState<1 | 2 | 3>(1);
+  const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [endereco, setEndereco] = useState('');
-  const [erro, setErro]         = useState('');
+  const [sugestoes, setSugestoes] = useState<CategoriaServico[]>([]);
+  const [proprias, setProprias] = useState<string[]>([]);
+  const [outra, setOutra] = useState('');
+  const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  const [fontsLoaded] = useFonts({
-    Fraunces_700Bold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
-
-  if (!fontsLoaded) return null;
-
   async function criar() {
+    if (salvando) return;
     setErro('');
     setSalvando(true);
 
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { router.replace('/(auth)/login' as any); return; }
+    if (!user) { router.replace('/(auth)/login'); return; }
 
     // Igual ao /criar-empresa do web: quem já tem empresa não cria outra por engano (a RPC não
     // confere isso). Leitura com erro não libera a criação.
@@ -103,7 +52,7 @@ function CriarEmpresa() {
         setSalvando(false);
         await useAuthStore.getState().carregarSessao();
         const st = useAuthStore.getState();
-        if (st.roleAtivo) router.replace(rotaInicial(st.isOwner ? 'owner' : st.roleAtivo) as any);
+        if (st.roleAtivo) router.replace(rotaInicial(st.isOwner ? 'owner' : st.roleAtivo) as never);
         return;
       }
     } catch (e) {
@@ -112,121 +61,86 @@ function CriarEmpresa() {
       return;
     }
 
-    const { error } = await supabase.rpc('criar_empresa_completo', {
+    const { data: empresaId, error } = await supabase.rpc('criar_empresa_completo', {
       p_nome:     nome.trim(),
       p_telefone: telefone.trim() || null,
       // Mesmo formato de Configurações (JSON de shared); esta tela só tem o campo livre → rua.
       p_endereco: serializarEnderecoEmpresa({ rua: endereco }),
     });
-    if (error) { setErro(error.message); setSalvando(false); return; }
+    if (error) { setErro(mensagemErroBanco(error, 'criar o estúdio')); setSalvando(false); return; }
+
+    // O estúdio já existe: se as categorias falharem, ele abre sem elas, e as sugestões continuam em Serviços.
+    const cats = escolhidas();
+    if (typeof empresaId === 'string' && cats.sugestoes.length + cats.proprias.length > 0) {
+      await adicionarCategorias(supabase, empresaId, cats.sugestoes, cats.proprias)
+        .catch((e) => console.error('[criar-empresa] categorias:', e instanceof Error ? e.message : String(e)));
+    }
 
     await useAuthStore.getState().carregarSessao();
     setSalvando(false);
-    // o _layout raiz redireciona para o dashboard quando roleAtivo aparece
+    // o layout raiz redireciona para o Início quando roleAtivo aparece
   }
 
-  const desabilitado = salvando || !nome.trim();
+  /** As escolhas com o que ficou digitado em "Outra". Nome igual ao de uma sugestão marca a sugestão. */
+  function escolhidas(): { sugestoes: CategoriaServico[]; proprias: string[] } {
+    const digitado = outra.trim(), igual = (n: string) => n.toLowerCase() === digitado.toLowerCase();
+    const sugestao = SUGESTOES_CATEGORIA.find((k) => igual(CATEGORIA_LABEL[k]));
+    if (sugestao) return { sugestoes: sugestoes.includes(sugestao) ? sugestoes : [...sugestoes, sugestao], proprias };
+    return { sugestoes, proprias: !digitado || proprias.some(igual) ? proprias : [...proprias, digitado] };
+  }
+  function adicionarOutra() {
+    const e = escolhidas();
+    setSugestoes(e.sugestoes); setProprias(e.proprias); setOutra('');
+  }
+
+  const continuar = () => { if (nome.trim()) setPasso(2); };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1, backgroundColor: C.bg }}
-    >
-      <StatusBar barStyle="light-content" />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <LinearGradient
-          colors={['#2C1654', '#3D1F72']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ paddingTop: insets.top + 40, paddingHorizontal: 32, paddingBottom: 40 }}
-        >
-          <MotiView
-            from={{ opacity: 0, translateY: -8 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={entrada()}
-          >
-            <View style={{
-              width: 56, height: 56, borderRadius: 18,
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)',
-              alignItems: 'center', justifyContent: 'center', marginBottom: 20,
-            }}>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 26, color: '#fff' }}>✦</Text>
+    <View style={{ flex: 1 }}>
+      <Quadro key={passo}>
+        <View accessible accessibilityRole="progressbar" accessibilityLabel="Criar o estúdio" accessibilityValue={{ min: 1, max: 3, now: passo, text: `Passo ${passo} de 3` }}
+          style={{ flexDirection: 'row', gap: 7, marginBottom: 6 }}>
+          {[1, 2, 3].map(n => <View key={n} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: n <= passo ? C.accent : C.trilho }} />)}
+        </View>
+        {passo === 1 ? (
+          <>
+            <TituloEntrada titulo="Como se chama o estúdio?" apoio="É o nome que aparece no menu e nos recibos." />
+            <Entrada titulo="Nome do estúdio / salão" value={nome} onChangeText={setNome} placeholder="Ex: Studio Bella Arte" autoCapitalize="words" returnKeyType="next" onSubmitEditing={continuar} />
+            <Botao cheio texto="Continuar" onPress={continuar} disabled={!nome.trim()} />
+          </>
+        ) : passo === 2 ? (
+          <>
+            <TituloEntrada titulo="Como falar com o estúdio?" apoio="Você poderá editar essas informações depois em Configurações." />
+            <Entrada titulo="Telefone (opcional)" value={telefone} onChangeText={v => setTelefone(maskPhone(v))} placeholder="(11) 99999-9999" keyboardType="phone-pad" maxLength={15} />
+            <Entrada titulo="Endereço (opcional)" value={endereco} onChangeText={setEndereco} placeholder="Rua, número, bairro" autoCapitalize="sentences" />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Botao flex={1} texto="Voltar" onPress={() => { setErro(''); setPasso(1); }} />
+              <Botao flex={1.8} cheio texto="Continuar" onPress={() => setPasso(3)} />
             </View>
-            <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 34, color: '#fff', lineHeight: 40, marginBottom: 8 }}>
-              Seu estúdio
-            </Text>
-            <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
-              Cadastre as informações do seu negócio
-            </Text>
-          </MotiView>
-        </LinearGradient>
-
-        <MotiView
-          from={{ opacity: 0, translateY: 8 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={entrada(100)}
-          style={{ flex: 1, paddingHorizontal: 24, paddingTop: 32, paddingBottom: insets.bottom + 24 }}
-        >
-          <Campo
-            label="Nome do estúdio / salão *"
-            value={nome}
-            onChangeText={setNome}
-            placeholder="Ex: Studio Bella Arte"
-            autoCapitalize="words"
-            icon={<Building2 size={16} color={C.text4} strokeWidth={1.8} />}
-          />
-          <Campo
-            label="Telefone (opcional)"
-            value={telefone}
-            onChangeText={(v) => setTelefone(maskPhone(v))}
-            placeholder="(11) 99999-9999"
-            keyboardType="phone-pad"
-            maxLength={15}
-            icon={<Phone size={16} color={C.text4} strokeWidth={1.8} />}
-          />
-          <Campo
-            label="Endereço (opcional)"
-            value={endereco}
-            onChangeText={setEndereco}
-            placeholder="Rua, número, bairro"
-            autoCapitalize="sentences"
-            icon={<MapPin size={16} color={C.text4} strokeWidth={1.8} />}
-          />
-
-          {erro ? (
-            <Text style={{ color: C.redTexto, fontSize: 13, textAlign: 'center', marginBottom: 12 }}>{erro}</Text>
-          ) : null}
-
-          <TouchableOpacity onPress={criar} disabled={desabilitado} activeOpacity={0.85} style={{ marginTop: 10, marginBottom: 16 }}>
-            <LinearGradient
-              colors={[C.primary, '#5B2D99']}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={{
-                borderRadius: 16, paddingVertical: 16, alignItems: 'center',
-                shadowColor: C.primary, shadowOpacity: 0.3,
-                shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-                opacity: desabilitado ? 0.6 : 1,
-              }}
-            >
-              {salvando
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#fff', letterSpacing: 0.3 }}>
-                    Criar estúdio
-                  </Text>}
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, color: C.text3, textAlign: 'center' }}>
-            Você poderá editar essas informações depois em Configurações.
-          </Text>
-        </MotiView>
-      </ScrollView>
+          </>
+        ) : (
+          <>
+            <TituloEntrada titulo="O que o estúdio faz?" apoio="Escolha ou escreva as categorias dos serviços. Dá para mudar tudo depois em Serviços." />
+            <Opcoes rotulo="Sugestões de categoria" disabled={salvando} marcada={o => sugestoes.some(k => k === o)}
+              aoEscolher={o => setSugestoes(v => (v.some(k => k === o) ? v.filter(k => k !== o) : [...v, o as CategoriaServico]))}
+              opcoes={SUGESTOES_CATEGORIA.map(k => ({ valor: k, rotulo: CATEGORIA_LABEL[k] }))} />
+            {proprias.length > 0 && (
+              <Opcoes rotulo="Suas categorias. Toque para tirar" disabled={salvando} marcada={() => true} opcoes={proprias}
+                aoEscolher={o => setProprias(v => v.filter(n => n !== o))} />
+            )}
+            <Entrada titulo="Outra categoria (opcional)" value={outra} onChangeText={setOutra} placeholder="Ex: Massagem" autoCapitalize="sentences" maxLength={40} returnKeyType="done" onSubmitEditing={adicionarOutra} />
+            {!!outra.trim() && <Botao texto="Adicionar" onPress={adicionarOutra} disabled={salvando} />}
+            {!!erro && <Erro texto={erro} />}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Botao flex={1} texto="Voltar" onPress={() => { setErro(''); setPasso(2); }} disabled={salvando} />
+              <Botao flex={1.8} cheio texto={salvando ? 'Criando…' : 'Criar estúdio'} onPress={() => void criar()} disabled={salvando} />
+            </View>
+          </>
+        )}
+        <RodapeEntrada texto="Entrou com a conta errada?" acao="Sair" onPress={sairDaConta} />
+      </Quadro>
       <BannerConvites />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

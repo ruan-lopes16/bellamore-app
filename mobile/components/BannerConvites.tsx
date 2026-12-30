@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MailOpen } from 'lucide-react-native';
 
+import { Botao, F, QuadroIcone } from '@/components/Pecas';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { rotaInicial } from '@/lib/permissions';
@@ -68,39 +69,25 @@ export function BannerConvites() {
         const ocupado = ocupadoId === c.id;
         return (
           <View key={c.id} style={{
-            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14,
-            shadowColor: C.primary, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
+            backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 14, gap: 13,
+            shadowColor: '#160A2B', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 5 },
           }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
-              <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                <MailOpen size={15} color={C.primaryTexto}strokeWidth={2} />
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <QuadroIcone icone={MailOpen} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: C.text, lineHeight: 19 }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.text, lineHeight: 20 }}>
                   Você foi convidada para entrar na equipe de {c.empresa_nome} como {rotuloPapelEquipe(c.role).toLowerCase()}.
                 </Text>
                 {c.convidado_por_nome ? (
-                  <Text style={{ fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, color: C.text3, marginTop: 2 }}>
+                  <Text style={{ fontFamily: F.normal, fontSize: 13, color: C.text3, marginTop: 2 }}>
                     Convite de {c.convidado_por_nome}
                   </Text>
                 ) : null}
               </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity
-                onPress={() => responder(c.id, false)} disabled={ocupadoId !== null}
-                style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', opacity: ocupadoId !== null ? 0.5 : 1 }}
-              >
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>Recusar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => responder(c.id, true)} disabled={ocupadoId !== null}
-                style={{ flex: 1, height: 42, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: ocupadoId !== null && !ocupado ? 0.5 : 1 }}
-              >
-                {ocupado
-                  ? <ActivityIndicator color="#fff" />
-                  : <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>Aceitar</Text>}
-              </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Botao flex={1} texto="Recusar" onPress={() => void responder(c.id, false)} disabled={ocupadoId !== null} />
+              <Botao flex={1} cheio texto={ocupado ? 'Um instante…' : 'Aceitar'} onPress={() => void responder(c.id, true)} disabled={ocupadoId !== null} />
             </View>
           </View>
         );

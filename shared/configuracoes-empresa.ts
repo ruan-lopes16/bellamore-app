@@ -125,3 +125,28 @@ export function colunasAlteradas<T extends Record<string, unknown>>(carregado: T
   }
   return out;
 }
+
+/** Dias de validade do saldo: inteiro maior que zero, ou null. */
+export function diasValidos(v: string): number | null {
+  const n = Number(v.trim());
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** Prazos oferecidos ao lado do campo de validade do saldo. */
+export const PRAZOS_SALDO = [
+  { dias: '30', label: '30 dias' }, { dias: '60', label: '60 dias' }, { dias: '90', label: '90 dias' },
+  { dias: '180', label: '6 meses' }, { dias: '365', label: '1 ano' },
+];
+
+/** O que o saldo da cliente pode pagar (chaves de `RegrasSaldo`). */
+export const SALDO_PAGA: { key: 'pagaServicos' | 'pagaExtras' | 'pagaProdutos' | 'pagaPacotes'; label: string }[] = [
+  { key: 'pagaServicos', label: 'Serviços (atendimentos)' },
+  { key: 'pagaExtras', label: 'Serviços extras da comanda' },
+  { key: 'pagaProdutos', label: 'Produtos' },
+  { key: 'pagaPacotes', label: 'Pacotes' },
+];
+
+/** "Dados do estúdio, Horários e Meta do mês" */
+export function listarNomes(nomes: string[]): string {
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join('');
+}

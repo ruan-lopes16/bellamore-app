@@ -11,6 +11,7 @@ import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
 import { casaBusca, normalizarBusca } from '@shared/busca';
 import { pode, type PermissoesUsuario } from '@shared/permissoes';
 import type { PerfilAtual } from '@/lib/auth/perfil';
+import { atalhosLigados } from '@/lib/aparelho';
 import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 import { SETORES_NAV, RODAPE_NAV, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
@@ -151,7 +152,7 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
       const letra = letraAtalho(e);
       const busca = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && letra === 'k';
       const rapido = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && ['a', 'c'].includes(letra);
-      const ajuda = e.key === '?' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      const ajuda = e.key === '?' && atalhosLigados() && !e.altKey && !e.ctrlKey && !e.metaKey &&
         !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[role=combobox]'));
       if (!busca && !rapido && !ajuda) return;
       if (busca) e.preventDefault();
@@ -206,14 +207,79 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
             <div><dt>Abrir Comanda</dt><dd><kbd>Alt + Shift + C</kbd></dd></div>
             <div><dt>Ver estes atalhos</dt><dd><kbd>?</kbd></dd></div>
           </dl>
+          <h3>Na Agenda</h3>
+          <dl>
+            <div><dt>Ver Dia, Semana ou Mês</dt><dd><kbd>D</kbd> <kbd>S</kbd> <kbd>M</kbd></dd></div>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Voltar para hoje</dt><dd><kbd>H</kbd></dd></div>
+            <div><dt>Buscar na agenda</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Mudar o atendimento de horário</dt><dd><kbd>Shift</kbd> + setas</dd></div>
+          </dl>
           <h3>Na Comanda</h3>
           <dl>
-            <div><dt>Buscar cliente</dt><dd><kbd>Alt + Shift + B</kbd></dd></div>
-            <div><dt>Escolher pagamento</dt><dd><kbd>Alt + Shift + P</kbd></dd></div>
-            <div><dt>Revisar total</dt><dd><kbd>Alt + Shift + R</kbd></dd></div>
+            <div><dt>Ver Dia, Semana ou Mês</dt><dd><kbd>D</kbd> <kbd>S</kbd> <kbd>M</kbd></dd></div>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Voltar para hoje</dt><dd><kbd>H</kbd></dd></div>
+            <div><dt>Buscar cliente</dt><dd><kbd>/</kbd> ou <kbd>Alt + Shift + B</kbd></dd></div>
+            <div><dt>Forma de pagamento</dt><dd><kbd>1</kbd> a <kbd>5</kbd>, ou <kbd>Alt + Shift + P</kbd></dd></div>
+            <div><dt>Ir para o botão de fechar</dt><dd><kbd>F</kbd> ou <kbd>Alt + Shift + R</kbd></dd></div>
+          </dl>
+          <h3>Em Clientes</h3>
+          <dl>
+            <div><dt>Buscar cliente</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Nova cliente, ou novo horário na ficha</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Editar o cadastro, na ficha</dt><dd><kbd>E</kbd></dd></div>
+            <div><dt>Voltar para a lista</dt><dd><kbd>Esc</kbd></dd></div>
+          </dl>
+          <h3>Em Vendas</h3>
+          <dl>
+            <div><dt>Buscar produto</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Forma de pagamento</dt><dd><kbd>1</kbd> a <kbd>5</kbd></dd></div>
+            <div><dt>Ir para o botão de finalizar</dt><dd><kbd>F</kbd></dd></div>
+            <div><dt>Nova venda</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Período anterior ou próximo, no histórico</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+          </dl>
+          <h3>No Estoque</h3>
+          <dl>
+            <div><dt>Comprei, Usei, Perdi ou venceu</dt><dd><kbd>C</kbd> <kbd>U</kbd> <kbd>P</kbd></dd></div>
+            <div><dt>Novo produto</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar produto</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>No Financeiro</h3>
+          <dl>
+            <div><dt>Lançar uma despesa, ou retirada na aba dela</dt><dd><kbd>D</kbd></dd></div>
+            <div><dt>Buscar despesa</dt><dd><kbd>/</kbd></dd></div>
+            <div><dt>Mês anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+          </dl>
+          <h3>Em Comissões</h3>
+          <dl>
+            <div><dt>Período anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Pagar, com o botão em foco</dt><dd>segure <kbd>Enter</kbd></dd></div>
+            <div><dt>Buscar no histórico e voltar</dt><dd><kbd>/</kbd> <kbd>Esc</kbd></dd></div>
+          </dl>
+          <h3>Em Relatórios</h3>
+          <dl>
+            <div><dt>Aba anterior ou próxima</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+            <div><dt>Semana, mês ou ano anterior ou próximo</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+            <div><dt>Ler as barras do gráfico, com ele em foco</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+          </dl>
+          <h3>Em Serviços e pacotes</h3>
+          <dl>
+            <div><dt>Novo serviço, ou pacote nas abas dele</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>Na Equipe</h3>
+          <dl>
+            <div><dt>Convidar profissional</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>Buscar pessoa</dt><dd><kbd>/</kbd></dd></div>
+          </dl>
+          <h3>Em Configurações</h3>
+          <dl>
+            <div><dt>Passar pelos assuntos</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+            <div><dt>Buscar permissão</dt><dd><kbd>/</kbd></dd></div>
           </dl>
           <p>Use Tab para avançar e Shift + Tab para voltar. Nas listas, use as setas e confirme com Enter. Esc fecha a lista ou janela atual.</p>
-          <p>Revise o total antes de pressionar Enter no botão de fechamento.</p>
+          <p>Revise o total antes de pressionar Enter no botão de fechar a comanda ou de finalizar a venda.</p>
         </Janela>
       )}
       {menu === 'perfil' && (

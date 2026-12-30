@@ -1,15 +1,20 @@
 /**
- * Editor de UMA categoria de serviço (padrão do dono, 2026-12), igual ao do web: abre pelo lápis da
- * categoria (editar/excluir) ou por "+ Nova categoria" (criar). Nome único na empresa (inclusive
- * contra as 8 fixas), cor e ícone das paletas curadas; escrita só para gestora/dona (RLS); excluir
- * solta os serviços (on delete set null).
+ * Editor de UMA categoria de serviço, igual ao do web: abre pelo lápis da categoria (editar/excluir) ou
+ * por "Nova categoria" (criar). Todas são da empresa. Nome único, cor e ícone das paletas prontas; só
+ * quem gerencia serviços grava (RLS). Categoria com serviços não sai: a tela diz quantos são.
  */
 import { useState } from 'react';
-import { Modal, View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { X, Trash2 } from 'lucide-react-native';
+import { View } from 'react-native';
+import { Check, Trash2 } from 'lucide-react-native';
+import { Toque } from '@/components/Toque';
+import { Entrada } from '@/components/Formulario';
+import { Gaveta } from '@/components/Gaveta';
+import { Botao, Campo, Erro } from '@/components/Pecas';
+import { pontoNoTema } from '@/lib/cores';
 import { supabase } from '@/lib/supabase';
 import { CategoriaIconCustom } from '@/components/CategoriaIcon';
-import { CATEGORIA_PALETA, CATEGORIA_ICONES, CATEGORIA_LABEL, type CategoriaCustom } from '@shared/categorias';
+import { CATEGORIA_PALETA, ICONES_CATEGORIA, nomeDeCategoriaRepetido, type CategoriaCustom } from '@shared/categorias';
+import { excluirCategoria, motivoParaNaoExcluir, salvarCategoria } from '@shared/categorias-consultas';
 import { useTema } from '@/lib/tema';
 
 type Props = {
@@ -17,7 +22,7 @@ type Props = {
   /** null = criar uma categoria nova. */
   categoria: CategoriaCustom | null;
   customs: CategoriaCustom[];
-  /** Quantos serviços usam esta categoria (aviso ao excluir). */
+  /** Quantos serviços usam esta categoria (com algum, não dá para excluir). */
   usos: number;
   onClose: () => void;
   onSalva: (c: CategoriaCustom, nova: boolean) => void;
@@ -25,123 +30,86 @@ type Props = {
 };
 
 export function CategoriaEditorModal({ empresaId, categoria, customs, usos, onClose, onSalva, onExcluida }: Props) {
-  const { C } = useTema();
+  const { C, escuro } = useTema();
   const [nome,  setNome]  = useState(categoria?.nome ?? '');
   const [cor,   setCor]   = useState(categoria?.cor ?? CATEGORIA_PALETA[0].cor);
-  const [icone, setIcone] = useState<string>(categoria?.icone ?? CATEGORIA_ICONES[0]);
+  const [icone, setIcone] = useState<string>(categoria?.icone ?? ICONES_CATEGORIA[0]);
   const [erro,  setErro]  = useState('');
   const [busy,  setBusy]  = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
 
   async function salvar() {
-    const limpo = nome.trim();
-    if (!limpo) { setErro('Dê um nome à categoria.'); return; }
-    const usados = new Set([
-      ...Object.values(CATEGORIA_LABEL).map((n) => n.toLowerCase()),
-      ...customs.filter((c) => c.id !== categoria?.id).map((c) => c.nome.toLowerCase()),
-    ]);
-    if (usados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
+    if (!nome.trim()) { setErro('Dê um nome à categoria.'); return; }
+    if (nomeDeCategoriaRepetido(nome, customs, categoria?.id)) { setErro('Já existe uma categoria com esse nome.'); return; }
     setBusy(true); setErro('');
-    const q = categoria
-      ? supabase.from('categorias_servico').update({ nome: limpo, cor, icone }).eq('id', categoria.id).select('*').single()
-      : supabase.from('categorias_servico').insert({ empresa_id: empresaId, nome: limpo, cor, icone }).select('*').single();
-    const { data, error } = await q;
-    setBusy(false);
-    if (error) {
-      setErro(error.message.includes('uniq') ? 'Já existe uma categoria com esse nome.' : 'Sem permissão (só gestora ou dona).');
-      return;
+    try {
+      onSalva(await salvarCategoria(supabase, empresaId, { id: categoria?.id, nome, cor, icone }), !categoria);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar a categoria.');
     }
-    onSalva(data as CategoriaCustom, !categoria);
+    setBusy(false);
   }
 
   async function excluir() {
     if (!categoria) return;
     setBusy(true); setErro('');
-    const { data, error } = await supabase.from('categorias_servico').delete().eq('id', categoria.id).select('id');
+    try {
+      await excluirCategoria(supabase, empresaId, categoria.id);
+      onExcluida(categoria.id);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível excluir a categoria.');
+    }
     setBusy(false);
-    if (error || !data || data.length === 0) { setErro('Sem permissão para excluir (só gestora ou dona).'); return; }
-    onExcluida(categoria.id);
   }
 
-  const rotuloSecao = { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 11, color: C.text2, textTransform: 'uppercase' as const, letterSpacing: 0.8, marginBottom: 6 };
+  const motivo = motivoParaNaoExcluir(usos);
+  if (confirmarExclusao && categoria) {
+    return (
+      <Gaveta titulo={motivo ? 'Não dá para excluir' : 'Excluir categoria?'} apoio={categoria.nome} aoFechar={onClose}
+        pe={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Botao flex={1} texto={motivo ? 'Voltar' : 'Cancelar'} onPress={() => setConfirmarExclusao(false)} disabled={busy} />
+            {!motivo && <Botao flex={1} perigo icone={Trash2} texto={busy ? 'Excluindo…' : 'Excluir'} onPress={excluir} disabled={busy} />}
+          </View>
+        }>
+        <Erro texto={motivo ?? 'Nenhum serviço usa esta categoria.'} />
+        {!!erro && <Erro texto={erro} />}
+      </Gaveta>
+    );
+  }
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 32 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <Text style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 20, color: C.text }}>
-              {categoria ? 'Editar categoria' : 'Nova categoria'}
-            </Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar"><X size={20} color={C.text3} /></TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
-            <View>
-              <Text style={rotuloSecao}>Nome</Text>
-              <TextInput value={nome} onChangeText={setNome} autoFocus placeholderTextColor={C.text4}
-                style={{ backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 12, height: 44, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, color: C.text }} />
-            </View>
-            <View>
-              <Text style={rotuloSecao}>Cor</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {CATEGORIA_PALETA.map((p) => (
-                  <TouchableOpacity key={p.cor} onPress={() => setCor(p.cor)} accessibilityLabel={`Cor ${p.cor}`}
-                    style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: p.bg, borderWidth: 2, borderColor: cor === p.cor ? p.cor : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                    <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: p.cor }} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-            <View>
-              <Text style={rotuloSecao}>Ícone</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {CATEGORIA_ICONES.map((n) => (
-                  <TouchableOpacity key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`}
-                    style={{ width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: icone === n ? cor : C.border, alignItems: 'center', justifyContent: 'center' }}>
-                    <CategoriaIconCustom name={n} size={17} color={icone === n ? cor : C.text3} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {!!erro && <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>{erro}</Text>}
-
-            {categoria && (confirmarExclusao ? (
-              <View style={{ backgroundColor: C.redSoft, borderRadius: 12, padding: 12, gap: 10 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: C.redTexto }}>
-                  {usos > 0 ? `${usos} serviço(s) usam esta categoria e ficarão sem categoria.` : 'Excluir esta categoria?'}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity onPress={() => setConfirmarExclusao(false)}
-                    style={{ flex: 1, height: 38, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.text2 }}>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={excluir} disabled={busy}
-                    style={{ flex: 1, height: 38, borderRadius: 10, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}>
-                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, color: '#fff' }}>Excluir</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <TouchableOpacity onPress={() => setConfirmarExclusao(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-                <Trash2 size={14} color={C.redTexto} />
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: C.redTexto }}>Excluir categoria</Text>
-              </TouchableOpacity>
-            ))}
-
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity onPress={onClose}
-                style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, color: C.text2 }}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={salvar} disabled={busy}
-                style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}>
-                <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#fff' }}>{busy ? 'Salvando...' : 'Salvar'}</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+    <Gaveta titulo={categoria ? 'Editar categoria' : 'Nova categoria'} apoio={categoria?.nome} aoFechar={onClose} corpo={{ gap: 18 }}
+      pe={
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {categoria && <Botao perigo icone={Trash2} texto="Excluir" rotulo="Excluir categoria" onPress={() => { setErro(''); setConfirmarExclusao(true); }} disabled={busy} />}
+          <Botao flex={1} cheio texto={busy ? 'Salvando…' : 'Salvar'} onPress={salvar} disabled={busy} />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      }>
+      <Entrada titulo="Nome" value={nome} onChangeText={setNome} autoFocus={!categoria} placeholder="Ex.: Massagem" autoCapitalize="sentences" />
+      <Campo titulo="Cor">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {CATEGORIA_PALETA.map((p) => (
+            <Toque key={p.cor} onPress={() => setCor(p.cor)} accessibilityRole="button" accessibilityLabel={`Cor ${p.cor}`} accessibilityState={{ selected: cor === p.cor }}
+              style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: cor === p.cor ? pontoNoTema(p.cor, escuro) : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: pontoNoTema(p.cor, escuro), alignItems: 'center', justifyContent: 'center' }}>
+                {cor === p.cor && <Check size={17} color={escuro ? '#17101F' : '#FFFFFF'} strokeWidth={3} />}
+              </View>
+            </Toque>
+          ))}
+        </View>
+      </Campo>
+      <Campo titulo="Ícone">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {ICONES_CATEGORIA.map((n) => (
+            <Toque key={n} onPress={() => setIcone(n)} accessibilityRole="button" accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
+              style={{ width: 46, height: 46, borderRadius: 12, borderWidth: 1, borderColor: icone === n ? C.accent : C.border, backgroundColor: icone === n ? C.primarySoft : C.surface, alignItems: 'center', justifyContent: 'center' }}>
+              <CategoriaIconCustom name={n} size={19} color={icone === n ? pontoNoTema(cor, escuro) : C.text3} />
+            </Toque>
+          ))}
+        </View>
+      </Campo>
+      {!!erro && <Erro texto={erro} />}
+    </Gaveta>
   );
 }

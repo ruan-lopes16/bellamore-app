@@ -11,7 +11,7 @@ import type { CategoriaCustom } from '@shared/categorias';
 
 export type { InsumoItem };
 
-export type ProdutoInsumo = { id: string; nome: string; unidade: string };
+export type ProdutoInsumo = { id: string; nome: string; unidade: string; preco_custo: number };
 
 export type ServicoCarregado = {
   id: string; nome: string; descricao: string | null;
@@ -34,7 +34,7 @@ export async function carregarProdutosInsumo(empresaId: string): Promise<Resulta
   // Paginado (o PostgREST corta em 1000 linhas); erro em qualquer página vira erro, nunca lista parcial.
   let errProd: { message?: string } | null = null;
   const data = await buscarTodasPaginas<ProdutoInsumo>(async (de, ate) => {
-    const r = await supabase.from('produtos').select('id, nome, unidade')
+    const r = await supabase.from('produtos').select('id, nome, unidade, preco_custo')
       .eq('empresa_id', empresaId).eq('ativo', true).order('nome').order('id').range(de, ate);
     if (r.error) errProd = r.error;
     return r;

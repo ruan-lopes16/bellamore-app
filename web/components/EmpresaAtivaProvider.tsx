@@ -27,6 +27,9 @@ export function useEmpresaAtiva(): EmpresaAtiva {
   return v;
 }
 
+/** Igual a `useEmpresaAtiva`, para peças que também aparecem fora do AppLayout: `null` lá. */
+export const useEmpresaAtivaOuNada = (): EmpresaAtiva | null => useContext(Ctx);
+
 /**
  * Troca a empresa ativa (grava o cookie pelo servidor, que valida o vínculo). Lança com a
  * mensagem da API se não der. Quem chama recarrega a página depois.
