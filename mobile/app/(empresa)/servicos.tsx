@@ -15,7 +15,8 @@ import { usePermissoes } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { useAtualizarObs, useModelosObs } from '@/components/observacoes/useObservacoes';
 import { CategoriaEditorModal } from '@/components/CategoriaEditorModal';
-import { resolverCategoriaServico, ALL_CATEGORIAS, type CategoriaCustom } from '@shared/categorias';
+import { CATEGORIA_LABEL, gruposDeCategoria, resolverCategoriaServico, sugestoesRestantes, type CategoriaCustom, type CategoriaServico } from '@shared/categorias';
+import { adicionarCategorias } from '@shared/categorias-consultas';
 import type { Servico } from '@/types';
 import { BotaoExportar } from '@/components/BotaoExportar';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo, AbasFaixa } from '@/components/CabecalhoTela';
@@ -32,11 +33,6 @@ import { Gaveta } from '@/components/Gaveta';
 import { AvisoCurto, Botao, BotaoIcone, Erro, F, Filtros, Painel, Vazio, type AvisoDaTela } from '@/components/Pecas';
 import { casaBusca, compararNome } from '@shared/busca';
 import { SkLista, SkChips } from '@/components/Esqueleto';
-
-// ── Constantes ───────────────────────────────────────────────
-
-/** As 8 categorias fixas, na mesma ordem do web. */
-const CATEGORIAS_FIXAS = ALL_CATEGORIAS;
 
 // ── Hook ─────────────────────────────────────────────────────
 
@@ -108,6 +104,8 @@ function Servicos() {
   const categorias = data?.categorias ?? [];
   const [categoriaEditor, setCategoriaEditor] = useState<{ categoria: CategoriaCustom | null } | null>(null);
   const [verCategorias, setVerCategorias] = useState(false);
+  const [adicionando, setAdicionando] = useState(false);
+  const [erroCategorias, setErroCategorias] = useState('');
   const [busca, setBusca] = useState('');
   const [filtroCat, setFiltroCat] = useState('todos');
   const [aviso, setAviso] = useState<AvisoDaTela | null>(null);
@@ -134,14 +132,9 @@ function Servicos() {
   const onRefresh = useCallback(() => refetch(), [refetch]);
 
 
-  // Categorias na ordem do web: 8 fixas e depois as da empresa por nome.
-  const grupos = [
-    ...CATEGORIAS_FIXAS.map((k) => ({ chave: k as string, categoriaId: undefined as string | undefined })),
-    ...categorias.map((c) => ({ chave: c.id, categoriaId: c.id as string | undefined })),
-  ].map((g) => {
-    const { cor, label } = resolverCategoriaServico(g.categoriaId ? null : g.chave, g.categoriaId ?? null, categorias);
-    return { ...g, cor, label };
-  });
+  const grupos = gruposDeCategoria(categorias, servicos);
+  const antigas = grupos.filter((g) => !g.categoriaId && g.chave !== 'outros');
+  const sugestoes = sugestoesRestantes(categorias).filter((k) => !antigas.some((g) => g.chave === k));
   const ordem = new Map(grupos.map((g, i) => [g.chave, i]));
   const comCategoria = servicos.map((s) => ({ s, cat: resolverCategoriaServico(s.categoria, s.categoria_id, categorias) }));
   const contagem: Record<string, number> = {};
@@ -178,6 +171,19 @@ function Servicos() {
     qc.invalidateQueries({ queryKey: ['servicos-empresa'] });
   }
 
+  async function adicionarSugestao(k: CategoriaServico) {
+    if (!empresaId || adicionando) return;
+    setAdicionando(true); setErroCategorias('');
+    try {
+      await adicionarCategorias(supabase, empresaId, [k]);
+      void atualizarObs.modelos();
+      await qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
+    } catch (e) {
+      setErroCategorias(e instanceof Error ? e.message : `Não foi possível adicionar ${CATEGORIA_LABEL[k]}.`);
+    }
+    setAdicionando(false);
+  }
+
   /** "Novo serviço" já com a categoria do filtro escolhido. */
   function novoServico() {
     if (filtroCat === 'todos') { router.push('/(empresa)/novo-servico' as any); return; }
@@ -208,7 +214,7 @@ function Servicos() {
               />
             }>
             <BarraBusca valor={busca} onChange={setBusca} placeholder="Buscar serviço ou categoria" style={{ width: '100%' }} />
-            {podeGerenciar && !isLoading && !isError && <Botao icone={Palette} texto="Categorias" onPress={() => setVerCategorias(true)} />}
+            {podeGerenciar && !isLoading && !isError && <Botao icone={Palette} texto="Categorias" onPress={() => { setErroCategorias(''); setVerCategorias(true); }} />}
             <Espacador />
             {podeGerenciar && <BotaoCriar rotulo="Serviço" onPress={novoServico} />}
           </CabecalhoTela>
@@ -279,25 +285,35 @@ function Servicos() {
         </View>
       </ScrollView>
 
-      {/* Lista de categorias: as fixas só informam; as da empresa abrem o editor. */}
+      {/* Categorias da empresa, com editar e excluir pelo lápis, e as sugestões que faltam. */}
       {verCategorias && (
-        <Gaveta titulo="Categorias" apoio="As oito fixas não mudam. As do estúdio você edita." aoFechar={() => setVerCategorias(false)} corpo={{ gap: 0 }}
+        <Gaveta titulo="Categorias" apoio="Organizam a lista e dão a cor na agenda." aoFechar={() => setVerCategorias(false)} corpo={{ gap: 0 }}
           pe={<Botao cheio icone={Plus} texto="Nova categoria" onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: null }); }} />}>
-          {grupos.map((g, i) => (
+          {categorias.length + antigas.length === 0 && (
+            <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>Nenhuma categoria ainda. Adicione as sugestões que combinam com o estúdio ou crie as suas.</Text>
+          )}
+          {grupos.filter((g) => g.chave !== 'outros').map((g, i) => (
             <View key={g.chave} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.linha }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pontoNoTema(g.cor, escuro) }} />
               <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.text }}>{g.label}</Text>
               <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                 {contagem[g.chave] ?? 0} {(contagem[g.chave] ?? 0) === 1 ? 'serviço' : 'serviços'}
               </Text>
-              {g.categoriaId ? (
+              {g.categoriaId && (
                 <BotaoIcone icone={Pencil} rotulo={`Editar categoria ${g.label}`}
                   onPress={() => { setVerCategorias(false); setCategoriaEditor({ categoria: categorias.find((c) => c.id === g.categoriaId) ?? null }); }} />
-              ) : (
-                <Text style={{ width: 44, textAlign: 'center', fontFamily: F.normal, fontSize: 13, color: C.text3 }}>Fixa</Text>
               )}
             </View>
           ))}
+          {!!erroCategorias && <Erro texto={erroCategorias} />}
+          {sugestoes.length > 0 && (
+            <View style={{ gap: 10, marginTop: 16 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 13, color: C.text3 }}>Sugestões</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {sugestoes.map((k) => <Botao key={k} icone={Plus} texto={CATEGORIA_LABEL[k]} rotulo={`Adicionar ${CATEGORIA_LABEL[k]}`} onPress={() => void adicionarSugestao(k)} disabled={adicionando} />)}
+              </View>
+            </View>
+          )}
         </Gaveta>
       )}
 
@@ -313,8 +329,9 @@ function Servicos() {
             void atualizarObs.modelos();
             qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
           }}
-          onExcluida={() => {
+          onExcluida={(id) => {
             setCategoriaEditor(null);
+            if (filtroCat === id) setFiltroCat('todos');
             void atualizarObs.modelos();
             qc.invalidateQueries({ queryKey: ['servicos-gestao'] });
             qc.invalidateQueries({ queryKey: ['servicos-empresa'] });

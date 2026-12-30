@@ -233,7 +233,7 @@ function GrupoExtras({ titulo, busca, itens: todos }: { titulo: string; busca: s
           onPress={() => { i.somar(); setSomados(s => ({ ...s, [i.id]: (s[i.id] ?? 0) + 1 })); }}
           depois={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text style={{ fontFamily: F.medio, fontSize: 14, color: C.text2 }}>{formatarMoeda(i.valor)}</Text>
-            {somados[i.id] ? <Selo tom="verde" icone={Check} texto={String(somados[i.id])} /> : <Plus size={18} color={C.accent} strokeWidth={2.2} />}
+            {somados[i.id] ? <Selo tom="verde" icone={Check} texto={String(somados[i.id])} /> : <Plus size={18} color={C.accent} strokeWidth={2} />}
           </View>} />
       ))}
     </View>
@@ -1884,7 +1884,7 @@ function NovaComandaScreen() {
               {backlogVisivel.length > 0 && (
                 <Toque onPress={() => { setAba('abertas'); selecionarDia(backlogVisivel[0].data); }} accessibilityRole="button"
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 13, backgroundColor: C.roseSoft }}>
-                  <AlertCircle size={18} color={C.rose} strokeWidth={2.2} />
+                  <AlertCircle size={18} color={C.rose} strokeWidth={2} />
                   <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 14, color: C.rose }}>
                     {backlogVisivel.length === 1 ? '1 comanda não fechada' : `${backlogVisivel.length} comandas não fechadas`}
                     {', a mais antiga de '}{format(backlogVisivel[0].data, 'dd/MM')}
@@ -2192,7 +2192,7 @@ function NovaComandaScreen() {
               // Enquanto a comanda fechada carrega, um extra incluído seria sobrescrito pela leitura.
               disabled={carregandoComanda}
               style={{ opacity: carregandoComanda ? 0.5 : 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderTopWidth: itens.length ? 1 : 0, borderTopColor: C.linha }}>
-              <Plus size={18} color={C.accent} strokeWidth={2.2} />
+              <Plus size={18} color={C.accent} strokeWidth={2} />
               <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.accent }}>{emEdicao ? 'Adicionar serviço extra' : 'Adicionar serviço, produto ou pacote'}</Text>
             </Toque>
           </Painel>

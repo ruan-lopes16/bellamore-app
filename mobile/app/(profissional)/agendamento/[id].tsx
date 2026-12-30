@@ -4,7 +4,8 @@ import { MotiView } from 'moti';
 import { Toque } from '@/components/Toque';
 import { entrada } from '@/lib/movimento';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, Clock, MessageCircle, Pencil, Percent, Phone, Scissors, X } from 'lucide-react-native';
+import { AlertTriangle, Banknote, Clock, Pencil, Percent, Phone, Scissors, X, type LucideIcon } from 'lucide-react-native';
+import { IconeWhats } from '@/components/IconeWhats';
 import { format, differenceInMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useState } from 'react';
@@ -166,7 +167,7 @@ function AgendamentoProfissional() {
           // Mesma regra do web (contatosCliente): somem sem telefone.
           acoes={([
             contatos ? { icone: Phone, label: 'Ligar', onPress: () => Linking.openURL(contatos.ligar) } : null,
-            contatos ? { icone: MessageCircle, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
+            contatos ? { icone: IconeWhats as unknown as LucideIcon, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
           ] as (AcaoRapida | null)[]).filter((a): a is AcaoRapida => !!a)}
         />
 

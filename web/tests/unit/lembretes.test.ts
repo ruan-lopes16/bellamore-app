@@ -84,11 +84,11 @@ describe('destinatarios', () => {
 describe('corpoResumoDiario', () => {
   it('junta só as linhas com contagem > 0', () => {
     expect(corpoResumoDiario({ agendamentos: 3, despesasVencendo: 0, estoqueBaixo: 2 }))
-      .toBe('📅 3 atendimentos hoje\n📦 2 produtos com estoque baixo');
+      .toBe('3 atendimentos hoje\n2 produtos com estoque baixo');
   });
   it('singular', () => {
     expect(corpoResumoDiario({ agendamentos: 1, despesasVencendo: 1, estoqueBaixo: 1 }))
-      .toBe('📅 1 atendimento hoje\n💰 1 despesa vencendo hoje\n📦 1 produto com estoque baixo');
+      .toBe('1 atendimento hoje\n1 despesa vencendo hoje\n1 produto com estoque baixo');
   });
   it('tudo zero → string vazia', () => {
     expect(corpoResumoDiario({ agendamentos: 0, despesasVencendo: 0, estoqueBaixo: 0 })).toBe('');
@@ -100,11 +100,11 @@ const brl = formatarMoeda;
 describe('corpoResumoDiarioProfissional', () => {
   it('atendimentos + comissão formatada em BRL', () => {
     expect(corpoResumoDiarioProfissional({ atendimentos: 3, comissao: 150.5 }))
-      .toBe(`📅 3 atendimentos hoje\n💰 ${brl(150.5)} em comissão hoje`);
+      .toBe(`3 atendimentos hoje\n${brl(150.5)} em comissão hoje`);
   });
   it('singular', () => {
     expect(corpoResumoDiarioProfissional({ atendimentos: 1, comissao: 0 }))
-      .toBe(`📅 1 atendimento hoje\n💰 ${brl(0)} em comissão hoje`);
+      .toBe(`1 atendimento hoje\n${brl(0)} em comissão hoje`);
   });
   it('sem atendimento hoje → string vazia (mesmo com comissão residual)', () => {
     expect(corpoResumoDiarioProfissional({ atendimentos: 0, comissao: 50 })).toBe('');

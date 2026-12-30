@@ -18,7 +18,7 @@ import { mascararDataBR } from '@shared/comanda-alteracoes';
 import { dataBRParaIso } from '@shared/estoque-compra';
 import {
   LADOS, MODELOS_CILIOS, MM_MAX, MM_MIN, NOMES_TONS, SITUACOES, TONS,
-  ajustarMm, ajustarTempo, arrumarAndamento, campoDoModelo, categoriaDoServico, comValor, curvaturaDe, escolherOpcao, exemploEmAndamento,
+  ajustarMm, ajustarTempo, arrumarAndamento, campoDoModelo, comValor, curvaturaDe, escolherOpcao, exemploEmAndamento, origemDaCategoria,
   igualarOlhos, lerMedida, linhasDaObservacao, maisUmaCor, mapaDoModelo, mapaIgualAoModelo, mudancasParaGravar, servicosQueUsam, valorDe, valoresParaGravar,
   type CampoComDono, type EmAndamento, type Formula, type MapaCilios, type ObservacaoDoServico, type ValorObs, type Valores,
 } from '@shared/observacoes';
@@ -92,7 +92,7 @@ function EditorDoMapa({ campo, campos, valores, aoMudar }: { campo: CampoComDono
   const passo = (rotulo: string, off: boolean, Icone: typeof Plus, onPress: () => void) => (
     <Toque onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: '94%', maxWidth: 48, height: 42, borderRadius: 9, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }}>
-      <Icone size={15} color={C.text2} strokeWidth={2.3} />
+      <Icone size={15} color={C.text2} strokeWidth={2} />
     </Toque>
   );
   return (
@@ -180,7 +180,7 @@ function CampoEditavel({ campo, campos, valores, mudar, foto }: {
     default:
       controle = <CampoTexto value={(valores[campo.id] as string | undefined) ?? ''} maxLength={500} multiline accessibilityLabel={campo.nome} onChangeText={grava} />;
   }
-  return <Campo titulo={campo.nome} depois={campo.aviso && <View accessible accessibilityLabel="Sai no aviso"><Bell size={13} color={C.accent} strokeWidth={2.2} /></View>}>{controle}</Campo>;
+  return <Campo titulo={campo.nome} depois={campo.aviso && <View accessible accessibilityLabel="Sai no aviso"><Bell size={13} color={C.accent} strokeWidth={2} /></View>}>{controle}</Campo>;
 }
 
 const isoParaBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -250,7 +250,7 @@ function EditorObservacao({ cliente, item, aoFechar, aoSalvar }: AlvoObs & { aoF
   const mudou = mudancas.length > 0 || emEdicao !== null;
   const noAviso = linhasDaObservacao([{ ...item, observacao: { id: '', cliente_id: cliente.id, servico_id: servico.id, ...rascunho, atualizado_em: '', autor: null } }], hojeBRT());
   const usam = servicosQueUsam(modelos, servicos, servico.id);
-  const chaveCat = categoriaDoServico(servico);
+  const chaveCat = origemDaCategoria(servico);
   const doServico = campos.filter(c => c.dono === 'servico'), daCategoria = campos.filter(c => c.dono === 'categoria');
   const nomeCategoria = (servico.personalizada?.nome ?? resolverCategoriaServico(servico.categoria, null, []).label).toLowerCase();
   const exemplo = exemploEmAndamento(chaveCat).exemplo;

@@ -33,10 +33,12 @@
  */
 
 import { SkGradeAgenda } from './loading';
+import { EntradaData } from '@/components/EntradaData';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Suspense, useState, useEffect, useEffectEvent, useCallback, useMemo, useRef } from 'react';
 import { ParametroDeEntrada } from '@/components/ParametroDeEntrada';
 import { useAgora } from '@/lib/useAgora';
+import { useTelaEstreita } from '@/lib/useTelaEstreita';
 import { movimentoReduzido } from '@/lib/aparelho';
 import { Retrato } from '@/components/Retrato';
 import { createPortal } from 'react-dom';
@@ -46,7 +48,7 @@ import {
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
-  Plus, Clock, User, X,
+  ArrowUp, Plus, Clock, User, X,
   CalendarPlus, AlertTriangle, Pencil, Star, Ban, Trash2, UserPlus, Check,
 } from 'lucide-react';
 import { BarraBusca } from '@/components/BarraBusca';
@@ -234,7 +236,7 @@ function AgCard({ ag, onStatus, onEditar: onEditarProp, onDetalhes, somenteLeitu
               {onEditar && (
                 <button type="button" aria-label={'Editar agendamento de ' + (ag.cliente?.nome ?? 'cliente')} onClick={() => onEditar(ag)}
                   className="w-6 h-6 rounded-lg flex items-center justify-center text-text-4 hover:text-accent hover:bg-accent/10 transition">
-                  <Pencil size={11} strokeWidth={2.5}/>
+                  <Pencil size={11} strokeWidth={2}/>
                 </button>
               )}
               {/* Badge de status — lista suspensa, ou só o texto quando não há mudança possível */}
@@ -1093,7 +1095,7 @@ function NovoAgModal({
         {bloqueioConflitante && (
           <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--color-rose)', background: 'var(--color-rose-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-1">
-              <AlertTriangle size={15} strokeWidth={2.5} style={{ color: 'var(--color-rose)' }}/>
+              <AlertTriangle size={15} strokeWidth={2} style={{ color: 'var(--color-rose)' }}/>
               <p className="text-sm font-bold" style={{ color: 'var(--color-rose)' }}>Horário bloqueado</p>
             </div>
             <p className="text-xs text-text-2 px-4 pb-4">
@@ -1108,7 +1110,7 @@ function NovoAgModal({
         {conflitos.length > 0 && (
           <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-              <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
+              <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2}/>
               <p className="text-sm font-bold text-amber">Conflito de horário</p>
             </div>
             <p className="text-xs text-text-2 px-4 pb-2">{msgConflitoAtual}</p>
@@ -1136,7 +1138,7 @@ function NovoAgModal({
         {perguntaPassado && (
           <div role="alert" className="mx-5 mt-5 rounded-2xl overflow-hidden border border-amber/30" style={{ background: 'var(--color-amber-soft)' }}>
             <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-              <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2.5}/>
+              <AlertTriangle size={15} className="text-amber flex-shrink-0" strokeWidth={2}/>
               <p className="text-sm font-bold text-amber">{MSG_HORARIO_PASSADO}</p>
             </div>
             <div className="flex gap-2 px-4 pb-4">
@@ -1191,7 +1193,7 @@ function NovoAgModal({
                 <button type="button"
                   onClick={() => { setCriandoCliente(true); setErroCliente(''); }}
                   className="flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-dark transition">
-                  <UserPlus size={13} strokeWidth={2.5}/>
+                  <UserPlus size={13} strokeWidth={2}/>
                   Novo cliente
                 </button>
               )}
@@ -1236,6 +1238,62 @@ function NovoAgModal({
             )}
           </div>
 
+          {/* Lista de serviços (multi) */}
+          <div>
+            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Serviços</label>
+            <div ref={listaServicos} className="flex flex-col gap-2">
+              {linhas.map((l) => (
+                <div key={l.uid} className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'var(--color-bg)' }}>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <SearchSelect
+                        aria-label="Serviço" options={servicoOpts}
+                        value={l.servico_id}
+                        onChange={id => onServicoChange(l.uid, id)}
+                        placeholder="Buscar serviço..."
+                      />
+                    </div>
+                    {linhas.length > 1 && (
+                      <button type="button" aria-label="Remover serviço" onClick={() => removeLinha(l.uid)}
+                        className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
+                        <X size={13} strokeWidth={2}/>
+                      </button>
+                    )}
+                  </div>
+                  {l.servico_id && (
+                    <div className="grid grid-cols-2 gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-medium text-text-3 mb-1">Duração (min)</p>
+                        <input type="number" aria-label="Duração em minutos" value={l.duracao} min={5} step={5}
+                          onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, duracao: Number(e.target.value) } : x))}
+                          className={inputClass} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-medium text-text-3 mb-1">Valor (R$)</p>
+                        <input type="text" inputMode="decimal" aria-label="Valor do serviço" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
+                          onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, valor: e.target.value } : x))}
+                          aria-invalid={!valorDigitadoValido(l.valor)}
+                          className={`${inputClass} ${valorDigitadoValido(l.valor) ? '' : 'border-red'}`} />
+                        {!valorDigitadoValido(l.valor) && (
+                          <p className="text-[10px] text-red mt-0.5">Valor inválido (use 0 para cortesia)</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+              <button type="button" onClick={addLinha}
+                className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-border text-xs font-semibold text-text-3 hover:border-accent hover:text-accent transition">
+                <Plus size={12} strokeWidth={2}/> Adicionar serviço
+              </button>
+            </div>
+            {linhas.filter(l => l.servico_id).length > 1 && (
+              <p className="text-xs text-text-3 mt-1.5">
+                Total: {totalDuracao} min, {fmtBRL(totalValor)}
+              </p>
+            )}
+          </div>
+
           {clienteId && pacotesCliente.length > 0 && (
             <div>
               <label className="block text-[13px] font-medium text-text-2 mb-1.5">
@@ -1255,7 +1313,7 @@ function NovoAgModal({
                   <button type="button" onClick={() => setPacoteClienteId('')}
                     title="Não usar pacote"
                     className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
-                    <X size={13} strokeWidth={2.5}/>
+                    <X size={13} strokeWidth={2}/>
                   </button>
                 )}
               </div>
@@ -1322,7 +1380,7 @@ function NovoAgModal({
               <button type="button" onClick={() => setPacoteClienteId('')}
                 title="Não usar pacote neste atendimento"
                 className="w-7 h-7 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
-                <X size={13} strokeWidth={2.5}/>
+                <X size={13} strokeWidth={2}/>
               </button>
             </div>
           )}
@@ -1344,61 +1402,6 @@ function NovoAgModal({
             document.body,
           )}
 
-          {/* Lista de serviços (multi) */}
-          <div>
-            <label className="block text-[13px] font-medium text-text-2 mb-1.5">Serviços</label>
-            <div ref={listaServicos} className="flex flex-col gap-2">
-              {linhas.map((l) => (
-                <div key={l.uid} className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'var(--color-bg)' }}>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 min-w-0">
-                      <SearchSelect
-                        aria-label="Serviço" options={servicoOpts}
-                        value={l.servico_id}
-                        onChange={id => onServicoChange(l.uid, id)}
-                        placeholder="Buscar serviço..."
-                      />
-                    </div>
-                    {linhas.length > 1 && (
-                      <button type="button" aria-label="Remover serviço" onClick={() => removeLinha(l.uid)}
-                        className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-text-4 hover:text-red hover:bg-red/10 transition">
-                        <X size={13} strokeWidth={2.5}/>
-                      </button>
-                    )}
-                  </div>
-                  {l.servico_id && (
-                    <div className="grid grid-cols-2 gap-2 min-w-0">
-                      <div className="min-w-0">
-                        <p className="text-[12px] font-medium text-text-3 mb-1">Duração (min)</p>
-                        <input type="number" aria-label="Duração em minutos" value={l.duracao} min={5} step={5}
-                          onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, duracao: Number(e.target.value) } : x))}
-                          className={inputClass} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[12px] font-medium text-text-3 mb-1">Valor (R$)</p>
-                        <input type="text" inputMode="decimal" aria-label="Valor do serviço" value={l.valor} placeholder={valorCampo(precoDe(l.servico_id))}
-                          onChange={e => setLinhas(prev => prev.map(x => x.uid === l.uid ? { ...x, valor: e.target.value } : x))}
-                          aria-invalid={!valorDigitadoValido(l.valor)}
-                          className={`${inputClass} ${valorDigitadoValido(l.valor) ? '' : 'border-red'}`} />
-                        {!valorDigitadoValido(l.valor) && (
-                          <p className="text-[10px] text-red mt-0.5">Valor inválido (use 0 para cortesia)</p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-              <button type="button" onClick={addLinha}
-                className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-border text-xs font-semibold text-text-3 hover:border-accent hover:text-accent transition">
-                <Plus size={12} strokeWidth={2.5}/> Adicionar serviço
-              </button>
-            </div>
-            {linhas.filter(l => l.servico_id).length > 1 && (
-              <p className="text-xs text-text-3 mt-1.5">
-                Total: {totalDuracao} min, {fmtBRL(totalValor)}
-              </p>
-            )}
-          </div>
           {clienteDaObs && servicosEscolhidos.length > 0 && <ObservacoesDoHorario soAviso cliente={clienteDaObs} servicoIds={servicosEscolhidos} />}
           </div>
 
@@ -1411,7 +1414,7 @@ function NovoAgModal({
           <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <label htmlFor="data-agendamento" className="block text-[13px] font-medium text-text-2 mb-1.5">Data</label>
-            <input id="data-agendamento" type="date" required defaultValue={format(dataSel, 'yyyy-MM-dd')}
+            <EntradaData id="data-agendamento" required mostrar={format(dataSel, 'yyyy-MM-dd')} defaultValue={format(dataSel, 'yyyy-MM-dd')}
               onChange={e => {
                 if (!e.target.value) return;
                 limparAvisoData();
@@ -1783,12 +1786,12 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
 
           <div>
             <label className={labelCls}>{variosDias ? 'Primeiro dia' : 'Data'}</label>
-            <input type="date" aria-label={variosDias ? 'Primeiro dia' : 'Data do bloqueio'} value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
+            <EntradaData aria-label={variosDias ? 'Primeiro dia' : 'Data do bloqueio'} value={dataBl} onChange={e => setDataBl(e.target.value)} className={inputCls}/>
           </div>
           {variosDias && (
             <div>
               <label className={labelCls}>Último dia</label>
-              <input type="date" aria-label="Último dia" value={dataFimBl} onChange={e => setDataFimBl(e.target.value)} className={inputCls}/>
+              <EntradaData aria-label="Último dia" value={dataFimBl} onChange={e => setDataFimBl(e.target.value)} className={inputCls}/>
             </div>
           )}
 
@@ -2033,7 +2036,17 @@ function TimelineView({
   // motivou a variante .bm-modal-mobile no globals.css.
   useScrollLock(!!agSel, { apenasMobile: true });
   const scrollRef = useRef<HTMLDivElement>(null);
+  const topoFixo = useRef<HTMLDivElement>(null);
+  const estreita = useTelaEstreita();
   const chaveDia = chaveDiaExibido(dataSel);
+
+  /** Leva a grade até uma altura: no computador rola a própria grade; no celular, a página. */
+  function rolarAte(top: number, folga: number, behavior: ScrollBehavior = 'instant') {
+    const grade = scrollRef.current;
+    if (!grade) return;
+    if (estreita) window.scrollTo({ top: Math.max(0, grade.getBoundingClientRect().top + window.scrollY + top - folga - 60), behavior });
+    else grade.scrollTo({ top: Math.max(0, top - folga), behavior });
+  }
 
   // Janela do dia: 7h–21h esticada para caber todo atendimento e bloqueio visível.
   const janela = useMemo(() => janelaDoDia(itensDaJanela(chaveDia, ags.map(a => ({ data_hora_inicio: a.data_hora_inicio, data_hora_fim: a.data_hora_fim })), [...bloqueios, ...intervalosDaVespera(vespera)])), [ags, vespera, bloqueios, chaveDia]);
@@ -2052,9 +2065,9 @@ function TimelineView({
   // Rola até o horário atual (ou o começo da janela) quando a grade aparece — ao montar ela
   // ainda é o esqueleto de carregamento, por isso depende de `loading`.
   const posicionarGrade = useEffectEvent(() => {
-    if (!scrollRef.current) return;
-    const top = topoAgora(new Date().toISOString(), chaveDia, janela) ?? 0;
-    scrollRef.current.scrollTop = Math.max(0, top - 143);
+    // No celular a página abre no alto, com os dias e a busca à vista; "Agora" leva ao horário.
+    if (estreita) return;
+    rolarAte(topoAgora(new Date().toISOString(), chaveDia, janela) ?? 0, 143);
   });
   useEffect(() => {
     if (!loading) posicionarGrade();
@@ -2067,7 +2080,7 @@ function TimelineView({
     if (!ag) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- abre o atendimento pedido só quando o dia chega
     setAgSel(ag);
-    if (scrollRef.current) scrollRef.current.scrollTop = Math.max(0, posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26).top - 90);
+    rolarAte(posicaoNaTimeline(ag.data_hora_inicio, ag.data_hora_fim, chaveDia, janela, 26).top, 90);
     onAberto?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, abrirId, ags]);
@@ -2100,10 +2113,7 @@ function TimelineView({
 
   const irParaAgora = useEffectEvent(() => {
     if (agoraTop === null) return;
-    scrollRef.current?.scrollTo({
-      top: Math.max(0, agoraTop - 143),
-      behavior: movimentoReduzido() ? 'instant' : 'smooth',
-    });
+    rolarAte(agoraTop, 143, movimentoReduzido() ? 'instant' : 'smooth');
   });
   useEffect(() => { if (sinalAgora) irParaAgora(); }, [sinalAgora]);
 
@@ -2135,6 +2145,30 @@ function TimelineView({
       </div>
     );
   }
+
+  /* Nomes das profissionais, presos no alto. No celular quem rola é a página, então eles ficam fora da
+     área que rola para os lados (dentro dela não prenderiam) e acompanham a rolagem horizontal. */
+  const topo = (
+    <div className="agenda-topo sticky top-0 z-40 flex">
+      <div className="agenda-canto w-10 md:w-12 flex-shrink-0">
+    {estreita && (
+      <button type="button" aria-label="Voltar ao topo da agenda" title="Voltar ao topo" onClick={() => window.scrollTo({ top: 0, behavior: movimentoReduzido() ? 'instant' : 'smooth' })}>
+        <ArrowUp size={18} />
+      </button>
+    )}
+      </div>
+      {colunas.map(({ profissional: prof, itens }) => {
+        const qtd = itens.filter(a => a.status !== 'cancelado').length;
+        return (
+          <div key={prof.id} className="bm-cabecalho-prof flex-1" title={prof.nome}>
+            <Retrato nome={prof.nome} src={fotos.get(prof.id)} tam={30} equipe />
+            <p className="whitespace-nowrap truncate">{prof.nome}</p>
+            <span aria-label={qtd ? `${qtd} ${qtd === 1 ? 'atendimento' : 'atendimentos'}` : undefined}>{qtd || 'livre'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   const detalhe = (ag: Ag) => (
     <DetalheAtendimento key={ag.id} ag={ag} comanda={comandaSel} empresaId={empresaId} podeAlterar={podeAlterar(ag)}
@@ -2170,23 +2204,12 @@ function TimelineView({
           Page Up e Page Down mudam uma hora. Enter abre o formulário sem confirmar.
           Em um atendimento, Shift com as setas muda o horário ou a profissional.
         </p>
-        <div ref={prenderGrade} role="group" aria-label="Horários do dia" className="agenda-rolagem overflow-auto">
+        {estreita && <div ref={topoFixo} className="agenda-topo-fixo">{topo}</div>}
+        <div ref={prenderGrade} role="group" aria-label="Horários do dia" className="agenda-rolagem overflow-auto"
+          onScroll={e => { if (topoFixo.current) topoFixo.current.scrollLeft = e.currentTarget.scrollLeft; }}>
           <div style={{ minWidth: 'max-content' }}>
 
-        {/* Cabeçalho com nomes dos profissionais — sticky top-0 na rolagem vertical */}
-        <div className="agenda-topo sticky top-0 z-40 flex">
-          <div className="agenda-canto w-10 md:w-12 flex-shrink-0" />
-          {colunas.map(({ profissional: prof, itens }) => {
-            const qtd = itens.filter(a => a.status !== 'cancelado').length;
-            return (
-              <div key={prof.id} className="bm-cabecalho-prof flex-1" title={prof.nome}>
-                <Retrato nome={prof.nome} src={fotos.get(prof.id)} tam={30} equipe />
-                <p className="whitespace-nowrap truncate">{prof.nome}</p>
-                <span aria-label={qtd ? `${qtd} ${qtd === 1 ? 'atendimento' : 'atendimentos'}` : undefined}>{qtd || 'livre'}</span>
-              </div>
-            );
-          })}
-        </div>
+        {!estreita && topo}
 
           <div className="agenda-corpo flex relative" onKeyDown={navegarCartoes}>
 
@@ -2248,7 +2271,7 @@ function TimelineView({
                             <button type="button" className="tirar"
                               onClick={e => { e.stopPropagation(); onPedirRemoverBloqueio(bl); }}
                               title="Remover bloqueio" aria-label={`Remover bloqueio de ${prof.nome} às ${horaBRT(bl.data_inicio)}`}>
-                              <X size={14} strokeWidth={2.4}/>
+                              <X size={14} strokeWidth={2}/>
                             </button>
                           )}
                         </div>

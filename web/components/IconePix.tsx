@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Símbolo oficial do PIX (Banco Central), no lugar do raio que as telas usavam. Aceita as mesmas
- * propriedades dos ícones do lucide usadas nos botões de pagamento; por ser preenchido, ignora a
- * espessura do traço. É decorativo: o texto "PIX" vem sempre ao lado.
+ * Símbolo do PIX (o losango do Banco Central) desenhado em linha, na grade de 24 e no traço 2 dos
+ * ícones do lucide: ao lado de "Dinheiro" e "Crédito", a versão preenchida parecia de outra família.
+ * Aceita as mesmas propriedades. É decorativo: o texto "PIX" vem sempre ao lado.
  */
-export function IconePix({ size = 24, color = 'currentColor', className, style }: {
+export function IconePix({ size = 24, color = 'currentColor', strokeWidth = 2, className, style }: {
   size?: number | string;
   color?: string;
   strokeWidth?: number | string;
@@ -13,8 +13,11 @@ export function IconePix({ size = 24, color = 'currentColor', className, style }
   style?: CSSProperties;
 }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={color} className={className} style={style}>
-      <path d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/>
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth}
+      strokeLinecap="round" strokeLinejoin="round" className={className} style={style}>
+      <path d="M9.9 2.9a3 3 0 0 1 4.2 0l7 7a3 3 0 0 1 0 4.2l-7 7a3 3 0 0 1-4.2 0l-7-7a3 3 0 0 1 0-4.2z"/>
+      <path d="M5.5 7.3h1.3a2 2 0 0 1 1.4.6l1.9 1.9a2.7 2.7 0 0 0 3.8 0l1.9-1.9a2 2 0 0 1 1.4-.6h1.3"/>
+      <path d="M5.5 16.7h1.3a2 2 0 0 0 1.4-.6l1.9-1.9a2.7 2.7 0 0 1 3.8 0l1.9 1.9a2 2 0 0 0 1.4.6h1.3"/>
     </svg>
   );
 }

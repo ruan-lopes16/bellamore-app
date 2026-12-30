@@ -35,14 +35,14 @@ export function PeriodoComissoes({ periodo, limites, hoje, deslocamento, onPerio
       </div>
       {periodo === 'dia' ? (
         <div className="cms-dias" role="group" aria-label="Dia">
-          <button type="button" className="cms-dias-seta" onClick={() => onDeslocar(deslocamento - 1)} aria-label="Dia anterior"><ChevronLeft size={18} strokeWidth={2.4}/></button>
+          <button type="button" className="cms-dias-seta" onClick={() => onDeslocar(deslocamento - 1)} aria-label="Dia anterior"><ChevronLeft size={18} strokeWidth={2}/></button>
           {semana.map(d => (
             <button key={d} type="button" disabled={d > hoje} aria-pressed={d === limites.startDate} aria-current={d === hoje ? 'date' : undefined}
               aria-label={rotuloDataBR(d)} onClick={() => onDeslocar(diasEntre(hoje, d))}>
               <span>{DIAS_SEMANA_ABREV[diaDaSemana(d)]}</span><b>{Number(d.slice(8, 10))}</b>
             </button>
           ))}
-          <button type="button" className="cms-dias-seta" onClick={() => onDeslocar(deslocamento + 1)} disabled={!podeAvancar} aria-label="Próximo dia"><ChevronRight size={18} strokeWidth={2.4}/></button>
+          <button type="button" className="cms-dias-seta" onClick={() => onDeslocar(deslocamento + 1)} disabled={!podeAvancar} aria-label="Próximo dia"><ChevronRight size={18} strokeWidth={2}/></button>
         </div>
       ) : (
         <SeletorMes rotulo={rotuloPeriodoComissao(periodo, limites)} setas={['Período anterior', 'Próximo período']}

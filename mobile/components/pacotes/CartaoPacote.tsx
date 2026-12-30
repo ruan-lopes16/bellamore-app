@@ -88,7 +88,7 @@ export function CartaoCriar({ onPress }: { onPress: () => void }) {
   const { C } = useTema();
   return (
     <Toque onPress={onPress} accessibilityRole="button" style={{ alignItems: 'center', gap: 3, paddingVertical: 24, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.text4 }}>
-      <Plus size={20} color={C.accent} strokeWidth={2.2} />
+      <Plus size={20} color={C.accent} strokeWidth={2} />
       <Text style={{ fontFamily: F.semi, fontSize: 15, color: C.primaryTexto, marginTop: 3 }}>Criar pacote</Text>
       <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text3, textAlign: 'center' }}>Junte sessões ou serviços num preço só</Text>
     </Toque>

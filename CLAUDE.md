@@ -66,6 +66,12 @@
 - Modo escuro do web segue o protótipo aprovado (tons de ameixa), e o PIX usa o símbolo oficial, nunca o raio. O redesenho das telas entra em etapas, cada uma com o aval do dono (2026-12-27).
 - Ícone do produto no PDV: escolhido por produto (desenho e cor), no web e no app; sem escolha, sai do nome (2026-12-26).
 - Observações de atendimento: uma por cliente e procedimento, com campos montados por categoria ou serviço; aparecem ao agendar e no aviso antes do horário. Anotar exige `clientes.editar`; montar os campos, `servicos.gerenciar`; antecedência e observação no aviso, só a dona (2026-12-27).
+- Meta do estúdio por mês: cada mês pode ter a própria; sem ela vale a meta geral (2026-12-30).
+- "Esqueci a senha" confere se o e-mail tem conta e só então envia o link (2026-12-30).
+- Ícones seguem um padrão só: lucide, traço 2; marca que o lucide não tem (PIX, WhatsApp) é desenhada em linha na mesma grade, nunca preenchida nem de outra coleção (2026-12-30).
+- No Início do celular, a próxima cliente é um card (2026-12-30).
+- No Novo agendamento, Serviço vem antes de Pacote (2026-12-30).
+- Categorias de serviço são da empresa, todas com editar e excluir, sem cadeado: as que vinham prontas viraram sugestões (na criação do estúdio, em Serviços e no cadastro do serviço). Categoria com serviços não pode ser excluída, e a tela diz quantos são (2026-12-30).
 
 ---
 
@@ -290,3 +296,22 @@
 - No app, a foto vem só da galeria e vai comprimida, sem reduzir as dimensões. O texto da permissão de fotos mudou no `app.json` e só vale num build novo.
 - `mobile/app.json` aponta para `./assets/icon.png`, `splash.png`, `adaptive-icon.png` e `favicon.png`, que não estão no repositório (já era assim).
 - Web conferido no navegador com dados fictícios (claro, escuro, computador, tablet e celular). O app foi conferido numa prévia no navegador, nos dois temas, não em aparelho; o envio do aviso foi coberto por testes, sem push de verdade.
+
+### 2026-12-30 — Ajustes do PWA, metas por mês (116) e e-mail conferido (117)
+- A 116 e a 117 precisam ser aplicadas. Sem a 116, a tela mostra só a meta geral; sem a 117, o link é enviado como antes, com a mensagem antiga.
+- Conferir o e-mail revela a quem perguntar se ele tem conta. A 117 limita a 10 consultas por 15 minutos em cada endereço de internet; várias pessoas na mesma rede dividem esse limite.
+- As metas por mês são do estúdio; a meta pessoal da profissional continua uma só.
+- Na Agenda do celular (até 1023 px) quem rola é a página, e a tela abre no alto do dia; "Agora" leva ao horário. No computador a grade continua com rolagem própria.
+- Em tela de toque a data aparece como dd/mm/aaaa; no computador segue o campo do navegador. O campo de horário não mudou.
+- O número 115 também foi usado por `115_rearmar_lembrete_atendimento.sql` (branch `fix/lembretes-pwa`): ao juntar, conferir que as duas foram aplicadas.
+- Web conferido no navegador com dados fictícios (claro, escuro, celular e computador), sem iPhone de verdade nem banco real. O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-30 — Categorias editáveis (118), topo do PWA, atalhos e avisos
+- A 118 precisa ser aplicada depois da 117. Sem ela, dá para criar, editar e excluir as categorias da empresa, mas as antigas em uso aparecem sem os botões até a migration convertê-las.
+- Topo do PWA: o status bar passou de `black-translucent` para `default`, com uma faixa ameixa fixa de pelo menos 12px. A regra do iOS 26 veio de relatos de desenvolvedores, que divergem entre si, e não foi testada num iPhone. Quem já instalou precisa remover e adicionar o app de novo à Tela de Início.
+- "Outros" virou "Sem categoria" em todas as telas, inclusive para os serviços antigos marcados como "outros".
+- Se as categorias falharem na criação do estúdio, ele abre sem elas e sem aviso; as sugestões continuam em Serviços.
+- Além do resumo do dia e do aviso antes do atendimento, o push também sai para bloqueio de agenda (pedido, aprovado, recusado) e troca de login. Atendimento marcado com menos de 10 minutos de antecedência não recebe aviso.
+- O resumo das 07:00 da profissional mostra a comissão do dia, que nesse horário costuma ser R$ 0,00.
+- A branch `fix/lembretes-pwa` tem outra migration 115 para o mesmo rearme de lembrete que a 115 daqui já faz: juntar as duas exige renumerar ou descartar uma.
+- Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.

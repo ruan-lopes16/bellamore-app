@@ -110,10 +110,10 @@ describe('telas', () => {
     // Linhas que ligam o PIX a um ícone: `{ id: 'pix', …, icon: X }` ou `pix: { …, icon: X }`.
     const linhas = telas.flatMap(t => t.codigo.split('\n')
       .filter(l => /(['"]pix['"]|\bpix:)/.test(l) && /\b(icon|Icon|icone):/.test(l)).map(l => ({ nome: t.nome, l })));
-    // A Comanda guarda as formas de pagamento em um arquivo próprio.
-    linhas.push(...readFileSync(path.resolve(__dirname, '../../app/(app)/comanda/tipos.ts'), 'utf8').split('\n')
-      .filter(l => /'pix'/.test(l) && /\bicon:/.test(l)).map(l => ({ nome: 'comanda/tipos.ts', l })));
-    expect(linhas.length).toBeGreaterThanOrEqual(4);
+    // As formas de pagamento ficam numa lista só, usada por Comanda, Vendas, Pacotes e Financeiro.
+    linhas.push(...readFileSync(path.resolve(__dirname, '../../lib/formas-pagamento.ts'), 'utf8').split('\n')
+      .filter(l => /'pix'/.test(l) && /\bicon:/.test(l)).map(l => ({ nome: 'formas-pagamento.ts', l })));
+    expect(linhas.map(x => x.nome)).toContain('formas-pagamento.ts');
     for (const { nome, l } of linhas) expect(l, nome).toContain('IconePix');
   });
 

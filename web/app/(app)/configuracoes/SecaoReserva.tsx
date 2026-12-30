@@ -1,6 +1,6 @@
 'use client';
 
-import { MessageCircle } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Alternador, CampoReais, LinhaChave } from '@/components/Campos';
 import { formatMoeda } from '@/lib/masks';
 import { parseValorBR } from '@shared/comanda-fechamento';
@@ -8,7 +8,7 @@ import type { CamposEmpresa, ModoTaxa, MudarCampos } from './tipos';
 
 const MODOS: { key: ModoTaxa; label: string }[] = [
   { key: 'percentual', label: '% do serviço' },
-  { key: 'fixo', label: 'Valor fixo (R$)' },
+  { key: 'fixo', label: 'Valor fixo' },
 ];
 /** Serviço usado no exemplo do rodapé. */
 const EXEMPLO = 150;
@@ -18,7 +18,7 @@ function ModoEValor({ modo, valor, rotulos, desligado, onModo, onValor }: {
   onModo: (m: ModoTaxa) => void; onValor: (v: string) => void;
 }) {
   return (
-    <div className="pc-dupla">
+    <div className="pc-dupla cf-modo">
       <div className="pc-campo"><span>Modo de cobrança</span>
         <Alternador rotulo="Modo de cobrança" opcoes={MODOS} valor={modo} disabled={desligado} onChange={onModo}/>
       </div>
@@ -81,7 +81,7 @@ export function SecaoReserva({ campos, mudar, podeEditar }: { campos: CamposEmpr
       )}
 
       <p className="pc-nota marca">
-        <MessageCircle size={18} aria-hidden/>
+        <Info size={18} aria-hidden/>
         <span>
           Exemplo, em um serviço de R$ {formatMoeda(EXEMPLO)}: {campos.reservaAtiva ? <>a reserva sugerida é <b>{cobrado(campos.reservaModo, campos.reservaValor)}</b></> : 'não há reserva'}
           {cobraCancelamento ? <>, e {quando} deve <b>{cobrado(campos.taxaModo, campos.taxaValor)}</b>, se você confirmar.</> : ', e cancelar ou faltar não custa nada.'}

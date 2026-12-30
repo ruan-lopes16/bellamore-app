@@ -501,6 +501,9 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `113_trava_acesso_e_ultimos_logins.sql` | Registro de logins, permissão "Ver últimos acessos" e travas de vínculo e permissão no banco (aplicar depois da 112) |
 | `114_icone_produto.sql` | Ícone e cor do produto no PDV: `produtos.icone` e `icone_cor` (aplicar depois da 113) |
 | `115_observacoes_atendimento.sql` | Observações por cliente e serviço, campos por categoria ou serviço, fotos e antecedência do aviso (aplicar depois da 114) |
+| `116_metas_por_mes.sql` | Meta de faturamento própria de cada mês; mês sem meta usa a geral |
+| `117_email_cadastrado.sql` | "Esqueci minha senha" confere se o e-mail tem conta antes de enviar (com limite de consultas) |
+| `118_categorias_editaveis.sql` | Categorias de serviço todas da empresa: converte as antigas fixas em uso e impede excluir a que tem serviços (aplicar depois da 117) |
 
 ---
 
@@ -605,6 +608,24 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - ✅ Aparece ao agendar, no atendimento, na comanda, na ficha (com histórico) e no aviso antes do horário, no web e no app
 - ✅ Configurações → Notificações: a dona escolhe a antecedência (15, 30, 60 ou 120 min) e se a observação vai no aviso
 - Detalhes em [docs/observacoes-atendimento.md](docs/observacoes-atendimento.md)
+
+### Metas por mês (116) e recuperação de senha (117)
+- ✅ Configurações → Meta do mês: a meta geral e, abaixo, a de cada mês do ano; mês vazio usa a geral (`shared/metas-mensais.ts`)
+- ✅ Início (web e app): a barra de progresso usa a meta do mês exibido
+- ✅ "Esqueci minha senha": o link só sai quando o e-mail tem conta (`shared/recuperar-senha.ts`)
+
+### Categorias de serviço (118)
+- ✅ Cada empresa tem as próprias categorias, com editar e excluir; as sugestões (`SUGESTOES_CATEGORIA`, em `shared/categorias.ts`) aparecem na criação do estúdio, em Serviços → Categorias e no cadastro do serviço
+- `categorias_servico.origem` guarda de qual sugestão a categoria veio, para os campos prontos das observações valerem mesmo com outro nome
+- Gravações em `shared/categorias-consultas.ts`, iguais no web e no app. Serviço sem categoria aparece em "Sem categoria"
+
+### Topo do PWA no iPhone
+- `statusBarStyle: 'default'` e a faixa fixa `.bm-barra-status`. Quem encosta no topo soma `var(--bm-topo-seguro)`, nunca `env(safe-area-inset-top)` direto
+
+### Ícones e campo de data
+- Ícones: lucide, traço 2. PIX e WhatsApp, que o lucide não tem, são desenhados em linha na mesma grade de 24 (`IconePix`, `IconeWhats`, no web e no app)
+- Formas de pagamento do web: rótulo, ícone e cor ficam só em `web/lib/formas-pagamento.ts`
+- Data no web: usar `EntradaData`, que mostra dd/mm/aaaa em tela de toque
 
 ### Acesso e segurança (113)
 - ✅ Trava de sessão no web e no app (`shared/trava-sessao.ts`): confere login, vínculo e permissões ao abrir, ao voltar para a tela e a cada minuto. Sem login ou desativada, os dados saem da tela; sem internet, só avisa

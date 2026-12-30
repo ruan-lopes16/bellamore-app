@@ -6,11 +6,13 @@ import { ParaResolver } from './ParaResolver';
 import { pode } from '@/lib/permissions';
 import DashboardProfissionalView from './DashboardProfissionalView';
 import { TrocaMesProvider, NavegacaoMes, ConteudoMes } from './TrocaMes';
+import { IconeWhats } from '@/components/IconeWhats';
+import { carregarMetaDoMes } from '@shared/metas-mensais';
 import Link from 'next/link';
 import { LinhaDesempenho } from '@/components/LinhaDesempenho';
 import { LogoEmpresa } from '@/components/LogoEmpresa';
 import {
-  CalendarPlus, ArrowUp, ArrowDown, ChevronRight, Cake, MessageCircle,
+  CalendarPlus, ArrowUp, ArrowDown, ChevronRight, Cake,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -65,7 +67,7 @@ function LinkVer({ href, children = 'Ver tudo' }: { href: string; children?: Rea
   return (
     <Link href={href} className="inline-flex items-center gap-0.5 text-[13px] font-semibold hover:underline"
       style={{ color: 'var(--color-primary)' }}>
-      {children}<ChevronRight size={14} strokeWidth={2.2} />
+      {children}<ChevronRight size={14} strokeWidth={2} />
     </Link>
   );
 }
@@ -89,10 +91,20 @@ function Chamar({ id, nome, telefone }: { id: string; nome: string; telefone?: s
   const wa = linkWhatsApp(telefone);
   return wa ? (
     <a href={wa} target="_blank" rel="noopener noreferrer" className="resolver-acao press" aria-label={`Chamar ${nome} no WhatsApp`}>
-      <MessageCircle size={15} style={{ color: 'var(--color-green)' }} />Chamar
+      <span className="inline-flex" style={{ color: 'var(--color-green)' }}><IconeWhats /></span>Chamar
     </a>
   ) : (
     <Link href={`/clientes/${id}`} className="resolver-acao press" aria-label={`Abrir a ficha de ${nome}`}>Ver ficha</Link>
+  );
+}
+
+/** Nome por inteiro, com o motivo do contato embaixo: lado a lado, o nome era cortado no celular. */
+function ContatoDaCliente({ id, nome, destaque = false, children }: { id: string; nome: string; destaque?: boolean; children: React.ReactNode }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <Link href={`/clientes/${id}`} className="block text-[14px] font-medium leading-snug wrap-anywhere hover:underline" style={{ color: 'var(--color-ink)' }}>{nome}</Link>
+      <span className="block mt-0.5 text-[13px]" style={{ color: destaque ? 'var(--color-rose)' : 'var(--color-ink3)', fontWeight: destaque ? 600 : 400 }}>{children}</span>
+    </span>
   );
 }
 
@@ -183,6 +195,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             .select('id,titulo,data_inicio,data_fim,autor:users!agenda_bloqueios_criado_por_fkey(nome)')
             .eq('empresa_id', empresaId).eq('situacao', 'pendente').order('data_inicio')
         : { data: [], error: null },
+      // Meta do mês exibido: a própria dele (116) ou a geral.
+      carregarMetaDoMes(supabase, empresaId, mesRefKey, empresa.meta_mensal),
     ] as const);
     const isOwnerCarga = resultado[10];
 
@@ -216,7 +230,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     agendamentosHoje, estoqueBaixo, despVencendo,
     ultimasVisitas, clientesComAniversario,
     dados, dadosDeHoje, comissoesPendentesRows, retiradasDados, comandasRows,
-    , resumoAgendadas, agsMarcados, extrasDoDia, comandasAntigas, pedidosBloqueio,
+    , resumoAgendadas, agsMarcados, extrasDoDia, comandasAntigas, pedidosBloqueio, metaDoMes,
   ] = carga.resultado;
   const totalMarcado    = agsMarcados ? resumoDoDia(agsMarcados).receitaPrevista : 0;
   const receitaPrevista = nav.isFuturo ? totalMarcado : null;
@@ -251,7 +265,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // Reconquista (inativos > 45 dias) e aniversariantes (7 dias): regras únicas de shared, em Brasília.
   const clientesInativos = clientesParaReconquistar(ultimasVisitas, hojeStr);
   const aniversariantes  = aniversariantesProximos(clientesComAniversario, hojeStr);
-  const meta             = progressoMetaEmpresa(bruto, empresa.meta_mensal);
+  const meta             = progressoMetaEmpresa(bruto, metaDoMes);
   const cartoesMes = cartoesKpiDashboard(kpis, kpisAnt, { isOwner, retiradasMes, emprestimosAbertos, fmt }).map(cartao => {
     if (cartao.id === 'cancelamento') return {
       ...cartao, rotulo: 'Faltas e cancelamentos', valor: cartao.valor.replace('.', ','),
@@ -401,7 +415,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {receitaPrevista === null && (
             <LinhaDesempenho key={mesRefKey} tema="claro" atual={linhaAtual} anterior={linhaAnterior} totalDias={diasDoMes}
               rotuloAtual={nomeMes(mesRefKey)} rotuloAnterior={nomeMes(paramAnterior)}
-              meta={meta.temMeta ? Number(empresa.meta_mensal) : undefined} />
+              meta={meta.temMeta ? metaDoMes : undefined} />
           )}
           {kpis.mesesComFechamento.length > 0 && (
             <p className="text-[12px] mt-2" style={{ color: 'var(--color-ink3)' }}>
@@ -475,13 +489,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     const dataStr = `${c.dataAniversario.slice(8, 10)}/${c.dataAniversario.slice(5, 7)}`;
                     return (
                       <li key={c.id} className="flex items-center gap-3 px-4 lg:px-5 py-2.5">
-                        <Cake size={15} className="flex-shrink-0" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink4)' }} />
-                        <Link href={`/clientes/${c.id}`} className="min-w-0 flex-1 hover:underline">
-                          <span className="text-[13.5px] font-medium truncate block" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
-                        </Link>
-                        <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink3)', fontWeight: c.diasAte === 0 ? 600 : 400 }}>
-                          {dataStr} · {c.rotulo}
-                        </span>
+                        <Cake size={16} className="flex-shrink-0" style={{ color: c.diasAte === 0 ? 'var(--color-rose)' : 'var(--color-ink4)' }} />
+                        <ContatoDaCliente id={c.id} nome={c.nome} destaque={c.diasAte === 0}>{dataStr} · {c.rotulo}</ContatoDaCliente>
                         <Chamar id={c.id} nome={c.nome} telefone={c.telefone} />
                       </li>
                     );
@@ -497,12 +506,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <ul>
                   {clientesInativos.map(c => (
                     <li key={c.clienteId} className="flex items-center gap-3 px-4 lg:px-5 py-2.5">
-                      <Link href={`/clientes/${c.clienteId}`} className="min-w-0 flex-1 hover:underline">
-                        <span className="text-[13.5px] font-medium truncate block" style={{ color: 'var(--color-ink)' }}>{c.nome}</span>
-                      </Link>
-                      <span className="text-[12.5px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-ink3)' }}>
-                        {c.diasSemVisita} dias sem vir
-                      </span>
+                      <ContatoDaCliente id={c.clienteId} nome={c.nome}>{c.diasSemVisita} dias sem vir</ContatoDaCliente>
                       <Chamar id={c.clienteId} nome={c.nome} telefone={c.telefone} />
                     </li>
                   ))}

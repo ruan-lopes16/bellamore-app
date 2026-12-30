@@ -53,8 +53,8 @@ export type Mudanca = [nome: string, de: string, para: string];
 
 export type ServicoObs = {
   id: string; nome: string; categoria?: string | null; categoria_id?: string | null;
-  /** Nome e cor da categoria criada pela empresa, quando o serviço usa uma. */
-  personalizada?: { nome: string; cor: string } | null;
+  /** Nome, cor e sugestão de origem (118) da categoria da empresa, quando o serviço usa uma. */
+  personalizada?: { nome: string; cor: string; origem?: string | null } | null;
 };
 
 export type ModeloObs = {
@@ -114,7 +114,7 @@ const PELE: CampoObs[] = [
   campo('pele_evitar', 'Evitar', 'varias', 1, { ops: ['Ácidos', 'Vapor', 'Extração', 'Fragrância', 'Esfoliante'] }),
 ];
 
-/** Campos prontos por categoria fixa. A personalizada começa vazia. */
+/** Campos prontos por sugestão de categoria. A criada do zero começa vazia. */
 const PRONTOS_CATEGORIA: Readonly<Record<string, readonly CampoObs[]>> = {
   cilios: [
     campo('cilios_cola', 'Cola', 'opcao', 0, { ops: ['Rápida', 'Média', 'Sensível', 'Hipoalergênica'] }),
@@ -173,7 +173,7 @@ const PRONTOS_SERVICO: readonly { nome: RegExp; em?: readonly string[]; campos: 
 ];
 const TODOS_DE_SERVICO = PRONTOS_SERVICO.flatMap(m => m.campos);
 
-/** Exemplo, lugar e cuidado que aparecem no formulário de "Em andamento", por categoria fixa. */
+/** Exemplo, lugar e cuidado que aparecem no formulário de "Em andamento", por sugestão de categoria. */
 const EXEMPLOS: Readonly<Record<string, { exemplo: string; onde: string; cuidado: string }>> = {
   sobrancelhas: { exemplo: 'deixando a sobrancelha esquerda crescer', onde: 'Cauda, arco, início', cuidado: 'Não tirar nenhum fio desse lado' },
   cilios: { exemplo: 'olho esquerdo irritado, recuperando', onde: 'Canto de fora, canto de dentro', cuidado: 'Usar fio mais curto nesse lado' },
@@ -248,6 +248,8 @@ export function valorDe(c: Pick<CampoObs, 'id' | 'tipo'>, valores: Record<string
 
 /** Chave da categoria do serviço: a personalizada, a fixa ou 'outros'. */
 export const categoriaDoServico = (s: Pick<ServicoObs, 'categoria' | 'categoria_id'>): string => s.categoria_id || s.categoria || 'outros';
+/** Sugestão de onde a categoria veio: é ela que traz os campos prontos. Sem origem, a própria chave. */
+export const origemDaCategoria = (s: Pick<ServicoObs, 'categoria' | 'categoria_id' | 'personalizada'>): string => s.personalizada?.origem || categoriaDoServico(s);
 
 const doServico = (modelos: ModeloObs[], id: string) => modelos.find(m => m.servico_id === id);
 const daCategoria = (modelos: ModeloObs[], chave: string) => modelos.find(m => m.categoria_id === chave || (m.categoria !== null && m.categoria === chave));
@@ -262,15 +264,16 @@ export function servicosQueUsam<T extends { id: string }>(modelos: ModeloObs[], 
   return servicos.filter(s => s.id !== servicoId && servicoDaObservacao(modelos, s.id) === servicoId);
 }
 
-export function camposDaCategoria(modelos: ModeloObs[], categoria: string): CampoObs[] {
-  return daCategoria(modelos, categoria)?.campos ?? [...(PRONTOS_CATEGORIA[categoria] ?? [])];
+/** `origem` é a sugestão de onde a categoria veio, para os campos prontos valerem com outro nome. */
+export function camposDaCategoria(modelos: ModeloObs[], categoria: string, origem?: string | null): CampoObs[] {
+  return daCategoria(modelos, categoria)?.campos ?? [...(PRONTOS_CATEGORIA[origem || categoria] ?? [])];
 }
 
 /** Campos só do serviço: os gravados, ou os prontos pelo nome. */
 export function camposDoServico(modelos: ModeloObs[], servico: ServicoObs): CampoObs[] {
   const gravado = doServico(modelos, servico.id);
   if (gravado) return gravado.campos;
-  const nome = normalizarBusca(servico.nome), cat = categoriaDoServico(servico);
+  const nome = normalizarBusca(servico.nome), cat = origemDaCategoria(servico);
   return [...(PRONTOS_SERVICO.find(m => m.nome.test(nome) && (!m.em || m.em.includes(cat)))?.campos ?? [])];
 }
 
@@ -290,7 +293,7 @@ export function camposDaObservacao(modelos: ModeloObs[], servico: ServicoObs, va
   }
   return [
     ...proprios.map(c => ({ ...c, dono: 'servico' as const })),
-    ...camposDaCategoria(modelos, categoriaDoServico(servico)).map(c => ({ ...c, dono: 'categoria' as const })),
+    ...camposDaCategoria(modelos, categoriaDoServico(servico), origemDaCategoria(servico)).map(c => ({ ...c, dono: 'categoria' as const })),
   ];
 }
 

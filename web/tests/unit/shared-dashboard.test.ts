@@ -61,7 +61,7 @@ describe('aniversariantes nos próximos 7 dias', () => {
       { id: '5', nome: 'Ontem', data_nascimento: '1904-09-29' }, { id: '6', nome: 'Sem', data_nascimento: null },
     ];
     expect(aniversariantesProximos(cs, HOJE).map(c => [c.id, c.diasAte, c.rotulo]))
-      .toEqual([['1', 0, '🎂 Hoje!'], ['2', 1, 'Amanhã'], ['3', 7, 'Em 7 dias']]);
+      .toEqual([['1', 0, 'Hoje!'], ['2', 1, 'Amanhã'], ['3', 7, 'Em 7 dias']]);
   });
   it('virada de ano e 29/02 em ano não bissexto', () => {
     expect(aniversariantesProximos([{ id: 'x', nome: 'X', data_nascimento: '1904-01-02' }], '2026-12-28')[0])

@@ -173,7 +173,7 @@ function Inicio() {
                 <>
                   {inicioMes.deltaBruto !== null && Math.abs(inicioMes.deltaBruto) >= 0.5 && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
-                      {inicioMes.deltaBruto >= 0 ? <TrendingUp size={15} color={C.greenTexto} strokeWidth={2.4} /> : <TrendingDown size={15} color={C.rose} strokeWidth={2.4} />}
+                      {inicioMes.deltaBruto >= 0 ? <TrendingUp size={15} color={C.greenTexto} strokeWidth={2} /> : <TrendingDown size={15} color={C.rose} strokeWidth={2} />}
                       <Text style={{ flexShrink: 1, fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                         <SecretText style={{ fontFamily: F.forte, color: inicioMes.deltaBruto >= 0 ? C.greenTexto : C.rose }}>{`${Math.abs(inicioMes.deltaBruto)}%`}</SecretText>
                         {` sobre ${nomeMes(inicioMes.anterior)}`}

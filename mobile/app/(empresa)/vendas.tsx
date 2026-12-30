@@ -456,7 +456,7 @@ function VendasScreen() {
   const passo = (rotulo: string, Icone: typeof Plus, onPress: () => void, off: boolean) => (
     <Toque onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}>
-      <Icone size={15} color={C.text2} strokeWidth={2.2} />
+      <Icone size={15} color={C.text2} strokeWidth={2} />
     </Toque>
   );
 

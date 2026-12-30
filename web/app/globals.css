@@ -103,11 +103,18 @@
   --bm-mobile-nav-height: 64px;
   --bm-mobile-nav-space: calc(var(--bm-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
   --bm-mobile-content-bottom: calc(var(--bm-mobile-nav-space) + 24px);
-  /* Folga do topo. Com viewport-fit=cover e status bar translucida
-     (apple-mobile-web-app-status-bar-style=black-translucent), o viewport
-     comeca em y=0, atras do relogio e do notch. Sem isso o cabecalho de toda
-     pagina fica embaixo da barra de status no PWA instalado. */
-  --bm-mobile-content-top: calc(env(safe-area-inset-top, 0px) + 24px);
+  /* Altura do que fica atrás do relógio e do notch. Quem encosta no topo da tela soma isto. */
+  --bm-topo-seguro: env(safe-area-inset-top, 0px);
+  --bm-mobile-content-top: calc(var(--bm-topo-seguro) + 24px);
+}
+
+/* iPhone com o app instalado: o iOS 26 desfoca o alto da tela, a não ser que ali haja um elemento
+   fixo, opaco, de lado a lado e com mais de 10px. No status bar "default" a safe area do topo é 0,
+   então a faixa .bm-barra-status guarda 12px, e o conteúdo desce junto. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (max-width: 1023px) {
+    :root { --bm-topo-seguro: max(env(safe-area-inset-top, 0px), 12px); }
+  }
 }
 
 /* ── Modo escuro ─────────────────────────────────────────────
@@ -524,7 +531,7 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa {
     background: #2C1750;
     margin: calc(-1 * var(--bm-mobile-content-top)) -1rem 1rem;
-    padding: calc(env(safe-area-inset-top, 0px) + 18px) 1rem 16px;
+    padding: calc(var(--bm-topo-seguro) + 18px) 1rem 16px;
   }
   .bm-faixa .bm-faixa-titulo { color: #fff; }
   .bm-faixa .bm-faixa-apoio { color: #C9BBE2; }
@@ -554,10 +561,12 @@ html:has(.bm-modal) { overflow: hidden; }
   .bm-faixa .bm-faixa-abas .absolute { background: #fff !important; }
 }
 
-/* Barra de status do PWA (iOS 26 tinge pela cor do elemento fixo no topo). */
+/* Faixa ameixa no alto do app instalado, acima de gavetas e janelas: sem ela o iOS 26 põe um
+   degradê esbranquiçado sobre o topo (e sobre o fundo escurecido das gavetas). Cor cheia, sem
+   transparência nem pointer-events: none, que tiram o efeito. Mesma cor da theme-color. */
 .bm-barra-status {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 45;
-  height: env(safe-area-inset-top, 0px);
-  background: #2C1750;
-  pointer-events: none;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
+  height: var(--bm-topo-seguro);
+  background-color: #2C1750;
 }
+@media (min-width: 1024px) { .bm-barra-status { display: none; } }

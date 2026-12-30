@@ -32,6 +32,7 @@ import {
   MENSAGEM_ALTERACOES_NAO_SALVAS, temAlteracoes, colunasAlteradas, diasValidos, listarNomes,
 } from '@shared/configuracoes-empresa';
 import { salvarPreferenciaAgenda, type PreferenciaAgenda } from '@shared/agenda-consultas';
+import { carregarMetasMensais, metasAlteradas, salvarMetasMensais, type MetasDoMes } from '@shared/metas-mensais';
 import { MSG_VALIDADE_INVALIDA, regrasSaldoDaLinha, type RegrasSaldo, type LinhaRegrasSaldo } from '@shared/saldo-cliente';
 import { chavePreferenciaAgenda, usePreferenciaAgenda } from '@/hooks/usePreferenciaAgenda';
 import { useSairDaConta } from '@/hooks/useSairDaConta';
@@ -57,6 +58,8 @@ type Empresa = NonNullable<ReturnType<typeof useAuthStore.getState>['empresaAtiv
 type CamposEmpresa = {
   nome: string; segmento: string; telefone: string; cnpj: string; metaMensal: string;
   /** Em campos, pela regra única de shared (JSON; lê também o formato antigo e texto livre). */
+  /** 116: meta própria de cada mês ('yyyy-MM'). `null` = banco sem a 116 (ou ainda não lida), a tela esconde. */
+  metasMes: MetasDoMes | null;
   endereco: EnderecoEmpresa;
   horarios: Horarios;
   taxaAtiva: boolean; taxaModo: ModoTaxa; taxaValor: string; taxaAplicaCancelado: boolean; taxaAplicaFaltou: boolean;
@@ -67,10 +70,11 @@ type CamposEmpresa = {
 };
 
 /** Linha da empresa → campos (abertura da tela e releitura do banco). */
-function formDaEmpresa(e: Empresa | null): CamposEmpresa {
+function formDaEmpresa(e: Empresa | null, metasMes: MetasDoMes | null = null): CamposEmpresa {
   return {
     nome: e?.nome ?? '', segmento: e?.segmento ?? 'Estúdio', telefone: maskPhone(e?.telefone ?? ''), cnpj: maskCNPJ(e?.cnpj ?? ''),
     metaMensal: e?.meta_mensal ? formatMoeda(Number(e.meta_mensal)) : '',
+    metasMes,
     endereco: lerEnderecoEmpresa(e?.endereco),
     horarios: { ...HORARIO_DEFAULT, ...((e?.horario_funcionamento ?? {}) as Partial<Horarios>) },
     taxaAtiva: e?.taxa_cancelamento_ativa ?? false,
@@ -129,7 +133,7 @@ function assuntosAlterados(a: CamposEmpresa, b: CamposEmpresa): Secao[] {
   const quais: [Secao, boolean][] = [
     ['dados', mudou('nome', 'segmento', 'telefone', 'cnpj', 'endereco')],
     ['horarios', mudou('horarios')],
-    ['meta', mudou('metaMensal')],
+    ['meta', mudou('metaMensal') || Object.keys(metasAlteradas(a.metasMes, b.metasMes)).length > 0],
     ['cartoes', repassePermitido !== permitidoAntes || repassePadrao !== padraoAntes],
     ['reserva', mudou('taxaAtiva', 'taxaModo', 'taxaValor', 'taxaAplicaCancelado', 'taxaAplicaFaltou', 'reservaAtiva', 'reservaModo', 'reservaValor')],
     ['saldo', mudou('saldoExpiraAtivo', 'saldoValidadeDias') || temAlteracoes(saldoAntes, saldo)],
@@ -222,9 +226,12 @@ function Configuracoes() {
     if (!empresaAtiva?.id) return;
     let vivo = true;
     void (async () => {
-      const { data } = await supabase.from('empresas').select('*').eq('id', empresaAtiva.id).single();
+      const [{ data }, metas] = await Promise.all([
+        supabase.from('empresas').select('*').eq('id', empresaAtiva.id).single(),
+        ehDona ? carregarMetasMensais(supabase, empresaAtiva.id).catch(() => null) : null,
+      ]);
       if (!vivo || !data || temAlteracoes(salvoEmpresaRef.current, formEmpresaRef.current)) return;
-      const novo = formDaEmpresa(data as Empresa);
+      const novo = formDaEmpresa(data as Empresa, metas);
       setForm(novo);
       setSalvoEmpresa(novo);
       setLogoUrl((data as { logo_url?: string | null }).logo_url ?? '');
@@ -404,6 +411,13 @@ function Configuracoes() {
         if (error || !data || data.length === 0) {
           throw new Error(mensagemErroBanco(error ?? { code: '42501' }, 'salvar as configurações da empresa'));
         }
+        setSalvoEmpresa({ ...enviado, metasMes: salvoEmpresa.metasMes });
+      }
+      if (naAbaEmpresa && ehDona) {
+        const metas = metasAlteradas(salvoEmpresa.metasMes, enviado.metasMes);
+        const falha = await salvarMetasMensais(supabase, empresaAtiva.id, metas);
+        if (falha) throw new Error(mensagemErroBanco(falha, 'salvar as metas por mês'));
+        if (Object.keys(metas).length > 0) void qc.invalidateQueries({ queryKey: ['dash-meta'] });
       }
       if (aba === 'perfil') {
         const { data, error } = await supabase.from('users').update({
@@ -507,7 +521,7 @@ function Configuracoes() {
               style={{ width: 72, height: 72, borderRadius: 18, overflow: 'hidden', backgroundColor: C.bg, borderWidth: logoUrl ? 0 : 1.5, borderStyle: 'dashed', borderColor: C.text4, alignItems: 'center', justifyContent: 'center' }}>
               {enviandoLogo ? <ActivityIndicator color={C.primaryTexto} />
                 : logoUrl ? <Image source={{ uri: logoUrl }} style={{ width: 72, height: 72 }} resizeMode="cover" />
-                : <ImageIcon size={24} color={C.text3} strokeWidth={1.7} />}
+                : <ImageIcon size={24} color={C.text3} strokeWidth={2} />}
             </Toque>
             <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
               <Text style={{ fontFamily: F.normal, fontSize: 13.5, lineHeight: 19, color: C.text3 }}>PNG, JPG ou WebP de até 2 MB. Aparece assim que o envio termina.</Text>
@@ -541,7 +555,7 @@ function Configuracoes() {
         </>)}
 
         {ehDona && secao === 'horarios' && <SecaoHorarios horarios={form.horarios} mudar={horarios => mudar({ horarios })} />}
-        {ehDona && secao === 'meta' && <SecaoMeta meta={form.metaMensal} horarios={form.horarios} mudar={v => mudar({ metaMensal: maskMoeda(v) })} />}
+        {ehDona && secao === 'meta' && <SecaoMeta meta={form.metaMensal} metasMes={form.metasMes} horarios={form.horarios} mudar={v => mudar({ metaMensal: maskMoeda(v) })} mudarMeses={metasMes => mudar({ metasMes })} />}
         {podeEditarTaxa && secao === 'reserva' && <SecaoReserva campos={form} mudar={mudar} />}
         {podeEditarTaxa && secao === 'saldo' && <SecaoSaldo campos={form} mudar={mudar} />}
         {podeEditarTaxa && secao === 'cartoes' && empresaAtiva && (<>

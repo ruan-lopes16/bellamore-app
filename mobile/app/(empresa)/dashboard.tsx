@@ -75,7 +75,7 @@ function Dashboard() {
       <>
         {c.delta !== null && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {c.delta >= 0 ? <TrendingUp size={13} color={C.greenTexto} strokeWidth={2.4} /> : <TrendingDown size={13} color={C.rose} strokeWidth={2.4} />}
+            {c.delta >= 0 ? <TrendingUp size={13} color={C.greenTexto} strokeWidth={2} /> : <TrendingDown size={13} color={C.rose} strokeWidth={2} />}
             <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: c.delta >= 0 ? C.greenTexto : C.rose }}>{Math.abs(c.delta)}%</Text>
           </View>
         )}
@@ -239,7 +239,7 @@ function Dashboard() {
                   )}
                   {variacaoReceitaMes !== null && !nav.isFuturo && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
-                      {variacaoReceitaMes >= 0 ? <TrendingUp size={15} color={C.greenTexto} strokeWidth={2.4} /> : <TrendingDown size={15} color={C.rose} strokeWidth={2.4} />}
+                      {variacaoReceitaMes >= 0 ? <TrendingUp size={15} color={C.greenTexto} strokeWidth={2} /> : <TrendingDown size={15} color={C.rose} strokeWidth={2} />}
                       <Text style={{ flexShrink: 1, fontFamily: F.normal, fontSize: 13.5, color: C.text3 }}>
                         <SecretText style={{ fontFamily: F.forte, color: variacaoReceitaMes >= 0 ? C.greenTexto : C.rose }}>{`${Math.abs(variacaoReceitaMes)}%`}</SecretText>
                         {` ${nav.isMesAtual ? 'sobre o mesmo período de' : 'sobre'} ${rotuloMesAno(somarMeses(mesDosNumeros, -1)).split(' ')[0].toLowerCase()}`}

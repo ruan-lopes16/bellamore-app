@@ -26,8 +26,8 @@ import { Botao, BotaoIcone, BotaoTexto, Campo, CampoTexto, Erro, F, Folha, Lista
 import { PreviaDoAviso } from './PreviaDoAviso';
 import { useAtualizarObs, useModelosObs } from './useObservacoes';
 
-/** Categoria da tela de Serviços; com `categoriaId`, é uma das criadas pela empresa. */
-export type CategoriaDosModelos = { chave: string; label: string; cor: string; categoriaId?: string };
+/** Categoria da tela de Serviços; `origem` é a sugestão de onde ela veio. */
+export type CategoriaDosModelos = { chave: string; label: string; cor: string; categoriaId?: string; origem?: string | null };
 /** O que está aberto: `null` é a lista de categorias e serviços. */
 export type EscolhaDoModelo = { categoria: string; servico: string | null } | null;
 
@@ -73,7 +73,7 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
               style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16 }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.cor }} />
               <Text style={{ flex: 1, fontFamily: F.forte, fontSize: 14.5, color: C.text }}>{c.label}</Text>
-              <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>{camposDaCategoria(modelos, c.chave).length || ''}</Text>
+              <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>{camposDaCategoria(modelos, c.chave, c.origem).length || ''}</Text>
               <ChevronRight size={16} color={C.text4} />
             </Toque>
             {daCat(c.chave).map(s => {
@@ -97,7 +97,7 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
 
   const servico = escolha.servico ? servicos.find(s => s.id === escolha.servico) ?? null : null;
   const ligadoA = servico ? todos.find(s => s.id === servicoDaObservacao(modelos, servico.id) && s.id !== servico.id) ?? null : null;
-  const proprios = gravando ?? (servico ? camposDoServico(modelos, servico) : camposDaCategoria(modelos, cat.chave));
+  const proprios = gravando ?? (servico ? camposDoServico(modelos, servico) : camposDaCategoria(modelos, cat.chave, cat.origem));
   const alvo: AlvoModelo = servico ? { servicoId: servico.id } : { categoria: cat.chave, personalizada: !!cat.categoriaId };
   const versao = versaoDoModelo(modelos, servico ? { servicoId: servico.id } : { categoria: cat.chave });
   const ocupado = gravando !== null;
@@ -160,7 +160,7 @@ export function ModelosObservacao({ categorias, escolha, aoEscolher, avisar }: {
     observacao: { id: '', cliente_id: '', servico_id: exemplo.id, valores: valoresDeExemplo(camposDoExemplo), andamento: [], atualizado_em: '', autor: null },
   }], hojeBRT());
   const nAtivos = daCat(cat.chave).length;
-  const herdados = camposDaCategoria(modelos, cat.chave);
+  const herdados = camposDaCategoria(modelos, cat.chave, cat.origem);
 
   return (
     <View style={{ gap: 14 }}>

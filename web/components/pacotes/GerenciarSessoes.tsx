@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CalendarCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
+import { EntradaData } from '@/components/EntradaData';
 import { createClient } from '@/lib/supabase/client';
 import { Sessoes } from '@/components/Campos';
 import { Sk } from '@/components/Skeleton';
@@ -317,7 +318,7 @@ function CamposSessao({ opcServico, serv, setServ, data, setData, obs, setObs }:
   return (
     <>
       {opcServico.length > 1 && <SearchSelect options={opcServico} value={serv} onChange={setServ} placeholder="Serviço"/>}
-      <input type="date" className="pc-entrada" aria-label="Data da sessão" value={data} onChange={e => setData(e.target.value)}/>
+      <EntradaData className="pc-entrada" aria-label="Data da sessão" value={data} onChange={e => setData(e.target.value)}/>
       <input className="pc-entrada" aria-label="Observação da sessão" value={obs} onChange={e => setObs(e.target.value)} placeholder="Observação (opcional)" autoComplete="off"/>
     </>
   );

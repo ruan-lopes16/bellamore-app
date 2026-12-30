@@ -88,9 +88,9 @@ export function SemanaView<A extends AgSemana, B extends BloqSemana>({
         <span className="hora">{faixaDoBloqueioNoDia(b, chave)}</span>
         <b>{titulo}</b>
         <span className="sub">
-          <Ban size={12} strokeWidth={2.25} aria-hidden/>
+          <Ban size={12} strokeWidth={2} aria-hidden/>
           <span>{sub}</span>
-          {editavel && <Pencil size={12} strokeWidth={2.25} aria-hidden/>}
+          {editavel && <Pencil size={12} strokeWidth={2} aria-hidden/>}
         </span>
       </>
     );

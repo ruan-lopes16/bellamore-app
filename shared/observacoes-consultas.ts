@@ -54,7 +54,7 @@ export type ModelosObs = { disponivel: boolean; servicos: ServicoComStatus[]; mo
 export async function carregarModelosObs(db: ClienteDb, empresaId: string): Promise<ModelosObs> {
   const [servicos, rModelos] = await Promise.all([
     buscarTodasOuLancar<ServicoComStatus>((de, ate) => db.from('servicos')
-      .select('id, nome, categoria, categoria_id, ativo, personalizada:categorias_servico(nome,cor)').eq('empresa_id', empresaId).order('nome').order('id').range(de, ate)),
+      .select('id, nome, categoria, categoria_id, ativo, personalizada:categorias_servico(*)').eq('empresa_id', empresaId).order('nome').order('id').range(de, ate)),
     db.from('observacao_modelos').select(SELECT_MODELO).eq('empresa_id', empresaId),
   ]);
   if (rModelos.error) {

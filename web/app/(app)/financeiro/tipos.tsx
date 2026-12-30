@@ -1,7 +1,7 @@
 /** Tipos, listas e formatos comuns às abas e gavetas do Financeiro. */
 import type { ComponentType, CSSProperties } from 'react';
-import { Banknote, CreditCard, Gift, Wallet } from 'lucide-react';
-import { IconePix } from '@/components/IconePix';
+import { Banknote } from 'lucide-react';
+import { METODOS_PAG, METODO_SALDO } from '@/lib/formas-pagamento';
 import type { MetodoPagamentoRetirada } from '@/types';
 
 export type Periodicidade = 'semanal' | 'mensal' | 'trimestral' | 'semestral' | 'anual';
@@ -36,16 +36,12 @@ type Icone = ComponentType<{ size?: number; strokeWidth?: number; className?: st
 /** Formas que a pessoa escolhe ao registrar taxa, retirada ou devolução. */
 export const METODOS_RETIRADA: MetodoPagamentoRetirada[] = ['dinheiro', 'pix', 'credito', 'debito', 'cortesia'];
 
-const METODO_CFG: Record<string, { label: string; icon: Icone }> = {
-  pix:      { label: 'PIX / Transferência', icon: IconePix },
-  dinheiro: { label: 'Dinheiro',            icon: Banknote },
-  credito:  { label: 'Crédito',             icon: CreditCard },
-  debito:   { label: 'Débito',              icon: CreditCard },
-  cortesia: { label: 'Cortesia',            icon: Gift },
-  saldo:    { label: 'Saldo da cliente',    icon: Wallet },
-};
-
-export const infoMetodo = (m: string) => METODO_CFG[m] ?? { label: m, icon: Banknote };
+/** Rótulo e ícone de um método gravado: os mesmos da comanda, com o nome por extenso do PIX. */
+export function infoMetodo(m: string): { label: string; icon: Icone } {
+  const forma = [...METODOS_PAG, METODO_SALDO].find(f => f.key === m);
+  const label = m === 'pix' ? 'PIX / Transferência' : forma?.label ?? m;
+  return { label, icon: forma?.icon ?? Banknote };
+}
 
 /** 'yyyy-MM-dd' vira '05/12' ou '05/12/2026'. */
 export const diaMes = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;

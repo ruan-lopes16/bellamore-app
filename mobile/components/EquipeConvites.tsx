@@ -84,7 +84,7 @@ export function ConvitesPendentesSecao({ empresaId, isOwner }: { empresaId: stri
           depois={podeCancelarConvite(c.role, isOwner) ? (
             <Toque onPress={() => confirmarCancelar(c)} disabled={cancelandoId !== null} accessibilityRole="button" accessibilityLabel={`Cancelar o convite de ${c.nome || c.email}`}
               style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, opacity: cancelandoId !== null ? 0.5 : 1 }}>
-              <X size={15} color={C.rose} strokeWidth={2.2} />
+              <X size={15} color={C.rose} strokeWidth={2} />
               <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.rose }}>{cancelandoId === c.id ? 'Cancelando…' : 'Cancelar'}</Text>
             </Toque>
           ) : undefined} />

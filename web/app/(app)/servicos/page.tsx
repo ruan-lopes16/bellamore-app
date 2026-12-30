@@ -23,7 +23,7 @@ import { percorrerItens } from '@/lib/atalhosTeclado';
 import { createClient } from '@/lib/supabase/client';
 import { useAtalhos } from '@/lib/useAtalhos';
 import { casaBusca, compararNome } from '@shared/busca';
-import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
+import { gruposDeCategoria, resolverCategoriaServico, type CategoriaCustom, type CategoriaServico } from '@shared/categorias';
 import { formatarDuracao } from '@shared/dominio';
 import { mensagemErroBanco } from '@shared/erros';
 import { definicaoServicos } from '@shared/exportacao/servicos';
@@ -32,7 +32,7 @@ import { CategoriasGaveta } from './CategoriasGaveta';
 import { ListaServicos } from './ListaServicos';
 import { ServicoGaveta, type EdicaoServico } from './ServicoGaveta';
 import { ServicosSkeleton } from './ServicosSkeleton';
-import { CATEGORIAS, type CategoriaKey, type GrupoCategoria, type Servico } from './tipos';
+import type { Servico } from './tipos';
 
 const supabase = createClient();
 
@@ -124,8 +124,17 @@ export default function ServicosPage() {
     avisar(`Serviço "${s.nome}" ${ativo ? 'ativado' : 'desativado'}.`, { desfazer: () => void toggleAtivo({ ...s, ativo }, true) });
   }
 
+  async function recarregarCategorias() {
+    if (!empresaId) return;
+    const { data, error } = await supabase.from('categorias_servico').select('*').eq('empresa_id', empresaId).order('nome');
+    if (error) avisar(mensagemErroBanco(error, 'atualizar as categorias'), { erro: true });
+    else setCategorias((data ?? []) as CategoriaCustom[]);
+  }
+
   function onSalvo(salvo: Servico, novo: boolean) {
     void atualizarModelos();
+    // Sugestão escolhida no cadastro: o banco criou a categoria junto com o serviço (118).
+    if (salvo.categoria_id && !categorias.some(c => c.id === salvo.categoria_id)) void recarregarCategorias();
     setServicos(prev => (prev.some(x => x.id === salvo.id) ? prev.map(x => x.id === salvo.id ? salvo : x) : [...prev, salvo]));
     setEdicao(null);
     avisar(novo ? `Serviço "${salvo.nome}" criado.` : `Serviço "${salvo.nome}" atualizado.`);
@@ -134,11 +143,7 @@ export default function ServicosPage() {
   const total  = servicos.length;
   const ativos = servicos.filter(s => s.ativo).length;
 
-  // Grupos: 8 fixas na ordem fixa + as da empresa por nome.
-  const grupos: GrupoCategoria[] = [
-    ...CATEGORIAS.map(c => ({ chave: c.key as string, label: c.label, cor: c.cor, categoriaKey: c.key })),
-    ...categorias.map(c => ({ chave: c.id, label: c.nome, cor: c.cor, categoriaId: c.id })),
-  ];
+  const grupos = gruposDeCategoria(categorias, servicos);
   const ordemGrupo = new Map(grupos.map((g, i) => [g.chave, i]));
   const comCategoria = servicos.map(s => ({ s, cat: resolverCategoriaServico(s.categoria, s.categoria_id, categorias) }));
   const contagem: Record<string, number> = {};
@@ -159,7 +164,7 @@ export default function ServicosPage() {
     ? { modo: 'criar' }
     : (grupos.find(g => g.chave === filtroCat)?.categoriaId
       ? { modo: 'criar', categoriaId: filtroCat }
-      : { modo: 'criar', categoria: filtroCat as CategoriaKey }));
+      : { modo: 'criar', categoria: filtroCat as CategoriaServico }));
 
   useAtalhos({
     '/': !vendoObs && (() => campoBusca.current?.focus()),
@@ -245,9 +250,10 @@ export default function ServicosPage() {
 
       {verCategorias && empresaId && (
         <CategoriasGaveta empresaId={empresaId} grupos={grupos} contagem={contagem} customs={categorias} onClose={() => setVerCategorias(false)}
-          onSalva={(c, nova) => setCategorias(prev => (nova ? [...prev, c] : prev.map(x => x.id === c.id ? c : x)).sort((a, b) => a.nome.localeCompare(b.nome)))}
+          onSalva={(c, nova) => setCategorias(prev => (nova ? [...prev, c] : prev.map(x => x.id === c.id ? c : x)).sort((a, b) => compararNome(a.nome, b.nome)))}
           onExcluida={id => {
             setCategorias(prev => prev.filter(x => x.id !== id));
+            if (filtroCat === id) setFiltroCat('todos');
             setServicos(prev => prev.map(s => s.categoria_id === id ? { ...s, categoria_id: null, categoria: null } : s));
             if (filtroCat === id) setFiltroCat('todos');
           }}/>
@@ -257,7 +263,7 @@ export default function ServicosPage() {
         <ServicoGaveta key={edicao.modo === 'editar' ? edicao.servico.id : 'novo'} empresaId={empresaId} edicao={edicao} customs={categorias}
           onClose={() => setEdicao(null)} onSalvo={onSalvo} onExcluir={excluirServico}
           onDesativar={s => { setEdicao(null); void toggleAtivo(s); }}
-          onCustomCriada={c => setCategorias(prev => [...prev, c].sort((a, b) => a.nome.localeCompare(b.nome)))}
+          onCustomCriada={c => setCategorias(prev => [...prev, c].sort((a, b) => compararNome(a.nome, b.nome)))}
           onObservacoes={podeGerenciar && edicao.modo === 'editar' ? () => { setServicoObs(edicao.servico.id); setAba('observacoes'); setEdicao(null); } : undefined}/>
       )}
 

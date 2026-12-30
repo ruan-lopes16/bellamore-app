@@ -82,11 +82,14 @@ export function SecaoAparencia({ empresaId, userId, verEquipe }: { empresaId: st
         ))}
       </div>
       <LinhaChave titulo="Reduzir movimento" ligado={calmo} onChange={v => { setCalmo(v); definirMenosMovimento(v); }}>
-        Troca os deslocamentos por mudanças diretas. Vale só neste aparelho.
+        As telas abrem sem deslizar nem crescer. Ajuda quem sente tontura com animações ou usa um celular mais lento. Vale só neste aparelho.
       </LinhaChave>
-      <LinhaChave titulo="Atalhos de uma tecla" ligado={atalhos} onChange={v => { setAtalhos(v); definirAtalhos(v); }}>
-        Letras como N e / fora dos campos. Desligue se elas atrapalharem; Ctrl K continua valendo.
-      </LinhaChave>
+      {/* Só serve com teclado: some no celular e no tablet de toque. */}
+      <div className="cf-so-teclado">
+        <LinhaChave titulo="Atalhos do teclado" ligado={atalhos} onChange={v => { setAtalhos(v); definirAtalhos(v); }}>
+          Uma tecla faz a ação da tela: N cria um novo item e / vai para a busca. Desligue se abrirem sem querer; Ctrl K continua valendo.
+        </LinhaChave>
+      </div>
       {verEquipe && empresaId && userId && <AgendaAbreEm empresaId={empresaId} userId={userId}/>}
     </>
   );

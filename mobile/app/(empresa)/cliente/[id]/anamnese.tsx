@@ -101,7 +101,7 @@ function Anamnese() {
           const restricao = r.resposta === 'sim' && ehRestricao(p.key);
           return (
             <View key={p.key} style={{ gap: 8 }}>
-              <Campo titulo={p.label} depois={restricao ? <AlertTriangle size={14} color={C.rose} strokeWidth={2.2} accessibilityLabel="Pede atenção" /> : undefined}>
+              <Campo titulo={p.label} depois={restricao ? <AlertTriangle size={14} color={C.rose} strokeWidth={2} accessibilityLabel="Pede atenção" /> : undefined}>
                 <Opcoes rotulo={p.label} opcoes={SIM_NAO} marcada={(v) => r.resposta === v}
                   aoEscolher={(v) => setRespostas((s) => ({ ...s, [p.key]: { ...s[p.key], resposta: v } } as AnamneseRespostas))} />
               </Campo>

@@ -269,7 +269,7 @@ export function AvaliacaoDetalhe({ agendamentoId, empresaId, clienteId, titulo =
             {[1, 2, 3, 4, 5].map(i => (
               <button key={i} type="button" aria-label={`${i} estrela${i > 1 ? 's' : ''}`}
                 aria-pressed={i <= nota} onClick={() => { setNota(i); setSalvo(false); }}>
-                <Star size={25} strokeWidth={1.6}
+                <Star size={25} strokeWidth={2}
                   fill={i <= nota ? 'var(--color-amber)' : 'none'}
                   style={i <= nota ? { color: 'var(--color-amber)' } : undefined}/>
               </button>

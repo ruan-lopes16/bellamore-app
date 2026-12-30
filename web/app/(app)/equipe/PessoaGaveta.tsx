@@ -7,8 +7,9 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle, CalendarDays, CheckCircle2, HandCoins, MessageCircle, Pencil, Phone, Power, PowerOff, Shield, UserCog,
+  AlertCircle, CalendarDays, CheckCircle2, HandCoins, Pencil, Phone, Power, PowerOff, Shield, UserCog,
 } from 'lucide-react';
+import { IconeWhats } from '@/components/IconeWhats';
 import { Gaveta } from '@/components/Gaveta';
 import { Retrato } from '@/components/Retrato';
 import { Secret } from '@/components/privacy';
@@ -147,7 +148,7 @@ export function PessoaGaveta({
           <div className="eq-atalhos">
             {contatos && (
               <a className="cmd-botao" href={contatos.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Abrir WhatsApp de ${chamada}`}>
-                <MessageCircle size={17}/> WhatsApp
+                <IconeWhats tam={17}/> WhatsApp
               </a>
             )}
             {prof.ativo && visiveis.producao && (

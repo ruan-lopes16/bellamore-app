@@ -63,7 +63,7 @@ export function BotaoExportar<T>({ definicao, getLinhas, cor, disabled = false, 
       style={redondo
         ? { width: 42, height: 42, borderRadius: 12, borderWidth: faixa ? 0 : 1, borderColor: faixa ? 'transparent' : C.border, backgroundColor: faixa ? 'rgba(255,255,255,0.13)' : C.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }
         : { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={19} color={corIcone} strokeWidth={1.8} />}
+      {gerando ? <ActivityIndicator size="small" color={corIcone} /> : <Download size={19} color={corIcone} strokeWidth={2} />}
     </Toque>
   );
 }

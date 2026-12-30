@@ -1,8 +1,7 @@
 /**
- * Editor de UMA categoria de serviço (padrão do dono, 2026-12), igual ao do web: abre pelo lápis da
- * categoria (editar/excluir) ou por "+ Nova categoria" (criar). Nome único na empresa (inclusive
- * contra as 8 fixas), cor e ícone das paletas curadas; escrita só para gestora/dona (RLS); excluir
- * solta os serviços (on delete set null).
+ * Editor de UMA categoria de serviço, igual ao do web: abre pelo lápis da categoria (editar/excluir) ou
+ * por "Nova categoria" (criar). Todas são da empresa. Nome único, cor e ícone das paletas prontas; só
+ * quem gerencia serviços grava (RLS). Categoria com serviços não sai: a tela diz quantos são.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -14,7 +13,8 @@ import { Botao, Campo, Erro } from '@/components/Pecas';
 import { pontoNoTema } from '@/lib/cores';
 import { supabase } from '@/lib/supabase';
 import { CategoriaIconCustom } from '@/components/CategoriaIcon';
-import { CATEGORIA_PALETA, CATEGORIA_ICONES, CATEGORIA_LABEL, type CategoriaCustom } from '@shared/categorias';
+import { CATEGORIA_PALETA, ICONES_CATEGORIA, nomeDeCategoriaRepetido, type CategoriaCustom } from '@shared/categorias';
+import { excluirCategoria, motivoParaNaoExcluir, salvarCategoria } from '@shared/categorias-consultas';
 import { useTema } from '@/lib/tema';
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
   /** null = criar uma categoria nova. */
   categoria: CategoriaCustom | null;
   customs: CategoriaCustom[];
-  /** Quantos serviços usam esta categoria (aviso ao excluir). */
+  /** Quantos serviços usam esta categoria (com algum, não dá para excluir). */
   usos: number;
   onClose: () => void;
   onSalva: (c: CategoriaCustom, nova: boolean) => void;
@@ -33,51 +33,46 @@ export function CategoriaEditorModal({ empresaId, categoria, customs, usos, onCl
   const { C, escuro } = useTema();
   const [nome,  setNome]  = useState(categoria?.nome ?? '');
   const [cor,   setCor]   = useState(categoria?.cor ?? CATEGORIA_PALETA[0].cor);
-  const [icone, setIcone] = useState<string>(categoria?.icone ?? CATEGORIA_ICONES[0]);
+  const [icone, setIcone] = useState<string>(categoria?.icone ?? ICONES_CATEGORIA[0]);
   const [erro,  setErro]  = useState('');
   const [busy,  setBusy]  = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
 
   async function salvar() {
-    const limpo = nome.trim();
-    if (!limpo) { setErro('Dê um nome à categoria.'); return; }
-    const usados = new Set([
-      ...Object.values(CATEGORIA_LABEL).map((n) => n.toLowerCase()),
-      ...customs.filter((c) => c.id !== categoria?.id).map((c) => c.nome.toLowerCase()),
-    ]);
-    if (usados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
+    if (!nome.trim()) { setErro('Dê um nome à categoria.'); return; }
+    if (nomeDeCategoriaRepetido(nome, customs, categoria?.id)) { setErro('Já existe uma categoria com esse nome.'); return; }
     setBusy(true); setErro('');
-    const q = categoria
-      ? supabase.from('categorias_servico').update({ nome: limpo, cor, icone }).eq('id', categoria.id).select('*').single()
-      : supabase.from('categorias_servico').insert({ empresa_id: empresaId, nome: limpo, cor, icone }).select('*').single();
-    const { data, error } = await q;
-    setBusy(false);
-    if (error) {
-      setErro(error.message.includes('uniq') ? 'Já existe uma categoria com esse nome.' : 'Sem permissão (só gestora ou dona).');
-      return;
+    try {
+      onSalva(await salvarCategoria(supabase, empresaId, { id: categoria?.id, nome, cor, icone }), !categoria);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar a categoria.');
     }
-    onSalva(data as CategoriaCustom, !categoria);
+    setBusy(false);
   }
 
   async function excluir() {
     if (!categoria) return;
     setBusy(true); setErro('');
-    const { data, error } = await supabase.from('categorias_servico').delete().eq('id', categoria.id).select('id');
+    try {
+      await excluirCategoria(supabase, empresaId, categoria.id);
+      onExcluida(categoria.id);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível excluir a categoria.');
+    }
     setBusy(false);
-    if (error || !data || data.length === 0) { setErro('Sem permissão para excluir (só gestora ou dona).'); return; }
-    onExcluida(categoria.id);
   }
 
+  const motivo = motivoParaNaoExcluir(usos);
   if (confirmarExclusao && categoria) {
     return (
-      <Gaveta titulo="Excluir categoria?" apoio={categoria.nome} aoFechar={onClose}
+      <Gaveta titulo={motivo ? 'Não dá para excluir' : 'Excluir categoria?'} apoio={categoria.nome} aoFechar={onClose}
         pe={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Botao flex={1} texto="Cancelar" onPress={() => setConfirmarExclusao(false)} disabled={busy} />
-            <Botao flex={1} perigo icone={Trash2} texto={busy ? 'Excluindo…' : 'Excluir'} onPress={excluir} disabled={busy} />
+            <Botao flex={1} texto={motivo ? 'Voltar' : 'Cancelar'} onPress={() => setConfirmarExclusao(false)} disabled={busy} />
+            {!motivo && <Botao flex={1} perigo icone={Trash2} texto={busy ? 'Excluindo…' : 'Excluir'} onPress={excluir} disabled={busy} />}
           </View>
         }>
-        <Erro texto={usos > 0 ? `${usos} ${usos === 1 ? 'serviço usa' : 'serviços usam'} esta categoria e ${usos === 1 ? 'ficará' : 'ficarão'} sem categoria.` : 'Nenhum serviço usa esta categoria.'} />
+        <Erro texto={motivo ?? 'Nenhum serviço usa esta categoria.'} />
         {!!erro && <Erro texto={erro} />}
       </Gaveta>
     );
@@ -106,7 +101,7 @@ export function CategoriaEditorModal({ empresaId, categoria, customs, usos, onCl
       </Campo>
       <Campo titulo="Ícone">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {CATEGORIA_ICONES.map((n) => (
+          {ICONES_CATEGORIA.map((n) => (
             <Toque key={n} onPress={() => setIcone(n)} accessibilityRole="button" accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
               style={{ width: 46, height: 46, borderRadius: 12, borderWidth: 1, borderColor: icone === n ? C.accent : C.border, backgroundColor: icone === n ? C.primarySoft : C.surface, alignItems: 'center', justifyContent: 'center' }}>
               <CategoriaIconCustom name={n} size={19} color={icone === n ? pontoNoTema(cor, escuro) : C.text3} />

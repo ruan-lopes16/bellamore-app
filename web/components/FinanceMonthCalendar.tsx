@@ -49,7 +49,7 @@ export function FinanceMonthCalendar({
           aria-label="Mês anterior"
           className={seta}
         >
-          <ChevronLeft size={18} strokeWidth={2.4} />
+          <ChevronLeft size={18} strokeWidth={2} />
         </button>
 
         <button
@@ -77,7 +77,7 @@ export function FinanceMonthCalendar({
           aria-label="Próximo mês"
           className={seta}
         >
-          <ChevronRight size={18} strokeWidth={2.4} />
+          <ChevronRight size={18} strokeWidth={2} />
         </button>
       </div>
       {acoes && <div className="flex items-center gap-2">{acoes}</div>}

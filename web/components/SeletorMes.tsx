@@ -31,7 +31,7 @@ export function SeletorMes({
       style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 999, padding: 3 }}>
       <button type="button" onClick={onAnterior} disabled={anteriorDesligado} aria-label={setas[0]} className={seta}
         style={{ width: 34, height: 34, color: 'var(--color-ink2)' }}>
-        <ChevronLeft size={18} strokeWidth={2.4} />
+        <ChevronLeft size={18} strokeWidth={2} />
       </button>
       <span aria-live="polite" aria-busy={ocupado}
         style={{ fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700, color: 'var(--color-ink)', minWidth: 124, textAlign: 'center', textTransform: 'capitalize', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: ocupado ? 0.7 : 1 }}>
@@ -39,7 +39,7 @@ export function SeletorMes({
       </span>
       <button type="button" onClick={() => onSeguinte?.()} disabled={!onSeguinte} aria-label={setas[1]} className={seta}
         style={{ width: 34, height: 34, color: 'var(--color-ink2)' }}>
-        <ChevronRight size={18} strokeWidth={2.4} />
+        <ChevronRight size={18} strokeWidth={2} />
       </button>
     </div>
   );

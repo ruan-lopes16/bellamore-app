@@ -4,7 +4,8 @@
  */
 import { Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { CalendarDays, CheckCircle2, ChevronRight, HandCoins, MessageCircle, Pencil, Phone, Power, PowerOff, Shield, UserCog } from 'lucide-react-native';
+import { CalendarDays, CheckCircle2, ChevronRight, HandCoins,  Pencil, Phone, Power, PowerOff, Shield, UserCog, type LucideIcon } from 'lucide-react-native';
+import { IconeWhats } from '@/components/IconeWhats';
 import { Gaveta } from '@/components/Gaveta';
 import { AcaoDaLinha, Botao, F, Linha, Nota, Numeros, Painel, QuadroIcone, Retrato, Selo } from '@/components/Pecas';
 import { SecretText } from '@/components/Secret';
@@ -56,7 +57,7 @@ export function PessoaGaveta({ membro, mes, visiveis, excecoes, rotulosExcecoes,
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {/* toWhatsApp não duplica o DDI de número já salvo com 55. */}
-        {!!telefone && <AcaoDaLinha icone={MessageCircle} texto="WhatsApp" cor={C.greenTexto} onPress={() => Linking.openURL(`https://wa.me/${toWhatsApp(telefone)}`)} />}
+        {!!telefone && <AcaoDaLinha icone={IconeWhats as unknown as LucideIcon} texto="WhatsApp" cor={C.greenTexto} onPress={() => Linking.openURL(`https://wa.me/${toWhatsApp(telefone)}`)} />}
         {!!telefone && <AcaoDaLinha icone={Phone} texto="Ligar" onPress={() => Linking.openURL(`tel:${telefone}`)} />}
         {membro.ativo && visiveis.producao && <AcaoDaLinha icone={CalendarDays} texto="Agenda" onPress={() => ir(`/(empresa)/agenda?profissional=${membro.user_id}`)} />}
         {podeGerenciar && <AcaoDaLinha icone={Pencil} texto="Editar dados" onPress={() => ir(`/(empresa)/editar-profissional/${membro.id}`)} />}
@@ -87,7 +88,7 @@ export function PessoaGaveta({ membro, mes, visiveis, excecoes, rotulosExcecoes,
       )}
       {membro.ativo && visiveis.comissao && !temPendente && membro.comissao_pendente_anterior === 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <CheckCircle2 size={16} color={C.greenTexto} strokeWidth={2.2} />
+          <CheckCircle2 size={16} color={C.greenTexto} strokeWidth={2} />
           <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.greenTexto }}>Comissão em dia</Text>
         </View>
       )}

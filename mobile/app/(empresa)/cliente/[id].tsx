@@ -3,9 +3,10 @@ import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle, Archive, CalendarClock, CalendarPlus, CheckCircle2, ChevronRight, ClipboardList, Info, MessageCircle,
+  AlertTriangle, Archive, CalendarClock, CalendarPlus, CheckCircle2, ChevronRight, ClipboardList, Info,
   MoreHorizontal, Package, Pencil, Phone, Receipt, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserX, type LucideIcon,
 } from 'lucide-react-native';
+import { IconeWhats } from '@/components/IconeWhats';
 import { Toque } from '@/components/Toque';
 import { useClienteDetalhe } from '@/hooks/useClientes';
 import { idadeCliente, formatarAniversario, parseEndereco, contatosCliente, textoAniversarioCliente } from '@shared/clientes';
@@ -372,11 +373,11 @@ function ClientePerfil() {
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
             <Toque onPress={() => router.push(`/(empresa)/novo-agendamento?clienteId=${id}` as any)} accessibilityRole="button"
               style={{ flex: 1, minHeight: 46, borderRadius: 12, backgroundColor: C.heroiBotao, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <CalendarPlus size={18} color={COR_FAIXA} strokeWidth={2.1} />
+              <CalendarPlus size={18} color={COR_FAIXA} strokeWidth={2} />
               <Text style={{ fontFamily: F.forte, fontSize: 15, color: COR_FAIXA }}>Agendar</Text>
             </Toque>
             {/* tel: só com os dígitos e wa.me com o DDI, de `contatosCliente`; sem telefone, somem (igual ao web). */}
-            {contatos && <AcaoTopo icone={MessageCircle} rotulo="WhatsApp" onPress={() => Linking.openURL(contatos.whatsapp)} />}
+            {contatos && <AcaoTopo icone={IconeWhats as unknown as LucideIcon} rotulo="WhatsApp" onPress={() => Linking.openURL(contatos.whatsapp)} />}
             {contatos && <AcaoTopo icone={Phone} rotulo="Ligar" onPress={() => Linking.openURL(contatos.ligar)} />}
           </View>
         </FaixaTopo>

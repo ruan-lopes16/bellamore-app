@@ -611,16 +611,26 @@ section[aria-label='Receita do mês'] .grafico {
   }
 }
 @media (max-width: 639px) {
-  [data-rota='dashboard'] section.dia[aria-label] {
+  /* No celular são dois cartões: a próxima cliente e, abaixo, o dia. */
+  .dia {
     --nome: 54px;
-    margin-inline: -16px;
-    border-inline: 0;
+    overflow: visible;
+    border: 0;
     border-radius: 0;
+    background: none;
+  }
+  .dia-painel {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
   }
   .dia-proxima {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+    margin-bottom: 12px;
     padding: 18px 16px;
+    border-radius: 14px;
   }
   .dia-cliente strong {
     font-size: 22px;

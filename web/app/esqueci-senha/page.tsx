@@ -4,14 +4,15 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { BotaoEnviar, Quadro, Recado } from '@/components/entrada/Quadro';
-import { mensagemErroEntrada } from '@/lib/auth/erros-entrada';
 import { createClient } from '@/lib/supabase/client';
+import { pedirLinkDeSenha } from '@shared/recuperar-senha';
 
 const supabase = createClient();
 
 export default function EsqueciSenhaPage() {
   const [email, setEmail] = useState('');
   const [enviado, setEnviado] = useState(false);
+  const [conferido, setConferido] = useState(false);
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,11 +21,10 @@ export default function EsqueciSenhaPage() {
     if (loading) return;
     setErro('');
     setLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha`,
-    });
+    const r = await pedirLinkDeSenha(supabase, email, `${window.location.origin}/auth/callback?next=/redefinir-senha`);
     setLoading(false);
-    if (error) { setErro(mensagemErroEntrada(error, 'enviar o link')); return; }
+    if (r.erro !== null) { setErro(r.erro); return; }
+    setConferido(r.conferido);
     setEnviado(true);
   }
 
@@ -33,7 +33,9 @@ export default function EsqueciSenhaPage() {
       {enviado ? (
         <Recado icone={Mail} titulo="Veja sua caixa de entrada">
           <p className="en-apoio" role="status">
-            Se <strong>{email}</strong> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.
+            {conferido
+              ? <>Enviamos para <strong>{email.trim()}</strong> o link para redefinir sua senha. Ele chega em instantes.</>
+              : <>Se <strong>{email.trim()}</strong> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.</>}
           </p>
           <Link href="/login" className="cmd-botao cheio en-botao">Voltar para o login</Link>
           <button type="button" className="cmd-botao en-botao" onClick={() => setEnviado(false)}>Usar outro e-mail</button>

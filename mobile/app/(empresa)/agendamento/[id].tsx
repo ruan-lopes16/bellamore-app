@@ -6,7 +6,8 @@ import { Toque } from '@/components/Toque';
 import { entrada } from '@/lib/movimento';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarFinanceiro } from '@/lib/invalidarFinanceiro';
-import { Banknote, Check, Clock, MessageCircle, Pencil, Phone, Receipt, Scissors, Trash2, User, X } from 'lucide-react-native';
+import { Banknote, Check, Clock, Pencil, Phone, Receipt, Scissors, Trash2, User, X, type LucideIcon } from 'lucide-react-native';
+import { IconeWhats } from '@/components/IconeWhats';
 import { format, differenceInMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -421,13 +422,13 @@ function AgendamentoDetalhe() {
           // Mesma regra do web (contatosCliente): somem sem telefone; "Perfil" some sem cliente.
           acoes={([
             contatos ? { icone: Phone, label: 'Ligar', onPress: () => Linking.openURL(contatos.ligar) } : null,
-            contatos ? { icone: MessageCircle, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
+            contatos ? { icone: IconeWhats as unknown as LucideIcon, label: 'WhatsApp', onPress: () => Linking.openURL(contatos.whatsapp) } : null,
             clienteIdPerfil ? { icone: User, label: 'Perfil', onPress: () => router.push(`/(empresa)/cliente/${clienteIdPerfil}` as any) } : null,
           ] as (AcaoRapida | null)[]).filter((a): a is AcaoRapida => !!a)}>
           {podeCobrar && (
             <Toque onPress={() => router.push(`/(empresa)/nova-comanda?atendimento=${id}` as any)} accessibilityRole="button"
               style={{ minHeight: 48, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 13, backgroundColor: C.heroiBotao }}>
-              <Receipt size={18} color={COR_FAIXA} strokeWidth={2.1} />
+              <Receipt size={18} color={COR_FAIXA} strokeWidth={2} />
               <Text style={{ fontFamily: F.forte, fontSize: 15, color: COR_FAIXA }}>Abrir comanda</Text>
             </Toque>
           )}

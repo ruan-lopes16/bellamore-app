@@ -513,7 +513,7 @@ export default function EstoquePage() {
           <p className="es-resumo-mes">
             {filtroProdId && produtoFiltradoNome && (
               <span className="pc-selo marca">{produtoFiltradoNome}
-                <button type="button" onClick={() => filtrarMov({ produto: '' })} aria-label="Limpar filtro de produto"><X size={14} strokeWidth={2.4}/></button>
+                <button type="button" onClick={() => filtrarMov({ produto: '' })} aria-label="Limpar filtro de produto"><X size={14} strokeWidth={2}/></button>
               </span>
             )}
             <span>Entraram <b><Secret>{formatarQuantidadeBR(resumoMov.qtdEntradas)}</Secret></b> e saíram <b><Secret>{formatarQuantidadeBR(resumoMov.qtdSaidas)}</Secret></b> unidades no mês</span>

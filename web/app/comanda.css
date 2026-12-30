@@ -7,6 +7,20 @@
   font-variant-numeric: normal;
 }
 
+/* "Sem horário" ao lado do olho, na linha do título: numa linha só dela, sobrava faixa roxa vazia. */
+@media (max-width: 1023px) {
+  .bm-faixa .bm-faixa-acoes > .ag-botao {
+    gap: 5px;
+    height: 44px;
+    padding-inline: 11px;
+    font-size: 13.5px;
+  }
+  .bm-faixa .bm-faixa-acoes > .cmd-sem-horario {
+    background: #fff !important;
+    color: #2c1750 !important;
+  }
+}
+
 /* ── Colunas ──
    A comanda e o recibo ficam dentro de .cmd-mesa: no computador são duas colunas; em telas menores o
    recibo vira uma barra presa ao rodapé da própria comanda. */

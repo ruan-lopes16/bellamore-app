@@ -6,6 +6,7 @@
  */
 import type { createClient } from '@/lib/supabase/client';
 import { formatMoeda, maskCNPJ, maskPhone, parseMoeda } from '@/lib/masks';
+import { metasAlteradas, type MetasDoMes } from '@shared/metas-mensais';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import { SEGMENTOS_EMPRESA, diasValidos, temAlteracoes } from '@shared/configuracoes-empresa';
 import { lerEnderecoEmpresa, serializarEnderecoEmpresa } from '@shared/endereco';
@@ -37,7 +38,10 @@ export type CamposEmpresa = {
   cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string;
   logoUrl: string;
   horarios: Horarios;
+  /** Meta geral: vale nos meses sem meta própria. */
   metaMensal: string;
+  /** 116: meta própria de cada mês ('yyyy-MM'). `null` = banco sem a 116, a tela esconde. */
+  metasMes: MetasDoMes | null;
   taxaAtiva: boolean; taxaModo: ModoTaxa; taxaValor: string; taxaAplicaCancelado: boolean; taxaAplicaFaltou: boolean;
   reservaAtiva: boolean; reservaModo: ModoTaxa; reservaValor: string;
   saldoExpiraAtivo: boolean; saldoValidadeDias: string;
@@ -49,14 +53,14 @@ export type MudarCampos = (parte: Partial<CamposEmpresa>) => void;
 export const CAMPOS_VAZIOS: CamposEmpresa = {
   nome: '', segmento: 'Estúdio', cnpj: '', telefone: '',
   cep: '', rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '',
-  logoUrl: '', horarios: HORARIO_DEFAULT, metaMensal: '',
+  logoUrl: '', horarios: HORARIO_DEFAULT, metaMensal: '', metasMes: null,
   taxaAtiva: false, taxaModo: 'percentual', taxaValor: '0', taxaAplicaCancelado: true, taxaAplicaFaltou: true,
   reservaAtiva: false, reservaModo: 'percentual', reservaValor: '0',
   saldoExpiraAtivo: false, saldoValidadeDias: '90', regrasSaldo: REGRAS_SALDO_SEM_109,
 };
 
 /** Linha do banco → campos (carga inicial e ao voltar à tela). */
-export function camposDaEmpresa(empresa: EmpresaRow): CamposEmpresa {
+export function camposDaEmpresa(empresa: EmpresaRow, metasMes: MetasDoMes | null = null): CamposEmpresa {
   // Endereço da empresa pela regra única de shared (JSON; lê também o formato antigo por vírgula).
   const end = lerEnderecoEmpresa(empresa.endereco);
   return {
@@ -69,6 +73,7 @@ export function camposDaEmpresa(empresa: EmpresaRow): CamposEmpresa {
     logoUrl: empresa.logo_url ?? '',
     horarios: { ...HORARIO_DEFAULT, ...(empresa.horario_funcionamento as Horarios | null) },
     metaMensal: empresa.meta_mensal ? formatMoeda(Number(empresa.meta_mensal)) : '',
+    metasMes,
     taxaAtiva: empresa.taxa_cancelamento_ativa ?? false,
     taxaModo: (empresa.taxa_cancelamento_modo as ModoTaxa) ?? 'percentual',
     taxaValor: String(empresa.taxa_cancelamento_valor ?? 0).replace('.', ','),
@@ -131,7 +136,7 @@ export function formDaEmpresa(c: CamposEmpresa): FormEmpresa {
 
 /** Em que assunto fica cada campo, para dizer o que falta salvar. */
 const ASSUNTO: Partial<Record<keyof CamposEmpresa, Secao>> = {
-  horarios: 'horarios', metaMensal: 'meta', taxaAtiva: 'reserva', taxaModo: 'reserva', taxaValor: 'reserva',
+  horarios: 'horarios', metaMensal: 'meta', metasMes: 'meta', taxaAtiva: 'reserva', taxaModo: 'reserva', taxaValor: 'reserva',
   taxaAplicaCancelado: 'reserva', taxaAplicaFaltou: 'reserva', reservaAtiva: 'reserva', reservaModo: 'reserva', reservaValor: 'reserva',
   saldoExpiraAtivo: 'saldo', saldoValidadeDias: 'saldo',
 };
@@ -140,7 +145,7 @@ const ASSUNTO: Partial<Record<keyof CamposEmpresa, Secao>> = {
 export function assuntosAlterados(carregado: CamposEmpresa, atual: CamposEmpresa): Secao[] {
   const mudou = new Set<Secao>();
   for (const k of Object.keys(atual) as (keyof CamposEmpresa)[]) {
-    if (!temAlteracoes(carregado[k], atual[k])) continue;
+    if (k === 'metasMes' ? Object.keys(metasAlteradas(carregado.metasMes, atual.metasMes)).length === 0 : !temAlteracoes(carregado[k], atual[k])) continue;
     if (k !== 'regrasSaldo') { mudou.add(ASSUNTO[k] ?? 'dados'); continue; }
     const { repassePermitido: rp, repassePadrao: rd, ...saldo } = atual.regrasSaldo;
     const { repassePermitido: rp0, repassePadrao: rd0, ...saldo0 } = carregado.regrasSaldo;

@@ -1,17 +1,19 @@
 'use client';
 
 /**
- * Escolha da categoria no cadastro do serviço: as 8 fixas, as da empresa e "Nova", que cria uma sem
- * sair do cadastro. A paleta e os ícones também servem ao editor de categorias.
+ * Escolha da categoria no cadastro do serviço: as da empresa, as sugestões que ela ainda não tem (a
+ * categoria é criada junto com o serviço, pela 118), "Sem categoria" e "Nova", que cria sem sair do
+ * cadastro. A paleta, os ícones e as sugestões também servem ao editor e à criação do estúdio.
  */
 import { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { CategoriaIcon, CategoriaIconCustom } from '@/components/CategoriaIcon';
 import {
-  ALL_CATEGORIAS, CATEGORIA_LABEL, CATEGORIA_COR, CATEGORIA_PALETA, CATEGORIA_ICONES, bgDaCor,
-  type CategoriaCustom,
+  CATEGORIA_LABEL, CATEGORIA_COR, CATEGORIA_PALETA, ICONES_CATEGORIA, bgDaCor, nomeDeCategoriaRepetido, sugestoesRestantes,
+  type CategoriaCustom, type CategoriaServico,
 } from '@shared/categorias';
+import { salvarCategoria } from '@shared/categorias-consultas';
 import { fundoNoTema, pontoNoTema, tintaNoTema } from '@/lib/cores';
 
 const supabase = createClient();
@@ -27,27 +29,50 @@ type Props = {
 
 export function CategoriaPicker({ empresaId, customs, categoria, categoriaId, onSelect, onCustomCriada }: Props) {
   const [criando, setCriando] = useState(false);
+  const semCategoria = !categoriaId && (!categoria || categoria === 'outros');
   return (
     <>
       <div className="pc-filtros cat-escolha">
-        {ALL_CATEGORIAS.map(k => {
-          const ativo = categoria === k && !categoriaId;
-          return (
-            <button key={k} type="button" aria-pressed={ativo} onClick={() => onSelect(k, null)}>
-              <CategoriaIcon categoria={k} size={15} style={{ color: tintaNoTema(CATEGORIA_COR[k]) }}/>{CATEGORIA_LABEL[k]}
-            </button>
-          );
-        })}
         {customs.map(c => (
           <button key={c.id} type="button" aria-pressed={categoriaId === c.id} onClick={() => onSelect(null, c.id)}>
             <CategoriaIconCustom name={c.icone} size={15} style={{ color: tintaNoTema(c.cor) }}/>{c.nome}
           </button>
         ))}
+        <button type="button" aria-pressed={semCategoria} onClick={() => onSelect('outros', null)}>Sem categoria</button>
         <button type="button" className="cat-nova" aria-expanded={criando} onClick={() => setCriando(v => !v)}><Plus size={15}/>Nova</button>
       </div>
       {criando && <NovaCategoria empresaId={empresaId} customs={customs} onFechar={() => setCriando(false)}
         onCriada={c => { onCustomCriada(c); onSelect(null, c.id); setCriando(false); }}/>}
+      <Sugeridas customs={customs} escolhida={categoriaId ? null : categoria} onEscolher={k => onSelect(k, null)}/>
     </>
+  );
+}
+
+function Sugeridas({ customs, escolhida, onEscolher }: { customs: CategoriaCustom[]; escolhida: string | null; onEscolher: (k: CategoriaServico) => void }) {
+  const sugestoes = sugestoesRestantes(customs);
+  if (!sugestoes.length) return null;
+  return (
+    <div className="cat-sugestoes">
+      <small>Sugestões</small>
+      <SugestoesCategoria sugestoes={sugestoes} marcadas={escolhida ? [escolhida] : []} onEscolher={onEscolher}/>
+    </div>
+  );
+}
+
+/** Botões das sugestões. Com `marcadas`, viram escolhas; sem, cada toque adiciona. */
+export function SugestoesCategoria({ sugestoes, marcadas, onEscolher, disabled = false }: {
+  sugestoes: CategoriaServico[]; marcadas?: string[]; onEscolher: (k: CategoriaServico) => void; disabled?: boolean;
+}) {
+  return (
+    <div className="pc-filtros cat-escolha" role="group" aria-label="Sugestões de categoria">
+      {sugestoes.map(k => (
+        <button key={k} type="button" disabled={disabled} aria-pressed={marcadas?.includes(k)}
+          aria-label={marcadas ? undefined : `Adicionar ${CATEGORIA_LABEL[k]}`} onClick={() => onEscolher(k)}>
+          {!marcadas && <Plus size={15} aria-hidden/>}
+          <CategoriaIcon categoria={k} size={15} style={{ color: tintaNoTema(CATEGORIA_COR[k]) }}/>{CATEGORIA_LABEL[k]}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -59,34 +84,21 @@ function NovaCategoria({ empresaId, customs, onCriada, onFechar }: {
 }) {
   const [nome, setNome]   = useState('');
   const [cor,  setCor]    = useState(CATEGORIA_PALETA[0].cor);
-  const [icone, setIcone] = useState<string>(CATEGORIA_ICONES[0]);
+  const [icone, setIcone] = useState<string>(ICONES_CATEGORIA[0]);
   const [erro, setErro]   = useState('');
   const [salvando, setSalvando] = useState(false);
 
   async function criar() {
-    const limpo = nome.trim();
-    if (!limpo) { setErro('Dê um nome à categoria.'); return; }
-    const usados = new Set<string>([
-      ...ALL_CATEGORIAS.map(k => CATEGORIA_LABEL[k].toLowerCase()),
-      ...customs.map(c => c.nome.toLowerCase()),
-    ]);
-    if (usados.has(limpo.toLowerCase())) { setErro('Já existe uma categoria com esse nome.'); return; }
+    if (salvando) return;
+    if (!nome.trim()) { setErro('Dê um nome à categoria.'); return; }
+    if (nomeDeCategoriaRepetido(nome, customs)) { setErro('Já existe uma categoria com esse nome.'); return; }
     setErro(''); setSalvando(true);
-    const { data, error } = await supabase
-      .from('categorias_servico')
-      .insert({ empresa_id: empresaId, nome: limpo, cor, icone })
-      .select('*')
-      .single();
-    setSalvando(false);
-    if (error) {
-      setErro(
-        error.message.includes('categorias_servico_empresa_nome_uniq')
-          ? 'Já existe uma categoria com esse nome.'
-          : 'Sem permissão para criar categoria (só gestor/dono).',
-      );
-      return;
+    try {
+      onCriada(await salvarCategoria(supabase, empresaId, { nome, cor, icone }));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível criar a categoria.');
+      setSalvando(false);
     }
-    onCriada(data as CategoriaCustom);
   }
 
   return (
@@ -130,7 +142,7 @@ export function EscolherIcone({ icone, onChange, cor }: { icone: string; onChang
     <div className="pc-campo" role="group" aria-label="Ícone">
       <span>Ícone</span>
       <div className="cat-icones">
-        {CATEGORIA_ICONES.map((n, i) => (
+        {ICONES_CATEGORIA.map((n, i) => (
           <button key={n} type="button" onClick={() => onChange(n)} aria-label={`Ícone ${i + 1}`} aria-pressed={icone === n}
             style={icone === n ? { background: fundoNoTema(cor, bgDaCor(cor)), color: tintaNoTema(cor), boxShadow: `inset 0 0 0 2px ${tintaNoTema(cor)}` } : undefined}>
             <CategoriaIconCustom name={n} size={18}/>

@@ -234,13 +234,14 @@ describe('página: seletor, carga e bloqueios em Semana e Mês', () => {
 });
 
 describe('revisão da Task 7', () => {
-  it('Timeline: cabeçalho dos nomes dentro da mesma área rolável das colunas (rolagem horizontal alinhada em "Todas")', () => {
+  it('Timeline: nomes dentro da área rolável no computador e presos à página, na mesma rolagem lateral, no celular', () => {
     const i = agenda.indexOf('ref={prenderGrade}');
-    const cab = agenda.indexOf('Cabeçalho com nomes dos profissionais');
     expect(i).toBeGreaterThan(0);
-    expect(cab).toBeGreaterThan(i);
-    // cabeçalho fixo no topo da rolagem vertical e conteúdo com a largura das colunas
-    expect(agenda).toMatch(/sticky top-0[^\n]*Cabeçalho|Cabeçalho[\s\S]{0,200}sticky top-0/);
+    expect(agenda.indexOf('{!estreita && topo}')).toBeGreaterThan(i);
+    const fixo = agenda.indexOf('{estreita && <div ref={topoFixo} className="agenda-topo-fixo">{topo}</div>}');
+    expect(fixo).toBeGreaterThan(0);
+    expect(fixo).toBeLessThan(i);
+    expect(agenda).toMatch(/topoFixo\.current\.scrollLeft = /);
     expect(agenda).toContain("minWidth: 'max-content'");
   });
   it('erro na carga do mês fica na tela como aviso (nunca calendário vazio em silêncio)', () => {

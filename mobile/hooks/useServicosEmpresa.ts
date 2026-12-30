@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
-import { CATEGORIA_CONFIG } from '@/hooks/useAgenda';
+import { resolverCategoriaServico, type CategoriaCustom } from '@shared/categorias';
 import type { Servico } from '@/types';
 
 // ── Serviços ativos da empresa ───────────────────────────────
@@ -21,7 +21,7 @@ export function useServicosEmpresa() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('servicos')
-        .select('*')
+        .select('*, categoria_empresa:categorias_servico(*)')
         .eq('empresa_id', empresaId!)
         .eq('ativo', true)
         .order('categoria')
@@ -29,9 +29,9 @@ export function useServicosEmpresa() {
 
       if (error) throw error;
 
-      return (data ?? []).map((s) => ({
+      return (data ?? []).map(({ categoria_empresa: c, ...s }) => ({
         ...s,
-        categoriaCor: CATEGORIA_CONFIG[s.categoria as keyof typeof CATEGORIA_CONFIG]?.border ?? '#9B6FE8',
+        categoriaCor: resolverCategoriaServico(s.categoria, s.categoria_id, c ? [c as CategoriaCustom] : []).cor,
       })) as ServicoCliente[];
     },
   });

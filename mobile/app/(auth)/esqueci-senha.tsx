@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { router } from 'expo-router';
 import { ArrowLeft, Mail } from 'lucide-react-native';
-import { mensagemErroEntrada } from '@shared/erros-entrada';
+import { pedirLinkDeSenha } from '@shared/recuperar-senha';
 import { IconeEntrada, Quadro, RodapeEntrada, TituloEntrada } from '@/components/entrada/Quadro';
 import { Entrada } from '@/components/Formulario';
 import { Botao, BotaoTexto, Erro, F } from '@/components/Pecas';
@@ -14,6 +14,7 @@ function EsqueciSenha() {
   const [email, setEmail] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [conferido, setConferido] = useState(false);
   const [erro, setErro] = useState('');
   const irParaLogin = () => router.replace('/(auth)/login');
 
@@ -21,11 +22,10 @@ function EsqueciSenha() {
     if (!email.trim() || enviando) return;
     setErro(''); setEnviando(true);
     const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${apiUrl}/auth/callback?next=/redefinir-senha`,
-    });
+    const r = await pedirLinkDeSenha(supabase, email, `${apiUrl}/auth/callback?next=/redefinir-senha`);
     setEnviando(false);
-    if (error) { setErro(mensagemErroEntrada(error, 'enviar o link')); return; }
+    if (r.erro !== null) { setErro(r.erro); return; }
+    setConferido(r.conferido);
     setEnviado(true);
   }
 
@@ -33,9 +33,9 @@ function EsqueciSenha() {
     return (
       <Quadro key="enviado">
         <IconeEntrada icone={Mail} />
-        <TituloEntrada titulo="Veja sua caixa de entrada" apoio={<>
-          Se <Text style={{ fontFamily: F.forte }}>{email.trim()}</Text> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.
-        </>} />
+        <TituloEntrada titulo="Veja sua caixa de entrada" apoio={conferido
+          ? <>Enviamos para <Text style={{ fontFamily: F.forte }}>{email.trim()}</Text> o link para redefinir sua senha. Ele chega em instantes.</>
+          : <>Se <Text style={{ fontFamily: F.forte }}>{email.trim()}</Text> estiver cadastrado, você vai receber um e-mail com o link para redefinir sua senha em instantes.</>} />
         <Botao cheio texto="Voltar para o login" onPress={irParaLogin} />
         <Botao texto="Usar outro e-mail" onPress={() => setEnviado(false)} />
       </Quadro>

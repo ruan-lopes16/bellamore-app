@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { AlertCircle, Ban, Check, Info, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { EntradaData } from '@/components/EntradaData';
 import { createClient } from '@/lib/supabase/client';
 import { avancarComEnter } from '@/lib/formNav';
 import { useScrollLock } from '@/lib/useScrollLock';
@@ -111,7 +112,7 @@ export function FormRetirada({ empresaId, editando, topo, onClose, onSalvo }: {
             <CampoReais valor={valor} onChange={v => { setValor(v); setErro(''); }} required data-foco-inicial/>
           </label>
           <label className="pc-campo">Dia
-            <input type="date" value={data} onChange={e => setData(e.target.value)} required/>
+            <EntradaData value={data} onChange={e => setData(e.target.value)} required/>
           </label>
         </div>
         <label className="pc-campo">
@@ -138,7 +139,7 @@ export function FormRetirada({ empresaId, editando, topo, onClose, onSalvo }: {
               </div>
               <p className="pc-campo"><small>Em branco = divide o valor pelas parcelas.</small></p>
               <label className="pc-campo">1ª parcela em
-                <input type="date" value={primeiraParcela} onChange={e => setPrimeiraParcela(e.target.value)}/>
+                <EntradaData value={primeiraParcela} onChange={e => setPrimeiraParcela(e.target.value)}/>
               </label>
             </>}
           </div>
@@ -297,7 +298,7 @@ function FormDevolucao({ retirada, saldo, empresaId, onSalvo }: {
           <CampoReais valor={valor} onChange={v => { setValor(v); setErro(''); }}/>
         </label>
         <label className="pc-campo">Dia
-          <input type="date" value={data} onChange={e => setData(e.target.value)}/>
+          <EntradaData value={data} onChange={e => setData(e.target.value)}/>
         </label>
       </div>
       {sobra > 0 && <p className="pc-nota ambar"><Info size={17}/><span>Isso quita o empréstimo e sobra {fmtBRL(sobra)}.</span></p>}

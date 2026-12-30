@@ -49,7 +49,7 @@ export function Atalho({ texto, onPress, icone: Icone }: { texto: string; onPres
   return (
     <Toque onPress={onPress} accessibilityRole="button" hitSlop={6} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.accent }}>{texto}</Text>
-      {Icone && <Icone size={16} color={C.accent} strokeWidth={2.2} />}
+      {Icone && <Icone size={16} color={C.accent} strokeWidth={2} />}
     </Toque>
   );
 }
@@ -69,7 +69,7 @@ export function Selo({ texto, tom = 'neutro', icone: Icone }: { texto: string; t
   const { fundo, texto: cor } = corDoTom(C, tom);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: fundo }}>
-      {Icone && <Icone size={12} color={cor} strokeWidth={2.2} />}
+      {Icone && <Icone size={12} color={cor} strokeWidth={2} />}
       <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 12.5, color: cor }}>{texto}</Text>
     </View>
   );
@@ -108,7 +108,7 @@ export function QuadroIcone({ icone: Icone, tom = 'marca', tamanho = 40 }: { ico
   const { fundo, texto } = corDoTom(C, tom);
   return (
     <View style={{ width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.28), alignItems: 'center', justifyContent: 'center', backgroundColor: fundo }}>
-      <Icone size={Math.round(tamanho * 0.48)} color={texto} strokeWidth={1.9} />
+      <Icone size={Math.round(tamanho * 0.48)} color={texto} strokeWidth={2} />
     </View>
   );
 }
@@ -172,7 +172,7 @@ export function AcaoDaLinha({ icone: Icone, texto, cor, rotulo, onPress }: { ico
   return (
     <Toque onPress={onPress} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 44, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
-      <Icone size={16} color={cor ?? C.text2} strokeWidth={2.2} />
+      <Icone size={16} color={cor ?? C.text2} strokeWidth={2} />
       <Text style={{ fontFamily: F.semi, fontSize: 14, color: cor ?? C.text2 }}>{texto}</Text>
     </Toque>
   );
@@ -292,7 +292,7 @@ export function Contador({ texto, menos, mais, aoMudar, semMenos = false }: { te
   const botao = (rotulo: string, d: number, off: boolean, Icone: LucideIcon) => (
     <Toque onPress={() => aoMudar(d)} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: 42, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }}>
-      <Icone size={16} color={C.text2} strokeWidth={2.2} />
+      <Icone size={16} color={C.text2} strokeWidth={2} />
     </Toque>
   );
   return (

@@ -30,8 +30,8 @@ import { ICONE_DO_TIPO } from './iconesDoCampo';
 import { PreviaDoAviso } from './PreviaDoAviso';
 import { atualizarModelos, atualizarObservacoes, useModelosObs } from './useObservacoes';
 
-/** Categoria da tela de Serviços; com `categoriaId`, é uma das criadas pela empresa. */
-export type CategoriaDosModelos = { chave: string; label: string; cor: string; categoriaId?: string };
+/** Categoria da tela de Serviços; `origem` é a sugestão de onde ela veio. */
+export type CategoriaDosModelos = { chave: string; label: string; cor: string; categoriaId?: string; origem?: string | null };
 type Escolha = { categoria: string; servico: string | null };
 type Remocao = { campo: CampoObs; anotadas: number | null };
 
@@ -71,7 +71,7 @@ export function ModelosObservacao({ categorias, servicoInicial }: { categorias: 
   const daCat = (c: string) => servicos.filter(s => categoriaDoServico(s) === c).sort((a, b) => compararNome(a.nome, b.nome));
   const servico = atual.servico ? servicos.find(s => s.id === atual.servico) ?? null : null;
   const ligadoA = servico ? todos.find(s => s.id === servicoDaObservacao(modelos, servico.id) && s.id !== servico.id) ?? null : null;
-  const proprios = gravando ?? (servico ? camposDoServico(modelos, servico) : camposDaCategoria(modelos, cat.chave));
+  const proprios = gravando ?? (servico ? camposDoServico(modelos, servico) : camposDaCategoria(modelos, cat.chave, cat.origem));
   const alvo: AlvoModelo = servico ? { servicoId: servico.id } : { categoria: cat.chave, personalizada: !!cat.categoriaId };
   const versao = versaoDoModelo(modelos, servico ? { servicoId: servico.id } : { categoria: cat.chave });
   const ocupado = gravando !== null;
@@ -135,7 +135,7 @@ export function ModelosObservacao({ categorias, servicoInicial }: { categorias: 
         {comServico.map(c => (
           <div key={c.chave}>
             <button type="button" aria-current={cat.chave === c.chave && !servico} onClick={() => escolher(c.chave, null)}>
-              <i style={{ background: pontoNoTema(c.cor) }} /><span>{c.label}</span><small>{camposDaCategoria(modelos, c.chave).length || ''}</small>
+              <i style={{ background: pontoNoTema(c.cor) }} /><span>{c.label}</span><small>{camposDaCategoria(modelos, c.chave, c.origem).length || ''}</small>
             </button>
             {daCat(c.chave).map(s => {
               const n = camposDoServico(modelos, s).length;
@@ -179,11 +179,11 @@ export function ModelosObservacao({ categorias, servicoInicial }: { categorias: 
                 <>
                   <p className="obs-subtitulo">De todo serviço de {minuscula(cat.label)}<button type="button" className="pc-link" onClick={() => escolher(cat.chave, null)}>Mudar</button></p>
                   <ul className="obs-herdados">
-                    {camposDaCategoria(modelos, cat.chave).map(c => {
+                    {camposDaCategoria(modelos, cat.chave, cat.origem).map(c => {
                       const Icone = ICONE_DO_TIPO[c.tipo];
                       return <li key={c.id}><Icone size={16} aria-hidden />{c.nome}{c.aviso && <Bell size={14} aria-label="Sai no aviso" />}</li>;
                     })}
-                    {!camposDaCategoria(modelos, cat.chave).length && <li className="nenhum">Nenhum campo na categoria.</li>}
+                    {!camposDaCategoria(modelos, cat.chave, cat.origem).length && <li className="nenhum">Nenhum campo na categoria.</li>}
                   </ul>
                   <p className="obs-subtitulo">Só de {minuscula(servico.nome)}</p>
                 </>

@@ -8,25 +8,19 @@
  * pagamento é gravado sem taxa. Usado pela venda de pacote ("Cobrar agora").
  */
 import type { CSSProperties } from 'react';
-import { Banknote, CreditCard, Gift, X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle } from 'lucide-react';
 import {
   fmtTaxa, valorLiquido, maquininhaPadrao, opcoesMaquininha, bandeirasAtivas, parcelasDisponiveis, type ConfigCartoes,
 } from '@shared/taxas-cartao';
 import { taxaDoSplit, parseValorBR } from '@shared/comanda-fechamento';
 import { formatarMoeda as fmtBRL } from '@shared/moeda';
-import { IconePix } from '@/components/IconePix';
+import { METODOS_PAG as FORMAS } from '@/lib/formas-pagamento';
 import { fundoNoTema, tintaNoTema } from '@/lib/cores';
 
 /** Pagamento na tela (valor como texto). */
 export type SplitTela = { metodo: string; valor: string; bandeira?: string; parcelas?: number; maquininhaId?: string | null };
 
-export const METODOS_PAG = [
-  { id: 'pix',      label: 'PIX',      icon: IconePix,   cor: '#4F46E5', bg: '#EEF2FF' },
-  { id: 'dinheiro', label: 'Dinheiro', icon: Banknote,   cor: '#16A34A', bg: '#F0FDF4' },
-  { id: 'credito',  label: 'Crédito',  icon: CreditCard, cor: '#D97706', bg: '#FEF3C7' },
-  { id: 'debito',   label: 'Débito',   icon: CreditCard, cor: '#9D174D', bg: '#FDF2F8' },
-  { id: 'cortesia', label: 'Cortesia', icon: Gift,       cor: '#6B7280', bg: '#F9FAFB' },
-];
+export const METODOS_PAG = FORMAS.map(({ key: id, ...forma }) => ({ id, ...forma }));
 
 /** Converte os pagamentos da tela para valores numéricos (entrada de resumoComanda/montarPagamentos). */
 export function splitsNumericos(splits: SplitTela[]) {
@@ -69,7 +63,7 @@ export function BlocoPagamento({
       <div className="cmd-formas" role="group" aria-label="Forma de pagamento" style={{ '--n': formas.length } as CSSProperties}>
         {formas.map(({ id, label, icon: Icon, cor }) => (
           <button key={id} type="button" aria-label={label} aria-pressed={splits.some(s => s.metodo === id)} onClick={() => adicionar(id)}>
-            <Icon size={21} strokeWidth={1.9} style={{ color: tintaNoTema(cor) }}/>
+            <Icon size={21} strokeWidth={2} style={{ color: tintaNoTema(cor) }}/>
             <b>{label}</b>
           </button>
         ))}

@@ -99,7 +99,7 @@ export function CartaoBloqueio({ b, podeEditar, podeRemover, removendo, aoEditar
       {podeRemover && (
         <Toque onPress={aoRemover} disabled={removendo} accessibilityRole="button" accessibilityLabel={`Remover bloqueio ${nome}`}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={{ padding: 2, opacity: removendo ? 0.4 : 1 }}>
-          <X size={18} color={C.rose} strokeWidth={2.2} />
+          <X size={18} color={C.rose} strokeWidth={2} />
         </Toque>
       )}
     </View>

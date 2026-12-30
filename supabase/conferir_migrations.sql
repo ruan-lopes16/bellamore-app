@@ -1,5 +1,5 @@
 -- ============================================================
--- Conferir quais migrations já estão no banco (001 a 115)
+-- Conferir quais migrations já estão no banco (001 a 118)
 --
 -- Só leitura: não cria, não altera e não apaga nada.
 -- Como usar: Supabase > SQL Editor > cole tudo > Run.
@@ -348,7 +348,15 @@ with marcas (migration, tipo, onde, nome) as (values
   ('115_observacoes_atendimento', 'funcao', 'pode_ver_cliente', ''),
   ('115_observacoes_atendimento', 'funcao', 'salvar_modelo_observacao', ''),
   ('115_observacoes_atendimento', 'gatilho', 'agendamentos', 'trg_agendamento_novo_aviso'),
-  ('115_observacoes_atendimento', 'policy', 'objects', 'observacoes: apagar foto')
+  ('115_observacoes_atendimento', 'policy', 'objects', 'observacoes: apagar foto'),
+  ('116_metas_por_mes', 'tabela', 'metas_mensais', ''),
+  ('116_metas_por_mes', 'funcao', 'salvar_metas_mensais', ''),
+  ('117_email_cadastrado', 'tabela', 'consultas_email', ''),
+  ('117_email_cadastrado', 'funcao', 'email_cadastrado', ''),
+  ('118_categorias_editaveis', 'coluna', 'categorias_servico', 'origem'),
+  ('118_categorias_editaveis', 'funcao', 'fn_categoria_da_sugestao', ''),
+  ('118_categorias_editaveis', 'gatilho', 'servicos', 'trg_servico_categoria_da_empresa'),
+  ('118_categorias_editaveis', 'gatilho', 'categorias_servico', 'trg_categoria_com_servicos')
 ),
 sem_marca (migration, motivo) as (values
   ('005_pacote_servicos_rls', 'refeita pela 034'),

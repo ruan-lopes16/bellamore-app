@@ -85,7 +85,7 @@ export const CATEGORIA_CONFIG: Record<CategoriaServico, {
   pele:         { label: 'Pele / Facial', bg: '#EAFAF5', border: '#0D7E5F', accent: '#0D7E5F', icon: 'face-woman-shimmer-outline' },
   dermaplaning: { label: 'Dermaplaning',  bg: '#ECFEFF', border: '#0891B2', accent: '#0891B2', icon: 'flash-outline' },
   maquiagem:    { label: 'Maquiagem',     bg: '#FDF4FF', border: '#C026D3', accent: '#C026D3', icon: 'brush-outline' },
-  outros:       { label: 'Outros',        bg: '#F9FAFB', border: '#6B7280', accent: '#6B7280', icon: 'scissors-cutting' },
+  outros:       { label: 'Sem categoria',        bg: '#F9FAFB', border: '#6B7280', accent: '#6B7280', icon: 'scissors-cutting' },
 };
 
 // ── Hook: agendamentos do dia ────────────────────────────────

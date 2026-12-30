@@ -12,7 +12,7 @@ import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { usePermissoes } from '@/lib/permissions';
 import { comTemaDoUsuario, useTema } from '@/lib/tema';
 import { compararNome } from '@shared/busca';
-import { ALL_CATEGORIAS, resolverCategoriaServico } from '@shared/categorias';
+import { gruposDeCategoria, type CategoriaCustom } from '@shared/categorias';
 import { categoriaDoServico } from '@shared/observacoes';
 
 function ObservacoesServicos() {
@@ -24,17 +24,14 @@ function ObservacoesServicos() {
   const [aviso, setAviso] = useState<AvisoDaTela | null>(null);
   const rolagem = useRef<ScrollView>(null);
 
-  // As 8 fixas, na ordem de sempre, e depois as da empresa, que vêm junto dos serviços.
+  // As da empresa vêm junto dos serviços; as demais são chaves de antes da 118 e "Sem categoria".
   const categorias = useMemo((): CategoriaDosModelos[] => {
-    const daEmpresa = new Map<string, CategoriaDosModelos>();
+    const daEmpresa = new Map<string, CategoriaCustom>();
     for (const s of servicos) {
-      if (s.categoria_id && s.personalizada) daEmpresa.set(s.categoria_id, { chave: s.categoria_id, label: s.personalizada.nome, cor: s.personalizada.cor, categoriaId: s.categoria_id });
+      if (s.categoria_id && s.personalizada) daEmpresa.set(s.categoria_id, { id: s.categoria_id, empresa_id: empresaId ?? '', icone: '', ...s.personalizada });
     }
-    return [
-      ...ALL_CATEGORIAS.map(k => { const { label, cor } = resolverCategoriaServico(k, null, []); return { chave: k as string, label, cor }; }),
-      ...[...daEmpresa.values()].sort((a, b) => compararNome(a.label, b.label)),
-    ];
-  }, [servicos]);
+    return gruposDeCategoria([...daEmpresa.values()], servicos);
+  }, [servicos, empresaId]);
 
   // O serviço que veio no endereço abre direto; depois a escolha é da pessoa.
   useEffect(() => {

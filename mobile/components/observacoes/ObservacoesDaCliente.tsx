@@ -80,7 +80,7 @@ export function ObservacoesDaCliente({ cliente, feitos = [], proximo }: {
     return (
       <View style={{ gap: 12 }}>
         <View style={{ ...cartao, padding: 26, alignItems: 'center', gap: 10 }}>
-          <NotebookPen size={26} color={C.text3} strokeWidth={1.7} />
+          <NotebookPen size={26} color={C.text3} strokeWidth={2} />
           <Text style={{ fontFamily: F.forte, fontSize: 15.5, color: C.text, textAlign: 'center' }}>Nada anotado para {primeiroNome(cliente.nome)}</Text>
           <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 19, color: C.text3, textAlign: 'center' }}>Cada procedimento tem a sua observação. Ela volta no aviso antes de todo horário.</Text>
           {podeCriar && <Botao texto="Nova observação" icone={Plus} cheio onPress={() => setEscolhendo(true)} />}

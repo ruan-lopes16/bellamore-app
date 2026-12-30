@@ -41,7 +41,9 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable:       true,
-    statusBarStyle: 'black-translucent',
+    // Não usar 'black-translucent': no iOS 26 ele desfoca o alto do app instalado. O iPhone guarda
+    // este valor ao instalar: quem já tem o app precisa remover e adicionar de novo à Tela de Início.
+    statusBarStyle: 'default',
     title:         'Bellamore',
   },
 };
@@ -59,8 +61,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  // Cor da barra de status (redesign Fichário, 2026-12): o iOS recente pinta o topo pela theme-color
-  // e ignora o black-translucent; sem ela, o topo roxo ficava esbranquiçado no PWA.
+  // Cor da barra de status; a faixa .bm-barra-status (globals.css) tem a mesma cor.
   themeColor: '#2C1750',
 };
 
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: APARELHO_NOFLASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        <div aria-hidden className="bm-barra-status" />
         <Movimento />
         <Providers>{children}</Providers>
         <Analytics />

@@ -9,7 +9,7 @@ export function Vazio({ icone: Icone, titulo, children, acao }: {
 }) {
   return (
     <div className="pc-vazio">
-      <span aria-hidden><Icone size={26} strokeWidth={1.7} /></span>
+      <span aria-hidden><Icone size={26} strokeWidth={2} /></span>
       <b>{titulo}</b>
       {children && <p>{children}</p>}
       {acao}

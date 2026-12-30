@@ -89,7 +89,7 @@ export function ProximoHorario({ ag }: { ag: Horario }) {
         <Toque accessibilityRole="button" onPress={abrirVisita}
           style={{ minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: C.heroiBotao }}>
           <Text style={{ fontFamily: F.forte, fontSize: 15, color: '#2C1750' }}>{podeCobrar ? 'Abrir comanda' : 'Ver atendimento'}</Text>
-          <ArrowRight size={18} color="#2C1750" strokeWidth={2.2} />
+          <ArrowRight size={18} color="#2C1750" strokeWidth={2} />
         </Toque>
         {lembrar.length > 0 && <View style={{ gap: 4 }}><LinhasDaObservacao linhas={lembrar} cor="#FFFFFF" /></View>}
       </View>

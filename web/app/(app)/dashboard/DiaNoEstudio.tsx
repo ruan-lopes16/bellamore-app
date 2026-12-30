@@ -267,6 +267,7 @@ export function DiaNoEstudio({ itens, bloqueios, hoje, horaInicial, previsto, fa
         </div>
       )}
 
+      <div className="dia-painel">
       <div className="dia-titulo">
         <h2>{pessoal ? 'Seu dia' : 'O dia no estúdio'}</h2>
         <p>
@@ -286,13 +287,14 @@ export function DiaNoEstudio({ itens, bloqueios, hoje, horaInicial, previsto, fa
             </button>
           </div>
         )}
-        <Link href="/agenda" className="dia-abrir">Abrir agenda<ChevronRight size={14} strokeWidth={2.2} /></Link>
+        <Link href="/agenda" className="dia-abrir">Abrir agenda<ChevronRight size={14} strokeWidth={2} /></Link>
       </div>
 
       {itens.length > 0 && (lista
         ? <FilaHoje itens={itens} />
         : <LinhaDoDia itens={soAbertos && podeFiltrar ? abertos : itens} bloqueios={bloqueios} agora={agora}
             proximo={seguinte?.id} pessoal={pessoal} abrir={selecionar} />)}
+      </div>
       {selecionado && <Detalhe item={selecionado} sair={() => selecionar(null)} aoAnotar={alvo => { selecionar(null); editar(alvo); }} />}
       {editor}
     </section>

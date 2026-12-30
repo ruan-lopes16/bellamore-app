@@ -29,7 +29,7 @@
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Fragment, useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import {
-  Search, Plus, Minus, X, Trash2, Banknote, CreditCard, Gift, Package, ShoppingCart, SearchX,
+  Search, Plus, Minus, X, Trash2, Package, ShoppingCart, SearchX,
   AlertCircle, Check, ChevronRight, SplitSquareHorizontal,
 } from 'lucide-react';
 import { ExportButton } from '@/components/ExportButton';
@@ -72,7 +72,7 @@ import { formatarMoeda as fmtBRL } from '@shared/moeda';
 import { gerarTextoRecibo, linkWhatsAppRecibo } from '@shared/comanda-recibo';
 import { acompanharTotal, dividirEmDuas, podeDividir, tocarForma, type FormaNaTela } from '@shared/comanda-pagamento';
 import { chaveDiaBRT, chaveMesBRT, hojeBRT, horaBRT, limitesDias, rotuloDataHoraBRT, rotuloDiaCurto, rotuloDiaExtenso, rotuloMesAno, somarDias, somarMeses, ultimoDiaDoMes } from '@shared/periodos';
-import { IconePix } from '@/components/IconePix';
+import { METODOS_PAG as FORMAS } from '@/lib/formas-pagamento';
 
 const supabase = createClient();
 
@@ -109,14 +109,7 @@ type Sucesso = {
 
 // ── Constantes ────────────────────────────────────────────────
 
-/** `cor` e `bg` são as mesmas das formas da comanda. */
-const METODOS_PAG = [
-  { id: 'pix',      label: 'PIX',      icon: IconePix,   cor: '#4F46E5', bg: '#EEF2FF' },
-  { id: 'dinheiro', label: 'Dinheiro', icon: Banknote,   cor: '#16A34A', bg: '#F0FDF4' },
-  { id: 'credito',  label: 'Crédito',  icon: CreditCard, cor: '#D97706', bg: '#FEF3C7' },
-  { id: 'debito',   label: 'Débito',   icon: CreditCard, cor: '#9D174D', bg: '#FDF2F8' },
-  { id: 'cortesia', label: 'Cortesia', icon: Gift,       cor: '#6B7280', bg: '#F9FAFB' },
-];
+const METODOS_PAG = FORMAS.map(({ key: id, ...forma }) => ({ id, ...forma }));
 
 /** A partir daqui o carrinho cabe ao lado dos produtos (o `lg` do Tailwind). */
 const LADO_A_LADO = '(min-width: 1024px)';
@@ -603,7 +596,7 @@ export default function VendasPage() {
                 {METODOS_PAG.filter(m => podeDesconto || m.id !== 'cortesia').map(({ id, label, icon: Icon, cor }, i) => (
                   <button key={id} type="button" aria-label={label} aria-keyshortcuts={String(i + 1)}
                     aria-pressed={splits.some(s => s.metodo === id)} onClick={() => escolherForma(id)}>
-                    <Icon size={21} strokeWidth={1.9} style={{ color: tintaNoTema(cor) }}/>
+                    <Icon size={21} strokeWidth={2} style={{ color: tintaNoTema(cor) }}/>
                     <b>{label}</b>
                   </button>
                 ))}

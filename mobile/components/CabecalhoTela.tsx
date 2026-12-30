@@ -173,7 +173,7 @@ export function BotaoCriar({ rotulo, onPress, disabled = false, icone: Icone = P
   return (
     <Toque onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ minHeight: 42, paddingHorizontal: 15, borderRadius: 12, backgroundColor: faixa ? '#FFFFFF' : C.primary, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: disabled ? 0.5 : 1 }}>
-      <Icone size={17} color={frente} strokeWidth={2.3} />
+      <Icone size={17} color={frente} strokeWidth={2} />
       <Text style={{ fontFamily: FONTE.titulo, fontSize: 14, color: frente }}>{rotulo}</Text>
     </Toque>
   );

@@ -17,7 +17,7 @@ export function BarraBusca({ valor, onChange, placeholder, style }: {
   return (
     <View style={[{ position: 'relative' }, style]}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 13, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
-        <Search size={18} color={C.text3} strokeWidth={1.9} />
+        <Search size={18} color={C.text3} strokeWidth={2} />
       </View>
       <TextInput
         value={valor}

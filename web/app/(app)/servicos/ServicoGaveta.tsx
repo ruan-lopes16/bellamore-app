@@ -14,7 +14,7 @@ import { useModelosObs } from '@/components/observacoes/useObservacoes';
 import { avancarComEnter } from '@/lib/formNav';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
-import type { CategoriaCustom } from '@shared/categorias';
+import type { CategoriaCustom, CategoriaServico } from '@shared/categorias';
 import { parseValorBR } from '@shared/comanda-fechamento';
 import { formatarDuracao } from '@shared/dominio';
 import { mensagemErroBanco } from '@shared/erros';
@@ -26,12 +26,12 @@ import {
   mapearInsumosCarregados, quantidadeInsumo, sincronizarInsumos,
   MSG_SERVICO_USADO, SELECT_INSUMOS_SERVICO, type InsumoItem,
 } from '@shared/servicos-consultas';
-import { margemServico, type CategoriaKey, type Servico } from './tipos';
+import { margemServico, type Servico } from './tipos';
 
 const supabase = createClient();
 
 export type EdicaoServico =
-  | { modo: 'criar'; categoria?: CategoriaKey; categoriaId?: string }
+  | { modo: 'criar'; categoria?: CategoriaServico; categoriaId?: string }
   | { modo: 'editar'; servico: Servico };
 
 type ProdutoInsumo = { id: string; nome: string; unidade: string; preco_custo: number | null };

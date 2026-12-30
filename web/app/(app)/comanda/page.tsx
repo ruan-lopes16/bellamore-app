@@ -37,6 +37,7 @@
  * pacotes e quantidades só leitura; valores de serviço, desconto e pagamentos editáveis.
  */
 
+import { EntradaData } from '@/components/EntradaData';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { Suspense, useState, useEffect, useEffectEvent, useMemo, useRef, type MouseEvent } from 'react';
 import { Retrato } from '@/components/Retrato';
@@ -1967,18 +1968,16 @@ function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
 
       <CabecalhoTela titulo="Comandas" className="bm-cab-linha" apoio={carregandoLista ? 'Carregando as comandas' : (
         `${nAbertas === 0 ? 'Nenhuma comanda a fechar' : nAbertas === 1 ? '1 comanda a fechar' : `${nAbertas} comandas a fechar`}, ${nFechadas === 1 ? '1 fechada' : `${nFechadas} fechadas`}`
-      )}>
-        <div className="ag-acoes">
-          {(hoje < inicioPeriodo || hoje > fimPeriodo) && (
-            <button type="button" className="ag-botao" aria-keyshortcuts="H" onClick={() => irParaDia(hoje)}>Hoje</button>
-          )}
-          {podeFechar && (
-            <button type="button" className="ag-botao" onClick={() => setEscolhendoCliente(true)} disabled={!empresaId || fechando || conferindoPendente}>
-              <Plus size={17} />Sem horário
-            </button>
-          )}
-        </div>
-      </CabecalhoTela>
+      )} acoesTopo={<>
+        {(hoje < inicioPeriodo || hoje > fimPeriodo) && (
+          <button type="button" className="ag-botao" aria-keyshortcuts="H" onClick={() => irParaDia(hoje)}>Hoje</button>
+        )}
+        {podeFechar && (
+          <button type="button" className="ag-botao cmd-sem-horario" onClick={() => setEscolhendoCliente(true)} disabled={!empresaId || fechando || conferindoPendente}>
+            <Plus size={16} />Sem horário
+          </button>
+        )}
+      </>}/>
 
       {esquecidas.length > 0 && (
         <div className="cmd-aviso">
@@ -2091,7 +2090,7 @@ function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
                         return (
                           <div key={agId}>
                             <span>{ag?.servico?.nome ?? 'Atendimento'}{datasAlteradas[agId] && <i>alterado</i>}</span>
-                            <input type="date" value={d.dia} aria-label="Dia do atendimento" disabled={!podeEditarFechada || fechando}
+                            <EntradaData value={d.dia} aria-label="Dia do atendimento" disabled={!podeEditarFechada || fechando}
                               onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], dia: v } })); }} />
                             <input type="time" value={d.hora} aria-label="Hora do atendimento" disabled={!podeEditarFechada || fechando}
                               onChange={e => { const v = e.target.value; setDatasEditadas(p => ({ ...p, [agId]: { ...p[agId], hora: v } })); }} />
@@ -2319,7 +2318,7 @@ function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
                                 || (key === 'dinheiro' && !!window.matchMedia?.('(pointer: fine)').matches);
                               adicionarSplit(key);
                             }}>
-                            <Icon size={22} strokeWidth={1.9} style={{ color: tintaNoTema(cor) }} />
+                            <Icon size={22} strokeWidth={2} style={{ color: tintaNoTema(cor) }} />
                             <b>{label}</b>
                             {posto > 0 && <small><Secret>{fmtBRL(posto)}</Secret></small>}
                             <kbd aria-hidden>{i + 1}</kbd>
@@ -2501,7 +2500,7 @@ function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
                     {fechando ? (comandaExistenteId ? 'Salvando...' : 'Fechando...')
                       : itens.length === 0 ? 'Adicione um item'
                       : falta > 0 && !resumo.podeFechar && !erroDesconto ? <>Falta <Secret>{fmtBRL(falta)}</Secret></>
-                      : <>{comandaExistenteId ? <Pencil size={16} strokeWidth={2.4} /> : <Check size={18} strokeWidth={2.4} />}{comandaExistenteId ? 'Salvar correção' : 'Fechar comanda'}<kbd aria-hidden>F</kbd></>}
+                      : <>{comandaExistenteId ? <Pencil size={16} strokeWidth={2} /> : <Check size={18} strokeWidth={2.4} />}{comandaExistenteId ? 'Salvar correção' : 'Fechar comanda'}<kbd aria-hidden>F</kbd></>}
                   </button>
                   {comandaExistenteId && (
                     <button type="button" className="cmd-botao largo" disabled={fechando} onClick={() => void abrirComandaFechada(clienteSel)}>Descartar correção</button>

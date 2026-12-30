@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Bell, Camera, ListChecks, Minus, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { EntradaData } from '@/components/EntradaData';
 import { AvisoTela, type AvisoDeTela } from '@/components/AvisoTela';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Gaveta } from '@/components/Gaveta';
@@ -18,7 +19,7 @@ import { useScrollLock } from '@/lib/useScrollLock';
 import { resolverCategoriaServico } from '@shared/categorias';
 import {
   LADOS, MODELOS_CILIOS, MM_MAX, MM_MIN, NOMES_TONS, SITUACOES, TONS,
-  ajustarMm, ajustarTempo, arrumarAndamento, campoDoModelo, categoriaDoServico, comValor, curvaturaDe, escolherOpcao, exemploEmAndamento,
+  ajustarMm, ajustarTempo, arrumarAndamento, campoDoModelo, comValor, curvaturaDe, escolherOpcao, exemploEmAndamento, origemDaCategoria,
   igualarOlhos, lerMedida, linhasDaObservacao, maisUmaCor, mapaDoModelo, mapaIgualAoModelo, mudancasParaGravar, servicosQueUsam, valorDe, valoresParaGravar,
   type CampoComDono, type EmAndamento, type Formula, type MapaCilios, type ObservacaoDoServico, type ValorObs, type Valores,
 } from '@shared/observacoes';
@@ -219,7 +220,7 @@ function FormAndamento({ inicial, categoria, aoVoltar, aoConfirmar }: {
       <div className="pc-campo">Até quando
         <span className="obs-prazo">
           <Opcoes rotulo="Até quando" opcoes={prazos} marcada={o => (x.ate ?? '') === o} aoEscolher={o => por({ ate: o || null })} />
-          <input type="date" className="pc-entrada" value={x.ate ?? ''} min={hoje} aria-label="Data do prazo" onChange={e => por({ ate: e.target.value || null })} />
+          <EntradaData className="pc-entrada" value={x.ate ?? ''} min={hoje} aria-label="Data do prazo" onChange={e => por({ ate: e.target.value || null })} />
         </span>
       </div>
       <div className="obs-form-pe">
@@ -255,7 +256,7 @@ function EditorObservacao({ cliente, item, aoFechar, aoSalvar }: AlvoObs & { aoF
   const mudou = mudancas.length > 0 || emEdicao !== null;
   const noAviso = linhasDaObservacao([{ ...item, observacao: { id: '', cliente_id: cliente.id, servico_id: servico.id, ...rascunho, atualizado_em: '', autor: null } }], hojeBRT());
   const usam = servicosQueUsam(modelos, servicos, servico.id);
-  const chaveCat = categoriaDoServico(servico);
+  const chaveCat = origemDaCategoria(servico);
   const doServico = campos.filter(c => c.dono === 'servico'), daCategoria = campos.filter(c => c.dono === 'categoria');
   const nomeCategoria = (servico.personalizada?.nome ?? resolverCategoriaServico(servico.categoria, null, []).label).toLowerCase();
   const exemplo = exemploEmAndamento(chaveCat).exemplo;

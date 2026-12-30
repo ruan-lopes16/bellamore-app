@@ -28,6 +28,7 @@ export type RegrasMover = {
 };
 
 const MARGEM_ROLAGEM = 56;
+const MENU_DE_BAIXO = 64;
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Coluna sob o ponto: no Dia basta a horizontal; na Semana a célula tem altura própria. */
@@ -131,9 +132,12 @@ function pegar(
   function passo() {
     const c = caixa.getBoundingClientRect();
     const rolar = (perto: number) => limitar(perto / 5, -11, 11);
-    const alvoY = janela ? caixa : pagina;
-    const topoY = janela ? c.top + MARGEM_ROLAGEM : 0;
-    const baseY = janela ? Math.min(c.bottom, innerHeight) : innerHeight;
+    // No Dia do computador a grade rola por dentro; no celular e na Semana quem rola é a página,
+    // descontando os nomes presos no alto e o menu de baixo.
+    const porDentro = !!janela && caixa.scrollHeight > caixa.clientHeight + 1;
+    const alvoY = porDentro ? caixa : pagina;
+    const topoY = janela ? Math.max(c.top, 0) + MARGEM_ROLAGEM : 0;
+    const baseY = porDentro ? Math.min(c.bottom, innerHeight) : innerHeight - (innerWidth < 1024 ? MENU_DE_BAIXO : 0);
     if (ponto.y > baseY - MARGEM_ROLAGEM) alvoY.scrollTop += rolar(ponto.y - (baseY - MARGEM_ROLAGEM));
     else if (ponto.y < topoY + MARGEM_ROLAGEM) alvoY.scrollTop += rolar(ponto.y - (topoY + MARGEM_ROLAGEM));
     if (ponto.x > c.right - MARGEM_ROLAGEM) caixa.scrollLeft += rolar(ponto.x - (c.right - MARGEM_ROLAGEM));

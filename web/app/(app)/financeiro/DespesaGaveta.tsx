@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Info, Trash2 } from 'lucide-react';
+import { EntradaData } from '@/components/EntradaData';
 import { createClient } from '@/lib/supabase/client';
 import { avancarComEnter } from '@/lib/formNav';
 import { useScrollLock } from '@/lib/useScrollLock';
@@ -189,7 +190,7 @@ function FormDespesa({ empresaId, despesa: ed, jaPaga = false, topo, onClose, on
         </div>
         <label className="pc-campo">
           Vencimento
-          <input type="date" value={vencimento} onChange={e => { setVencimento(e.target.value); setErro(''); }}/>
+          <EntradaData value={vencimento} onChange={e => { setVencimento(e.target.value); setErro(''); }}/>
         </label>
 
         <div className="pc-bloco">
@@ -209,7 +210,7 @@ function FormDespesa({ empresaId, despesa: ed, jaPaga = false, topo, onClose, on
             ]}/>
             {fim === 'data' && (
               <label className="pc-campo">Repetir até
-                <input type="date" value={ate} min={vencimento || undefined} onChange={e => setAte(e.target.value)}/>
+                <EntradaData value={ate} min={vencimento || undefined} onChange={e => setAte(e.target.value)}/>
               </label>
             )}
             {emParcelas && <>
@@ -240,7 +241,7 @@ function FormDespesa({ empresaId, despesa: ed, jaPaga = false, topo, onClose, on
           </label>
           {paga && (
             <label className="pc-campo">Paga em
-              <input type="date" value={pagaEm} onChange={e => setPagaEm(e.target.value)}/>
+              <EntradaData value={pagaEm} onChange={e => setPagaEm(e.target.value)}/>
             </label>
           )}
         </div>

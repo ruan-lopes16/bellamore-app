@@ -18,7 +18,7 @@
   justify-content: space-between;
   gap: 24px;
   height: 100dvh;
-  padding: calc(36px + env(safe-area-inset-top, 0px)) 0 40px;
+  padding: calc(36px + var(--bm-topo-seguro)) 0 40px;
   overflow: hidden;
   background: #2c1750;
   color: #fff;
@@ -313,6 +313,20 @@
 .en-progresso > .on::after {
   transform: none;
 }
+/* Em linhas, sem rolar para o lado: todas as sugestões à vista. */
+.entrada .pc-filtros {
+  flex-wrap: wrap;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.en-outra {
+  display: flex;
+  gap: 8px;
+}
+.en-outra > .pc-entrada {
+  flex: 1;
+  min-width: 0;
+}
 .en-passo {
   animation: bm-stagger var(--bm-dur-tela) var(--bm-curva-chegada) backwards;
 }
@@ -383,7 +397,7 @@
     position: relative;
     gap: 14px;
     height: auto;
-    padding: calc(18px + env(safe-area-inset-top, 0px)) 0 20px;
+    padding: calc(18px + var(--bm-topo-seguro)) 0 20px;
   }
   .en-capa > p,
   .en-faixas > :nth-child(3) {

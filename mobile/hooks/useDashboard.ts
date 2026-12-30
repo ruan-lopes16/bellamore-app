@@ -26,6 +26,7 @@ import {
 import { carregarResumoAgendadas } from '@shared/clientes-agendadas';
 import { buscarTodasOuLancar } from '@shared/kpis-financeiros-consultas';
 import { resumoDoDia } from '@shared/agenda';
+import { carregarMetaDoMes } from '@shared/metas-mensais';
 
 /** Permissões vêm da tela (mesma regra do web): sem elas as consultas nem rodam. */
 export function useDashboard(
@@ -172,13 +173,14 @@ export function useDashboard(
   });
   // Meta lida do banco (o web lê a empresa a cada carga; o store do app pode estar velho).
   const meta = useQuery({
-    queryKey: ['dash-meta', empresaId],
+    queryKey: ['dash-meta', empresaId, navDados.chave],
     enabled: !!empresaId && podeVerFinanceiro,
     staleTime: 1000 * 60 * 10,
     queryFn: async () => {
       const { data, error } = await supabase.from('empresas').select('meta_mensal').eq('id', empresaId!).single();
       if (error) throw error;
-      return Number((data as { meta_mensal: number | string | null } | null)?.meta_mensal ?? 0);
+      // Meta própria do mês exibido (116) ou a geral.
+      return carregarMetaDoMes(supabase, empresaId!, navDados.chave, (data as { meta_mensal: number | string | null } | null)?.meta_mensal);
     },
   });
   // Retiradas da dona (owner-only) — mesma chave/consulta do Financeiro.

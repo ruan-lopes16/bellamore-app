@@ -7,6 +7,7 @@ import {
   CATEGORIA_COR,
   CATEGORIA_BG,
   CATEGORIA_SVG,
+  ehDesenhoCategoria,
 } from '@shared/categorias';
 import { useTema } from '@/lib/tema';
 
@@ -32,7 +33,7 @@ function renderElements(els: SvgElement[]): React.ReactNode {
   });
 }
 
-export function CategoriaIcon({ categoria, size = 20, color, strokeWidth = 1.8 }: Props) {
+export function CategoriaIcon({ categoria, size = 20, color, strokeWidth = 2 }: Props) {
   const stroke = color ?? CATEGORIA_COR[categoria] ?? CATEGORIA_COR.outros;
   return (
     <Svg
@@ -45,11 +46,12 @@ export function CategoriaIcon({ categoria, size = 20, color, strokeWidth = 1.8 }
   );
 }
 
-/** Ícone de categoria personalizada por nome lucide (ver CATEGORIA_ICONES no shared). */
+/** Ícone da categoria da empresa: um dos desenhos próprios ou um nome lucide (ICONES_CATEGORIA no shared). */
 export function CategoriaIconCustom({
-  name, size = 20, color, strokeWidth = 1.8,
+  name, size = 20, color, strokeWidth = 2,
 }: { name: string; size?: number; color?: string; strokeWidth?: number }) {
   const { C } = useTema();
+  if (ehDesenhoCategoria(name)) return <CategoriaIcon categoria={name} size={size} color={color ?? C.text3} strokeWidth={strokeWidth} />;
   const Cmp = (LucideRN as unknown as Record<string, React.ComponentType<any>>)[name] ?? LucideRN.Tag;
   return <Cmp size={size} color={color ?? C.text3} strokeWidth={strokeWidth} />;
 }

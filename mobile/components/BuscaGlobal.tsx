@@ -111,7 +111,7 @@ export function BuscaGlobal({ clara = false, soBusca = false }: { clara?: boolea
       {!soBusca && <>
         <Toque onPress={() => router.push((grupo + '/notificacoes') as never)} accessibilityLabel={sino ? `Notificações, ${sino} para ver` : 'Notificações'} accessibilityRole="button"
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <Bell size={20} color={cor} strokeWidth={1.9} />
+          <Bell size={20} color={cor} strokeWidth={2} />
           {!!sino && <View style={{ position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF8FB3', borderWidth: clara ? 0 : 1, borderColor: C.faixa }} />}
         </Toque>
         <Toque onPress={() => router.push((grupo + '/configuracoes') as never)} accessibilityLabel="Meu perfil e configurações" accessibilityRole="button"

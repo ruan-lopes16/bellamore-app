@@ -417,19 +417,19 @@ describe('corpoResumoDoMembro', () => {
   const base = { agendamentosEmpresa: 4, atendimentosDela: 2, comissaoDela: 50, despesasVencendo: 1, estoqueBaixo: 3 };
   it('visão da empresa: despesas e estoque só com a permissão', () => {
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: true, podeEstoque: true }))
-      .toBe('📅 4 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 3 produtos com estoque baixo');
+      .toBe('4 atendimentos hoje\n1 despesa vencendo hoje\n3 produtos com estoque baixo');
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: false, podeEstoque: false }))
-      .toBe('📅 4 atendimentos hoje');
+      .toBe('4 atendimentos hoje');
     expect(corpoResumoDoMembro({ ...base, visao: 'empresa', podeFinanceiro: false, podeEstoque: true }))
-      .toBe('📅 4 atendimentos hoje\n📦 3 produtos com estoque baixo');
+      .toBe('4 atendimentos hoje\n3 produtos com estoque baixo');
   });
   it('visão pessoal: atendimentos e comissão dela, mais despesas/estoque se tiver a permissão', () => {
     expect(corpoResumoDoMembro({ ...base, visao: 'pessoal', podeFinanceiro: false, podeEstoque: false }))
-      .toBe('📅 2 atendimentos hoje\n💰 R$ 50,00 em comissão hoje');
+      .toBe('2 atendimentos hoje\nR$ 50,00 em comissão hoje');
     expect(corpoResumoDoMembro({ ...base, visao: 'pessoal', podeFinanceiro: true, podeEstoque: false }))
-      .toBe('📅 2 atendimentos hoje\n💰 R$ 50,00 em comissão hoje\n💰 1 despesa vencendo hoje');
+      .toBe('2 atendimentos hoje\nR$ 50,00 em comissão hoje\n1 despesa vencendo hoje');
     expect(corpoResumoDoMembro({ ...base, atendimentosDela: 0, visao: 'pessoal', podeFinanceiro: false, podeEstoque: true }))
-      .toBe('📦 3 produtos com estoque baixo');
+      .toBe('3 produtos com estoque baixo');
     expect(corpoResumoDoMembro({ ...base, atendimentosDela: 0, visao: 'pessoal', podeFinanceiro: false, podeEstoque: false })).toBe('');
   });
 });
@@ -477,9 +477,9 @@ describe('executarCronResumo', () => {
     });
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'dona')).toBe('📅 2 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo');
-    expect(corpoPara(chamadas, 'gest')).toBe('📅 2 atendimentos hoje');
-    expect(corpoPara(chamadas, 'prof')).toBe('📅 2 atendimentos hoje\n💰 R$ 30,00 em comissão hoje');
+    expect(corpoPara(chamadas, 'dona')).toBe('2 atendimentos hoje\n1 despesa vencendo hoje\n2 produtos com estoque baixo');
+    expect(corpoPara(chamadas, 'gest')).toBe('2 atendimentos hoje');
+    expect(corpoPara(chamadas, 'prof')).toBe('2 atendimentos hoje\nR$ 30,00 em comissão hoje');
     expect(corpoPara(chamadas, 'mudo')).toBeUndefined(); // notif_resumo_diario = false
   });
 
@@ -487,7 +487,7 @@ describe('executarCronResumo', () => {
     const { db, consultas } = cenarioResumo();
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'gest')).toBe('📅 2 atendimentos hoje\n💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo');
+    expect(corpoPara(chamadas, 'gest')).toBe('2 atendimentos hoje\n1 despesa vencendo hoje\n2 produtos com estoque baixo');
     // permissões lidas só da empresa do resumo
     expect(eqDe(consultas.find(c => c.tabela === 'permissoes_papel')!, 'empresa_id')).toBe('emp-1');
     expect(eqDe(consultas.find(c => c.tabela === 'permissoes_membro')!, 'empresa_id')).toBe('emp-1');
@@ -511,8 +511,8 @@ describe('executarCronResumo', () => {
     });
     const { fn, chamadas } = fetchExpo();
     await executarCronResumo({ db, hoje: '2026-10-28', enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
-    expect(corpoPara(chamadas, 'gest')).toBe('💰 1 despesa vencendo hoje\n📦 2 produtos com estoque baixo'); // sem atendimentos da empresa
-    expect(corpoPara(chamadas, 'prof')).toBe('📅 2 atendimentos hoje');
+    expect(corpoPara(chamadas, 'gest')).toBe('1 despesa vencendo hoje\n2 produtos com estoque baixo'); // sem atendimentos da empresa
+    expect(corpoPara(chamadas, 'prof')).toBe('2 atendimentos hoje');
     expect(corpoPara(chamadas, 'dona')).toContain('2 atendimentos');
   });
 
@@ -525,7 +525,7 @@ describe('executarCronResumo', () => {
     const linhas = ins.ops.find(([n]) => n === 'insert')![1][0] as { user_id: string; empresa_id: string; mensagem: string }[];
     expect(linhas.map(l => l.user_id).sort()).toEqual(['dona', 'gest', 'prof']);
     expect(linhas.every(l => l.empresa_id === 'emp-1')).toBe(true);
-    expect(linhas.find(l => l.user_id === 'gest')!.mensagem).toBe('📅 2 atendimentos hoje');
+    expect(linhas.find(l => l.user_id === 'gest')!.mensagem).toBe('2 atendimentos hoje');
   });
 
   it('sem a 097: usa users.push_token só de quem é exclusivo desta empresa, sem escrever em users', async () => {

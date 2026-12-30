@@ -36,7 +36,7 @@ export function HojeEstoque({ loading, produtos, alertas, movimentos, loadingMov
   const aVista = todos ? falta : falta.slice(0, FALTA_A_VISTA);
   const conteudo = (Icone: typeof ShoppingBag, titulo: string, apoio: string, cor = '') => (
     <>
-      <span aria-hidden className={`pc-icone ${cor}`}><Icone size={22} strokeWidth={1.8}/></span>
+      <span aria-hidden className={`pc-icone ${cor}`}><Icone size={22} strokeWidth={2}/></span>
       <span><b>{titulo}</b><small>{apoio}</small></span>
     </>
   );

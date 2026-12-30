@@ -88,9 +88,9 @@ export function destinatarios(
  */
 export function corpoResumoDiario(n: { agendamentos: number; despesasVencendo: number; estoqueBaixo: number }): string {
   const linhas: string[] = [];
-  if (n.agendamentos > 0)     linhas.push(`📅 ${n.agendamentos} atendimento${n.agendamentos === 1 ? '' : 's'} hoje`);
-  if (n.despesasVencendo > 0) linhas.push(`💰 ${n.despesasVencendo} despesa${n.despesasVencendo === 1 ? '' : 's'} vencendo hoje`);
-  if (n.estoqueBaixo > 0)     linhas.push(`📦 ${n.estoqueBaixo} produto${n.estoqueBaixo === 1 ? '' : 's'} com estoque baixo`);
+  if (n.agendamentos > 0)     linhas.push(`${n.agendamentos} atendimento${n.agendamentos === 1 ? '' : 's'} hoje`);
+  if (n.despesasVencendo > 0) linhas.push(`${n.despesasVencendo} despesa${n.despesasVencendo === 1 ? '' : 's'} vencendo hoje`);
+  if (n.estoqueBaixo > 0)     linhas.push(`${n.estoqueBaixo} produto${n.estoqueBaixo === 1 ? '' : 's'} com estoque baixo`);
   return linhas.join('\n');
 }
 
@@ -104,7 +104,7 @@ export function corpoResumoDiario(n: { agendamentos: number; despesasVencendo: n
 export function corpoResumoDiarioProfissional(n: { atendimentos: number; comissao: number }): string {
   if (n.atendimentos === 0) return '';
   const valor = formatarMoeda(n.comissao);
-  return `📅 ${n.atendimentos} atendimento${n.atendimentos === 1 ? '' : 's'} hoje\n💰 ${valor} em comissão hoje`;
+  return `${n.atendimentos} atendimento${n.atendimentos === 1 ? '' : 's'} hoje\n${valor} em comissão hoje`;
 }
 
 /**

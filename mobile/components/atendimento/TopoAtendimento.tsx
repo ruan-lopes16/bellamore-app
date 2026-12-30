@@ -74,7 +74,7 @@ export function AvisoSituacao({ icone: Icone, titulo, texto, tom }: { icone: Luc
   const [fundo, cor] = tom === 'verde' ? [C.greenSoft, C.greenTexto] : tom === 'rosa' ? [C.redSoft, C.redTexto] : [C.amberSoft, C.amberTexto];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 14, padding: 15, borderRadius: 16, backgroundColor: fundo }}>
-      <Icone size={22} color={cor} strokeWidth={2.2} />
+      <Icone size={22} color={cor} strokeWidth={2} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: F.forte, fontSize: 15, color: cor }}>{titulo}</Text>
         <Text style={{ fontFamily: F.normal, fontSize: 13.5, color: C.text2, marginTop: 1 }}>{texto}</Text>

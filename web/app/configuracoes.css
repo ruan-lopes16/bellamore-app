@@ -138,6 +138,13 @@
   display: grid;
   gap: 2px;
 }
+/* Lado a lado só quando as duas opções cabem inteiras; senão o valor desce para a linha de baixo. */
+.cf-modo {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.cf-modo .pc-alternador button {
+  white-space: nowrap;
+}
 
 /* ── Barra de salvar ── */
 .cf-salvar {
@@ -1052,5 +1059,67 @@
   .cf-dentro,
   .cf-salvar {
     animation: none;
+  }
+}
+
+/* ── Meta de cada mês ── */
+.cf-metas {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.cf-metas-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cf-painel .cf-metas-topo h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 670;
+}
+.cf-metas-ano {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+}
+.cf-metas-ano button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 42px;
+  color: var(--color-ink3);
+}
+.cf-metas-ano b {
+  min-width: 44px;
+  font-size: 14.5px;
+  text-align: center;
+}
+.cf-metas-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr));
+  gap: 14px 12px;
+}
+.cf-metas-lista [data-atual] .pc-entrada {
+  border-color: var(--color-accent);
+}
+.cf-metas-total {
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.cf-metas-total b {
+  color: var(--color-ink);
+}
+
+.cf-so-teclado {
+  display: none;
+}
+@media (any-hover: hover) and (any-pointer: fine) {
+  .cf-so-teclado {
+    display: block;
   }
 }

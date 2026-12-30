@@ -5,7 +5,6 @@ import { Toque } from '@/components/Toque';
 import { Ban } from 'lucide-react-native';
 import {
   useAgendamentoDia, useContinuacoesVespera, useProfissionais, useDiasComAgendamento,
-  CATEGORIA_CONFIG,
   useBloqueiosDia, useBloqueiosPendentes, useCriarBloqueio,
   useAprovarBloqueio, useRecusarBloqueio, useRemoverBloqueio, useEditarBloqueio,
   type AgendamentoCompleto, type BloqueioAgenda,
@@ -18,7 +17,7 @@ import { podeEditarBloqueio } from '@shared/bloqueios';
 import { janelaDoDia } from '@shared/agenda';
 import { CabecalhoTela, BotaoCriar, Espacador, FaixaTopo } from '@/components/CabecalhoTela';
 import { hojeBRT } from '@shared/periodos';
-import { filtrarPorBusca } from '@shared/busca';
+import { compararNome, filtrarPorBusca } from '@shared/busca';
 import { BarraBusca } from '@/components/BarraBusca';
 import { F, Filtros, SITUACAO } from '@/components/Pecas';
 import { CartaoAgendamento, CartaoBloqueio, corDaSituacao, HorarioLivre, LinhaDaHora, nomesServicos } from '@/components/agenda/CartoesDaGrade';
@@ -127,14 +126,10 @@ function Agenda() {
   const buscando = busca.trim().length > 0;
   const agsBusca = filtrarPorBusca(agendamentos, busca, (a) => [a.cliente?.nome, nomesServicos(a), a.profissional?.nome]);
 
-  // Categorias personalizadas presentes no dia (para a legenda, além das 8 fixas)
-  const customsNoDia = Array.from(
-    new Map(
-      agendamentos
-        .filter((a) => a.categoriaResolvida?.iconeCustom)
-        .map((a) => [a.categoriaResolvida!.label, a.categoriaResolvida!]),
-    ).values(),
-  );
+  // Legenda: só as categorias dos atendimentos do dia.
+  const categoriasDoDia = Array.from(
+    new Map(agendamentos.flatMap((a) => (a.categoriaResolvida ? [[a.categoriaResolvida.label, a.categoriaResolvida] as const] : []))).values(),
+  ).sort((a, b) => compararNome(a.label, b.label));
 
 
   const onRefresh = useCallback(() => {
@@ -301,18 +296,18 @@ function Agenda() {
 
           {visao === 'dia' && (<>
           {/* Legenda das categorias */}
-          <ScrollView
+          {categoriasDoDia.length > 0 && <ScrollView
             horizontal showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
             style={{ marginBottom: 14, flexGrow: 0 }}
           >
-            {[...Object.values(CATEGORIA_CONFIG).map((c) => ({ nome: c.label, cor: c.accent })), ...customsNoDia.map((c) => ({ nome: c.label, cor: c.cor }))].map((c) => (
-              <View key={c.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {categoriasDoDia.map((c) => (
+              <View key={c.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.cor }} />
-                <Text style={{ fontFamily: F.medio, fontSize: 12.5, color: C.text3 }}>{c.nome}</Text>
+                <Text style={{ fontFamily: F.medio, fontSize: 12.5, color: C.text3 }}>{c.label}</Text>
               </View>
             ))}
-          </ScrollView>
+          </ScrollView>}
           </>)}
 
           {/* Filtro profissional: "Todas" e as colegas só com agenda.ver_equipe */}

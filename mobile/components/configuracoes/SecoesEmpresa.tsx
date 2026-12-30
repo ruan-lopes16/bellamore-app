@@ -3,12 +3,14 @@
  * Assuntos do estúdio em Configurações: horários, meta, reserva e cancelamento, saldo e repasse da
  * taxa. Só desenham e avisam a mudança; quem grava é a tela. Mesmos textos e contas do web.
  */
+import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { CalendarDays, Clock, Copy, MessageCircle, Minus, Plus, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Copy, Info, Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import { PRAZOS_SALDO, SALDO_PAGA } from '@shared/configuracoes-empresa';
 import { parseValorMonetario } from '@shared/despesas';
 import { DIAS, diasAbertosNoMes, faixaDaSemana, horasPorSemana, minutosDoDia, repetirSegunda, type DiaSemana, type HorarioDia, type Horarios } from '@shared/horario-estudio';
 import { formatMoeda, maskHora, maskMoeda, parseMoeda } from '@shared/mascaras';
+import { metasDoAno, nomeDoMes, type MetasDoMes } from '@shared/metas-mensais';
 import { formatarMoeda } from '@shared/moeda';
 import { hojeBRT } from '@shared/periodos';
 import { TEXTO_REPASSE, type RegrasSaldo } from '@shared/saldo-cliente';
@@ -78,10 +80,50 @@ export function SecaoHorarios({ horarios, mudar }: { horarios: Horarios; mudar: 
 
 const PASSO_META = 500;
 
-export function SecaoMeta({ meta, horarios, mudar }: { meta: string; horarios: Horarios; mudar: (meta: string) => void }) {
+/** Meta de cada mês do ano. Campo vazio segue a meta geral, que aparece apagada no lugar. */
+function MetasPorMes({ metas, geral, mudar }: { metas: MetasDoMes; geral: string; mudar: (metas: MetasDoMes) => void }) {
+  const { C } = useTema();
+  const mesAtual = hojeBRT().slice(0, 7);
+  const [ano, setAno] = useState(() => Number(mesAtual.slice(0, 4)));
+  const meses = metasDoAno(ano, metas, geral);
+  const total = meses.reduce((t, m) => t + m.vale, 0);
+  const seta = (Icone: LucideIcon, rotulo: string, d: number) => (
+    <Toque onPress={() => setAno(a => a + d)} accessibilityRole="button" accessibilityLabel={rotulo} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <Icone size={19} color={C.text3} strokeWidth={2} />
+    </Toque>
+  );
+  return (
+    <Painel style={{ padding: 16, gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={{ flex: 1, fontFamily: F.forte, fontSize: 16, color: C.text }}>Meta de cada mês</Text>
+        {seta(ChevronLeft, 'Ano anterior', -1)}
+        <Text style={{ fontFamily: F.forte, fontSize: 15, color: C.text }}>{ano}</Text>
+        {seta(ChevronRight, 'Próximo ano', 1)}
+      </View>
+      <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>Preencha só os meses diferentes. Mês vazio usa a meta geral.</Text>
+      {[0, 2, 4, 6, 8, 10].map(i => (
+        <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+          {meses.slice(i, i + 2).map(m => (
+            <Entrada key={m.mes} flex={1} titulo={m.mes === mesAtual ? `${m.nome} (atual)` : m.nome} accessibilityLabel={`Meta de ${m.nome} de ${ano}`} value={m.propria}
+              onChangeText={v => mudar({ ...metas, [m.mes]: maskMoeda(v) })} keyboardType="number-pad" placeholder={geral || 'Sem meta'} />
+          ))}
+        </View>
+      ))}
+      {total > 0 && <Text style={{ fontFamily: F.normal, fontSize: 14, color: C.text3 }}>Soma de {ano}: <Text style={{ fontFamily: F.forte, color: C.text }}>{formatarMoeda(total)}</Text></Text>}
+    </Painel>
+  );
+}
+
+export function SecaoMeta({ meta, metasMes, horarios, mudar, mudarMeses }: {
+  meta: string; metasMes: MetasDoMes | null; horarios: Horarios; mudar: (meta: string) => void; mudarMeses: (metas: MetasDoMes) => void;
+}) {
   const { C } = useTema();
   const valor = parseMoeda(meta);
-  const dias = diasAbertosNoMes(horarios, hojeBRT());
+  // A conta por dia é do mês atual: usa a meta dele quando há uma.
+  const hoje = hojeBRT();
+  const propria = parseMoeda(metasMes?.[hoje.slice(0, 7)] ?? '');
+  const doMes = propria || valor;
+  const dias = diasAbertosNoMes(horarios, hoje);
   const andar = (d: number) => {
     // Vai de R$ 500 em R$ 500 a partir do valor digitado: 30.250 + 500 → 30.500.
     const novo = d > 0 ? (Math.floor(valor / PASSO_META) + 1) * PASSO_META : (Math.ceil(valor / PASSO_META) - 1) * PASSO_META;
@@ -90,13 +132,13 @@ export function SecaoMeta({ meta, horarios, mudar }: { meta: string; horarios: H
   const botao = (Icone: LucideIcon, rotulo: string, d: number, off = false) => (
     <Toque onPress={() => andar(d)} disabled={off} accessibilityRole="button" accessibilityLabel={rotulo}
       style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}>
-      <Icone size={19} color={C.primaryTexto} strokeWidth={2.2} />
+      <Icone size={19} color={C.primaryTexto} strokeWidth={2} />
     </Toque>
   );
   return (
     <>
       <Painel style={{ padding: 16, gap: 14 }}>
-        <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>Meta de faturamento bruto do mês. Aparece como barra de progresso no Início.</Text>
+        <Text style={{ fontFamily: F.normal, fontSize: 14, lineHeight: 20, color: C.text3 }}>{metasMes ? 'Meta geral de faturamento bruto: vale em todo mês sem meta própria.' : 'Meta de faturamento bruto do mês.'} Aparece como barra de progresso no Início.</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {botao(Minus, 'Baixar a meta em R$ 500', -1, valor <= 0)}
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 }}>
@@ -108,10 +150,11 @@ export function SecaoMeta({ meta, horarios, mudar }: { meta: string; horarios: H
         </View>
       </Painel>
       <Nota icone={CalendarDays} texto={
-        valor <= 0 ? 'Sem meta definida, o Início mostra só o faturamento.'
-          : dias > 0 ? <>São <Text style={{ fontFamily: F.forte }}>{formatarMoeda(Math.round((valor / dias) * 100) / 100)}</Text> por dia aberto, em {dias} {dias === 1 ? 'dia' : 'dias'} deste mês.</>
+        doMes <= 0 ? 'Sem meta definida, o Início mostra só o faturamento.'
+          : dias > 0 ? <>{propria > 0 ? `Pela meta de ${nomeDoMes(hoje)}, são` : 'São'} <Text style={{ fontFamily: F.forte }}>{formatarMoeda(Math.round((doMes / dias) * 100) / 100)}</Text> por dia aberto, em {dias} {dias === 1 ? 'dia' : 'dias'} deste mês.</>
             : 'Marque os dias em que o estúdio abre, em Horários, para ver a meta por dia.'
       } />
+      {metasMes && <MetasPorMes metas={metasMes} geral={meta} mudar={mudarMeses} />}
     </>
   );
 }
@@ -171,7 +214,7 @@ export function SecaoReserva({ campos, mudar }: { campos: CamposTaxas; mudar: (p
           </>
         )}
       </Grupo>
-      <Nota icone={MessageCircle} texto={
+      <Nota icone={Info} texto={
         `Exemplo, em um serviço de ${formatarMoeda(EXEMPLO)}: ${campos.reservaAtiva ? `a reserva sugerida é ${cobrado(campos.reservaModo, campos.reservaValor)}` : 'não há reserva'}`
         + (cobraCancelamento ? `, e ${quando} deve ${cobrado(campos.taxaModo, campos.taxaValor)}, se você confirmar.` : ', e cancelar ou faltar não custa nada.')
       } />

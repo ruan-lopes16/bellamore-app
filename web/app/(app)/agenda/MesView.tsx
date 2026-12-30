@@ -59,7 +59,7 @@ export function MesView({
               className={isSameMonth(d, mes) ? undefined : 'fora'}>
               <span className="mes-topo">
                 <b>{d.getDate()}</b>
-                {bloqueado && <Ban size={13} strokeWidth={2.4} className="mes-bloqueio" />}
+                {bloqueado && <Ban size={13} strokeWidth={2} className="mes-bloqueio" />}
                 {itens.length > 0 && <small>{itens.length}</small>}
               </span>
               {itens.length > 0 && (

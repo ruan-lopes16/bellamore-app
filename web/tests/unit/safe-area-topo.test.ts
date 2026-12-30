@@ -12,7 +12,7 @@ describe('safe area do topo no PWA', () => {
     // nunca reservou nada no topo — com viewport-fit=cover e status bar
     // translucida, o conteudo fica embaixo do relogio em todas as paginas.
     expect(css).toContain('--bm-mobile-content-top');
-    expect(css).toMatch(/--bm-mobile-content-top:\s*calc\(env\(safe-area-inset-top, 0px\)/);
+    expect(css).toMatch(/--bm-mobile-content-top:\s*calc\(var\(--bm-topo-seguro\)/);
   });
 
   it('aplica a folga no conteudo de todas as paginas autenticadas', () => {
@@ -22,6 +22,20 @@ describe('safe area do topo no PWA', () => {
     // py-6 setava o topo em 24px fixos e precisa sair, senao a ordem das
     // classes decide o vencedor e o resultado fica dependente do build.
     expect(layout).not.toContain('py-6');
+  });
+});
+
+describe('degradê do iOS 26 no topo do app instalado', () => {
+  it('não usa black-translucent e mantém a faixa opaca acima das gavetas em todas as telas', () => {
+    const css = read('app/globals.css'), layout = read('app/layout.tsx');
+    const faixa = css.match(/^\.bm-barra-status \{[^}]*\}/m)![0];
+    expect(layout).toContain("statusBarStyle: 'default'");
+    expect(layout).toContain('className="bm-barra-status"');
+    expect(faixa).toContain('background-color: #2C1750');
+    expect(faixa).not.toContain('pointer-events');
+    expect(Number(faixa.match(/z-index: (\d+)/)![1])).toBeGreaterThan(1001);
+    // Com menos de 10px o iOS ignora a faixa.
+    expect(css).toContain('--bm-topo-seguro: max(env(safe-area-inset-top, 0px), 12px)');
   });
 });
 

@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from 'react';
 import { AlertCircle, Info, Plus, Trash2 } from 'lucide-react';
+import { EntradaData } from '@/components/EntradaData';
 import { createClient } from '@/lib/supabase/client';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { Gaveta } from '@/components/Gaveta';
@@ -152,7 +153,7 @@ export function CompraModal({ empresaId, produtos, visiveis, iniciais = [], pode
 
           <div className="pc-dupla">
             <label className="pc-campo">Data da compra
-              <input type="date" value={form.data} max={hoje} onChange={e => mudar({ data: e.target.value })}/></label>
+              <EntradaData value={form.data} max={hoje} onChange={e => mudar({ data: e.target.value })}/></label>
             <label className="pc-campo"><span>Onde comprou <i>(opcional)</i></span>
               <input value={form.fornecedor} onChange={e => mudar({ fornecedor: e.target.value })} maxLength={80} placeholder="Loja ou fornecedor"/></label>
           </div>
@@ -176,7 +177,7 @@ export function CompraModal({ empresaId, produtos, visiveis, iniciais = [], pode
                   <input value={form.parcelas} onChange={e => mudar({ parcelas: e.target.value.replace(/\D/g, '') })} inputMode="numeric"/></label>
               )}
               <label className="pc-campo">{form.pagamento === 'parcelado' ? '1ª parcela em' : 'Pagar em'}
-                <input type="date" value={form.vencimento} min={form.data} onChange={e => mudar({ vencimento: e.target.value })}/></label>
+                <EntradaData value={form.vencimento} min={form.data} onChange={e => mudar({ vencimento: e.target.value })}/></label>
             </div>
           )}
           {podeLancarDespesa && (

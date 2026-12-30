@@ -62,7 +62,7 @@ export function aniversariantesProximos(
     if (data < hoje) data = aniversarioNoAno(ano + 1, mm, dd.slice(0, 2));
     const diasAte = diasEntre(hoje, data);
     if (diasAte > dias) continue;
-    out.push({ ...c, diasAte, dataAniversario: data, rotulo: diasAte === 0 ? '🎂 Hoje!' : diasAte === 1 ? 'Amanhã' : `Em ${diasAte} dias` });
+    out.push({ ...c, diasAte, dataAniversario: data, rotulo: diasAte === 0 ? 'Hoje!' : diasAte === 1 ? 'Amanhã' : `Em ${diasAte} dias` });
   }
   return out.sort((a, b) => a.diasAte - b.diasAte || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, opcoes.limite ?? 8);
 }
