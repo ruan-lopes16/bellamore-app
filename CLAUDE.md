@@ -290,7 +290,6 @@
 
 ### 2026-12-27 — Observações de atendimento (115)
 - A 115 precisa ser aplicada depois da 114. Em banco sem ela, as telas escondem as observações, a nota do horário segue como antes e o aviso sai 30 min antes, sem observação.
-- Horário marcado com menos de 10 minutos de antecedência não recebe aviso.
 - O texto da observação aparece na tela bloqueada do celular; a dona pode desligar em Configurações → Notificações.
 - As fotos de uma cliente excluída continuam no Storage.
 - No app, a foto vem só da galeria e vai comprimida, sem reduzir as dimensões. O texto da permissão de fotos mudou no `app.json` e só vale num build novo.
@@ -303,7 +302,6 @@
 - As metas por mês são do estúdio; a meta pessoal da profissional continua uma só.
 - Na Agenda do celular (até 1023 px) quem rola é a página, e a tela abre no alto do dia; "Agora" leva ao horário. No computador a grade continua com rolagem própria.
 - Em tela de toque a data aparece como dd/mm/aaaa; no computador segue o campo do navegador. O campo de horário não mudou.
-- O número 115 também foi usado por `115_rearmar_lembrete_atendimento.sql` (branch `fix/lembretes-pwa`): ao juntar, conferir que as duas foram aplicadas.
 - Web conferido no navegador com dados fictícios (claro, escuro, celular e computador), sem iPhone de verdade nem banco real. O app não teve verificação visual, só tipos e testes.
 
 ### 2026-12-30 — Categorias editáveis (118), topo do PWA, atalhos e avisos
@@ -311,7 +309,7 @@
 - Topo do PWA: o status bar passou de `black-translucent` para `default`, com uma faixa ameixa fixa de pelo menos 12px. A regra do iOS 26 veio de relatos de desenvolvedores, que divergem entre si, e não foi testada num iPhone. Quem já instalou precisa remover e adicionar o app de novo à Tela de Início.
 - "Outros" virou "Sem categoria" em todas as telas, inclusive para os serviços antigos marcados como "outros".
 - Se as categorias falharem na criação do estúdio, ele abre sem elas e sem aviso; as sugestões continuam em Serviços.
-- Além do resumo do dia e do aviso antes do atendimento, o push também sai para bloqueio de agenda (pedido, aprovado, recusado) e troca de login. Atendimento marcado com menos de 10 minutos de antecedência não recebe aviso.
+- Além do resumo do dia e do aviso antes do atendimento, o push também sai para bloqueio de agenda (pedido, aprovado, recusado) e troca de login.
 - O resumo das 07:00 da profissional mostra a comissão do dia, que nesse horário costuma ser R$ 0,00.
-- A branch `fix/lembretes-pwa` tem outra migration 115 para o mesmo rearme de lembrete que a 115 daqui já faz: juntar as duas exige renumerar ou descartar uma.
+- Lembretes (branch `fix/lembretes-pwa`, trazida para cá): a 115 dela ficou de fora, porque `trg_agendamento_novo_aviso` já refaz o aviso ao remarcar. O aviso vale até a hora do início; quem marca com menos de 5 minutos pode não receber, porque o cron roda a cada 5. Só o web push repete a tentativa em falha passageira; o app nativo, não.
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.

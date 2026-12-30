@@ -215,6 +215,7 @@ const AG = {
 function cenarioLembrete(o: {
   dispositivos?: { user_id: string; token: string; empresa_id?: string }[] | 'sem097';
   claim?: Resp;
+  agendamentos?: unknown[];
   membros?: unknown[];
   usuarios?: unknown[];
   vinculos?: unknown[];
@@ -235,7 +236,7 @@ function cenarioLembrete(o: {
       { user_id: 'prof', endpoint: 'https://w/prof', p256dh: 'p', auth: 'a' },
     ], error: null };
     if (q.tabela === 'agendamentos' && ehUpdate(q)) return o.claim ?? { data: [{ id: 'ag-1' }], error: null };
-    if (q.tabela === 'agendamentos') return { data: [AG], error: null };
+    if (q.tabela === 'agendamentos') return { data: o.agendamentos ?? [AG], error: null };
     if (q.tabela === 'push_dispositivos' && !ehDelete(q)) {
       if (o.dispositivos === 'sem097') return { data: null, error: SEM_097 };
       return { data: (o.dispositivos ?? [{ user_id: 'prof', token: tok('prof') }, { user_id: 'dona', token: tok('dona') }, { user_id: 'gest', token: tok('gest') }]), error: null };
@@ -258,6 +259,39 @@ describe('executarCronLembretes', () => {
     // dispositivos lidos só da empresa do lembrete
     const qd = consultas.find(c => c.tabela === 'push_dispositivos')!;
     expect(eqDe(qd, 'empresa_id')).toBe('emp-1');
+  });
+
+  it('avisa cada atendimento pendente, inclusive o atrasado, e pula o já avisado', async () => {
+    const { db, consultas } = cenarioLembrete({ agendamentos: [
+      AG, { ...AG, id: 'ag-2', data_hora_inicio: '2026-10-28T10:05:00-03:00', cliente: { nome: 'Ana' } },
+      { ...AG, id: 'ag-3', lembrete_30min_em: '2026-10-28T12:59:00Z' },
+    ] });
+    const { fn, chamadas } = fetchExpo();
+    await executarCronLembretes({ db, agora: AGORA, enviarWeb: vi.fn(async () => ({})), fetchFn: fn });
+    expect(chamadas.map(c => c.corpo[0].title)).toEqual(['Lazara às 10:30', 'Ana às 10:05']);
+    const marcacoes = consultas.filter(c => c.tabela === 'agendamentos' && ehUpdate(c));
+    expect(marcacoes.map(q => eqDe(q, 'id'))).toEqual(['ag-1', 'ag-2']);
+    // Só marca se o atendimento continua como foi lido.
+    expect(eqDe(marcacoes[0], 'data_hora_inicio')).toBe(AG.data_hora_inicio);
+    expect(eqDe(marcacoes[0], 'profissional_id')).toBe('prof');
+    expect(tem(marcacoes[0], 'in', 'status', ['agendado', 'confirmado'])).toBe(true);
+  });
+
+  it('web push: tenta de novo uma vez em falha passageira, com a tag do atendimento', async () => {
+    const mandar = async (...status: number[]) => {
+      const enviarWeb = vi.fn(async () => ({}) as unknown);
+      for (const statusCode of status) enviarWeb.mockRejectedValueOnce(Object.assign(new Error('x'), { statusCode }));
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await executarCronLembretes({ db: cenarioLembrete().db, agora: AGORA, enviarWeb, fetchFn: fetchExpo().fn });
+      erro.mockRestore();
+      return enviarWeb;
+    };
+    const passageira = await mandar(503);
+    expect(passageira).toHaveBeenCalledTimes(2);
+    expect(passageira).toHaveBeenLastCalledWith(expect.anything(), expect.stringContaining(`"tag":"atendimento-ag-1-${AG.data_hora_inicio}"`));
+    expect(await mandar(503, 503)).toHaveBeenCalledTimes(2);
+    expect(await mandar(410)).toHaveBeenCalledTimes(1);
+    expect(await mandar(400)).toHaveBeenCalledTimes(1);
   });
 
   // ── Observação da cliente e antecedência (migration 115) ──

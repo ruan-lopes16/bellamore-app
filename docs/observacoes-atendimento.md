@@ -62,7 +62,7 @@ Regras, consultas e o desenho do olho ficam em `shared/` (`observacoes.ts`, `obs
 ## Aviso (`shared/lembretes.ts` e `/api/cron/lembretes`)
 
 O cron de sempre (5 em 5 min) envia um aviso por atendimento, com a antecedência da empresa. Quem foi
-marcado em cima da hora ainda recebe, desde que falte pelo menos 10 minutos. `lembrete_30min_em` guarda
+marcado em cima da hora ainda recebe, e um atraso do cron é recuperado até a hora do início. `lembrete_30min_em` guarda
 quando o aviso saiu, seja qual for a antecedência; o nome é anterior à 115.
 
 ## Sem a migration 115

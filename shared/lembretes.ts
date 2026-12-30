@@ -27,24 +27,22 @@ export type AgLembrete = {
 export const ALVO_MIN = 30;
 /** Folga depois do alvo (cobre o cron rodando a cada 5 min). */
 export const FOLGA_MIN = 5;
-/** Horário marcado em cima da hora ainda recebe aviso, desde que falte pelo menos isto. */
-export const MINIMO_MIN = 10;
 
 /**
  * Atendimentos que devem receber o push agora:
  * - ainda não avisados (`lembrete_30min_em` nulo)
- * - já dentro da antecedência (com a folga), inclusive os marcados em cima da hora
- * - nunca com menos de `MINIMO_MIN` minutos nem depois do início
+ * - já dentro da antecedência (com a folga), inclusive os marcados em cima da hora e os que um
+ *   atraso do cron deixou para trás
+ * - nunca depois do início
  * O chamador já filtrou por status (agendado/confirmado) e empresa.
  */
 export function selecionarLembrete<T extends AgLembrete>(ags: T[], agora: Date, antecedencia: number = ALVO_MIN): T[] {
   const nowMs = agora.getTime();
-  const minMs = nowMs + MINIMO_MIN * 60_000;
   const maxMs = nowMs + (antecedencia + FOLGA_MIN) * 60_000;
   return ags.filter(a => {
     if (a.lembrete_30min_em) return false;
     const t = instanteMs(a.data_hora_inicio);
-    return !Number.isNaN(t) && t >= minMs && t <= maxMs;
+    return !Number.isNaN(t) && t > nowMs && t <= maxMs;
   });
 }
 

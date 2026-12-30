@@ -8,7 +8,8 @@
  * Único de verdade: `lembrete_30min_em` é marcado ANTES de enviar, e só se ainda estiver vazio
  * (`.is(null)` + `.select('id')`). Se outro cron já marcou, ou a marcação falhou, nada é enviado —
  * o lembrete nunca repete. Depois de marcado, cada canal (web, app, linha em notificacoes) falha
- * sozinho, sem levar os outros junto.
+ * sozinho, sem levar os outros junto. A marcação também confere horário, profissional e status: se o
+ * atendimento mudou depois da leitura, este aviso não sai com o dado velho.
  *
  * Quem desligou `users.notif_lembrete_atendimento` (077) é pulado (nem push, nem notificação).
  * Sem a 097 o app não recebe pelo servidor: o app antigo já agenda o lembrete local, e
@@ -153,6 +154,9 @@ export async function executarCronLembretes(deps: DepsCron & { agora: Date }): P
       const marcado = await db.from('agendamentos')
         .update({ lembrete_30min_em: agora.toISOString() })
         .eq('id', ag.id)
+        .eq('data_hora_inicio', ag.data_hora_inicio)
+        .eq('profissional_id', ag.profissional_id)
+        .in('status', ['agendado', 'confirmado'])
         .is('lembrete_30min_em', null)
         .select('id');
       if (marcado.error) {
@@ -177,7 +181,8 @@ export async function executarCronLembretes(deps: DepsCron & { agora: Date }): P
           inscricoes.push(s);
         }
       }
-      enviados += await enviarWebPush(db, inscricoes, JSON.stringify({ title: titulo, body, url }), deps.enviarWeb);
+      const tag = `atendimento-${ag.id}-${ag.data_hora_inicio}`;
+      enviados += await enviarWebPush(db, inscricoes, JSON.stringify({ title: titulo, body, url, tag }), deps.enviarWeb, { repetirTransitoria: true });
 
       // App nativo
       enviados += await enviarPushExpo(

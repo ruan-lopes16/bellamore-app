@@ -32,9 +32,10 @@ describe('selecionarLembrete — janela de 30 min', () => {
     const agora = new Date('2026-09-04T17:31:00-03:00');
     expect(selecionarLembrete([base], agora)).toEqual([]);
   });
-  it('horário marcado em cima da hora ainda recebe o aviso, até faltarem 10 min', () => {
+  it('marcado em cima da hora ou atrasado pelo cron ainda recebe, até o início', () => {
     expect(selecionarLembrete([base], new Date('2026-09-04T17:18:00-03:00'))).toHaveLength(1);
-    expect(selecionarLembrete([base], new Date('2026-09-04T17:21:00-03:00'))).toEqual([]);
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:28:00-03:00'))).toHaveLength(1);
+    expect(selecionarLembrete([base], new Date('2026-09-04T17:30:00-03:00'))).toEqual([]);
   });
   it('segue a antecedência da empresa', () => {
     const agora = new Date('2026-09-04T15:32:00-03:00'); // 1h58 antes

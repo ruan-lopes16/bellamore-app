@@ -13,6 +13,10 @@ Para executar, configure as variáveis públicas do Supabase no ambiente local. 
 
 As capturas do [painel](prototipo/previas/app-painel.png), da [agenda](prototipo/previas/app-agenda.png), do [atendimento](prototipo/previas/app-atendimento.png), do [recibo](prototipo/previas/app-recibo.png) e das vendas [no celular](prototipo/previas/app-vendas.png) e [no computador](prototipo/previas/app-carrinho.png) mostram o build web com dados fictícios de teste. A galeria abaixo registra a proposta anterior. O seletor de perfis simulados e a comparação visual são exclusivos da demonstração.
 
+### Lembretes de atendimento
+
+O servidor confere os lembretes a cada 5 minutos pelo job `lembretes-atendimento` (migration 071), que precisa estar ativo e apontar para a URL publicada. O aviso sai com a antecedência escolhida pela empresa (30 minutos por padrão); se uma execução atrasar, a próxima recupera os pendentes que ainda não começaram. Ao mudar o início, a migration 115 libera um aviso novo. O envio web tenta mais uma vez em falhas passageiras, e a identificação por atendimento evita aviso dobrado. A entrega no aparelho depende da permissão de notificações.
+
 ### Atendimento por teclado no web e no PWA
 
 Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barra do computador para consultar o [guia de atalhos](prototipo/previas/app-atalhos.png). O primeiro **Tab** oferece **Pular para o conteúdo**. Use **Enter** para pular o menu, **Tab** para avançar e **Shift+Tab** para voltar. Nas abas, use **←** e **→**. Em seletores, digite parte do nome e escolha com **↑**, **↓** e **Enter**. **Esc** fecha primeiro a lista e depois a janela.
