@@ -1961,7 +1961,7 @@ function ComandasDaEmpresa({ empresaAtivaId }: { empresaAtivaId: string }) {
         <AtalhoAtendimento pronto={!loading && !!meuUserId && !!empresaId} abrir={abrirAtendimento} />
       </Suspense>
       {toast && (
-        <div role="status" className="bm-entra-aviso-topo fixed top-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-primary text-on-solid text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-none">
+        <div role="status" className="bm-entra-aviso-topo fixed top-[calc(16px+var(--bm-topo-seguro))] left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-primary text-on-solid text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-none">
           <Info size={15}/>{toast}
         </div>
       )}

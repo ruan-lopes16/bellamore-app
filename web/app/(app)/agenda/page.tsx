@@ -1074,7 +1074,7 @@ function NovoAgModal({
   return createPortal(
     <ModalTeclado aria-label={agEditar ? 'Editar agendamento' : 'Novo agendamento'} aoFechar={confirmando ? voltarAoHorario : onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm md:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm md:max-w-3xl max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <div>
@@ -1725,7 +1725,7 @@ function NovoBloqueioModal({ data, empresaId, meuUserId, membros, bloqueio, onCl
   return (
     <ModalTeclado aria-label={editando ? 'Editar bloqueio' : 'Bloquear horário'} aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -3081,7 +3081,7 @@ export default function AgendaPage() {
       </Suspense>
       {/* Toast de erro */}
       {toastErro && (
-        <div role="alert" className="bm-entra-aviso-topo fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-on-solid px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
+        <div role="alert" className="bm-entra-aviso-topo fixed top-[calc(24px+var(--bm-topo-seguro))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-red text-on-solid px-5 py-3 rounded-2xl shadow-lg font-semibold text-sm pointer-events-none">
           {toastErro}
         </div>
       )}

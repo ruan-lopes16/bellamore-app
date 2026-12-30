@@ -346,7 +346,7 @@ function NovoAgModal({ empresaId, clienteId, clienteNome, onClose, onSalvo }: {
   return (
     <ModalTeclado aria-label="Novo agendamento" aoFechar={onClose} className="bm-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}/>
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-sm max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div>
             <h2 className="font-serif text-xl text-text">Novo agendamento</h2>
@@ -524,7 +524,7 @@ function DetalheAtendimentoModal({ agendamentoId, comandaId, tituloLinha, onClos
   return (
     <ModalTeclado aria-label="Detalhe do atendimento" aoFechar={onClose} className="bm-modal fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
+      <div className="relative bg-surface rounded-2xl shadow-xl w-full max-w-md max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-3 uppercase tracking-widest">Detalhe</p>

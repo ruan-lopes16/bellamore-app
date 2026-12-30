@@ -53,11 +53,11 @@ describe('degradê do iOS 26 no topo do app instalado', () => {
       { documentElement: { style } }, () => {});
     return estilo.get('--bm-topo-minimo');
   }
-  it('página aberta por baixo do relógio: guarda a altura dele conforme o modelo', () => {
-    expect(topo(true, [393, 852], 852)).toBe('59px');
-    expect(topo(true, [402, 874], 874)).toBe('62px');
-    expect(topo(true, [375, 667], 667)).toBe('20px');
-    expect(topo(true, [410, 900], 900)).toBe('47px');
+  it('página aberta por baixo do relógio: guarda a altura dele, conforme o modelo, mais a da névoa', () => {
+    expect(topo(true, [393, 852], 852)).toBe('89px');
+    expect(topo(true, [402, 874], 874)).toBe('92px');
+    expect(topo(true, [375, 667], 667)).toBe('50px');
+    expect(topo(true, [410, 900], 900)).toBe('77px');
   });
   it('iOS já desconta o relógio, tela deitada ou Safari comum: não mexe', () => {
     expect(topo(true, [393, 852], 793)).toBeUndefined();
@@ -86,5 +86,16 @@ describe('gaveta "Mais" no elástico do iPhone', () => {
     // Ameixa só na metade de cima (cantos e topo); embaixo, a cor da lista.
     expect(gaveta).toContain('linear-gradient(#2C1750 50%, var(--color-bg) 50%)');
     expect(gaveta).not.toContain("background: '#2C1750'");
+  });
+});
+
+describe('o que abre no alto da tela não fica atrás da faixa', () => {
+  it('avisos do topo e janelas altas descontam a altura dela', () => {
+    for (const tela of ['agenda', 'comanda', 'clientes/[id]']) {
+      const src = read(`app/(app)/${tela}/page.tsx`);
+      expect(src).not.toMatch(/fixed top-\d/);
+      expect(src).not.toContain('max-h-[90dvh]');
+    }
+    expect(read('app/estudio.css')).toMatch(/\.janela:not\(\.perfil, \.buscador\) \{\s*inset: var\(--bm-topo-seguro\) 0 0;/);
   });
 });

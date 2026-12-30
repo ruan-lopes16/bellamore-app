@@ -58,7 +58,7 @@ describe('modais ancorados no viewport dinamico', () => {
 
   it('preserva as alturas originais, agora em dvh', () => {
     const agenda = read('app/(app)/agenda/page.tsx');
-    expect(agenda).toContain('max-h-[90dvh]');
+    expect(agenda).toContain('max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))]');
     // Detalhes (gaveta no celular) e a grade do dia têm a altura na folha da Agenda,
     // sempre em dvh, que é o que este teste protege.
     const folha = read('app/agenda.css');

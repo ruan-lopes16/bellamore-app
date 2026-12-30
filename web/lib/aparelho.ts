@@ -21,11 +21,14 @@ export const APARELHO_NOFLASH_SCRIPT =
 /**
  * Altura do relógio no iPhone com o app instalado. O iOS 26 pode abrir a página por baixo dele e ainda
  * informar safe area 0; aí a tela inteira é nossa (innerHeight igual a screen.height) e a altura sai do
- * modelo. Quando o iOS já desconta o relógio, nada muda e valem os 12px de globals.css.
+ * modelo. Nesse modo o iOS ainda desenha uma névoa clara que passa uns 30px do relógio (medido num
+ * iPhone 390x844 em 2026-12-30) e nada na página a desliga: a faixa do topo cobre as duas alturas, e o
+ * conteúdo começa abaixo da névoa. Quando o iOS já desconta o relógio, valem os 12px de globals.css.
  */
+const NEVOA_PX = 30;
 export const TOPO_NOFLASH_SCRIPT =
   `try{if(navigator.standalone){var f=function(){var h=screen.height,w=screen.width,e=document.documentElement.style;` +
-  `if(innerWidth<innerHeight&&h-innerHeight<20)e.setProperty('--bm-topo-minimo',(h/w<2?20:({812:44,844:47,852:59,874:62,896:44,912:68,926:47,932:59,956:62})[h]||47)+'px');` +
+  `if(innerWidth<innerHeight&&h-innerHeight<20)e.setProperty('--bm-topo-minimo',${NEVOA_PX}+(h/w<2?20:({812:44,844:47,852:59,874:62,896:44,912:68,926:47,932:59,956:62})[h]||47)+'px');` +
   `else e.removeProperty('--bm-topo-minimo')};f();addEventListener('resize',f);addEventListener('pageshow',f)}}catch{}`;
 
 export const temaEscuro = () => ler(TEMA);

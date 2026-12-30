@@ -136,7 +136,7 @@ describe('Modal Novo/Editar agendamento (web) — não recortado pelo <main>', (
   });
   it('painel usa flex-col + área rolável interna (sem overflow-y-auto direto no painel)', () => {
     const trecho = src.slice(src.indexOf('function NovoAgModal'), src.indexOf('// ── Timeline do dia'));
-    expect(trecho).toContain('max-h-[90dvh] flex flex-col overflow-hidden');
+    expect(trecho).toContain('max-h-[min(90dvh,calc(100dvh-32px-var(--bm-topo-seguro)))] flex flex-col overflow-hidden');
     expect(trecho).toContain('flex-1 min-w-0 overflow-y-auto overflow-x-hidden');
   });
 });

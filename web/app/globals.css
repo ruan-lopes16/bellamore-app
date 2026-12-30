@@ -111,7 +111,7 @@
 /* iPhone com o app instalado: o iOS 26 desfoca o alto da tela, a não ser que ali haja um elemento
    fixo, opaco, de lado a lado e com mais de 10px. No status bar "default" a safe area do topo é 0,
    então a faixa .bm-barra-status guarda 12px, e o conteúdo desce junto. Quando a página abre por
-   baixo do relógio mesmo assim, --bm-topo-minimo traz a altura dele (TOPO_NOFLASH_SCRIPT).
+   baixo do relógio mesmo assim, --bm-topo-minimo traz a altura dele e da névoa do iOS (TOPO_NOFLASH_SCRIPT).
    O fundo do html, que tinge esse alto, fica ameixa; a página continua com a cor dela no body. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (max-width: 1023px) {

@@ -895,7 +895,7 @@ html[data-privacy='on'] .curva .grafico,
   }
   .buscador {
     margin: calc(12px + var(--bm-topo-seguro)) auto auto;
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px - var(--bm-topo-seguro));
   }
   .campo-global {
     gap: 7px;
@@ -1315,6 +1315,10 @@ html[data-privacy='on'] .curva .grafico,
       100dvh - var(--bm-topo-seguro) -
         env(safe-area-inset-bottom, 0px) - 24px
     );
+  }
+  /* Centraliza no que sobra abaixo da faixa do topo. */
+  .janela:not(.perfil, .buscador) {
+    inset: var(--bm-topo-seguro) 0 0;
   }
   .perfil {
     max-height: calc(
