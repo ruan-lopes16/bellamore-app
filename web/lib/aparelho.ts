@@ -18,6 +18,16 @@ function gravar(chave: string, ligado: boolean) {
 export const APARELHO_NOFLASH_SCRIPT =
   `try{var c=document.documentElement.classList;if(localStorage.getItem('${TEMA}')==='true')c.add('dark');if(localStorage.getItem('${CALMO}')==='true')c.add('calmo')}catch{}`;
 
+/**
+ * Altura do relógio no iPhone com o app instalado. O iOS 26 pode abrir a página por baixo dele e ainda
+ * informar safe area 0; aí a tela inteira é nossa (innerHeight igual a screen.height) e a altura sai do
+ * modelo. Quando o iOS já desconta o relógio, nada muda e valem os 12px de globals.css.
+ */
+export const TOPO_NOFLASH_SCRIPT =
+  `try{if(navigator.standalone){var f=function(){var h=screen.height,w=screen.width,e=document.documentElement.style;` +
+  `if(innerWidth<innerHeight&&h-innerHeight<20)e.setProperty('--bm-topo-minimo',(h/w<2?20:({812:44,844:47,852:59,874:62,896:44,912:68,926:47,932:59,956:62})[h]||47)+'px');` +
+  `else e.removeProperty('--bm-topo-minimo')};f();addEventListener('resize',f);addEventListener('pageshow',f)}}catch{}`;
+
 export const temaEscuro = () => ler(TEMA);
 export function definirTemaEscuro(ligado: boolean) {
   gravar(TEMA, ligado);

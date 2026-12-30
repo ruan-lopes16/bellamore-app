@@ -306,7 +306,8 @@
 
 ### 2026-12-30 — Categorias editáveis (118), topo do PWA, atalhos e avisos
 - A 118 precisa ser aplicada depois da 117. Sem ela, dá para criar, editar e excluir as categorias da empresa, mas as antigas em uso aparecem sem os botões até a migration convertê-las.
-- Topo do PWA: o status bar passou de `black-translucent` para `default`, com uma faixa ameixa fixa de pelo menos 12px. A regra do iOS 26 veio de relatos de desenvolvedores, que divergem entre si, e não foi testada num iPhone. Quem já instalou precisa remover e adicionar o app de novo à Tela de Início.
+- Topo do PWA: status bar `default` e faixa ameixa fixa. No iPhone do dono (2026-12-30) a página abriu por baixo do relógio com safe area 0, e a faixa de 12px não bastou; `TOPO_NOFLASH_SCRIPT` (`web/lib/aparelho.ts`) passou a dar a altura do relógio por modelo nesse caso, e a faixa começa 100px acima da tela. Correção ainda não confirmada em iPhone: a causa foi deduzida das posições de um print.
+- Linha do dia no Início: horários perto um do outro descem de linha quando o nome não cabe ao lado (`pistas.ts`, largura estimada por letra), então dias cheios ficam mais altos.
 - "Outros" virou "Sem categoria" em todas as telas, inclusive para os serviços antigos marcados como "outros".
 - Se as categorias falharem na criação do estúdio, ele abre sem elas e sem aviso; as sugestões continuam em Serviços.
 - Além do resumo do dia e do aviso antes do atendimento, o push também sai para bloqueio de agenda (pedido, aprovado, recusado) e troca de login.

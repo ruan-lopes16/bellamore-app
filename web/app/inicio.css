@@ -34,6 +34,7 @@
 }
 .dia {
   --nome: 112px;
+  --hora: 68px;
   margin-bottom: 16px;
   overflow: hidden;
 }
@@ -190,7 +191,7 @@
 }
 .dia-linha {
   position: relative;
-  min-width: calc(var(--nome) + var(--horas) * 68px);
+  min-width: calc(var(--nome) + var(--horas) * var(--hora));
 }
 .dia-linha[data-pessoal] {
   --nome: 0px;
@@ -234,6 +235,8 @@
 }
 .dia-horario {
   position: absolute;
+  /* Acima da linha da hora atual, que não risca as iniciais nem o nome. */
+  z-index: 4;
   top: calc(8px + var(--pista) * 57px);
   display: grid;
   grid-template-rows: 32px 1fr;
@@ -614,6 +617,7 @@ section[aria-label='Receita do mês'] .grafico {
   /* No celular são dois cartões: a próxima cliente e, abaixo, o dia. */
   .dia {
     --nome: 54px;
+    --hora: 88px;
     overflow: visible;
     border: 0;
     border-radius: 0;
@@ -658,7 +662,7 @@ section[aria-label='Receita do mês'] .grafico {
   .dia-nome {
     position: sticky;
     left: 0;
-    z-index: 4;
+    z-index: 5;
     padding-left: 14px;
     background: linear-gradient(90deg, var(--color-surface) 80%, transparent);
   }

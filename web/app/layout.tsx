@@ -25,7 +25,7 @@ import { Movimento } from '@/components/Movimento';
 import { Providers } from './providers';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';
 import { MENU_NOFLASH_SCRIPT } from '@/lib/menu-lateral';
-import { APARELHO_NOFLASH_SCRIPT } from '@/lib/aparelho';
+import { APARELHO_NOFLASH_SCRIPT, TOPO_NOFLASH_SCRIPT } from '@/lib/aparelho';
 
 /** Fonte única do sistema (redesign Fichário, 2026-12-07): títulos, rótulos e números. */
 const ui = localFont({
@@ -72,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: PRIVACY_NOFLASH_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: MENU_NOFLASH_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: APARELHO_NOFLASH_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: TOPO_NOFLASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <div aria-hidden className="bm-barra-status" />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { TOPO_NOFLASH_SCRIPT } from '@/lib/aparelho';
 
 const read = (file: string) => readFileSync(resolve(__dirname, '../..', file), 'utf8');
 
@@ -35,7 +36,33 @@ describe('degradê do iOS 26 no topo do app instalado', () => {
     expect(faixa).not.toContain('pointer-events');
     expect(Number(faixa.match(/z-index: (\d+)/)![1])).toBeGreaterThan(1001);
     // Com menos de 10px o iOS ignora a faixa.
-    expect(css).toContain('--bm-topo-seguro: max(env(safe-area-inset-top, 0px), 12px)');
+    expect(css).toContain('--bm-topo-seguro: max(env(safe-area-inset-top, 0px), var(--bm-topo-minimo, 12px))');
+    // Cobre também a página que passa por trás do relógio.
+    expect(faixa).toContain('top: -100px');
+    expect(faixa).toContain('height: calc(100px + var(--bm-topo-seguro))');
+    expect(css).toMatch(/html:root \{ background-color: #2C1750; \}/);
+    expect(layout).toContain('TOPO_NOFLASH_SCRIPT');
+  });
+
+  /** Roda o script numa tela fictícia e devolve o --bm-topo-minimo que ele deixou. */
+  function topo(standalone: boolean, [largura, altura]: [number, number], visivel: number, retrato = true) {
+    const estilo = new Map<string, string>();
+    const style = { setProperty: (k: string, v: string) => estilo.set(k, v), removeProperty: (k: string) => estilo.delete(k) };
+    new Function('navigator', 'screen', 'innerWidth', 'innerHeight', 'document', 'addEventListener', TOPO_NOFLASH_SCRIPT)(
+      { standalone }, { width: largura, height: altura }, retrato ? largura : altura, retrato ? visivel : largura,
+      { documentElement: { style } }, () => {});
+    return estilo.get('--bm-topo-minimo');
+  }
+  it('página aberta por baixo do relógio: guarda a altura dele conforme o modelo', () => {
+    expect(topo(true, [393, 852], 852)).toBe('59px');
+    expect(topo(true, [402, 874], 874)).toBe('62px');
+    expect(topo(true, [375, 667], 667)).toBe('20px');
+    expect(topo(true, [410, 900], 900)).toBe('47px');
+  });
+  it('iOS já desconta o relógio, tela deitada ou Safari comum: não mexe', () => {
+    expect(topo(true, [393, 852], 793)).toBeUndefined();
+    expect(topo(true, [393, 852], 852, false)).toBeUndefined();
+    expect(topo(false, [393, 852], 852)).toBeUndefined();
   });
 });
 

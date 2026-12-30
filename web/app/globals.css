@@ -84,7 +84,7 @@
   --radius-pill: 9999px;
 
   /* Bottom nav mobile — translúcido com blur */
-  --color-nav-bg:     rgba(251,250,248,0.96);
+  --color-nav-bg:     #FBFAF8;
 
   /* Lateral (capa do fichário) — plum sólido nos dois temas */
   --color-rail:        #2C1750;
@@ -110,10 +110,15 @@
 
 /* iPhone com o app instalado: o iOS 26 desfoca o alto da tela, a não ser que ali haja um elemento
    fixo, opaco, de lado a lado e com mais de 10px. No status bar "default" a safe area do topo é 0,
-   então a faixa .bm-barra-status guarda 12px, e o conteúdo desce junto. */
+   então a faixa .bm-barra-status guarda 12px, e o conteúdo desce junto. Quando a página abre por
+   baixo do relógio mesmo assim, --bm-topo-minimo traz a altura dele (TOPO_NOFLASH_SCRIPT).
+   O fundo do html, que tinge esse alto, fica ameixa; a página continua com a cor dela no body. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (max-width: 1023px) {
-    :root { --bm-topo-seguro: max(env(safe-area-inset-top, 0px), 12px); }
+    :root { --bm-topo-seguro: max(env(safe-area-inset-top, 0px), var(--bm-topo-minimo, 12px)); }
+    html:root { background-color: #2C1750; }
+    /* No fim da página, o elástico mostra a cor da página, não o ameixa. */
+    body { box-shadow: 0 50vh 0 var(--color-bg); }
   }
 }
 
@@ -506,7 +511,7 @@ html:has(.bm-modal) { overflow: hidden; }
    !important: vence as regras html:has(...) acima e a da janela em estudio.css. */
 @media (max-width: 1023px) {
   html.bm-travado {
-    min-height: calc(100% + env(safe-area-inset-top, 0px));
+    min-height: calc(100% + max(env(safe-area-inset-top, 0px), var(--bm-topo-minimo, 0px)));
     overflow-y: auto !important;
   }
 }
@@ -563,10 +568,11 @@ html:has(.bm-modal) { overflow: hidden; }
 
 /* Faixa ameixa no alto do app instalado, acima de gavetas e janelas: sem ela o iOS 26 põe um
    degradê esbranquiçado sobre o topo (e sobre o fundo escurecido das gavetas). Cor cheia, sem
-   transparência nem pointer-events: none, que tiram o efeito. Mesma cor da theme-color. */
+   transparência nem pointer-events: none, que tiram o efeito. Mesma cor da theme-color.
+   Começa 100px acima da tela: quando a página passa por trás do relógio, ela cobre ali também. */
 .bm-barra-status {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
-  height: var(--bm-topo-seguro);
+  position: fixed; top: -100px; left: 0; right: 0; z-index: 2000;
+  height: calc(100px + var(--bm-topo-seguro));
   background-color: #2C1750;
 }
 @media (min-width: 1024px) { .bm-barra-status { display: none; } }

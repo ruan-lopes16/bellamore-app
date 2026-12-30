@@ -624,7 +624,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 - Gravações em `shared/categorias-consultas.ts`, iguais no web e no app. Serviço sem categoria aparece em "Sem categoria"
 
 ### Topo do PWA no iPhone
-- `statusBarStyle: 'default'` e a faixa fixa `.bm-barra-status`. Quem encosta no topo soma `var(--bm-topo-seguro)`, nunca `env(safe-area-inset-top)` direto
+- `statusBarStyle: 'default'` e a faixa fixa `.bm-barra-status`. Se a página abrir por baixo do relógio com safe area 0, `TOPO_NOFLASH_SCRIPT` (`web/lib/aparelho.ts`) dá a altura pelo modelo do iPhone. Quem encosta no topo soma `var(--bm-topo-seguro)`, nunca `env(safe-area-inset-top)` direto
 
 ### Ícones e campo de data
 - Ícones: lucide, traço 2. PIX e WhatsApp, que o lucide não tem, são desenhados em linha na mesma grade de 24 (`IconePix`, `IconeWhats`, no web e no app)

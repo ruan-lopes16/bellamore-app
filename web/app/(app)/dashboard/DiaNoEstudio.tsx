@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,6 +17,7 @@ import { hojeBRT, horaBRT } from '@shared/periodos';
 import { primeiroNome } from '@shared/saudacao';
 import { Detalhe, FilaHoje, emAberto } from './AgendaHoje';
 import type { Atendimento, BloqueioDoDia } from './atendimentos';
+import { emPistas } from './pistas';
 
 type Props = {
   itens: Atendimento[];
@@ -31,6 +32,9 @@ type Props = {
   /** Visão da profissional: uma linha só, sem os nomes da equipe. */
   pessoal?: boolean;
 };
+
+/** Largura mínima de uma hora na linha, antes de medir a tela (a mesma de inicio.css). */
+const HORA_PX = 68;
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const paraMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
@@ -65,17 +69,6 @@ function useRelogio(hoje: string, horaInicial: string): string {
     };
   }, [hoje, router]);
   return hora;
-}
-
-/** Atendimentos ao mesmo tempo descem uma pista, para nenhum cobrir o outro. */
-function emPistas(itens: Atendimento[]): { item: Atendimento; pista: number }[] {
-  const fins: number[] = [];
-  return itens.map(item => {
-    let pista = fins.findIndex(fim => fim <= item.de);
-    if (pista < 0) pista = fins.length;
-    fins[pista] = item.ate;
-    return { item, pista };
-  });
 }
 
 /** Esquerda e direita andam na pessoa; cima e baixo vão para o horário mais próximo de outra pessoa. */
@@ -118,6 +111,8 @@ function LinhaDoDia({ itens, bloqueios, agora, proximo, pessoal, abrir }: {
   abrir: (id: string) => void;
 }) {
   const rolagem = useRef<HTMLDivElement>(null);
+  const regua = useRef<HTMLDivElement>(null);
+  const [largura, medir] = useState(0);
   // Horas cheias, das 8h às 20h, alargando quando há atendimento antes ou depois.
   const inicio = Math.min(8, ...itens.map(a => Math.floor(a.de / 60)));
   const fim = Math.max(20, ...itens.map(a => Math.ceil(a.ate / 60)));
@@ -134,6 +129,18 @@ function LinhaDoDia({ itens, bloqueios, agora, proximo, pessoal, abrir }: {
     return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [itens]);
 
+  // A escala muda com a tela (inicio.css): os nomes só dividem a pista quando cabem lado a lado.
+  useLayoutEffect(() => {
+    const el = regua.current;
+    if (!el) return;
+    medir(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(() => medir(el.clientWidth));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const pxPorMinuto = (largura || horas * HORA_PX) / (horas * 60);
+
   // Em tela estreita a linha rola: começa no horário de agora, não às 8h.
   const partida = useRef(pct(agora) / 100);
   useEffect(() => {
@@ -144,14 +151,14 @@ function LinhaDoDia({ itens, bloqueios, agora, proximo, pessoal, abrir }: {
   return (
     <div ref={rolagem} className="dia-rolagem" onKeyDown={andarNaLinha}>
       <div className="dia-linha" data-pessoal={pessoal || undefined} style={{ '--horas': horas } as CSSProperties}>
-        <div className="dia-horas" aria-hidden>
+        <div ref={regua} className="dia-horas" aria-hidden>
           {Array.from({ length: horas }, (_, i) => inicio + i)
             // A etiqueta da hora atual cobriria o rótulo ao lado.
             .filter(h => agora < h * 60 - 25 || agora > h * 60 + 42)
             .map(h => <span key={h} style={{ left: `${(h - inicio) / horas * 100}%` }}>{h}h</span>)}
         </div>
         {pessoas.map(p => {
-          const pistas = emPistas(p.itens);
+          const pistas = emPistas(p.itens, a => primeiroNome(a.nome) ?? '', pxPorMinuto);
           return (
             <div key={p.id} className="dia-pessoa" role="group" aria-label={p.nome}
               style={{ '--pistas': Math.max(...pistas.map(x => x.pista)) + 1 } as CSSProperties}>
