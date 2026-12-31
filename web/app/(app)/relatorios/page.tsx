@@ -21,12 +21,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ChartPie, Package, Percent, Sparkles, Star, UserRoundCheck, Users } from 'lucide-react';
+import { AlertCircle, ChartPie, Package, Percent, Sparkles, Star, UserRoundCheck, Users, MessagesSquare } from 'lucide-react';
 import { useEmpresaAtiva } from '@/components/EmpresaAtivaProvider';
 import { AvisoTela, type AvisoDeTela } from '@/components/AvisoTela';
 import { CabecalhoTela } from '@/components/CabecalhoTela';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ExportButton } from '@/components/ExportButton';
+import { useAssistente } from '@/components/assistente/AssistenteProvider';
 import { SmoothTabs } from '@/components/SmoothTabs';
 import { usePermissoes } from '@/components/PermissoesProvider';
 import { usePrivacy } from '@/components/privacy';
@@ -425,17 +426,24 @@ export default function RelatoriosPage() {
   // Estoque e Avaliações não dependem da carga principal: seguem de pé se ela falhar.
   const semCargaPrincipal = !!erroCarga && aba !== 'estoque' && aba !== 'avaliacoes';
 
+  const assistente = useAssistente();
+
   return (
     <div className="bm-page" onKeyDown={e => percorrerItens(e)}>
       <CabecalhoTela titulo="Relatórios" apoio={periodo === 'geral' && !geral.ini ? 'Desde o primeiro registro' : datasDoPeriodo(atual)}
-        acoesTopo={exportavel ? (
-          <ExportButton
+        acoesTopo={exportavel || assistente.liberado ? <>
+          {assistente.liberado && (
+            <button type="button" className="as-montar" onClick={() => assistente.abrir()} aria-label="Montar relatório com o Assistente" title="Montar relatório">
+              <MessagesSquare size={17} aria-hidden /><span>Montar relatório</span>
+            </button>
+          )}
+          {exportavel && <ExportButton
             disabled={aba === 'estoque' && !estoque.dados}
             variant="icone"
             definicao={definicaoRelatorio(aba, ABA_OPTS.find(a => a.key === aba)?.label ?? '', labelPeriodo)}
             getLinhas={() => linhasExportacao}
-          />
-        ) : undefined}
+          />}
+        </> : undefined}
         abas={<SmoothTabs variant="underline" aria-label="Relatórios" tabs={ABAS_DA_TELA} active={aba} onChange={k => setAba(k as Aba)}/>}>
         <PeriodoRelatorio periodo={periodo} limites={atual} onPeriodo={trocarPeriodo}
           onAnterior={() => setDeslocamento(d => d - 1)} onSeguinte={podeAvancar ? () => setDeslocamento(d => d + 1) : null}

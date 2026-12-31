@@ -43,6 +43,8 @@ export function ModalTeclado({ aoFechar, onKeyDown, ...props }: Props) {
     camadas.push(painel);
     const manterFoco = (evento: FocusEvent) => {
       if (atual() !== painel || document.querySelector('dialog[open]')) return;
+      // Menu aberto por um botão do painel (ex.: Exportar) vive em camada própria: não puxa o foco de volta.
+      if (evento.target instanceof Element && evento.target.closest('[role=menu]')) return;
       if (evento.target instanceof Node && !painel.contains(evento.target)) iniciar(painel);
     };
     document.addEventListener('focusin', manterFoco);

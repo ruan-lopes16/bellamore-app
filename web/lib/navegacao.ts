@@ -6,7 +6,7 @@
  */
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
-  Bell, Settings, Receipt, ShoppingCart, Percent,
+  Bell, Settings, Receipt, ShoppingCart, Percent, MessagesSquare,
 } from 'lucide-react';
 import type { Acesso } from '@/lib/permissions';
 
@@ -16,6 +16,7 @@ export type SetorNav = { titulo: string | null; itens: ItemNav[] };
 export const SETORES_NAV: SetorNav[] = [
   { titulo: null, itens: [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+    { href: '/assistente', label: 'Assistente', icon: MessagesSquare, permissao: 'assistente.usar' },
   ] },
   { titulo: 'Atendimento', itens: [
     { href: '/agenda',   label: 'Agenda',   icon: CalendarDays },

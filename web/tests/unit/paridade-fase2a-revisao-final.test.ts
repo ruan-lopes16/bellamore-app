@@ -48,7 +48,7 @@ describe('web Relatórios: pagar comissão e carga', () => {
     expect(src).toContain('if (req !== reqRef.current) return');
     expect(src).toContain('++reqRetiradasRef.current');
     expect(src).toContain("const exportavel = !loading && !erroCarga && aba !== 'avaliacoes';");
-    expect(src).toContain('acoesTopo={exportavel ? (\n          <ExportButton');
+    expect(src).toContain('{exportavel && <ExportButton');
   });
 });
 

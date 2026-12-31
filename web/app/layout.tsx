@@ -21,6 +21,7 @@ import './configuracoes.css';
 import './notificacoes.css';
 import './entrada.css';
 import './observacoes.css';
+import './assistente.css';
 import { Movimento } from '@/components/Movimento';
 import { Providers } from './providers';
 import { PRIVACY_NOFLASH_SCRIPT } from '@/lib/privacy';

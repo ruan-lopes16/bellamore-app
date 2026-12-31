@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Tag, UserCog, Package, BarChart2,
   Bell, Settings, LogOut, Receipt, ShoppingCart, MoreHorizontal, Percent, X, ChevronRight,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, MessagesSquare,
 } from 'lucide-react';
 import { SETORES_NAV, RODAPE_NAV, rotaAtiva, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
@@ -39,6 +39,7 @@ const MOBILE_NAV: ItemNav[] = [
 
 // Itens do drawer "Mais" (mobile), agrupados pelo mesmo setor do menu desktop
 const MAIS_NAV: (ItemNav & { setor: string })[] = [
+  { setor: 'Perguntas', href: '/assistente',  label: 'Assistente',    icon: MessagesSquare, permissao: 'assistente.usar' },
   { setor: 'Caixa',   href: '/vendas',        label: 'Vendas',        icon: ShoppingCart, permissao: 'vendas.acessar' },
   { setor: 'Caixa',   href: '/financeiro',    label: 'Financeiro',    icon: Wallet,       permissao: 'financeiro.ver' },
   { setor: 'Caixa',   href: '/comissoes',     label: 'Comissões',     icon: Percent },
@@ -50,7 +51,7 @@ const MAIS_NAV: (ItemNav & { setor: string })[] = [
   { setor: 'Ajustes', href: '/configuracoes', label: 'Configurações', icon: Settings },
 ];
 
-const SETORES_MAIS = ['Caixa', 'Gestão', 'Ajustes'];
+const SETORES_MAIS = ['Perguntas', 'Caixa', 'Gestão', 'Ajustes'];
 
 /** Ordem do menu (setores + rodapé): decide o sentido da troca de tela. */
 const ORDEM_MENU = [...SETORES_NAV.flatMap(s => s.itens.map(i => i.href)), ...RODAPE_NAV.map(i => i.href)];
