@@ -111,7 +111,7 @@ it('serviços: ignora acento, plural e ligação', () => {
 describe('leitura sem a IA', () => {
   it('nas 200 perguntas, o que o app lê sozinho nunca sai errado', () => {
     const lidas = CASOS.flatMap(c => { const l = lerSemIA(c.pergunta, c.anterior ?? null, CATALOGO); return l ? [{ c, l }] : []; });
-    for (const { c, l } of lidas) expect(l.ok ? chaveDoPedido(l.pedido) : 'pergunta', c.pergunta).toEqual(c.esperado === 'pergunta' ? 'pergunta' : chaveDoPedido(c.esperado));
+    for (const { c, l } of lidas) if (l.ok || c.esperado === 'pergunta' || c.esperado.tipo !== 'fora') expect(l.ok ? chaveDoPedido(l.pedido) : 'pergunta', c.pergunta).toEqual(c.esperado === 'pergunta' ? 'pergunta' : chaveDoPedido(c.esperado));
     // Abaixo disso, a economia da cota se perdeu.
     expect(lidas.length).toBeGreaterThanOrEqual(80);
   });

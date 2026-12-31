@@ -28,6 +28,11 @@ export type Catalogo = {
 export type OpcaoConferida = { texto: string; pedido: Pedido };
 export type Conferencia = { ok: true; pedido: Pedido } | { ok: false; texto: string; opcoes: OpcaoConferida[] };
 
+/** Sem acento, pontuação, cumprimento nem "por favor". */
+const limpar = (pergunta: string) => ` ${normalizarBusca(pergunta).replace(/[^a-z0-9%/,]+/g, ' ')} `
+  .replace(/ (?:oi+|ola|opa|bom dia|boa tarde|boa noite|tudo bem|por favor|por gentileza|pfv|pf|obrigad[ao]|assistente)(?= )/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
 type ComPeriodo = Extract<Pedido, { periodo: PeriodoPedido }>;
 const temPeriodo = (p: Pedido | null | undefined): p is ComPeriodo => !!p && 'periodo' in p;
 
@@ -90,6 +95,8 @@ export function lerPeriodos(texto: string, hoje: string): PeriodoLido {
   };
   // Mês abreviado: "jan a mar".
   t = t.replace(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/g, a => MESES.find(x => x.startsWith(a)) ?? a);
+  // "No mês de novembro" é novembro, não novembro e este mês.
+  t = t.replace(new RegExp(`\\b(?:mes|meses) (?:de |d[oa] )?(?=(?:${MES})\\b)`, 'g'), '');
   const intervalo = (ini: string | null, fim: string | null) => {
     if (!ini || !fim || ini > fim) vago = true;
     else if (ini > hoje) futuro = true;
@@ -117,8 +124,8 @@ export function lerPeriodos(texto: string, hoje: string): PeriodoLido {
   tirar(`(?:toda |todo |aos? |as |nos |nas |cada )(?:${SEMANA.join('|')})s(?: feiras?)?|tod[oa] (?:${SEMANA.join('|')})`, () => { vago = true; });
 
   tirar('(?:de |do dia |entre )?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))? (?:a|ate|e) (\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?', ([d1, m1, a1, d2, m2, a2]) => intervalo(dia(d1, Number(m1), ano(a1)), dia(d2, Number(m2), ano(a2))));
-  tirar(`(?:de |do dia |dos? dias? |entre )?(\\d{1,2}) (?:a|ate|e) (?:o dia )?(\\d{1,2}) de (${MES})${A}`, ([d1, d2, m, a]) => intervalo(dia(d1, mes(m), ano(a)), dia(d2, mes(m), ano(a))));
-  tirar('(?:de |do dia |dos? dias? )(\\d{1,2}) (?:a|ate) (?:o dia )?(\\d{1,2})', ([d1, d2]) => {
+  tirar(`(?:de |do dia |dos? dias? |entre (?:o dia )?)?(\\d{1,2}) (?:ao?|ate|e) (?:o )?(?:dia )?(\\d{1,2}) de (${MES})${A}`, ([d1, d2, m, a]) => intervalo(dia(d1, mes(m), ano(a)), dia(d2, mes(m), ano(a))));
+  tirar('(?:de |do dia |dos? dias? )(\\d{1,2}) (?:ao?|ate) (?:o )?(?:dia )?(\\d{1,2})', ([d1, d2]) => {
     const fim = dia(d2); intervalo(fim && diaValido(`${fim.slice(0, 7)}-${dois(Number(d1))}`), fim);
   });
   tirar(`(?:n?[od]?o? ?dia )?(\\d{1,2}|primeiro) de (${MES})${A}`, ([d, m, a]) => { const x = dia(d === 'primeiro' ? '1' : d, mes(m), ano(a)); intervalo(x, x); });
@@ -222,12 +229,20 @@ const COMUNS = new Set((
   + 'cartao casa cliente clientes com comissao comissoes como compara comparar compare conta cortesia credito cresceu da dado das de debito dela dele delas deles dentro desde despesa despesas '
   + 'deu dia dias dinheiro do dos e ela elas ele eles em empresa entrada entrou equipe era especie essa esse esta estudio este eu fala falta faltas fatura faturado faturamento faturar faturei faturou '
   + 'faturamos fazem fazer fez fiz fizemos fizeram foi forma formas foram funcionaria funcionarias ganha ganhou ganho gastar gastei gasto gastos gastou gente geral hoje indicador isso ja la loja lucrar lucrei lucro lucrou '
-  + 'maior maiores mais maquininha margem me mim media medio melhor melhores menina meninas menor menos mes meses mesmo mesma meu meus minha minhas mostra mostrar movimento muda mudar mudou muito na nas negocio no nos nossa nosso num numero '
+  + 'separado separada separados separar dividido dividida dividir mensal maior maiores mais maquininha margem me mim media medio melhor melhores menina meninas menor menos mes meses mesmo mesma meu meus minha minhas mostra mostrar movimento muda mudar mudou muito na nas negocio no nos nossa nosso num numero '
   + 'numeros o ontem os ou outra outras outro paga pagamento pagamentos pagar pago paguei para partir passado passada pela pelo periodo pessoa pessoal pix por porque pq pra pro procedimento procedimentos producao produziu produziram '
   + 'profissional profissionais quais qual qualquer quando quanta quantas quanto quantos qto qnto que queda quem quero ranking real reais receber recebi recebido recebimento recebimentos recebeu receita relatorio rende rendeu '
   + 'resultado resumo saber saiu salao se semana ser servico servicos seu seus so sobe sobra sobrou soma subiu sua suas taxa taxas tem tenho ter ticket tirar tive tivemos tipo toda todas todo todos top total tudo um uma '
   + 'uso usada valor valores vai vale vamos ve vem venda vendas vende vendeu ver vez vezes vou cancelou lugar relacao comparacao comparado historico momento pior piores trabalho rendimento repasse espaco clinica agenda'
 ).split(' '));
+
+/** Sinais de cada tipo na frase. Se a IA escolher um tipo sem nenhum sinal, o app pergunta. */
+const SINAIS: Partial<Record<Pedido['tipo'], RegExp>> = {
+  clientes_ausentes: /\b(sum\w+|volt\w+|retorn\w*|cham\w+|reconquist\w*|resgat\w*|recuper\w*|ausent\w*|inativ\w*|afast\w*|par(ou|aram)|vieram|veio|vem|vindo|aparec\w+|desaparec\w+|tempo|perd\w+)\b/,
+  margem_servicos: /\b(rend(e|em)|val(e|em)|compens\w*|marge\w*|prejuizo|retorno|lucrativ\w*|o que (da|deixa|traz) mais|por hora|servicos?|procedimentos?)\b/,
+  explicar_lucro: /\b(por ?que|pq|motivo|razao|expli\w*|entend\w*|aconteceu|houve|mud\w*|sub(iu|ir|iram)|ca(iu|ir|iram)|qued\w*|aument\w*|diminu\w*|cresc\w*|vari\w*|pior\w*|melhor(ou|aram))\b/,
+  comparar: /\b(quem|quais|por|cada|ranking|top|mais|menos|melhor\w*|pior\w*|maior\w*|menor\w*|principa\w+|compar\w*|divid\w*|divis\w*|separ\w*|distribu\w*|entre|servicos|procedimentos|clientes|profissionais|meninas|dias?|formas?|que (servico|procedimento))\b/,
+};
 
 const iguais = (a?: string, b?: string) => !!a && !!b && som(a) === som(b);
 
@@ -238,7 +253,7 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
   const { hoje, equipe } = cat;
   const restrito = cat.propria !== undefined;
   let pedido: Pedido = bruto ?? { tipo: 'fora' };
-  const t = normalizarBusca(pergunta).replace(/[^a-z0-9%/,]+/g, ' ').trim();
+  const t = limpar(pergunta);
   const opcao = (p: Pedido): OpcaoConferida => ({ texto: partesDoPedido(p, hoje).join(' · '), pedido: p });
   const duvida = (texto: string, ...ps: Pedido[]): Conferencia => ({ ok: false, texto, opcoes: ps.map(opcao) });
   const tem = (re: RegExp) => re.test(t);
@@ -257,7 +272,6 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
     const periodo = lido.periodos[0] ?? { chave: 'mes' };
     return duvida('São duas perguntas. Por qual começo?', { tipo: 'resumo', indicador: familias[0], periodo }, { tipo: 'clientes_ausentes' });
   }
-  if (pedido.tipo === 'clientes_ausentes') return { ok: true, pedido };
 
   /* Pessoas citadas */
   const palavras = resto.split(/[^a-z0-9]+/).filter(Boolean);
@@ -277,6 +291,9 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
   const grupo = lidoGrupo === 'servico' && metodos.length && !tem(/\b(servicos?|procedimentos?)\b/) ? undefined : lidoGrupo;
 
   /* Continuação da conversa */
+  const quantoFez = /\b(quanto|qnto|qto|qnt)\b.*\b(fez|fiz|fizemos|fizeram)\b/.test(resto);
+  // "Quem sumiu" é sempre a lista de clientes para chamar de volta.
+  if (sumidas && !familias.length && !servicos.length && pedido.tipo !== 'fora') return { ok: true, pedido: { tipo: 'clientes_ausentes' } };
   const estudioTodo = tem(/\b(estudio|salao|equipe|geral|todas|todo mundo)\b/);
   const nova = tem(/\b(menina|funcionaria|profissional) nova\b/);
   const dela = nova || tem(/\b(ela|dela|ele|dele)\b/);
@@ -298,6 +315,19 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
     }
   }
   if (pedido.tipo === 'fora') return { ok: true, pedido };
+  // A frase fala de um número, e nada nela lembra o tipo que a IA escolheu: não adivinha.
+  const doItem = pedido.tipo === 'margem_servicos' ? servicos.length > 0 && familias.includes('lucro') : pedido.tipo === 'comparar' && (!!grupo || citadas.length > 1 || (pedido.agrupar === 'servico' && servicos.length > 0) || (pedido.agrupar === 'pagamento' && metodos.length > 0));
+  if (!continua && !doItem && SINAIS[pedido.tipo]?.test(t) === false) {
+    if (!quantoFez && !familias.length && !servicos.length && !metodos.length) {
+      return citadas.length || grupo ? conferir(pergunta, grupo ? { tipo: 'comparar', agrupar: grupo, periodo: { chave: 'mes' } } : { tipo: 'resumo', indicador: 'geral', periodo: { chave: 'mes' } }, anterior, cat)
+        : duvida('Não tenho certeza se entendi. É isto?', pedido);
+    }
+    const lida = conferir(pergunta, { tipo: 'resumo', indicador: familias[0] ?? 'faturamento', periodo: { chave: 'mes' } }, anterior, cat);
+    return lida.ok && lida.pedido.tipo !== 'fora' ? duvida('Não tenho certeza do que você quer ver. É isto?', lida.pedido, pedido) : lida;
+  }
+  if (pedido.tipo === 'clientes_ausentes') return { ok: true, pedido };
+  // "Quanto a Ana fez" é faturamento, não o número que a IA escolher.
+  if (pedido.tipo === 'resumo' && !familias.length && !continua && quantoFez) pedido = { ...pedido, indicador: 'faturamento' };
   // Conversa solta ("tudo bem?"): nada na frase pede um número, então o relatório foi invenção da IA.
   if (semAssunto && !continua && !citadas.length && !lido.periodos.length && pedido.tipo === 'resumo'
     && !tem(/\b(quant\w*|qnt\w*|qto|total|valor|numeros?|como|resumo|relatorio|caixa|movimento|mostra\w*|estudio|salao)\b/)) return { ok: true, pedido: { tipo: 'fora' } };
@@ -409,7 +439,11 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
   const conhecida = (w: string) => w.length < 3 || /\d/.test(w) || COMUNS.has(w) || ehNome(w) || iguais(w, pessoa)
     || (!!pessoa && normalizarBusca(pessoa).split(/\s+/).includes(w)) || cat.servicos.some(s => palavrasDoServico(s).includes(palavrasDoServico(w)[0]))
     || FAMILIAS.some(([, re]) => re.test(w)) || METODOS_LIDOS.some(([, re]) => re.test(w));
-  const solta = palavras.find((w, i) => !conhecida(w) && /^(a|o|da|do|de|com|no|na|pra|pro|pela|pelo|deu)$/.test(palavras[i - 1] ?? ''));
+  const solta = palavras.find((w, i) => !conhecida(w) && /^(a|o|da|do|de|com|no|na|pra|pro|pela|pelo|deu|dona|faturamento|comissao|bruto|atendimentos)$/.test(palavras[i - 1] ?? '')
+    || !conhecida(w) && /^(fez|faturou|atendeu|ganhou|recebeu|produziu|vendeu|rendeu|lucrou)$/.test(palavras[i + 1] ?? ''));
+  // Quem só vê os próprios números: um nome desconhecido, em qualquer lugar da frase, não pode virar os dela.
+  const estranha = !pessoa && cat.propria ? palavras.find(w => !conhecida(w)) : undefined;
+  if (estranha) return naoAchei(estranha, { ...geral, periodo, pessoa: cat.propria } as Pedido, { tipo: 'comparar', agrupar: 'servico', periodo });
   if (solta) return naoAchei(solta, { ...geral, periodo }, { tipo: 'comparar', agrupar: 'servico', periodo });
   // Só sobra dúvida se há palavra que o app não conhece: pode ser um período que ele não sabe ler.
   if (inventado && !palavras.every(conhecida)) {
@@ -479,7 +513,7 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
 /* ── Leitura sem a IA ── */
 
 /** Ajuda, ação, hipótese ou motivo: quem separa isso é a IA. */
-const PRECISA_IA = /\b(como|onde|jeito|passo|cadastr\w*|marc\w*|mud(a|ar|e)|alter\w*|mand\w*|envi\w*|cancel(a|e|ar)|senha|alergi\w*|por ?que|pq|simul\w*|se|receber|recebi|deve\w*|pag(a|as|o|os|amento|amentos|ar|uei|ou)|tempo|preco|custa|valor d\w+)\b/;
+const PRECISA_IA = /\b(como|onde|jeito|passo|cadastr\w*|marc(?!o\b)\w*|mud(a|ar|e)|alter\w*|mand\w*|envi\w*|cancel(a|e|ar)|senha|alergi\w*|por ?que|pq|simul\w*|se|receber|recebi|deve\w*|pag(a|as|o|os|amento|amentos|ar|uei|ou)|tempo|preco|custa|valor d\w+)\b/;
 /** Palavras que mudam o sentido da conta: na dúvida, a IA lê. */
 const NUANCE = /\b(mais|menos|maior\w*|menor\w*|melhor\w*|pior\w*|outr\w+|so|apenas|cada|medi[ao]s?|historico|queda|cresceu|subiu|caiu|ranking|quem|vale)\b/;
 
@@ -488,7 +522,7 @@ const NUANCE = /\b(mais|menos|maior\w*|menor\w*|melhor\w*|pior\w*|outr\w+|so|ape
  * forma de pagamento, só com palavras conhecidas. Qualquer dúvida devolve `null`, e a IA lê.
  */
 export function lerSemIA(pergunta: string, anterior: Pedido | null, cat: Catalogo): Conferencia | null {
-  const t = normalizarBusca(pergunta).replace(/[^a-z0-9%/,]+/g, ' ').trim();
+  const t = limpar(pergunta);
   if (t.length > 120 || PRECISA_IA.test(t) || NUANCE.test(t.replace(/ticket medio/g, 'ticket'))) return null;
   const { resto, periodos } = lerPeriodos(t, cat.hoje);
   const palavras = resto.split(/[^a-z0-9]+/).filter(Boolean);
