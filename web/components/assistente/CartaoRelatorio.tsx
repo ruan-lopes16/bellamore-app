@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
+import { Entendi } from './Entendi';
 import type { Agrupamento, Pedido, PeriodoPedido } from '@shared/assistente/pedido';
 import { refazerSimulacao, type Relatorio } from '@shared/assistente/relatorios';
 import { porcento, type Frase } from '@shared/assistente/frase';
@@ -58,8 +59,8 @@ function Ajustes({ m, proprio = false }: { m: Mensagem; proprio?: boolean }) {
     <>
       <Opcoes rotulo="Período" itens={fixos} atual={atual}
         escolher={k => mudar(m.id, { ...pedido, periodo: { chave: k } as PeriodoPedido } as Pedido, m.pessoaId)} />
-      {pedido.tipo === 'comparar' && (
-        <Opcoes rotulo="Agrupar por" itens={GRUPOS.filter(([k]) => !semGrupo.includes(k))} atual={pedido.agrupar}
+      {pedido.tipo === 'comparar' && !pedido.metodo && (
+        <Opcoes rotulo="Agrupar por" itens={GRUPOS.filter(([k]) => !semGrupo.includes(k) && !(pedido.servico && k === 'pagamento'))} atual={pedido.agrupar}
           escolher={agrupar => mudar(m.id, { ...pedido, agrupar }, m.pessoaId)} />
       )}
     </>
@@ -94,6 +95,7 @@ function Comparar({ r }: { r: De<'comparar'> }) {
   return (
     <>
       <Opcoes rotulo="Ver como" itens={[['barras', 'Barras'], ['tabela', 'Tabela']]} atual={ver} escolher={mostrar} />
+      <p className="as-total"><span>Total</span><b><Dinheiro v={r.comparacao.total} /></b></p>
       {ver === 'tabela'
         ? <Tabela cabecalho={['Nome', 'Qtd.', 'Total', 'Média']} linhas={itens.map(i => ({
           chave: i.chave, celulas: [i.nome, i.quantidade, <Dinheiro key="v" v={i.valor} />, i.media === null ? '—' : <Dinheiro key="m" v={i.media} />],
@@ -193,10 +195,11 @@ const temLinhas = (r: Relatorio) => (r.tipo === 'margem_servicos' ? r.itens.leng
 /** `r` nulo: período sem movimento. Ficam só os botões, para tentar outro. */
 export function CartaoRelatorio({ m, r }: { m: Mensagem; r: Relatorio | null }) {
   const buscando = m.estado === 'buscando';
-  if (!r) return m.pedido && 'periodo' in m.pedido ? <section className="as-cartao" aria-label="Escolher outro período"><Ajustes m={m} /></section> : null;
+  if (!r) return m.pedido ? <><Entendi m={m} />{'periodo' in m.pedido && <section className="as-cartao" aria-label="Escolher outro período"><Ajustes m={m} /></section>}</> : null;
   const exportar = temLinhas(r) ? exportacaoDoRelatorio(r) : null;
   return (
     <>
+      <Entendi m={m} />
       <Texto frase={r.texto} />
       <section className="as-cartao" aria-label={r.titulo} data-buscando={buscando || undefined}>
         <div className="as-topo">

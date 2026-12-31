@@ -58,6 +58,14 @@ function RespostaDaMensagem({ m }: { m: Mensagem }) {
         </div>
       </>
     );
+    case 'confirmar': return (
+      <>
+        <p>{r.texto}</p>
+        <div className="as-escolhas" role="group" aria-label="O que você quis dizer">
+          {r.opcoes.map(o => <button key={o.texto} type="button" className="cmd-botao pequeno" onClick={() => mudar(m.id, o.pedido)}>{o.texto}</button>)}
+        </div>
+      </>
+    );
     case 'ajuda': return (
       <section className="as-cartao" aria-label={r.ajuda.titulo}>
         <h3>{r.ajuda.titulo}</h3>

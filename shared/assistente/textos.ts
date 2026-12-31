@@ -2,7 +2,7 @@
 import type { KpisFinanceiros } from '../kpis-financeiros';
 import type { Acesso } from '../permissoes';
 import type { Comparacao, MargemServico, Simulacao, ParteDoLucro } from './calculos';
-import type { Agrupamento, Indicador, TemaAjuda } from './pedido';
+import type { Agrupamento, Indicador, MetodoPedido, TemaAjuda } from './pedido';
 import type { PeriodoCalculado } from './periodo';
 import { dinheiro, forte, frase, lista, plural, porcento, type Frase, type Trecho } from './frase';
 
@@ -11,6 +11,14 @@ const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const POR: Record<Agrupamento, string> = {
   profissional: 'por profissional', servico: 'por serviço', cliente: 'por cliente',
   dia_semana: 'por dia da semana', pagamento: 'por forma de pagamento',
+};
+
+export const INDICADOR: Record<Indicador, string> = {
+  geral: 'Resumo', faturamento: 'Faturamento', lucro: 'Lucro', despesas: 'Despesas', taxas: 'Taxas de cartão', comissoes: 'Comissão',
+  ticket_medio: 'Ticket médio', atendimentos: 'Atendimentos', faltas: 'Faltas e cancelamentos',
+};
+export const METODO: Record<MetodoPedido, string> = {
+  pix: 'Pix', dinheiro: 'dinheiro', cartao: 'cartão', credito: 'crédito', debito: 'débito', cortesia: 'cortesia',
 };
 
 export type LinhaResumo = {
@@ -47,27 +55,66 @@ export function fraseDoResumo(indicador: Indicador, k: KpisFinanceiros, p: Perio
     faturamento: ['o faturamento foi de ', dinheiro(k.bruto)],
     lucro: lucroOuPrejuizo(k.lucro),
     despesas: ['as despesas pagas somaram ', dinheiro(k.despesas)],
+    taxas: ['as taxas de cartão somaram ', dinheiro(k.taxasCartao)],
     comissoes: ['as comissões somaram ', dinheiro(k.comissoes), ...(k.comissoesPendentes > 0 ? [' (', dinheiro(k.comissoesPendentes), ' ainda a pagar)'] : [])],
     ticket_medio: ['o ticket médio foi de ', dinheiro(k.ticketMedio)],
     atendimentos: ['foram ', forte(plural(k.atendimentos, 'atendimento concluído', 'atendimentos concluídos'))],
     faltas: ['houve ', forte(plural(k.faltas, 'falta', 'faltas')), ` e ${plural(k.cancelados, 'cancelamento', 'cancelamentos')}`],
   };
-  const l = linhas.find(x => x.id === indicador);
+  return frase(quando, ...principal[indicador], ...mudanca(linhas.find(x => x.id === indicador), p), '.');
+}
+
+/** ", R$ 10,00 a mais em relação a outubro", ou nada quando não dá para comparar. */
+function mudanca(l: LinhaResumo | undefined, p: PeriodoCalculado): (string | Trecho)[] {
   const dif = l && l.anterior !== null ? Math.round((l.valor - l.anterior) * 100) / 100 : null;
-  const comparacao = !l || dif === null ? []
+  return !l || dif === null ? []
     : dif === 0 ? [`, sem mudança em relação ${p.comparadoCom}`]
       : [', ', l.formato === 'moeda' ? dinheiro(Math.abs(dif)) : String(Math.abs(dif)), ` a ${dif > 0 ? 'mais' : 'menos'} em relação ${p.comparadoCom}`];
-  return frase(quando, ...principal[indicador], ...comparacao, '.');
+}
+
+const DA_PESSOA: LinhaResumo['id'][] = ['faturamento', 'comissoes', 'ticket_medio', 'atendimentos', 'faltas', 'cancelados'];
+
+/** Só o que é de uma pessoa: despesas, taxas e lucro são do estúdio. */
+export const linhasDaPessoa = (atual: KpisFinanceiros, anterior: KpisFinanceiros | null, comComissao: boolean): LinhaResumo[] =>
+  linhasDoResumo(atual, anterior)
+    .filter(l => DA_PESSOA.includes(l.id) && (comComissao || l.id !== 'comissoes'))
+    .map(l => (l.id === 'comissoes' ? { ...l, rotulo: 'Comissão' } : l));
+
+export function fraseDaPessoa(nome: string, indicador: Indicador, k: KpisFinanceiros, p: PeriodoCalculado, linhas: LinhaResumo[]): Frase {
+  const linha = linhas.find(l => l.id === indicador) ?? linhas.find(l => l.id === 'faturamento');
+  const quem = forte(nome);
+  const partes: Partial<Record<LinhaResumo['id'], (string | Trecho)[]>> = {
+    comissoes: ['a comissão de ', quem, ' foi de ', dinheiro(k.comissoes)],
+    ticket_medio: ['o ticket médio de ', quem, ' foi de ', dinheiro(k.ticketMedio)],
+    atendimentos: [quem, ' fez ', forte(plural(k.atendimentos, 'atendimento', 'atendimentos'))],
+    faltas: [quem, ' teve ', forte(plural(k.faltas, 'falta', 'faltas')), ` e ${plural(k.cancelados, 'cancelamento', 'cancelamentos')}`],
+  };
+  return frase(`${maiuscula(p.rotulo)}, `, ...(partes[linha!.id] ?? [quem, ' faturou ', dinheiro(k.bruto)]), ...mudanca(linha, p), '.');
 }
 
 export function fraseDaComparacao(por: Agrupamento, c: Comparacao, proprio: boolean): Frase {
   const [a, b] = c.itens.filter(i => i.chave !== '__sem__');
   if (!a || c.total <= 0) return frase('Os atendimentos deste período não têm valor cobrado.');
+  // "Quem atendeu mais" pode não ser quem faturou mais: diz os dois quando são diferentes.
+  const q = c.itens.filter(i => i.chave !== '__sem__').reduce((x, y) => (y.quantidade > x.quantidade ? y : x));
   return frase(
     forte(a.nome), por === 'pagamento' ? ' concentra ' : ' lidera com ', dinheiro(a.valor), `, ${Math.round(a.participacao)}% do total`,
     ...(b && b.valor > 0 ? [`. Em seguida vem ${b.nome}, com `, dinheiro(b.valor)] : []), '.',
+    ...(por !== 'pagamento' && q.quantidade > a.quantidade ? [' Em quantidade, lidera ', forte(q.nome), `, com ${plural(q.quantidade, 'atendimento', 'atendimentos')}.`] : []),
     ...(proprio ? [' São só os seus atendimentos.'] : []),
   );
+}
+
+/** Um serviço ou uma forma de pagamento só: o que interessa é o total, não quem lidera. */
+export function fraseDoFiltro(oque: { servico: string } | { metodo: MetodoPedido }, c: Comparacao, p: PeriodoCalculado, quem?: string): Frase {
+  const n = c.itens.reduce((s, i) => s + i.quantidade, 0);
+  const inicio = `${maiuscula(p.rotulo)}, `;
+  if ('metodo' in oque) {
+    return oque.metodo === 'cortesia'
+      ? frase(inicio, 'as cortesias somaram ', dinheiro(c.total), `, em ${plural(n, 'registro', 'registros')}.`)
+      : frase(inicio, 'entraram ', dinheiro(c.total), ' em ', forte(METODO[oque.metodo]), `, em ${plural(n, 'pagamento', 'pagamentos')}.`);
+  }
+  return frase(inicio, forte(oque.servico), ' somou ', dinheiro(c.total), `, em ${plural(n, 'atendimento', 'atendimentos')}${quem ? ` de ${quem}` : ''}.`);
 }
 
 export function fraseDoLucro(diferenca: number, partes: ParteDoLucro[], p: PeriodoCalculado): Frase {
@@ -86,8 +133,13 @@ export function fraseDaSimulacao(nome: string, s: Simulacao, p: PeriodoCalculado
   return frase(...inicio, sobe ? 'subiria ' : 'cairia ', dinheiro(Math.abs(s.diferenca)), `, e o lucro ${sobe ? 'cairia' : 'subiria'} o mesmo valor.`);
 }
 
-export function fraseDaMargem(itens: MargemServico[]): Frase {
+export function fraseDaMargem(itens: MargemServico[], servico?: string): Frase {
   const [x] = itens;
+  if (x && servico && itens.length === 1) {
+    return x.sobra < 0
+      ? frase('Em ', forte(x.nome), ', faltam ', dinheiro(-x.sobra), ' para cobrir material e comissão.')
+      : frase('Em ', forte(x.nome), ', sobram ', dinheiro(x.sobra), ' por atendimento, ou ', dinheiro(x.porHora), ' por hora de cadeira.');
+  }
   if (!x) return frase('Ainda não há dados suficientes para calcular o que sobra por serviço.');
   return x.sobra < 0
     ? frase(forte(x.nome), ' é o que menos rende: hoje faltam ', dinheiro(-x.sobra), ' para cobrir material e comissão.')
@@ -98,6 +150,8 @@ export const fraseDosAusentes = (n: number, dias: number): Frase => (n === 0
   ? frase('Nenhuma cliente está sumida agora. Todas têm visita recente ou horário marcado.')
   : frase(forte(plural(n, 'cliente está', 'clientes estão')), ` há mais de ${dias} dias sem visita e sem horário marcado.`));
 
+export const NOTA_LUCRO_DO_ESTUDIO = 'Lucro, despesas e taxas são do estúdio inteiro, não de cada pessoa.';
+export const NOTA_COMISSAO_DE_OUTRA = 'Seu acesso não inclui a comissão de outras pessoas.';
 export const NOTA_HOJE = 'O dia de hoje ainda não terminou.';
 export const notaSemComparacao = (meses: string[]) =>
   `Sem comparação: ${lista(meses)} ${meses.length === 1 ? 'tem' : 'têm'} fechamento importado, que só vale para o mês inteiro.`;
@@ -112,6 +166,7 @@ export const notaSimulacaoImportada = (meses: string[]) =>
 export const FONTE = {
   resumo: 'Mesmas contas do Financeiro. Lucro antes das retiradas.',
   atendimentos: 'Atendimentos concluídos e extras de comanda. Venda de produto, pacote, taxas, saldo e ajustes não entram.',
+  pessoa: 'Atendimentos concluídos, extras de comanda e comissões da pessoa. Venda de produto, pacote, taxas e saldo não entram.',
   pagamento: 'Pagamentos recebidos, não o faturamento. Saldo adicionado na ficha da cliente não entra.',
   simulacao: 'Simulação: nada é salvo.',
   margem: 'Preço menos material e comissão média dos últimos 90 dias. Aluguel, taxa de cartão e outras contas não entram.',

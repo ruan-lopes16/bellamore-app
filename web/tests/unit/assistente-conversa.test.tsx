@@ -11,6 +11,7 @@ import type { Resposta } from '@shared/assistente/relatorios';
 
 const rota = vi.hoisted(() => ({ caminho: '/financeiro', push: vi.fn() }));
 const responder = vi.hoisted(() => vi.fn());
+const completar = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ usePathname: () => rota.caminho, useRouter: () => ({ push: rota.push }) }));
 vi.mock('next/dynamic', async () => {
   const { default: Painel } = await vi.importActual<{ default: React.ComponentType }>('@/components/assistente/PainelAssistente');
@@ -19,9 +20,13 @@ vi.mock('next/dynamic', async () => {
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }));
 vi.mock('@/lib/export', () => ({ exportToXLSX: vi.fn(), exportToPDF: vi.fn() }));
 vi.mock('@shared/busca-global', async o => ({ ...await o<object>(), carregarBuscaGlobal: vi.fn().mockResolvedValue({ clientes: [], servicos: [] }) }));
-vi.mock('@shared/assistente/relatorios', async o => ({ ...await o<object>(), responderPedido: responder }));
+vi.mock('@shared/assistente/relatorios', async o => ({ ...await o<object>(), responderPedido: responder, entender: completar, carregarCatalogo: () => Promise.resolve(CATALOGO) }));
 
 const dona: PermissoesUsuario = { isOwner: true, papel: null, chaves: CATALOGO_PERMISSOES.map(p => p.chave) };
+const CATALOGO = vi.hoisted(() => ({
+  hoje: '2026-12-30', servicos: ['Lash Lifting', 'Limpeza de Pele'],
+  equipe: [{ id: 'p1', nome: 'Ana Lima', ativo: true }, { id: 'p9', nome: 'Thalia Prado', ativo: true }],
+}));
 const semAcesso: PermissoesUsuario = { isOwner: false, papel: 'profissional', chaves: [] };
 const comparar = (nome: string, valor = 100): Resposta => ({ estado: 'pronto', relatorio: {
   tipo: 'comparar', titulo: 'Faturamento por profissional', texto: [{ t: nome, tom: 'forte' }, { t: ' fez ' }, { t: 'R$ 100,00', tom: 'valor' }],
@@ -52,7 +57,7 @@ const campo = () => screen.getByLabelText('Pergunte ao Assistente');
 const perguntar = (t: string) => { fireEvent.change(campo(), { target: { value: t } }); fireEvent.keyDown(campo(), { key: 'Enter' }); };
 
 beforeEach(() => {
-  rota.caminho = '/assistente'; responder.mockReset(); document.documentElement.dataset.privacy = 'off';
+  rota.caminho = '/assistente'; responder.mockReset(); completar.mockReset().mockImplementation((_db, _ctx, _q, p) => Promise.resolve({ conferencia: { ok: true, pedido: p ?? { tipo: 'fora' } }, catalogo: CATALOGO })); document.documentElement.dataset.privacy = 'off';
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 });
@@ -79,6 +84,76 @@ describe('conversa', () => {
     await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
     expect(corpoDe(f, 1).anterior).toEqual({ tipo: 'comparar', agrupar: 'servico', periodo: 'mes' });
     expect(f.mock.calls[1][1].body).not.toContain('100');
+  });
+
+  it('nome que a IA esqueceu volta ao pedido antes de buscar; pergunta pronta não passa por isso', async () => {
+    const estudio: Pedido = { tipo: 'resumo', indicador: 'faturamento', periodo: { chave: 'mes' } };
+    servidor(estudio);
+    completar.mockResolvedValue({ conferencia: { ok: true, pedido: { ...estudio, pessoa: 'Thalia' } }, catalogo: CATALOGO });
+    responder.mockResolvedValue(comparar('Thalia'));
+    tela();
+    perguntar('qual o bruto da thalia?');
+    await screen.findByRole('heading', { name: 'Faturamento por profissional' });
+    expect(completar.mock.calls[0].slice(2)).toEqual(['qual o bruto da thalia?', estudio, null]);
+    expect(responder.mock.calls[0][2]).toEqual({ ...estudio, pessoa: 'Thalia' });
+  });
+
+  it('se a equipe não carregar, mostra erro em vez de responder com o estúdio', async () => {
+    servidor({ tipo: 'resumo', indicador: 'faturamento', periodo: { chave: 'mes' } });
+    completar.mockRejectedValue(new Error('rede'));
+    tela();
+    perguntar('qual o bruto da thalia?');
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(responder).not.toHaveBeenCalled();
+  });
+
+  it('sem certeza, pergunta de volta; a opção escolhida não usa a IA', async () => {
+    const mes: Pedido = { tipo: 'resumo', indicador: 'faturamento', periodo: { chave: 'mes' } };
+    const f = servidor(mes);
+    completar.mockResolvedValue({ conferencia: { ok: false, texto: 'Você quis dizer Thalia?', opcoes: [{ texto: 'Faturamento · Thalia', pedido: { ...mes, pessoa: 'Thalia' } }] }, catalogo: CATALOGO });
+    responder.mockResolvedValue(comparar('Thalia'));
+    tela();
+    perguntar('quanto a thaila fez');
+    expect(await screen.findByText('Você quis dizer Thalia?')).toBeInTheDocument();
+    expect(responder).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Faturamento · Thalia' }));
+    await waitFor(() => expect(responder.mock.calls[0][2]).toEqual({ ...mes, pessoa: 'Thalia' }));
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('mostra o que entendeu, e trocar a pessoa ou o número refaz a conta sem a IA', async () => {
+    const p: Pedido = { tipo: 'resumo', indicador: 'faturamento', periodo: { chave: 'custom', ini: '2026-11-01', fim: '2026-11-30' }, pessoa: 'Thalia' };
+    const f = servidor(p);
+    responder.mockResolvedValue(comparar('Thalia'));
+    tela();
+    perguntar('bruto da thalia em novembro');
+    const entendi = await screen.findByRole('group', { name: 'O que entendi' });
+    const pessoa = await within(entendi).findByLabelText('Trocar a pessoa');
+    expect(pessoa).toHaveDisplayValue('Thalia Prado');
+    expect(entendi).toHaveTextContent('novembro');
+    fireEvent.change(within(entendi).getByLabelText('Trocar o número'), { target: { value: 'comissoes' } });
+    await waitFor(() => expect(responder.mock.calls.at(-1)![2]).toEqual({ ...p, indicador: 'comissoes' }));
+    fireEvent.change(await screen.findByLabelText('Trocar a pessoa'), { target: { value: 'p1' } });
+    await waitFor(() => expect(responder.mock.calls.at(-1)!.slice(2)).toEqual([{ ...p, indicador: 'comissoes', pessoa: 'Ana Lima' }, 'p1']));
+    fireEvent.change(await screen.findByLabelText('Trocar a pessoa'), { target: { value: '' } });
+    await waitFor(() => expect(responder.mock.calls.at(-1)![2]).toEqual({ tipo: 'resumo', indicador: 'comissoes', periodo: p.periodo }));
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('comparação mostra o total de tudo, também com itens fora das barras, em barras e em tabela', async () => {
+    servidor();
+    const itens = Array.from({ length: 10 }, (_, i) => ({ chave: String(i), nome: `Pessoa ${i}`, valor: 10, quantidade: 1, media: 10, participacao: 10 }));
+    const r = comparar('Ana', 100);
+    if (r.estado === 'pronto' && r.relatorio.tipo === 'comparar') r.relatorio.comparacao = { total: 100, itens };
+    responder.mockResolvedValue(r);
+    tela();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare o faturamento por profissional' }));
+    const cartao = await screen.findByRole('region', { name: 'Faturamento por profissional' });
+    const total = () => within(cartao).getByText('Total', { selector: '.as-total span' }).closest('p')!;
+    expect(within(cartao).getByText('Mais 2 na tabela.')).toBeInTheDocument();
+    expect(total().textContent!.replace(/\s/g, ' ')).toBe('TotalR$ 100,00');
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Tabela' }));
+    expect(total().textContent!.replace(/\s/g, ' ')).toBe('TotalR$ 100,00');
   });
 
   it('trocar o período refaz a resposta, e a antiga que chegar atrasada é ignorada', async () => {

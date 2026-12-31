@@ -17,6 +17,7 @@ export function alcanceDoPedido(u: PermissoesUsuario | null, p: Pedido): Alcance
   if (p.tipo === 'comparar' && !pode(u, 'financeiro.ver')) {
     return p.agrupar === 'profissional' || p.agrupar === 'pagamento' ? 'negado' : 'proprio';
   }
+  if (p.tipo === 'resumo' && p.pessoa && !pode(u, 'financeiro.ver')) return 'proprio';
   return (EXIGE[p.tipo] ?? []).every(a => pode(u, a)) ? 'tudo' : 'negado';
 }
 

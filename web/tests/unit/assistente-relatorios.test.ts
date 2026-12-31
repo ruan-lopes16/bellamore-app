@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { refazerSimulacao, responderPedido, sugestoesPara, type ContextoAssistente, type Relatorio, type Resposta } from '@shared/assistente/relatorios';
+import { entender, refazerSimulacao, responderPedido, sugestoesPara, type ContextoAssistente, type Relatorio, type Resposta } from '@shared/assistente/relatorios';
 import { carregarAtendimentos } from '@shared/assistente/consultas';
 import { AJUDA } from '@shared/assistente/textos';
 import { textoPuro } from '@shared/assistente/frase';
@@ -65,6 +65,144 @@ describe('resumo e lucro', () => {
   });
   it('falha no banco é lançada, nunca vira zero', async () => {
     await expect(responderPedido(banco({}, { erroTabelas: { despesas: 'caiu' } }).db, ctx(), { tipo: 'resumo', indicador: 'geral', periodo: SET })).rejects.toThrow('caiu');
+  });
+});
+
+describe('resumo de uma pessoa', () => {
+  const ag = (id: string, profissional_id: string, valor: number, mais: object = {}) => ({
+    id, valor, status: 'concluido', data_hora_inicio: '2026-09-10T15:00:00Z', pacote_cliente_id: null, cliente_id: 'c1', profissional_id, servico_id: 's1', ...mais,
+  });
+  const com = (id: string, profissional_id: string, valor_comissao: number, created_at = '2026-09-10T15:00:00Z') => ({ id, profissional_id, valor_comissao, status: 'pendente', created_at });
+  const dados = {
+    agendamentos: [
+      ag('1', 'p1', 900), ag('2', 'p2', 100), ag('3', 'p2', 50, { desconto_rateado: 10 }), ag('4', 'p2', 80, { status: 'faltou' }),
+      ag('5', 'p2', 70, { status: 'cancelado' }), ag('6', 'p2', 30, { data_hora_inicio: '2026-08-10T15:00:00Z' }),
+    ],
+    comanda_itens: [
+      { id: 'x', valor_unit: 20, quantidade: 1, profissional_id: 'p2', servico_id: 's1', comanda: { fechada_at: '2026-09-10T15:00:00Z', clientes_id: null } },
+      { id: 'y', valor_unit: 500, quantidade: 1, profissional_id: 'p1', servico_id: 's1', comanda: { fechada_at: '2026-09-10T15:00:00Z', clientes_id: null } },
+    ],
+    comissoes: [com('k1', 'p1', 400), com('k2', 'p2', 60), com('k3', 'p2', 12, '2026-08-10T15:00:00Z')],
+  };
+  const pedido = (x: object = {}): Pedido => ({ tipo: 'resumo', indicador: 'faturamento', periodo: SET, pessoa: 'Bia', ...x });
+
+  it('traz só os números dela, nunca os do estúdio', async () => {
+    const { db, chamadas } = banco(dados);
+    const r = relatorio(await responderPedido(db, ctx(), pedido()), 'resumo');
+    expect(Object.fromEntries(r.linhas.map(l => [l.id, [l.valor, l.anterior]]))).toEqual({
+      faturamento: [160, 30], comissoes: [60, 12], ticket_medio: [80, 30], atendimentos: [2, 1], faltas: [1, 0], cancelados: [1, 0],
+    });
+    expect(r.titulo).toBe('Resumo de Bia Reis em setembro');
+    expect(textoPuro(r.texto)).toBe('Em setembro, Bia Reis faturou R$ 160,00, R$ 130,00 a mais em relação a agosto.');
+    for (const t of ['agendamentos', 'comissoes']) expect(opsDe(chamadas, t)[0]).toContainEqual(['eq', ['profissional_id', 'p2']]);
+  });
+  it('o faturamento é o mesmo da comparação por profissional', async () => {
+    const so = { ...dados, agendamentos: dados.agendamentos.filter(a => a.status === 'concluido' && a.id !== '6') };
+    const c = relatorio(await responderPedido(banco(so).db, ctx(), { tipo: 'comparar', agrupar: 'profissional', periodo: SET }), 'comparar');
+    const r = relatorio(await responderPedido(banco(so).db, ctx(), pedido()), 'resumo');
+    expect(r.linhas[0].valor).toBe(c.comparacao.itens.find(i => i.chave === 'p2')!.valor);
+  });
+  it('cada indicador tem a sua frase', async () => {
+    const f = async (indicador: string) => textoPuro(relatorio(await responderPedido(banco(dados).db, ctx(), pedido({ indicador })), 'resumo').texto);
+    expect(await f('comissoes')).toBe('Em setembro, a comissão de Bia Reis foi de R$ 60,00, R$ 48,00 a mais em relação a agosto.');
+    expect(await f('ticket_medio')).toBe('Em setembro, o ticket médio de Bia Reis foi de R$ 80,00, R$ 50,00 a mais em relação a agosto.');
+    expect(await f('atendimentos')).toBe('Em setembro, Bia Reis fez 2 atendimentos, 1 a mais em relação a agosto.');
+    expect(await f('faltas')).toBe('Em setembro, Bia Reis teve 1 falta e 1 cancelamento, 1 a mais em relação a agosto.');
+  });
+  it('lucro com nome avisa que o lucro é do estúdio inteiro', async () => {
+    const r = relatorio(await responderPedido(banco(dados).db, ctx(), pedido({ indicador: 'lucro' })), 'resumo');
+    expect(r.notas).toContain('Lucro, despesas e taxas são do estúdio inteiro, não de cada pessoa.');
+    expect(r.linhas.map(l => l.id)).not.toContain('lucro');
+  });
+  it('sem movimento dela não mostra o estúdio nem zeros', async () => {
+    expect(await responderPedido(banco({ ...dados, agendamentos: [ag('1', 'p1', 900)], comanda_itens: [], comissoes: [] }).db, ctx(), pedido()))
+      .toEqual({ estado: 'vazio', texto: 'Bia Reis não teve movimento neste período.' });
+  });
+  it('mês importado: avisa e não compara', async () => {
+    const r = relatorio(await responderPedido(banco({ ...dados, ...fechamento('2026-08-01') }).db, ctx(), pedido()), 'resumo');
+    expect(r.linhas.every(l => l.anterior === null)).toBe(true);
+    expect(r.notas[0]).toMatch(/^Sem comparação: agosto/);
+  });
+  it('acesso: a profissional vê os próprios, e a comissão de outra pessoa exige permissão', async () => {
+    const c = ctx(PROF, '2026-10-05', 'p2');
+    expect((await responderPedido(banco(dados).db, c, pedido())).estado).toBe('pronto');
+    expect((await responderPedido(banco(dados).db, c, pedido({ pessoa: 'Ana Souza' }))).estado).toBe('sem_acesso');
+    const gestora: PermissoesUsuario = { isOwner: false, papel: 'gestor', chaves: ['assistente.usar', 'financeiro.ver', 'agenda.ver_equipe'] };
+    const { db, chamadas } = banco(dados);
+    const r = relatorio(await responderPedido(db, ctx(gestora, '2026-10-05', 'g'), pedido({ indicador: 'comissoes' })), 'resumo');
+    expect(r.linhas.map(l => l.id)).not.toContain('comissoes');
+    expect(textoPuro(r.texto)).toContain('Bia Reis faturou');
+    expect(r.notas).toContain('Seu acesso não inclui a comissão de outras pessoas.');
+    expect(chamadas.map(x => x.tabela)).not.toContain('comissoes');
+  });
+  it('sem nome, o título diz que é do estúdio', async () => {
+    expect(relatorio(await responderPedido(banco().db, ctx(), { tipo: 'resumo', indicador: 'geral', periodo: SET }), 'resumo').titulo).toBe('Resumo do estúdio em setembro');
+  });
+});
+
+describe('entender: confere a pergunta com a equipe e os serviços', () => {
+  const time = [
+    { user_id: 'p1', ativo: true, user: { nome: 'Ana Paula Reis' } }, { user_id: 'p2', ativo: true, user: { nome: 'Thalia Prado' } },
+  ];
+  const estudio: Pedido = { tipo: 'resumo', indicador: 'faturamento', periodo: { chave: 'mes' } };
+  const db = () => banco({ empresa_membros: time, servicos: [{ id: 's1', nome: 'Lash Lifting' }] }).db;
+  const c = async (pergunta: string, p: Pedido | null = estudio, antes: Pedido | null = null, x = ctx()) =>
+    (await entender(db(), x, pergunta, p, antes)).conferencia;
+  it.each(['qual o bruto da thalia?', 'quero saber o da Thalia', 'e a THÁLIA', 'quanto a talia fez'])('nome que a IA esqueceu: %s', async q => {
+    expect(await c(q)).toEqual({ ok: true, pedido: { ...estudio, pessoa: 'Thalia' } });
+  });
+  it('duas com o mesmo primeiro nome: não escolhe uma por conta própria', async () => {
+    const duas = banco({ servicos: [] }).db;
+    const r = await entender(duas, ctx(), 'quanto a Ana faturou', { ...estudio, pessoa: 'Ana Lima' }, null);
+    expect(r.conferencia).toMatchObject({ ok: true, pedido: { pessoa: 'Ana' } });
+    expect(await responderPedido(duas, ctx(), { ...estudio, pessoa: 'Ana' })).toMatchObject({ estado: 'escolher_pessoa' });
+  });
+  it('sem o Financeiro: "quanto fiz" é da própria pessoa, e a dúvida não mostra quem é da equipe', async () => {
+    const eu = ctx(PROF, '2026-10-05', 'p2');
+    expect(await c('quanto eu faturei', estudio, null, eu)).toEqual({ ok: true, pedido: { ...estudio, pessoa: 'Thalia Prado' } });
+    for (const quem of [eu, ctx(PROF, '2026-10-05', 'sem-nome')]) {
+      for (const q of ['quanto ela faturou', 'quanto a anna fez', 'quanto o Rodrigo fez']) {
+        expect(JSON.stringify(await c(q, estudio, null, quem)), q).not.toMatch(/Ana|Clara/);
+      }
+    }
+  });
+  it('se a equipe não carregar, lança o erro em vez de responder sem conferir', async () => {
+    await expect(entender(banco({}, { erroEm: 'empresa_membros' }).db, ctx(), 'a Thalia', estudio, null)).rejects.toThrow();
+  });
+});
+
+describe('um serviço ou uma forma de pagamento só', () => {
+  const d = fixtureSetembro();
+  const feitos = d.agendamentos.filter(a => a.status === 'concluido' && a.servico?.nome);
+  const nome = feitos[0].servico!.nome;
+  it('o serviço filtrado tem o mesmo valor da linha dele no ranking', async () => {
+    const tudo = relatorio(await responderPedido(banco().db, ctx(), { tipo: 'comparar', agrupar: 'servico', periodo: SET }), 'comparar');
+    const so = relatorio(await responderPedido(banco().db, ctx(), { tipo: 'comparar', agrupar: 'servico', periodo: SET, servico: nome }), 'comparar');
+    const linha = tudo.comparacao.itens.find(i => i.nome === nome)!;
+    expect(so.comparacao.itens).toHaveLength(1);
+    expect(so.comparacao.total).toBe(linha.valor);
+    expect(so.comparacao.total).toBeLessThan(tudo.comparacao.total);
+    expect(so.titulo).toContain(nome);
+    expect(textoPuro(so.texto)).toContain(`${nome} somou`);
+  });
+  it('cartão = crédito + débito; Pix sozinho bate com a linha dele', async () => {
+    const p = (metodo?: 'cartao' | 'pix') => responderPedido(banco().db, ctx(), { tipo: 'comparar', agrupar: 'pagamento', periodo: SET, ...(metodo ? { metodo } : {}) });
+    const itens = relatorio(await p(), 'comparar').comparacao.itens;
+    const valor = (n: string) => itens.find(i => i.nome === n)!.valor;
+    expect(relatorio(await p('cartao'), 'comparar').comparacao.total).toBe(valor('Crédito') + valor('Débito'));
+    expect(relatorio(await p('pix'), 'comparar').comparacao.total).toBe(valor('Pix'));
+  });
+  it('sem movimento, diz de quê', async () => {
+    expect(await responderPedido(banco().db, ctx(), { tipo: 'comparar', agrupar: 'servico', periodo: SET, servico: 'Botox' }))
+      .toEqual({ estado: 'vazio', texto: 'Não houve atendimentos de Botox neste período.' });
+    expect(await responderPedido(banco().db, ctx(), { tipo: 'comparar', agrupar: 'pagamento', periodo: SET, metodo: 'dinheiro' }))
+      .toEqual({ estado: 'vazio', texto: 'Não houve pagamentos em dinheiro neste período.' });
+  });
+  it('taxas de cartão: o mesmo valor do Financeiro', async () => {
+    const k = calcularKpisFinanceiros(d, limitesMes('2026-09'));
+    const r = relatorio(await responderPedido(banco().db, ctx(), { tipo: 'resumo', indicador: 'taxas', periodo: SET }), 'resumo');
+    expect(r.linhas.find(l => l.id === 'taxas')?.valor).toBe(k.taxasCartao);
+    expect(textoPuro(r.texto)).toContain('as taxas de cartão somaram');
   });
 });
 

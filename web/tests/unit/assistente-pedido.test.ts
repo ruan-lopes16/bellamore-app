@@ -52,6 +52,17 @@ describe('validarPedido', () => {
     ['nome longo demais', { tipo: 'comparar', agrupar: 'servico', pessoa: 'a'.repeat(61) }],
   ])('recusa: %s', (_, x) => expect(v(x)).toBeNull());
 
+  it('o nome da pessoa nunca é descartado', () => {
+    const daBia = { tipo: 'resumo', indicador: 'faturamento', pessoa: 'Bia', periodo: { chave: 'mes' } };
+    expect(v({ tipo: 'resumo', indicador: 'faturamento', pessoa: 'Bia' })).toEqual(daBia);
+    // O ranking de uma pessoa só é o resumo dela.
+    expect(v({ tipo: 'comparar', agrupar: 'profissional', pessoa: 'Bia' })).toEqual(daBia);
+    // Lucro é do estúdio: com nome, mostra os números dela, com o aviso.
+    expect(v({ tipo: 'explicar_lucro', pessoa: 'Bia' })).toEqual({ ...daBia, indicador: 'lucro' });
+    expect(v({ tipo: 'resumo', pessoa: 'a'.repeat(61) })).toBeNull();
+    expect(v({ tipo: 'resumo', pessoa: 12 })).toBeNull();
+  });
+
   it('descarta campos que não são do tipo', () => {
     expect(v({ tipo: 'fora', pessoa: 'Bia', sql: 'select 1' })).toEqual({ tipo: 'fora' });
     expect(v({ tipo: 'ajuda', tema: 'inventado' })).toEqual({ tipo: 'ajuda', tema: 'outro' });
@@ -61,6 +72,7 @@ describe('validarPedido', () => {
     const pedidos: Pedido[] = [
       { tipo: 'simular_comissao', pessoa: 'Bia', percentual: 45, periodo: { chave: 'mes' } },
       { tipo: 'comparar', agrupar: 'cliente', periodo: { chave: 'custom', ini: '2026-11-01', fim: '2026-11-30' }, pessoa: 'Ana' },
+      { tipo: 'resumo', indicador: 'comissoes', periodo: { chave: 'mes_anterior' }, pessoa: 'Ana' },
       { tipo: 'clientes_ausentes' },
     ];
     for (const p of pedidos) expect(v(pedidoEmCampos(p))).toEqual(p);

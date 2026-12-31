@@ -44,6 +44,19 @@
 .as-espera i { width: 15px; height: 15px; border: 2.5px solid var(--color-border); border-top-color: var(--color-accent); border-radius: 50%; animation: as-gira 0.8s linear infinite; }
 @keyframes as-gira { to { rotate: 360deg; } }
 
+/* ── O que foi entendido ── */
+.as-entendi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-ink3); font-size: 13px; }
+.as-entendi > * { display: inline-flex; align-items: center; min-height: 32px; max-width: 100%; }
+.as-entendi > :is(label, b) { padding: 0 10px; border-radius: 9px; background: var(--color-bg2); color: var(--color-ink); font-weight: 600; }
+.as-entendi label { position: relative; gap: 5px; border: 1px solid var(--color-border); background: var(--color-surface); cursor: pointer; }
+.as-entendi label:hover { background: var(--color-primary-soft); }
+.as-entendi label:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.as-entendi label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-entendi label svg { flex: none; color: var(--color-ink3); }
+/* A lista do sistema fica por cima do texto, invisível: funciona igual no computador e no celular. */
+.as-entendi select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.as-entendi option { background: var(--color-surface); color: var(--color-ink); }
+
 /* ── Período, agrupamento e visual ── */
 .as-opcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .as-opcoes > span { width: 86px; color: var(--color-ink3); font-size: 13px; }
@@ -54,6 +67,8 @@
 .as-opcoes button[aria-pressed='true'] { border-color: transparent; background: var(--color-primary-soft); color: var(--color-ink); font-weight: 650; }
 
 /* ── Barras, tabela e lucro ── */
+.as-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-soft); }
+.as-total b { font-size: 18px; }
 .as-barras { display: grid; gap: 13px; }
 .as-barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
 .as-barras li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

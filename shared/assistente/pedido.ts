@@ -10,14 +10,16 @@ export const TIPOS_PEDIDO = [
 export const PERIODOS_PEDIDO = [
   'hoje', 'semana', 'mes', 'mes_anterior', 'trimestre', 'semestre', 'ano', 'custom',
 ] as const;
-const MESES = [
+export const MESES = [
   'janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ] as const;
 /** O que a IA pode escolher. Ela só diz o nome; as datas de ontem, semana passada e meses são calculadas aqui. */
 export const PERIODOS_IA = [...PERIODOS_PEDIDO, 'ontem', 'semana_passada', ...MESES] as const;
 export const AGRUPAMENTOS = ['profissional', 'servico', 'cliente', 'dia_semana', 'pagamento'] as const;
+/** Uma forma de pagamento só. 'cartao' = crédito e débito. */
+export const METODOS = ['pix', 'dinheiro', 'cartao', 'credito', 'debito', 'cortesia'] as const;
 export const INDICADORES = [
-  'geral', 'faturamento', 'lucro', 'despesas', 'comissoes', 'ticket_medio', 'atendimentos', 'faltas',
+  'geral', 'faturamento', 'lucro', 'despesas', 'taxas', 'comissoes', 'ticket_medio', 'atendimentos', 'faltas',
 ] as const;
 export const TEMAS_AJUDA = [
   'reabrir_comanda', 'fechar_comanda', 'agendar', 'bloquear_horario', 'cadastrar_cliente', 'saldo_cliente',
@@ -26,6 +28,7 @@ export const TEMAS_AJUDA = [
 
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number];
 export type Agrupamento = (typeof AGRUPAMENTOS)[number];
+export type MetodoPedido = (typeof METODOS)[number];
 export type Indicador = (typeof INDICADORES)[number];
 export type TemaAjuda = (typeof TEMAS_AJUDA)[number];
 export type PeriodoPedido =
@@ -33,11 +36,13 @@ export type PeriodoPedido =
   | { chave: 'custom'; ini: string; fim: string };
 
 export type Pedido =
-  | { tipo: 'resumo'; indicador: Indicador; periodo: PeriodoPedido }
-  | { tipo: 'comparar'; agrupar: Agrupamento; periodo: PeriodoPedido; pessoa?: string }
+  /** Com `pessoa`, só os números dela. */
+  | { tipo: 'resumo'; indicador: Indicador; periodo: PeriodoPedido; pessoa?: string }
+  /** `servico` e `metodo` limitam a conta a um serviço (ou parte do nome) ou a uma forma de pagamento. */
+  | { tipo: 'comparar'; agrupar: Agrupamento; periodo: PeriodoPedido; pessoa?: string; servico?: string; metodo?: MetodoPedido }
   | { tipo: 'explicar_lucro'; periodo: PeriodoPedido }
   | { tipo: 'simular_comissao'; pessoa: string; percentual: number; periodo: PeriodoPedido }
-  | { tipo: 'margem_servicos' }
+  | { tipo: 'margem_servicos'; servico?: string }
   | { tipo: 'clientes_ausentes' }
   | { tipo: 'ajuda'; tema: TemaAjuda }
   | { tipo: 'fora' };
@@ -61,7 +66,7 @@ function nome(v: unknown): string | null {
 }
 
 /** Mês pelo nome. Sem ano, é o mais recente que já começou. */
-function lerMes(mes: number, ano: unknown, hoje: string): PeriodoPedido | null {
+export function lerMes(mes: number, ano: unknown, hoje: string): PeriodoPedido | null {
   const [anoHoje, mesHoje] = hoje.split('-').map(Number);
   if (ano !== undefined && ano !== null && (typeof ano !== 'number' || !Number.isInteger(ano) || ano < 2000 || ano > anoHoje)) return null;
   const a = typeof ano === 'number' ? ano : mes > mesHoje ? anoHoje - 1 : anoHoje;
@@ -91,15 +96,20 @@ function lerPeriodo(b: Record<string, unknown>, hoje: string): PeriodoPedido | n
 
 /**
  * Confere o que veio da IA. Qualquer campo inválido devolve `null` ("não entendi"):
- * nunca completa um dado errado por conta própria.
+ * nunca completa um dado errado por conta própria. Um nome que não cabe no tipo escolhido nunca é
+ * descartado: a resposta sairia com os números do estúdio inteiro como se fossem da pessoa.
  */
 export function validarPedido(bruto: unknown, hoje: string): Pedido | null {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
   const b = bruto as Record<string, unknown>;
   const tipo = um(TIPOS_PEDIDO, b.tipo);
+  const vazio = (x: unknown) => x === undefined || x === null || x === '';
+  const servico = vazio(b.servico) ? undefined : nome(b.servico);
+  const metodo = vazio(b.metodo) ? undefined : um(METODOS, b.metodo);
+  if (servico === null || metodo === null) return null;
   switch (tipo) {
     case null: return null;
-    case 'margem_servicos':
+    case 'margem_servicos': return { tipo, ...(servico ? { servico } : {}) };
     case 'clientes_ausentes':
     case 'fora':
       return { tipo };
@@ -107,21 +117,29 @@ export function validarPedido(bruto: unknown, hoje: string): Pedido | null {
   }
   const periodo = lerPeriodo(b, hoje);
   if (!periodo) return null;
+  const pessoa = vazio(b.pessoa) ? undefined : nome(b.pessoa);
+  if (pessoa === null) return null;
+  const comNome = pessoa ? { pessoa } : {};
+  // Filtro que não cabe no tipo: melhor "não entendi" do que a conta sem ele.
+  if (servico && metodo) return null;
+  if ((servico || metodo) && (tipo === 'explicar_lucro' || tipo === 'simular_comissao')) return null;
   switch (tipo) {
-    case 'explicar_lucro': return { tipo, periodo };
+    // Lucro é do estúdio inteiro: com nome, vale o resumo da pessoa.
+    case 'explicar_lucro': return pessoa ? { tipo: 'resumo', indicador: 'lucro', periodo, pessoa } : { tipo, periodo };
     case 'resumo': {
       const indicador = b.indicador ? um(INDICADORES, b.indicador) : 'geral';
-      return indicador ? { tipo, indicador, periodo } : null;
+      if (indicador && servico) return { tipo: 'comparar', agrupar: 'servico', periodo, ...comNome, servico };
+      if (indicador && metodo) return { tipo: 'comparar', agrupar: 'pagamento', periodo, ...comNome, metodo };
+      return indicador ? { tipo, indicador, periodo, ...comNome } : null;
     }
     case 'comparar': {
       const agrupar = um(AGRUPAMENTOS, b.agrupar);
-      if (!agrupar) return null;
-      if (b.pessoa === undefined || b.pessoa === null || b.pessoa === '') return { tipo, agrupar, periodo };
-      const pessoa = nome(b.pessoa);
-      return pessoa ? { tipo, agrupar, periodo, pessoa } : null;
+      if (!agrupar || (servico && agrupar === 'pagamento') || (metodo && agrupar !== 'pagamento')) return null;
+      // Ranking de uma pessoa só é o resumo dela.
+      if (pessoa && agrupar === 'profissional' && !servico) return { tipo: 'resumo', indicador: 'faturamento', periodo, pessoa };
+      return { tipo, agrupar, periodo, ...comNome, ...(servico ? { servico } : {}), ...(metodo ? { metodo } : {}) };
     }
     case 'simular_comissao': {
-      const pessoa = nome(b.pessoa);
       const percentual = b.percentual;
       if (!pessoa || typeof percentual !== 'number' || !(percentual >= 0 && percentual <= 100)) return null;
       return { tipo, pessoa, percentual, periodo };

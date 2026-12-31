@@ -26,6 +26,10 @@ describe('acesso do Assistente', () => {
     for (const p of [resumo, simular, { tipo: 'explicar_lucro', periodo: mes }, { tipo: 'margem_servicos' }] as Pedido[]) expect(alcanceDoPedido(PROF, p)).toBe('negado');
     expect(alcanceDoPedido(PROF, { tipo: 'clientes_ausentes' })).toBe('tudo');
   });
+  it('resumo de uma pessoa: sem o Financeiro, só o próprio', () => {
+    expect(alcanceDoPedido(DONA, { ...resumo, pessoa: 'Bia' } as Pedido)).toBe('tudo');
+    expect(alcanceDoPedido(PROF, { ...resumo, pessoa: 'Bia' } as Pedido)).toBe('proprio');
+  });
   it('exige todas as permissões do tipo', () => {
     expect(alcanceDoPedido(pessoa('gestor', 'assistente.usar', 'financeiro.ver'), simular)).toBe('negado');
     expect(alcanceDoPedido(pessoa('gestor', 'assistente.usar', 'financeiro.ver', 'comissoes.ver_todas'), { tipo: 'margem_servicos' })).toBe('negado');

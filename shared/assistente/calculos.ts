@@ -188,6 +188,18 @@ export function margemPorServico(servicos: ServicoMargemRow[], comissoes: Comiss
 
 export type PessoaEquipe = { id: string; nome: string; ativo: boolean };
 
+const LIGACAO = new Set(['de', 'do', 'da', 'dos', 'das', 'com', 'e', 'em', 'no', 'na', 'a', 'o']);
+/** Palavras que identificam um serviço, sem acento, sem ligação e no singular simples. */
+export const palavrasDoServico = (t: string): string[] =>
+  normalizarBusca(t).split(/[^a-z0-9]+/).filter(w => w && !LIGACAO.has(w)).map(w => (w.length > 3 ? w.replace(/s$/, '') : w));
+
+/** O serviço tem todas as palavras do filtro? "sobrancelha" serve para "Design de Sobrancelha". */
+export function servicoCasa(servico: string | null | undefined, filtro: string): boolean {
+  const nome = palavrasDoServico(servico ?? '');
+  const alvo = palavrasDoServico(filtro);
+  return alvo.length > 0 && alvo.every(w => nome.includes(w));
+}
+
 /** Quem serve para o nome digitado: nome completo igual vence; senão, cada palavra começa alguma do nome. */
 export function acharPessoas(digitado: string, equipe: PessoaEquipe[]): PessoaEquipe[] {
   const alvo = normalizarBusca(digitado);

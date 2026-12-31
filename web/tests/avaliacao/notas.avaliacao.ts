@@ -19,8 +19,8 @@ const FOTOS: { arquivo: string; data?: string; total?: number; itens: [number, n
   { arquivo: 'nao-e-nota', itens: null },
 ];
 
-/** `NOTAS=simples,torta` envia só essas fotos. */
-it('fotos de nota ao modelo de imagem', async () => {
+/** Só roda com `npm run avaliar:notas` ou `NOTAS=simples,torta`: gasta a cota e não pode ir junto com as perguntas. */
+it.runIf(process.env.NOTAS || process.env.npm_lifecycle_event === 'avaliar:notas')('fotos de nota ao modelo de imagem', async () => {
   const cfg = configModelo(process.env);
   if (!cfg) throw new Error('Preencha CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_AI_TOKEN em web/.env.local');
   const escolhidas = process.env.NOTAS?.split(',');

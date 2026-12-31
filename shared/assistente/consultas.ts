@@ -3,7 +3,7 @@ import {
   buscarComDescontoRateado, buscarTodasOuLancar, carregarServicosExtras, COLUNAS_AGENDAMENTO_FIN,
   COLUNAS_AGENDAMENTO_FIN_LEGADO, type ClienteDb,
 } from '../kpis-financeiros-consultas';
-import type { AgendamentoFinRow, PagamentoFinRow, ServicoExtraFinRow } from '../kpis-financeiros';
+import type { AgendamentoFinRow, ComissaoFinRow, DadosFinanceiros, PagamentoFinRow, ServicoExtraFinRow } from '../kpis-financeiros';
 import type { FinanceiroFechamentoRow } from '../fechamentos-mensais';
 import { limitesDias, type Limites } from '../periodos';
 import type { ComissaoServicoRow, PessoaEquipe, ServicoMargemRow } from './calculos';
@@ -47,6 +47,13 @@ export async function carregarPessoas(db: ClienteDb, empresaId: string): Promise
   return linhas.filter(m => m.user?.nome).map(m => ({ id: m.user_id, nome: m.user!.nome!, ativo: m.ativo !== false }));
 }
 
+/** Nomes de todos os serviços, inclusive os desativados: os números antigos continuam sendo deles. */
+export async function carregarNomesDeServicos(db: ClienteDb, empresaId: string): Promise<string[]> {
+  const linhas = await buscarTodasOuLancar<{ nome: string | null }>((de, ate) => db.from('servicos')
+    .select('id, nome').eq('empresa_id', empresaId).order('nome').order('id').range(de, ate));
+  return [...new Set(linhas.map(s => s.nome?.trim()).filter((n): n is string => !!n))];
+}
+
 export function carregarServicosComMaterial(db: ClienteDb, empresaId: string): Promise<ServicoMargemRow[]> {
   return buscarTodasOuLancar<ServicoMargemRow>((de, ate) => db.from('servicos')
     .select('id, nome, preco, custo, duracao_minutos, insumos:servico_produtos(quantidade, produto:produtos(preco_custo))')
@@ -58,6 +65,25 @@ export function carregarComissoesPorServico(db: ClienteDb, empresaId: string, l:
     .select('id, valor_servico, valor_comissao, ajuste_descricao, agendamento:agendamentos(servico_id), item:comanda_itens(servico_id)')
     .eq('empresa_id', empresaId).gte('created_at', l.startIso).lte('created_at', l.endIso)
     .order('created_at').order('id').range(de, ate));
+}
+
+/** Agenda (todos os status), extras e comissões de uma pessoa. `comComissoes` falso não consulta comissões. */
+export async function carregarDadosDaPessoa(
+  db: ClienteDb, empresaId: string, l: Limites, profissionalId: string, comComissoes: boolean,
+): Promise<Pick<DadosFinanceiros, 'agendamentos' | 'servicosExtras' | 'comissoes'>> {
+  const dela = (x: { profissional_id: string | null }) => x.profissional_id === profissionalId;
+  const [agendamentos, extras, comissoes] = await Promise.all([
+    buscarComDescontoRateado<AgendamentoFinRow>(COLUNAS_AGENDAMENTO_FIN, COLUNAS_AGENDAMENTO_FIN_LEGADO, colunas => (de, ate) =>
+      db.from('agendamentos').select(colunas).eq('empresa_id', empresaId).eq('profissional_id', profissionalId)
+        .gte('data_hora_inicio', l.startIso).lte('data_hora_inicio', l.endIso)
+        .order('data_hora_inicio').order('id').range(de, ate)),
+    carregarServicosExtras(db, empresaId, l),
+    comComissoes ? buscarTodasOuLancar<ComissaoFinRow>((de, ate) => db.from('comissoes')
+      .select('id, profissional_id, valor_comissao, status, created_at').eq('empresa_id', empresaId).eq('profissional_id', profissionalId)
+      .gte('created_at', l.startIso).lte('created_at', l.endIso)
+      .order('created_at').order('id').range(de, ate)) : [],
+  ]);
+  return { agendamentos: agendamentos.filter(dela), servicosExtras: extras.filter(dela), comissoes: comissoes.filter(dela) };
 }
 
 /** Clientes com horário de hoje em diante (sem cancelado nem falta). */

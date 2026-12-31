@@ -321,5 +321,8 @@
 - A cota grátis é uma só para todos os estúdios e volta às 21h.
 - A conversa some ao recarregar. Relatórios salvos ficam para a próxima etapa.
 - "Quem posso chamar de volta" mostra a data da última visita, sem o serviço.
+- `shared/assistente/conferir.ts` compara o pedido da IA com a pergunta, a equipe e os serviços antes de calcular: o que foi citado e ficou de fora volta ao pedido ou vira pergunta. Apelido que não parece com o nome vira pergunta; palavra fora da lista `COMUNS` depois de "da", "com" etc. também, e por isso pode perguntar à toa.
+- Primeira medição com a IA real (2026-12-30, 200 perguntas): 192 certas pela conta do teste. As correções feitas depois ainda não foram medidas; a meta é zero resposta errada sem aviso e 95% de acerto em duas medições seguidas. Cerca de 300 perguntas por dia cabem na cota grátis.
+- Menu lateral (anterior ao Assistente): página aberta estreita e depois alargada fica sem o destaque da tela atual até trocar de tela (a medida em `Sidebar.tsx` só roda na troca de rota).
 - O app nativo não tem o Assistente.
 - Defeito antigo do menu lateral: se a janela começa estreita e depois é alargada, o item da tela atual fica invisível até trocar de tela.

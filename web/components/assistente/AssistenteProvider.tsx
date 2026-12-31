@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from 'next/navigation';
 import { pedidoEmCampos, type Pedido, type TipoPedido } from '@shared/assistente/pedido';
 import type { MotivoAssistente } from '@shared/assistente/evento';
+import type { Catalogo } from '@shared/assistente/conferir';
 import type { Resposta, Sugestao } from '@shared/assistente/relatorios';
 import type { Simulacao } from '@shared/assistente/calculos';
 import type { Frase } from '@shared/assistente/frase';
@@ -40,6 +41,8 @@ type Assistente = {
   escrita: boolean;
   usuario: PermissoesUsuario;
   mensagens: Mensagem[];
+  /** Equipe e serviços, para trocar a pessoa ou o serviço de uma resposta. Fica no aparelho. */
+  catalogo: Catalogo | null;
   ocupado: boolean;
   rascunho: string;
   escrever: (texto: string) => void;
@@ -77,17 +80,20 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
   const caminho = usePathname();
   const naTela = caminho === '/assistente';
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
+  const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [rascunho, escrever] = useState('');
   // O painel vale para a tela em que foi aberto: ao trocar de tela, fecha sozinho.
   const [painelEm, abrirEm] = useState<string | null>(null);
   // Mudou a empresa, a pessoa ou o acesso: a conversa antiga não pode continuar na tela.
   const acesso = JSON.stringify([empresaId, usuarioId, permissoes]);
   const [acessoVisto, verAcesso] = useState(acesso);
-  if (acesso !== acessoVisto) { verAcesso(acesso); setMensagens([]); escrever(''); }
+  if (acesso !== acessoVisto) { verAcesso(acesso); setMensagens([]); setCatalogo(null); escrever(''); }
   const proximo = useRef(0);
   /** Última execução de cada mensagem: resposta atrasada de um pedido antigo é ignorada. */
   const vezes = useRef(new Map<number, number>());
   const envio = useRef<AbortController | null>(null);
+  /** Acesso para o qual o catálogo já foi pedido. */
+  const temCatalogo = useRef<string | null>(null);
   useEffect(() => () => envio.current?.abort(), []);
 
   const trocar = useCallback((id: number, mudanca: Partial<Mensagem>) => {
@@ -103,15 +109,18 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
     const vale = comecar(id);
     trocar(id, { estado: 'buscando', tipo: pedido.tipo, pedido, pessoaId, erro: undefined, motivo: undefined });
     try {
-      const { responderPedido } = await import('@shared/assistente/relatorios');
+      const { responderPedido, carregarCatalogo } = await import('@shared/assistente/relatorios');
       // Já trocaram de opção: não vale a pena consultar.
       if (!vale()) return;
-      const resposta = await responderPedido(createClient(), { empresaId, usuarioId, permissoes, hoje: hojeBRT() }, pedido, pessoaId);
+      const ctx = { empresaId, usuarioId, permissoes, hoje: hojeBRT() };
+      // Só para as listas de troca: se falhar, a resposta sai do mesmo jeito, sem elas.
+      if (!temCatalogo.current) { temCatalogo.current = acesso; carregarCatalogo(createClient(), ctx).then(c => { if (temCatalogo.current === acesso) setCatalogo(c); }, () => { temCatalogo.current = null; }); }
+      const resposta = await responderPedido(createClient(), ctx, pedido, pessoaId);
       if (vale()) trocar(id, { estado: 'pronta', resposta });
     } catch {
       if (vale()) trocar(id, { estado: 'erro', resposta: undefined, erro: 'Não consegui buscar os números. Confira a conexão.' });
     }
-  }, [comecar, trocar, empresaId, usuarioId, permissoes]);
+  }, [comecar, trocar, empresaId, usuarioId, permissoes, acesso]);
 
   const enviar = useCallback(async (id: number, texto: string, antes: Mensagem | undefined) => {
     const vale = comecar(id);
@@ -126,14 +135,30 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
       );
       if (!vale()) return;
       if (!r.ok) { trocar(id, { estado: 'erro', erro: r.texto, motivo: r.motivo }); return; }
-      const pedido: Pedido = r.pedido ?? { tipo: 'fora' };
+      let pedido: Pedido;
+      try {
+        const { entender } = await import('@shared/assistente/relatorios');
+        const { conferencia: c, catalogo: lido } = await entender(
+          createClient(), { empresaId, usuarioId, permissoes, hoje: hojeBRT() }, texto, r.pedido, antes?.pedido ?? null,
+        );
+        if (!vale()) return;
+        temCatalogo.current = acesso;
+        setCatalogo(lido);
+        if (!c.ok) { trocar(id, { estado: 'pronta', resposta: { estado: 'confirmar', texto: c.texto, opcoes: c.opcoes } }); return; }
+        pedido = c.pedido;
+      } catch {
+        // Sem conferir, a resposta poderia ser de outra coisa: melhor mostrar o erro.
+        if (vale()) trocar(id, { estado: 'erro', erro: 'Não consegui buscar os números. Confira a conexão.' });
+        return;
+      }
+      if (!vale()) return;
       // "E em novembro?" sobre a mesma pessoa: aproveita a escolha já feita na tela.
       const mesma = antes?.pedido && 'pessoa' in pedido && 'pessoa' in antes.pedido && pedido.pessoa === antes.pedido.pessoa;
       await executar(id, pedido, mesma ? antes.pessoaId : undefined);
     } catch {
       // Cancelada pela pessoa: `parar` ou `nova` já cuidaram da mensagem.
     }
-  }, [comecar, trocar, executar, empresaId]);
+  }, [comecar, trocar, executar, empresaId, usuarioId, permissoes, acesso]);
 
   const criar = useCallback((pergunta: string, estado: Mensagem['estado']) => {
     const id = ++proximo.current;
@@ -154,7 +179,7 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
   const valor = useMemo<Assistente>(() => {
     const antesDe = (id: number) => mensagens.findLast(m => m.id < id && !semContexto(m.pedido));
     return {
-      liberado, escrita, usuario: permissoes, mensagens, ocupado, rascunho, escrever,
+      liberado, escrita, usuario: permissoes, mensagens, catalogo, ocupado, rascunho, escrever,
       perguntar(texto) {
         const pergunta = texto.trim();
         if (!pergunta || ocupado || !escrita) return;
@@ -190,7 +215,7 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
       },
       fechar() { abrirEm(null); },
     };
-  }, [liberado, escrita, permissoes, mensagens, ocupado, rascunho, painel, naTela, caminho, criar, enviar, executar, parar]);
+  }, [liberado, escrita, permissoes, mensagens, catalogo, ocupado, rascunho, painel, naTela, caminho, criar, enviar, executar, parar]);
 
   return <Ctx.Provider value={valor}>{children}{painel && <PainelAssistente />}</Ctx.Provider>;
 }
