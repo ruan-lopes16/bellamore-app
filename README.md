@@ -26,6 +26,7 @@ Pressione **?** fora de um campo de edição ou abra o ícone de teclado na barr
 | Buscar uma tela, serviço ou cliente | **Ctrl+K** ou **⌘K**, digite e pressione **Enter** |
 | Criar um agendamento | **Alt+Shift+A** ou **Ctrl+K** seguido de **Enter** com a busca vazia |
 | Abrir a Comanda | **Alt+Shift+C** |
+| Abrir ou fechar o Assistente | **Ctrl+I** ou **⌘I** |
 | Dia, Semana ou Mês, na Agenda e na Comanda | **D**, **S** ou **M** |
 | Período anterior, próximo ou hoje, na Agenda e na Comanda | **[**, **]** ou **H** |
 | Buscar na Agenda ou na Comanda | **/** (na Comanda, também **Alt+Shift+B**) |
@@ -466,6 +467,9 @@ Estoque → "Comprei" chama `registrar_compra_estoque`, tudo ou nada: cadastra p
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...   # Apenas server-side (API Routes)
+CLOUDFLARE_ACCOUNT_ID=...                # Assistente; apenas server-side
+CLOUDFLARE_AI_TOKEN=...                  # Assistente; apenas server-side, nunca NEXT_PUBLIC_
+# Opcionais, "principal,reserva": ASSISTENTE_MODELO_SIMPLES, ASSISTENTE_MODELO_AVANCADO, ASSISTENTE_MODELO_IMAGEM
 ```
 
 > ⚠️ **Nunca expor `SUPABASE_SERVICE_ROLE_KEY` no client.** Ele é usado apenas em `/api/profissionais/route.ts` para atualizar `auth.users`.
@@ -508,6 +512,8 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `116_metas_por_mes.sql` | Meta de faturamento própria de cada mês; mês sem meta usa a geral |
 | `117_email_cadastrado.sql` | "Esqueci minha senha" confere se o e-mail tem conta antes de enviar (com limite de consultas) |
 | `118_categorias_editaveis.sql` | Categorias de serviço todas da empresa: converte as antigas fixas em uso e impede excluir a que tem serviços (aplicar depois da 117) |
+| `119_assistente_permissao.sql` | Permissão "Usar o Assistente" (aplicar depois da 118) |
+| `120_assistente_faturamento_equipe.sql` | Permissão "Ver o faturamento da equipe no Assistente", desligada por padrão (aplicar depois da 119) |
 
 ---
 

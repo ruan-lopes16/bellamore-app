@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as Tecl
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUpRight, Bell, CalendarPlus, ChevronDown, ChevronRight, Keyboard, LogOut, Search,
+  ArrowUpRight, Bell, CalendarPlus, ChevronDown, ChevronRight, Keyboard, LogOut, MessagesSquare, Search,
   Settings, ShoppingBag, Tag, UserRound, X,
 } from 'lucide-react';
 import { buscarNoCatalogo, carregarBuscaGlobal } from '@shared/busca-global';
@@ -15,6 +15,7 @@ import { atalhosLigados } from '@/lib/aparelho';
 import { camadaAberta, letraAtalho } from '@/lib/atalhosTeclado';
 import { SETORES_NAV, RODAPE_NAV, type ItemNav } from '@/lib/navegacao';
 import { createClient } from '@/lib/supabase/client';
+import { useAssistente } from './assistente/AssistenteProvider';
 import { Janela } from './Janela';
 import { Retrato } from './Retrato';
 import SeletorEmpresa, { type OpcaoEmpresa } from './SeletorEmpresa';
@@ -29,7 +30,8 @@ type Props = {
   sair: () => Promise<void>;
 };
 
-type Resultado = ItemNav & { grupo: 'Tela' | 'Cliente' | 'Serviço' | 'Ação'; apoio?: string };
+type Resultado = ItemNav & { grupo: 'Tela' | 'Cliente' | 'Serviço' | 'Ação' | 'Assistente'; apoio?: string };
+const PERGUNTAR = '#assistente';
 
 /** As telas da busca usam o mesmo catálogo e as mesmas permissões do menu. */
 function destinos(permissoes: PermissoesUsuario, texto: string): Resultado[] {
@@ -63,6 +65,8 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
   const [termo, alterar] = useState('');
   const [selecao, selecionar] = useState(0);
   const texto = termo.trim();
+  const { liberado, escrita, abrir } = useAssistente();
+  const perguntavel = liberado && escrita && !!texto;
   const id = useId();
   const consulta = useQuery({
     queryKey: ['busca-geral', empresaId, perfil.id, permissoes.chaves],
@@ -73,7 +77,7 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
     refetchOnWindowFocus: false,
   });
 
-  const resultados = useMemo(() => {
+  const encontrados = useMemo(() => {
     const itens = destinos(permissoes, texto);
     if (!texto || !consulta.data) return itens;
     const { clientes, servicos } = buscarNoCatalogo(consulta.data, texto);
@@ -88,6 +92,15 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
     }
     return itens;
   }, [consulta.data, permissoes, texto]);
+  // Sempre por último, e só leva o texto para o campo: um nome digitado com pressa não sai do app.
+  const resultados: Resultado[] = perguntavel
+    ? [...encontrados, { grupo: 'Assistente', icon: MessagesSquare, label: `Perguntar “${texto}”`, href: PERGUNTAR }]
+    : encontrados;
+  const escolher = (href: string) => {
+    if (href !== PERGUNTAR) return ir(href);
+    fechar();
+    abrir(texto);
+  };
 
   const foco = Math.max(0, Math.min(selecao, resultados.length - 1));
   const opcao = id + '-item-' + foco;
@@ -105,7 +118,7 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
           value={termo} onChange={e => { alterar(e.target.value); selecionar(0); }}
           onKeyDown={e => {
             if (!resultados.length || e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) ir(resultados[foco].href); }
+            if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) escolher(resultados[foco].href); }
             if (e.key === 'Home' || e.key === 'End') {
               e.preventDefault();
               selecionar(e.key === 'Home' ? 0 : resultados.length - 1);
@@ -120,7 +133,7 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
       <div id="achados" role="listbox" aria-label="Resultados" aria-busy={consulta.isFetching}>
         {resultados.map(({ href, label, grupo, icon: Icon, apoio }, i) => (
           <button type="button" key={href} id={id + '-item-' + i} role="option" aria-selected={foco === i} tabIndex={-1}
-            onPointerMove={e => { if (e.pointerType === 'mouse') selecionar(i); }} onClick={() => ir(href)}>
+            onPointerMove={e => { if (e.pointerType === 'mouse') selecionar(i); }} onClick={() => escolher(href)}>
             {grupo === 'Cliente' ? <Retrato nome={label} tam={28} /> : <Icon size={17} />}
             <span>{label}{apoio && <small className="block">{apoio}</small>}</span>
             <small>{grupo}</small><ArrowUpRight size={15} />
@@ -131,7 +144,7 @@ function Busca({ empresaId, perfil, permissoes, fechar, ir, instantanea }: Pick<
         <div role="status" className="sem-resultados">
           {consulta.isLoading ? 'Buscando clientes e serviços…' : consulta.isError ? (
             <>Não foi possível consultar os cadastros. <button type="button" className="font-semibold underline" onClick={() => consulta.refetch()}>Tentar de novo</button></>
-          ) : !resultados.length ? 'Nenhum resultado. Tente parte do nome ou o telefone da cliente.' : null}
+          ) : !encontrados.length ? 'Nenhum resultado. Tente parte do nome ou o telefone da cliente.' : null}
         </div>
       )}
     </Janela>
@@ -145,6 +158,7 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
   const caminho = usePathname();
   const papel = permissoes.isOwner ? 'Proprietária' : permissoes.papel === 'gestor' ? 'Gestão' : 'Profissional';
   const nome = perfil.nome || 'Meu perfil';
+  const assistente = useAssistente();
 
   useEffect(() => {
     function teclado(e: KeyboardEvent) {
@@ -152,6 +166,13 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
       const letra = letraAtalho(e);
       const busca = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && letra === 'k';
       const rapido = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && ['a', 'c'].includes(letra);
+      const perguntar = assistente.liberado && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && letra === 'i';
+      if (perguntar) {
+        e.preventDefault();
+        if (assistente.painel) assistente.fechar();
+        else if (!menu && !camadaAberta()) assistente.abrir();
+        return;
+      }
       const ajuda = e.key === '?' && atalhosLigados() && !e.altKey && !e.ctrlKey && !e.metaKey &&
         !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[role=combobox]'));
       if (!busca && !rapido && !ajuda) return;
@@ -170,7 +191,7 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
     }
     window.addEventListener('keydown', teclado);
     return () => window.removeEventListener('keydown', teclado);
-  }, [caminho, menu, router]);
+  }, [assistente, caminho, menu, router]);
 
   const fechar = () => mostrar(null);
   const ir = (url: string) => { fechar(); router.push(url); };
@@ -184,6 +205,10 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
         </button>
         <button type="button" className="icone bm-atalhos" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)"
           aria-haspopup="dialog" aria-keyshortcuts="?" onClick={() => mostrar('ajuda')}><Keyboard size={20} /></button>
+        {assistente.liberado && (
+          <button type="button" className="icone" aria-label="Perguntar ao Assistente" title="Assistente (Ctrl I)"
+            aria-haspopup="dialog" aria-keyshortcuts="Control+I Meta+I" onClick={() => assistente.abrir()}><MessagesSquare size={20} /></button>
+        )}
         <button type="button" className="icone avisos" aria-label={alertas ? 'Notificações, há avisos novos' : 'Notificações'}
           title="Notificações" onClick={() => ir('/notificacoes')}>
           <Bell size={20} />{alertas > 0 && <i />}
@@ -203,6 +228,7 @@ export function BarraEstudio({ perfil, permissoes, empresaId, empresaNome, vincu
           <h3>Navegação</h3>
           <dl>
             <div><dt>Busca geral</dt><dd><kbd>Ctrl + K</kbd> ou <kbd>⌘ + K</kbd></dd></div>
+            {assistente.liberado && <div><dt>Perguntar ao Assistente</dt><dd><kbd>Ctrl + I</kbd> ou <kbd>⌘ + I</kbd></dd></div>}
             <div><dt>Novo agendamento</dt><dd><kbd>Alt + Shift + A</kbd></dd></div>
             <div><dt>Abrir Comanda</dt><dd><kbd>Alt + Shift + C</kbd></dd></div>
             <div><dt>Ver estes atalhos</dt><dd><kbd>?</kbd></dd></div>

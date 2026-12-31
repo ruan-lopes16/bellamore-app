@@ -72,6 +72,9 @@
 - No Início do celular, a próxima cliente é um card (2026-12-30).
 - No Novo agendamento, Serviço vem antes de Pacote (2026-12-30).
 - Categorias de serviço são da empresa, todas com editar e excluir, sem cadeado: as que vinham prontas viraram sugestões (na criação do estúdio, em Serviços e no cadastro do serviço). Categoria com serviços não pode ser excluída, e a tela diz quantos são (2026-12-30).
+- Assistente (IA): só modelos gratuitos, com reserva e streaming. A IA só entende a pergunta; o app calcula e nunca envia números do estúdio. Sem limite de perguntas por estúdio, mesmo com a cota grátis dividida entre todos (2026-12-30).
+- Assistente: a resposta traz só o que foi pedido. Detalhes e comparação com o período anterior ficam em botões, e a comparação só vem aberta quando a pergunta pede (2026-12-30).
+- São três Assistentes, com regras próprias em `shared/assistente/acesso.ts`, mais fechadas que as das telas. Profissional: só os próprios números, as clientes que atendeu e ajuda. Gestora: agenda, atendimentos, faltas, clientes e os próprios valores; faturamento da equipe só com a permissão extra (120), desligada por padrão. Lucro, despesas, taxas, margem, simulação e comissão das outras são só da dona (2026-12-30).
 
 ---
 
@@ -314,3 +317,16 @@
 - O resumo das 07:00 da profissional mostra a comissão do dia, que nesse horário costuma ser R$ 0,00.
 - Lembretes (branch `fix/lembretes-pwa`, trazida para cá): a 115 dela ficou de fora, porque `trg_agendamento_novo_aviso` já refaz o aviso ao remarcar. O aviso vale até a hora do início; quem marca com menos de 5 minutos pode não receber, porque o cron roda a cada 5. Só o web push repete a tentativa em falha passageira; o app nativo, não.
 - Web conferido no navegador com dados fictícios (claro, escuro, computador e celular). O app não teve verificação visual, só tipos e testes.
+
+### 2026-12-30 — Assistente: perguntas e relatórios (119)
+- A 119 precisa ser aplicada depois da 118. Sem ela, só a dona vê o Assistente. Sem a chave da Cloudflare, o campo fica desligado e as perguntas prontas funcionam.
+- A cota grátis é uma só para todos os estúdios e volta às 21h.
+- A conversa some ao recarregar. Relatórios salvos ficam para a próxima etapa.
+- "Quem posso chamar de volta" mostra a data da última visita, sem o serviço.
+- `shared/assistente/conferir.ts` compara o pedido da IA com a pergunta, a equipe e os serviços antes de calcular: o que foi citado e ficou de fora volta ao pedido ou vira pergunta. Apelido que não parece com o nome vira pergunta; palavra fora da lista `COMUNS` depois de "da", "com" etc. também, e por isso pode perguntar à toa.
+- Primeira medição com a IA real (2026-12-30, 200 perguntas): 192 certas pela conta do teste. As correções feitas depois ainda não foram medidas; a meta é zero resposta errada sem aviso e 95% de acerto em duas medições seguidas. Cerca de 300 perguntas por dia cabem na cota grátis.
+- Menu lateral (anterior ao Assistente): página aberta estreita e depois alargada fica sem o destaque da tela atual até trocar de tela (a medida em `Sidebar.tsx` só roda na troca de rota).
+- `lerSemIA` (`conferir.ts`) lê a pergunta clara sem gastar a cota; palavra desconhecida ou ambígua vai para a IA. A avaliação com a IA real envia só as que o app não lê.
+- A 120 precisa ser aplicada depois da 119. Sem ela, os três Assistentes funcionam, mas a permissão "Ver o faturamento da equipe no Assistente" não salva. As regras valem só no Assistente: gestora com "Ver Financeiro" continua vendo lucro e despesas na tela Financeiro.
+- O app nativo não tem o Assistente.
+- Defeito antigo do menu lateral: se a janela começa estreita e depois é alargada, o item da tela atual fica invisível até trocar de tela.

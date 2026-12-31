@@ -9,6 +9,8 @@ import ErroPermissoes from '@/components/ErroPermissoes';
 import TravaSessao from '@/components/TravaSessao';
 import ErroVinculos from '@/components/ErroVinculos';
 import { EmpresaAtivaProvider } from '@/components/EmpresaAtivaProvider';
+import { AssistenteProvider } from '@/components/assistente/AssistenteProvider';
+import { configModelo } from '@/lib/assistente/cloudflare';
 import type { PermissoesUsuario } from '@shared/permissoes';
 
 /** Permissões que falharam ao carregar: o menu mostra só o que não depende de chave. */
@@ -35,6 +37,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <TravaSessao userId={ctx.user.id} empresaId={empresaId} permissoes={permissoes}>
     <div className="bm-estudio min-h-screen" style={{ background: 'var(--color-bg)' }}>
+      {/* Só diz se a chave existe; ela nunca sai do servidor. */}
+      <AssistenteProvider empresaId={empresaId} usuarioId={ctx.user.id} permissoes={permissoes ?? NADA_LIBERADO} escrita={configModelo(process.env) !== null}>
       <a className="bm-pular" href="#conteudo-principal">Pular para o conteúdo</a>
       <Sidebar
         perfil={perfil}
@@ -68,6 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </PermissoesProvider>
         </EmpresaAtivaProvider>
       </main>
+      </AssistenteProvider>
     </div>
     </TravaSessao>
   );

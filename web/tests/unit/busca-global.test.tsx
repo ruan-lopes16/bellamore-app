@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { carregarBuscaGlobal, buscarNoCatalogo, type CatalogoBusca } from '@shared/busca-global';
 import type { PermissoesUsuario } from '@shared/permissoes';
 import { BarraEstudio } from '@/components/BarraEstudio';
+import { AssistenteProvider, useAssistente } from '@/components/assistente/AssistenteProvider';
 
 const { push, createClient } = vi.hoisted(() => ({ push: vi.fn(), createClient: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/dashboard' }));
@@ -111,7 +112,14 @@ describe('Busca global compartilhada', () => {
 
 const dona: PermissoesUsuario = { isOwner: true, papel: null, chaves: [] };
 
-function abrirBarra(permissoes = dona, db = banco()) {
+/** Mostra o que a barra pediu ao Assistente. */
+function Espia() {
+  const { painel, rascunho, mensagens } = useAssistente();
+  return <output data-testid="assistente">{JSON.stringify([painel, rascunho, mensagens.length])}</output>;
+}
+const doAssistente = () => JSON.parse(screen.getByTestId('assistente').textContent!);
+
+function abrirBarra(permissoes = dona, db = banco(), escrita = true) {
   createClient.mockReturnValue(db);
   vi.stubGlobal('scrollTo', vi.fn());
   const dialogo = HTMLDialogElement.prototype;
@@ -119,8 +127,11 @@ function abrirBarra(permissoes = dona, db = banco()) {
   dialogo.close ??= function () { this.open = false; };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <BarraEstudio perfil={{ id: 'p1', nome: 'Lia', foto_url: null }} permissoes={permissoes}
-        empresaNome="Estúdio" empresaId="e1" vinculos={[]} sair={vi.fn()} alertas={0} />
+      <AssistenteProvider empresaId="e1" usuarioId="p1" permissoes={permissoes} escrita={escrita}>
+        <BarraEstudio perfil={{ id: 'p1', nome: 'Lia', foto_url: null }} permissoes={permissoes}
+          empresaNome="Estúdio" empresaId="e1" vinculos={[]} sair={vi.fn()} alertas={0} />
+        <Espia />
+      </AssistenteProvider>
     </QueryClientProvider>,
   );
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
@@ -219,5 +230,39 @@ describe('Barra do estúdio', () => {
     fireEvent.click(tentar);
     fireEvent.click(await screen.findByRole('option', { name: /Hidratação/ }));
     expect(push).toHaveBeenCalledWith('/servicos?busca=' + encodeURIComponent(catalogo.servicos[0].nome));
+  });
+
+  it('oferece a pergunta por último e só leva o texto ao campo, sem enviar', async () => {
+    const campo = abrirBarra();
+    expect(screen.queryByRole('option', { name: /Perguntar/ })).toBeNull();
+    fireEvent.change(campo, { target: { value: 'julia' } });
+    await screen.findByRole('option', { name: /Júlia Costa/ });
+    const opcoes = screen.getAllByRole('option');
+    expect(opcoes[0]).toHaveTextContent('Júlia Costa');
+    expect(opcoes.at(-1)).toHaveTextContent('Perguntar “julia”');
+    fireEvent.click(opcoes.at(-1)!);
+    expect(doAssistente()).toEqual([true, 'julia', 0]);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sem a chave da IA ou sem a permissão, a busca não oferece a pergunta', () => {
+    fireEvent.change(abrirBarra(dona, banco(), false), { target: { value: 'julia' } });
+    expect(screen.queryByRole('option', { name: /Perguntar/ })).toBeNull();
+    cleanup();
+    fireEvent.change(abrirBarra({ isOwner: false, papel: 'profissional', chaves: [] }), { target: { value: 'julia' } });
+    expect(screen.queryByRole('option', { name: /Perguntar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Perguntar ao Assistente' })).toBeNull();
+  });
+
+  it('Ctrl+I abre e fecha o Assistente, e cede a vez a outra janela aberta', () => {
+    abrirBarra();
+    const atalho = { key: 'i', ctrlKey: true };
+    fireEvent.keyDown(window, atalho);
+    expect(doAssistente()[0]).toBe(false);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(window, atalho);
+    expect(doAssistente()[0]).toBe(true);
+    fireEvent.keyDown(window, atalho);
+    expect(doAssistente()[0]).toBe(false);
   });
 });
