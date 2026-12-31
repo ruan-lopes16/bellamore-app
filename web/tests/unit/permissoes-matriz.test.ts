@@ -8,7 +8,7 @@ import {
 
 /**
  * Matriz de permissões (web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md): tela e banco
- * de acordo nas 28 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
+ * de acordo nas 29 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
  */
 const raiz = join(process.cwd(), '..');
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8');
@@ -37,10 +37,12 @@ const sql093 = ler('supabase/migrations/093_alinhamentos_finais.sql');
 const matriz = ler('web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md');
 
 /**
- * Chaves que nenhuma policy/função confere, com o motivo. Vazio desde a 090: comanda.editar_fechada
- * (antes F1, só tela) passou a ser conferida em editar_comanda.
+ * Chaves que nenhuma policy/função confere, com o motivo. comanda.editar_fechada (antes F1, só tela)
+ * passou a ser conferida em editar_comanda na 090.
  */
-const SO_TELA: Partial<Record<ChavePermissao, string>> = {};
+const SO_TELA: Partial<Record<ChavePermissao, string>> = {
+  'assistente.usar': 'não protege nenhuma tabela: a rota /api/assistente chama tem_permissao antes da IA',
+};
 
 describe('matriz de permissões — catálogo', () => {
   it('toda chave usada na tela (web e app) existe no catálogo', () => {

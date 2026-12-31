@@ -19,7 +19,8 @@ describe('permissaoDaRota — o mesmo mapa dos layouts do web (exigirAcesso)', (
     });
   }
 
-  it('o mapa tem as 5 guardas do web', () => {
+  it('o mapa tem as 6 guardas do web', () => {
+    expect(permissaoDaRota('/assistente')).toBe('assistente.usar');
     expect(permissaoDaRota('/equipe')).toBe('equipe.gerenciar');
     expect(permissaoDaRota('/estoque')).toBe('estoque.acessar');
     expect(permissaoDaRota('/financeiro')).toBe('financeiro.ver');

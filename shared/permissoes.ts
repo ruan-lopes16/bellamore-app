@@ -2,7 +2,7 @@
  * Permissões configuráveis por papel e por pessoa
  * (spec docs/superpowers/specs/2026-10-02-permissoes-configuraveis-design.md).
  *
- * Fonte única do catálogo. A migration 113 (antes, a 083) repete as chaves (`permissoes_chaves()`) e os
+ * Fonte única do catálogo. A migration 119 (antes, a 113 e a 083) repete as chaves (`permissoes_chaves()`) e os
  * padrões (`permissao_padrao()`) em SQL — o teste `permissoes-migration.test.ts` trava as
  * duas listas iguais. Ao criar uma chave: catálogo aqui + migration nova com as duas funções.
  *
@@ -13,7 +13,7 @@ export type Papel = 'gestor' | 'profissional';
 
 export const GRUPOS_PERMISSAO = [
   'Agenda', 'Clientes', 'Comanda', 'Vendas', 'Serviços e pacotes',
-  'Estoque', 'Financeiro', 'Equipe e comissões', 'Configurações',
+  'Estoque', 'Financeiro', 'Equipe e comissões', 'Assistente', 'Configurações',
 ] as const;
 export type GrupoPermissao = (typeof GRUPOS_PERMISSAO)[number];
 
@@ -56,6 +56,7 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'equipe.ver_acessos', grupo: 'Equipe e comissões', rotulo: 'Ver últimos acessos', descricao: 'Mostra na tela Equipe quem entrou na conta por último. Exige também "Convidar, editar e desativar pessoas da equipe". A dona sempre vê.', padrao: { gestor: false, profissional: false } },
   { chave: 'comissoes.ver_todas', grupo: 'Equipe e comissões', rotulo: 'Ver comissões de todas', descricao: 'A própria comissão é sempre liberada.', padrao: SIM_NAO },
   { chave: 'comissoes.pagar', grupo: 'Equipe e comissões', rotulo: 'Pagar comissões', descricao: '', padrao: SIM_NAO },
+  { chave: 'assistente.usar', grupo: 'Assistente', rotulo: 'Usar o Assistente', descricao: 'Perguntar com as próprias palavras. As respostas seguem as outras permissões da pessoa.', padrao: SIM_NAO },
   { chave: 'config.taxas', grupo: 'Configurações', rotulo: 'Editar taxas de reserva, cancelamento e maquininha', descricao: 'Os demais dados da empresa são só da dona.', padrao: SIM_NAO },
 ] as const satisfies readonly DefPermissao[];
 
@@ -99,6 +100,7 @@ const ROTAS_COM_GUARDA: Readonly<Record<string, Acesso>> = {
   // Web (exigirAcesso) — também valem no app, com o mesmo nome de rota.
   equipe: 'equipe.gerenciar',
   estoque: 'estoque.acessar',
+  assistente: 'assistente.usar',
   financeiro: 'financeiro.ver',
   relatorios: 'financeiro.ver',
   vendas: 'vendas.acessar',

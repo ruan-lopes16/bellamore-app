@@ -1,6 +1,6 @@
 # Matriz de permissões: tela × banco (2026-10-14)
 
-Revisão das 28 chaves (27 na data; a 28ª entrou na 113, em 2026-12-26) de `shared/permissoes.ts` nas duas plataformas (web/PWA e app Expo) e no banco.
+Revisão das 29 chaves (27 na data; a 28ª entrou na 113, em 2026-12-26, e a 29ª na 119) de `shared/permissoes.ts` nas duas plataformas (web/PWA e app Expo) e no banco.
 O banco considera a **última definição** de cada policy (migrations 083–089 sobre o estado de produção
 de `2026-10-02-pg-policies-producao.csv`). A trava está no teste `web/tests/unit/permissoes-matriz.test.ts`.
 
@@ -42,6 +42,7 @@ SELECT ainda não mostrava a comanda recém-criada para ela.
 | 26 | `comissoes.pagar` | Comissões, Equipe, Relatórios | `comissoes`, `equipe`, `relatorios`, `useRelatorios` | `comissoes: gestor ou owner atualiza` | ✔/✘ | OK |
 | 27 | `config.taxas` | Configurações, `CartoesConfig` | `configuracoes`, `CartoesConfig` | `empresas: gestor pode atualizar` + trigger só `taxa_*`, `cartao_*` ALL | ✔/✘ | OK |
 | 28 | `equipe.ver_acessos` | Equipe (cartão Últimos acessos) | `equipe` | `listar_ultimos_acessos` (113); a tabela `acessos_login` não tem policy | ✘/✘ | OK |
+| 29 | `assistente.usar` | `/api/assistente` | — | Nenhuma policy: a rota chama `tem_permissao` (119) | ✔/✘ | OK. Só tela e rota |
 
 Gates por papel que ficaram, de propósito: o painel de Permissões e o selo de exceções (`papel === 'gestor'`)
 espelham `salvar_permissoes`; e `podeAtribuirRole(..., 'gestor')` equivale a `pode('dona')`. Mudar o papel

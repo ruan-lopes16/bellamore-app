@@ -12,9 +12,9 @@ const PADRAO_PROFISSIONAL = [
 ].sort();
 
 describe('catálogo', () => {
-  it('tem 28 chaves únicas, todas com rótulo e grupo', () => {
-    expect(CHAVES_PERMISSAO).toHaveLength(28);
-    expect(new Set(CHAVES_PERMISSAO).size).toBe(28);
+  it('tem 29 chaves únicas, todas com rótulo e grupo', () => {
+    expect(CHAVES_PERMISSAO).toHaveLength(29);
+    expect(new Set(CHAVES_PERMISSAO).size).toBe(29);
     for (const p of CATALOGO_PERMISSOES) {
       expect(p.rotulo.length).toBeGreaterThan(3);
       expect(p.grupo.length).toBeGreaterThan(2);
