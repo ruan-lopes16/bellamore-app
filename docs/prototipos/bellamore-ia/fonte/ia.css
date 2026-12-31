@@ -1,0 +1,80 @@
+/* ── Assistente ── */
+#tela>.pg:has(.ia){padding-bottom:0;min-height:100%;display:grid}
+.ia{display:flex;flex-direction:column}
+.ia-g{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px}
+.ia-g.so{grid-template-columns:minmax(0,1fr)}
+.ia-col{display:flex;flex-direction:column;max-width:800px;width:100%;margin-inline:auto}
+.ia-fio{flex:1;display:grid;gap:28px;align-content:start}
+.ia-lado{align-self:start}
+.ia-lado .li{min-height:58px}
+.ia-sv{display:none!important}
+.med .ia-g,.cel .ia-g{grid-template-columns:minmax(0,1fr)}
+.med .ia-lado,.cel .ia-lado{display:none}
+.med .ia-sv,.cel .ia-sv{display:inline-flex!important}
+/* Exemplos */
+.ia-ex h2{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.ia-ex h2 .ic{color:var(--texto-marca)}
+.ia-q{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 4px;border-top:1px solid var(--linha2);font-weight:540;transition:background-color .12s,padding .2s var(--saida)}
+.ia-q span{flex:1}.ia-q .ic{color:var(--tinta3)}
+@media(hover:hover){.ia-q:hover{background:var(--painel2);padding-inline:12px}}
+.ia-ft{display:flex;align-items:center;gap:14px;padding:16px 18px;width:100%}
+/* Pergunta e resposta */
+.ia-m{display:grid;gap:14px;scroll-margin-top:12px}
+.ia-u{justify-self:end;max-width:86%;display:flex;gap:8px;align-items:center;padding:10px 15px;border-radius:14px;background:var(--suave);color:var(--sobre-suave);font-size:15.5px;font-weight:600;line-height:1.35;letter-spacing:-.005em}
+.ia-r{display:grid;gap:12px;font-size:16px;line-height:1.5}
+.ia-r>p{max-width:66ch;text-wrap:pretty}
+.ia-p{padding:16px 18px 18px;display:grid;gap:13px;font-size:15px}
+.ia-p.conf{border-color:var(--marca-foco)!important}
+.ia-p h3{font-size:16px}
+.ia-f{display:flex;gap:7px;font-size:13px;color:var(--tinta3);line-height:1.4}
+.ia-f .ic{margin-top:1px}
+.ia-a{display:flex;gap:8px;flex-wrap:wrap}
+.ia-s{display:grid}
+.ia-ch{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ia-ch>span{font-size:13px;color:var(--tinta3);width:86px}
+.ia-ch button{min-height:34px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:560;color:var(--tinta2);box-shadow:inset 0 0 0 1px var(--linha);transition:background-color .15s}
+.ia-ch button[aria-pressed=true]{background:var(--suave);color:var(--sobre-suave);box-shadow:none;font-weight:650}
+.cel .ia-ch>span{width:100%}.cel .ia-ch button{min-height:40px}
+.ia-b{display:grid;gap:13px;margin-top:4px}.ia-b li{display:grid;gap:6px}
+.ia-t :is(th,td):first-child{padding-left:0!important}.ia-t :is(th,td):last-child{padding-right:0!important}.ia-t td{height:46px}
+.cel .ia-t :is(th,td){padding-inline:7px}
+.ia-w{display:flex;align-items:center;gap:10px;color:var(--tinta3)}
+.ia-w i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--linha);border-top-color:var(--graf);animation:gira .8s linear infinite}
+@keyframes gira{to{rotate:360deg}}
+/* O que ajudou para a direita, o que tirou para a esquerda */
+.ia-d{display:grid}.ia-d li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 112px;align-items:center;gap:12px;min-height:42px;border-top:1px solid var(--linha2)}
+.ia-d li>b{text-align:right}.ia-d li>i{position:relative;height:12px;background:linear-gradient(var(--linha-campo),var(--linha-campo)) center/1px 100% no-repeat}
+.ia-d i i{position:absolute;top:0;bottom:0}.ia-d .mais i{left:50%;background:var(--verde);border-radius:0 4px 4px 0}.ia-d .menos i{right:50%;background:var(--rosa);border-radius:4px 0 0 4px}
+.cel .ia-d li{grid-template-columns:minmax(0,1fr) auto;padding:8px 0;gap:6px 12px}.cel .ia-d li>i{grid-column:1/-1;grid-row:2}
+.ia-sl{display:grid;gap:10px}.ia-sl input{width:100%;height:28px;accent-color:var(--graf);cursor:pointer}
+.ia-sl b{font-size:20px}
+.ia-n>div{display:grid;grid-template-columns:1fr auto 112px;gap:16px;padding:8px 0;border-top:1px solid var(--linha2)}.ia-n dd{text-align:right}
+.ia-l li{border-top:1px solid var(--linha2);padding:10px 0}.ia-l li:first-child{border-top:0}.ia-l label{cursor:pointer;min-height:32px}.ia-l .fl>.ic{color:var(--tinta3)}
+.ia-v{display:grid;gap:16px}.ia-v li{display:grid;gap:9px}.ia-v textarea{min-height:84px}
+.cel .ia-v .fl{flex-wrap:wrap}.cel .ia-v .fl .bt{width:100%}
+.ia-o{list-style:decimal;padding-left:22px;display:grid;gap:6px}
+.ia-r .nota{align-items:center;font-size:15px}.cel .ia-r .nota.v{flex-wrap:wrap}
+/* Campo de escrever */
+.ia-pe{position:sticky;bottom:0;padding:16px 0 14px;background:linear-gradient(transparent,var(--fundo) 18px);z-index:3}
+.ia-pe>p{text-align:center;margin-top:8px}
+.ia-c{display:flex;align-items:center;gap:2px;padding:6px;border-radius:15px;background:var(--campo);box-shadow:inset 0 0 0 1px var(--linha-campo),var(--sombra1)}
+.ia-c:focus-within{box-shadow:inset 0 0 0 1.5px var(--marca-foco),0 0 0 3px color-mix(in srgb,var(--marca-foco) 22%,transparent)}
+.ia-c input{flex:1;height:42px;border:0;background:none;outline:0;font-size:16px;padding:0 6px}
+.cel .ia-c .tq{color:var(--tinta2)}.cel .ia-c .tq[aria-pressed=true]{background:var(--suave);color:var(--sobre-suave)}
+.ia-c .bt{border-radius:11px}
+.cm.ia-gav{width:min(500px,calc(100% - 20px))}.cel .cm.ia-gav{width:100%;height:92%}
+.ia-gav .ia-pe{padding:10px 16px 16px;background:var(--alto);border-top:1px solid var(--linha2)}
+.cel .cm .tq{color:var(--tinta2)}
+/* Ficha, ajustes e nota */
+.ia-res{display:flex;gap:14px;padding:16px 20px;margin:16px 0}.ia-res p{margin-top:4px;max-width:80ch}
+.ia-aj{display:flex;align-items:center;gap:14px;min-height:64px;border-top:1px solid var(--linha2);cursor:pointer}h3+.ia-aj{border-top:0}
+.ia-nota{position:relative;display:grid;place-items:center;padding:26px;border-radius:14px;background:#3B3150;overflow:hidden}
+.papel{width:min(270px,100%);display:grid;gap:5px;padding:20px 18px;background:#FBFAF6;color:#2A2733;font:500 13px/1.4 ui-monospace,Consolas,monospace;rotate:-1.5deg;box-shadow:0 10px 30px #0006}
+.papel hr{width:100%;border:0;border-top:1px dashed #8C8797}
+.ia-nota.le::after{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#CDB8FF;box-shadow:0 0 22px 8px #CDB8FF80;animation:varre 1.4s ease-in-out}
+@keyframes varre{to{top:100%}}
+@media(prefers-reduced-motion:reduce){.ia-nota.le::after,.ia-w i{animation:none}}
+.ia-n>div:first-child{border-top:0;padding-bottom:4px}
+.cel .ia-t .op,.cel .ia-nv{display:none}
+.cel .ia .cab{flex-wrap:nowrap;align-items:flex-start}.cel .ia .cab .bt{width:42px;padding:0;flex:none}
+#app:has(#tela .ia) #avisos{bottom:112px}#app.cel:has(#tela .ia) #avisos{bottom:186px}
