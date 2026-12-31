@@ -4,19 +4,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
-/** Migration 119 com o tem_permissao real da 083, em PGlite (nada de banco real). */
+/** Migrations 119 e 120 com o tem_permissao real da 083, em PGlite (nada de banco real). */
 const migr = (n: string) => readFileSync(join(process.cwd(), '..', 'supabase', 'migrations', n), 'utf8');
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const E = id(1), E2 = id(2), DONA = id(10), GEST = id(11), PROF = id(12), EX = id(13), DONA2 = id(14);
 let db: PGlite;
 
 /** O que a rota pergunta ao banco, como `user` (null = sem login). */
-async function pode(user: string | null, empresa = E) {
+async function pode(user: string | null, empresa = E, chave = 'assistente.usar') {
   await db.exec(`select set_config('app.uid', '${user ?? ''}', false)`);
-  return (await db.query<{ ok: boolean }>(`select tem_permissao('${empresa}', 'assistente.usar') ok`)).rows[0].ok;
+  return (await db.query<{ ok: boolean }>(`select tem_permissao('${empresa}', '${chave}') ok`)).rows[0].ok;
 }
-const excecao = (user: string, permitido: boolean) =>
-  db.exec(`insert into permissoes_membro (empresa_id, user_id, chave, permitido) values ('${E}', '${user}', 'assistente.usar', ${permitido})`);
+const excecao = (user: string, permitido: boolean, chave = 'assistente.usar') =>
+  db.exec(`insert into permissoes_membro (empresa_id, user_id, chave, permitido) values ('${E}', '${user}', '${chave}', ${permitido})`);
 
 beforeAll(async () => {
   db = new PGlite();
@@ -38,6 +38,9 @@ beforeAll(async () => {
   const s116 = migr('119_assistente_permissao.sql');
   await db.exec(s116);
   await db.exec(s116); // idempotente
+  const s120 = migr('120_assistente_faturamento_equipe.sql');
+  await db.exec(s120);
+  await db.exec(s120);
   const pessoas = [DONA, GEST, PROF, EX, DONA2].map(u => `('${u}')`).join(',');
   await db.exec(`
     insert into auth.users values ${pessoas}; insert into users (id) values ${pessoas};
@@ -59,5 +62,19 @@ describe('119 — quem pode usar o Assistente', () => {
     await excecao(PROF, true);
     await excecao(GEST, false);
     expect([await pode(PROF), await pode(GEST)]).toEqual([true, false]);
+  });
+});
+
+describe('120 — faturamento da equipe no Assistente', () => {
+  const CHAVE = 'assistente.faturamento_equipe';
+  it('só a dona tem; a gestora precisa ser liberada', async () => {
+    expect(await pode(DONA, E, CHAVE)).toBe(true);
+    for (const u of [GEST, PROF, EX, DONA2, null]) expect(await pode(u, E, CHAVE), String(u)).toBe(false);
+    await excecao(GEST, true, CHAVE);
+    expect([await pode(GEST, E, CHAVE), await pode(PROF, E, CHAVE)]).toEqual([true, false]);
+  });
+  it('as outras permissões da gestora continuam como na 119', async () => {
+    const { rows } = await db.query<{ c: string }>(`select c from unnest(permissoes_chaves()) c where not permissao_padrao('gestor', c) order by c`);
+    expect(rows.map(r => r.c)).toEqual([CHAVE, 'clientes.excluir', 'equipe.ver_acessos']);
   });
 });

@@ -43,6 +43,7 @@ SELECT ainda não mostrava a comanda recém-criada para ela.
 | 27 | `config.taxas` | Configurações, `CartoesConfig` | `configuracoes`, `CartoesConfig` | `empresas: gestor pode atualizar` + trigger só `taxa_*`, `cartao_*` ALL | ✔/✘ | OK |
 | 28 | `equipe.ver_acessos` | Equipe (cartão Últimos acessos) | `equipe` | `listar_ultimos_acessos` (113); a tabela `acessos_login` não tem policy | ✘/✘ | OK |
 | 29 | `assistente.usar` | `/api/assistente` | — | Nenhuma policy: a rota chama `tem_permissao` (119) | ✔/✘ | OK. Só tela e rota |
+| 30 | `assistente.faturamento_equipe` | Assistente da gestora (`shared/assistente/acesso.ts`) | — | Nenhuma policy: exige também `financeiro.ver` (120) | ✘/✘ | OK. Só tela |
 
 Gates por papel que ficaram, de propósito: o painel de Permissões e o selo de exceções (`papel === 'gestor'`)
 espelham `salvar_permissoes`; e `podeAtribuirRole(..., 'gestor')` equivale a `pode('dona')`. Mudar o papel

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { entender, refazerSimulacao, responderPedido, sugestoesPara, type ContextoAssistente, type Relatorio, type Resposta } from '@shared/assistente/relatorios';
+import { carregarCatalogo, opcoesPara, refazerSimulacao, responderPedido, sugestoesPara, type ContextoAssistente, type Relatorio, type Resposta } from '@shared/assistente/relatorios';
 import { carregarAtendimentos } from '@shared/assistente/consultas';
 import { AJUDA } from '@shared/assistente/textos';
 import { textoPuro } from '@shared/assistente/frase';
+import { conferir } from '@shared/assistente/conferir';
 import type { Pedido, PeriodoPedido } from '@shared/assistente/pedido';
 import { calcularKpisFinanceiros } from '@shared/kpis-financeiros';
 import { limitesMes } from '@shared/periodos';
@@ -39,8 +40,10 @@ describe('resumo e lucro', () => {
     const k = calcularKpisFinanceiros(fixtureSetembro(), limitesMes('2026-09'));
     const r = relatorio(await responderPedido(banco().db, ctx(), { tipo: 'resumo', indicador: 'lucro', periodo: SET }), 'resumo');
     expect(Object.fromEntries(r.linhas.map(l => [l.id, l.valor]))).toMatchObject({ faturamento: k.bruto, lucro: k.lucro, despesas: k.despesas, comissoes: k.comissoes });
-    expect(textoPuro(r.texto)).toBe('Em setembro, o lucro foi de R$ 117,00, R$ 92,00 a mais em relação a agosto.');
-    expect(r.texto.filter(t => t.tom === 'valor').map(t => t.t)).toEqual(['R$ 117,00', 'R$ 92,00']);
+    expect(textoPuro(r.texto)).toBe('Em setembro, o lucro foi de R$ 117,00.');
+    expect(r.texto.filter(t => t.tom === 'valor').map(t => t.t)).toEqual(['R$ 117,00']);
+    // A comparação vem separada: a tela só mostra a quem pediu.
+    expect(textoPuro(r.mudanca!)).toBe('R$ 92,00 a mais em relação a agosto.');
   });
   it('explica a diferença e aponta o que mais pesou na mesma direção', async () => {
     const r = relatorio(await responderPedido(banco().db, ctx(), { tipo: 'explicar_lucro', periodo: SET }), 'explicar_lucro');
@@ -93,7 +96,7 @@ describe('resumo de uma pessoa', () => {
       faturamento: [160, 30], comissoes: [60, 12], ticket_medio: [80, 30], atendimentos: [2, 1], faltas: [1, 0], cancelados: [1, 0],
     });
     expect(r.titulo).toBe('Resumo de Bia Reis em setembro');
-    expect(textoPuro(r.texto)).toBe('Em setembro, Bia Reis faturou R$ 160,00, R$ 130,00 a mais em relação a agosto.');
+    expect(textoPuro(r.texto)).toBe('Em setembro, Bia Reis faturou R$ 160,00.');
     for (const t of ['agendamentos', 'comissoes']) expect(opsDe(chamadas, t)[0]).toContainEqual(['eq', ['profissional_id', 'p2']]);
   });
   it('o faturamento é o mesmo da comparação por profissional', async () => {
@@ -104,10 +107,10 @@ describe('resumo de uma pessoa', () => {
   });
   it('cada indicador tem a sua frase', async () => {
     const f = async (indicador: string) => textoPuro(relatorio(await responderPedido(banco(dados).db, ctx(), pedido({ indicador })), 'resumo').texto);
-    expect(await f('comissoes')).toBe('Em setembro, a comissão de Bia Reis foi de R$ 60,00, R$ 48,00 a mais em relação a agosto.');
-    expect(await f('ticket_medio')).toBe('Em setembro, o ticket médio de Bia Reis foi de R$ 80,00, R$ 50,00 a mais em relação a agosto.');
-    expect(await f('atendimentos')).toBe('Em setembro, Bia Reis fez 2 atendimentos, 1 a mais em relação a agosto.');
-    expect(await f('faltas')).toBe('Em setembro, Bia Reis teve 1 falta e 1 cancelamento, 1 a mais em relação a agosto.');
+    expect(await f('comissoes')).toBe('Em setembro, a comissão de Bia Reis foi de R$ 60,00.');
+    expect(await f('ticket_medio')).toBe('Em setembro, o ticket médio de Bia Reis foi de R$ 80,00.');
+    expect(await f('atendimentos')).toBe('Em setembro, Bia Reis fez 2 atendimentos.');
+    expect(await f('faltas')).toBe('Em setembro, Bia Reis teve 1 falta e 1 cancelamento.');
   });
   it('lucro com nome avisa que o lucro é do estúdio inteiro', async () => {
     const r = relatorio(await responderPedido(banco(dados).db, ctx(), pedido({ indicador: 'lucro' })), 'resumo');
@@ -121,24 +124,68 @@ describe('resumo de uma pessoa', () => {
   it('mês importado: avisa e não compara', async () => {
     const r = relatorio(await responderPedido(banco({ ...dados, ...fechamento('2026-08-01') }).db, ctx(), pedido()), 'resumo');
     expect(r.linhas.every(l => l.anterior === null)).toBe(true);
+    expect(r.mudanca).toBeNull();
     expect(r.notas[0]).toMatch(/^Sem comparação: agosto/);
   });
-  it('acesso: a profissional vê os próprios, e a comissão de outra pessoa exige permissão', async () => {
-    const c = ctx(PROF, '2026-10-05', 'p2');
-    expect((await responderPedido(banco(dados).db, c, pedido())).estado).toBe('pronto');
-    expect((await responderPedido(banco(dados).db, c, pedido({ pessoa: 'Ana Souza' }))).estado).toBe('sem_acesso');
-    const gestora: PermissoesUsuario = { isOwner: false, papel: 'gestor', chaves: ['assistente.usar', 'financeiro.ver', 'agenda.ver_equipe'] };
+  it('profissional: vê os próprios, na segunda pessoa; das outras, nada', async () => {
+    const c = ctx({ ...PROF, chaves: [...PROF.chaves, 'financeiro.ver', 'comissoes.ver_todas', 'agenda.ver_equipe'] }, '2026-10-05', 'p2');
+    for (const quem of ['Bia', 'eu']) {
+      const r = relatorio(await responderPedido(banco(dados).db, c, pedido({ pessoa: quem })), 'resumo');
+      expect(textoPuro(r.texto)).toBe('Em setembro, você faturou R$ 160,00.');
+      expect(r.titulo).toBe('Seus números em setembro');
+    }
+    const outra = await responderPedido(banco(dados).db, c, pedido({ pessoa: 'Ana Souza' }));
+    expect(outra.estado).toBe('sem_acesso');
+    expect(JSON.stringify(outra)).not.toContain('Ana');
+    expect((await responderPedido(banco(dados).db, c, pedido({ pessoa: 'Bia' }), 'p1')).estado).toBe('sem_acesso');
+  });
+
+  const chavesGestora = ['assistente.usar', 'financeiro.ver', 'agenda.ver_equipe', 'comissoes.ver_todas'] as const;
+  const gestora = (id = 'g', extra = false) => ctx({ isOwner: false, papel: 'gestor', chaves: [...chavesGestora, ...(extra ? ['assistente.faturamento_equipe' as const] : [])] }, '2026-10-05', id);
+  it('gestora: nenhuma resposta de quantidade traz dinheiro', async () => {
+    const pedidos: Pedido[] = [
+      { tipo: 'resumo', indicador: 'geral', periodo: SET }, { tipo: 'resumo', indicador: 'faltas', periodo: SET }, { tipo: 'resumo', indicador: 'geral', periodo: SET, pessoa: 'Bia' },
+      ...(['profissional', 'servico', 'cliente', 'dia_semana'] as const).map((agrupar): Pedido => ({ tipo: 'comparar', agrupar, periodo: SET })),
+    ];
+    for (const p of pedidos) {
+      const r = await responderPedido(banco(dados).db, gestora(), p);
+      if (r.estado !== 'pronto') { expect(r.estado, JSON.stringify(p)).toBe('vazio'); continue; }
+      const { relatorio: x } = r;
+      expect(JSON.stringify(x), JSON.stringify(p)).not.toMatch(/R\$|"moeda"/);
+      if (x.tipo === 'comparar') { expect(x.emQuantidade).toBe(true); for (const l of x.comparacao.itens) expect([l.valor, l.media]).toEqual([l.quantidade, null]); }
+    }
+  });
+  it('gestora: a agenda do estúdio só consulta horários', async () => {
     const { db, chamadas } = banco(dados);
-    const r = relatorio(await responderPedido(db, ctx(gestora, '2026-10-05', 'g'), pedido({ indicador: 'comissoes' })), 'resumo');
-    expect(r.linhas.map(l => l.id)).not.toContain('comissoes');
-    expect(textoPuro(r.texto)).toContain('Bia Reis faturou');
-    expect(r.notas).toContain('Seu acesso não inclui a comissão de outras pessoas.');
+    await responderPedido(db, gestora(), { tipo: 'resumo', indicador: 'geral', periodo: SET });
+    expect([...new Set(chamadas.map(x => x.tabela))]).toEqual(['agendamentos']);
+    expect(JSON.stringify(opsDe(chamadas, 'agendamentos')[0])).not.toContain('valor');
+  });
+  it('gestora: vê os próprios valores, não os das outras', async () => {
+    const dela = relatorio(await responderPedido(banco(dados).db, gestora('p2'), pedido({ indicador: 'comissoes' })), 'resumo');
+    expect(textoPuro(dela.texto)).toBe('Em setembro, a sua comissão foi de R$ 60,00.');
+    for (const indicador of ['faturamento', 'comissoes', 'ticket_medio']) expect((await responderPedido(banco(dados).db, gestora(), pedido({ indicador }))).estado).toBe('sem_acesso');
+    expect(relatorio(await responderPedido(banco(dados).db, gestora('p2'), { tipo: 'comparar', agrupar: 'servico', periodo: SET, pessoa: 'Bia' }), 'comparar').emQuantidade).toBeFalsy();
+  });
+  it('gestora com a permissão extra: faturamento sim; lucro, despesas e comissão das outras, não', async () => {
+    const estudio = relatorio(await responderPedido(banco(dados).db, gestora('g', true), { tipo: 'resumo', indicador: 'geral', periodo: SET }), 'resumo');
+    expect(estudio.linhas.map(l => l.id)).toEqual(['faturamento', 'ticket_medio', 'atendimentos', 'faltas', 'cancelados']);
+    expect(textoPuro(estudio.texto)).toMatch(/^Em setembro, o estúdio faturou R\$/);
+    expect(JSON.stringify(estudio)).not.toMatch(/lucro|despesa|comiss/i);
+    const { db, chamadas } = banco(dados);
+    const bia = relatorio(await responderPedido(db, gestora('g', true), pedido()), 'resumo');
+    expect(textoPuro(bia.texto)).toBe('Em setembro, Bia Reis faturou R$ 160,00.');
+    expect(bia.linhas.map(l => l.id)).not.toContain('comissoes');
     expect(chamadas.map(x => x.tabela)).not.toContain('comissoes');
   });
   it('sem nome, o título diz que é do estúdio', async () => {
     expect(relatorio(await responderPedido(banco().db, ctx(), { tipo: 'resumo', indicador: 'geral', periodo: SET }), 'resumo').titulo).toBe('Resumo do estúdio em setembro');
   });
 });
+
+type Banco = ReturnType<typeof banco>['db'];
+/** O mesmo caminho da tela: carrega as listas e confere o pedido da IA. */
+const entender = async (db: Banco, x: ContextoAssistente, pergunta: string, p: Pedido | null, antes: Pedido | null) => ({ conferencia: conferir(pergunta, p, antes, await carregarCatalogo(db, x)) });
 
 describe('entender: confere a pergunta com a equipe e os serviços', () => {
   const time = [
@@ -165,6 +212,23 @@ describe('entender: confere a pergunta com a equipe e os serviços', () => {
         expect(JSON.stringify(await c(q, estudio, null, quem)), q).not.toMatch(/Ana|Clara/);
       }
     }
+  });
+  it('profissional: sem dizer de quem, é dela; pedindo o estúdio ou um nome que não conhece, não supõe', async () => {
+    const eu = ctx(PROF, '2026-10-05', 'p2');
+    expect(await c('faturamento do mês', estudio, null, eu)).toEqual({ ok: true, pedido: { ...estudio, pessoa: 'Thalia Prado' } });
+    for (const q of ['quanto o estúdio faturou', 'quanto Júlia faturou']) {
+      const r = await c(q, estudio, null, eu);
+      expect(r.ok && 'pessoa' in r.pedido && r.pedido.pessoa, q).toBeFalsy();
+    }
+  });
+  it('profissional: nome que não é o dela não fala de equipe', async () => {
+    const r = await c('quanto a Júlia faturou', estudio, null, ctx(PROF, '2026-10-05', 'p2'));
+    expect(r).toMatchObject({ ok: false, texto: expect.stringMatching(/^Não encontrei “.+”\. Confira o nome/) });
+  });
+  it('gestora: "eu" é ela; sem dizer de quem, é o estúdio', async () => {
+    const g = ctx({ isOwner: false, papel: 'gestor', chaves: ['assistente.usar', 'agenda.ver_equipe'] }, '2026-10-05', 'p2');
+    expect(await c('quanto eu faturei', estudio, null, g)).toEqual({ ok: true, pedido: { ...estudio, pessoa: 'Thalia Prado' } });
+    expect(await c('faturamento do mês', estudio, null, g)).toEqual({ ok: true, pedido: estudio });
   });
   it('se a equipe não carregar, lança o erro em vez de responder sem conferir', async () => {
     await expect(entender(banco({}, { erroEm: 'empresa_membros' }).db, ctx(), 'a Thalia', estudio, null)).rejects.toThrow();
@@ -282,28 +346,42 @@ describe('margem e clientes ausentes', () => {
     const visitas = Array.from({ length: 8 }, (_, i) => ({ cliente_id: `c${i}`, data_hora_inicio: '2026-08-01T13:00:00Z', cliente: { nome: `C${i}`, ativo: true } }));
     const base = banco();
     let n = 0;
-    // As duas consultas são na mesma tabela: a primeira traz as visitas; a segunda, quem já tem horário.
+    // As consultas são na mesma tabela: a primeira traz as visitas; a segunda, quem já tem horário.
     const a = fakeDb({ linhas: { agendamentos: visitas } }).db;
+    // A terceira, só da profissional, traz quem ela já atendeu: a C7 é de outra.
+    const atendidas = fakeDb({ linhas: { agendamentos: visitas.slice(0, 7) } });
     const marcados = fakeDb({ linhas: { agendamentos: [{ cliente_id: 'c0' }] } });
-    const db = { ...base.db, from: (t: string) => (n++ === 0 ? a : marcados.db).from(t) };
+    const db = { ...base.db, from: (t: string) => ([a, marcados.db, atendidas.db][n++]).from(t) };
     const r = relatorio(await responderPedido(db, ctx(PROF), { tipo: 'clientes_ausentes' }), 'clientes_ausentes');
     const [ops] = opsDe(marcados.chamadas, 'agendamentos');
     expect(ops).toContainEqual(['not', ['status', 'in', '("cancelado","faltou")']]);
     expect(ops).toContainEqual(['gte', ['data_hora_inicio', '2026-10-05T03:00:00.000Z']]);
-    expect(r.clientes.map(c => c.nome)).toEqual(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']);
-    expect(textoPuro(r.texto)).toBe('7 clientes estão há mais de 45 dias sem visita e sem horário marcado.');
+    expect(r.clientes.map(c => c.nome)).toEqual(['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    expect(textoPuro(r.texto)).toBe('6 clientes estão há mais de 45 dias sem visita e sem horário marcado.');
     expect(r.notas).toHaveLength(1);
+    expect(opsDe(atendidas.chamadas, 'agendamentos')[0]).toContainEqual(['eq', ['profissional_id', 'dona']]);
   });
 });
 
 describe('sem acesso, fora do assunto e ajuda', () => {
   it('só sugere o que a pessoa pode ver', () => {
-    expect(sugestoesPara(PROF).map(s => s.texto)).toEqual(['Quanto eu faturei por serviço?', 'Meus atendimentos por dia da semana', 'Quem posso chamar de volta?']);
+    expect(sugestoesPara(PROF).map(s => s.texto)).toEqual(['Quanto eu faturei neste mês?', 'Qual é a minha comissão neste mês?', 'Quanto eu faturei por serviço?', 'Meus atendimentos por dia da semana', 'Quais das minhas clientes posso chamar de volta?']);
     expect(sugestoesPara(DONA)).toHaveLength(5);
+    const g = (...mais: PermissoesUsuario['chaves'][number][]) => sugestoesPara({ isOwner: false, papel: 'gestor', chaves: ['assistente.usar', 'financeiro.ver', 'agenda.ver_equipe', ...mais] }).map(x => x.texto);
+    expect(g().join()).not.toMatch(/fatur|lucro|rende/);
+    expect(g('assistente.faturamento_equipe')).toEqual(expect.arrayContaining(['Quanto o estúdio faturou neste mês?', 'Quem faturou mais neste mês?']));
+    expect(g()).toContain('Quem atendeu mais neste mês?');
+  });
+  it('opções de uma dúvida: tira o que não pode ver e diz "Atendimentos" quando não há valores', () => {
+    const u: PermissoesUsuario = { isOwner: false, papel: 'gestor', chaves: ['assistente.usar', 'agenda.ver_equipe'] };
+    expect(opcoesPara(u, [
+      { texto: 'Lucro · estúdio todo', pedido: { tipo: 'resumo', indicador: 'lucro', periodo: SET } },
+      { texto: 'Faturamento por serviço', pedido: { tipo: 'comparar', agrupar: 'servico', periodo: SET } },
+    ]).map(o => o.texto)).toEqual(['Atendimentos por serviço']);
   });
   it('negado não consulta nada', async () => {
     const { db, chamadas } = banco();
-    expect(await responderPedido(db, ctx(PROF), { tipo: 'resumo', indicador: 'lucro', periodo: SET })).toMatchObject({ estado: 'sem_acesso', sugestoes: [{}, {}, {}] });
+    expect(await responderPedido(db, ctx(PROF), { tipo: 'resumo', indicador: 'lucro', periodo: SET })).toMatchObject({ estado: 'sem_acesso', sugestoes: [{}, {}, {}, {}, {}] });
     expect(chamadas).toEqual([]);
   });
   it('fora do assunto mostra o que dá para perguntar', async () => {

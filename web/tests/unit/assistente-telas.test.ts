@@ -41,9 +41,10 @@ describe('Excel e PDF da resposta', () => {
     expect(c.linhas[2][0]).toBe('Total');
     expect(c.linhas.slice(3).map(l => l[0])).toEqual(['Observação: Faltou um dado.', 'Observação: De onde veio.']);
   });
-  it('sem comparação, a coluna "Antes" fica vazia, nunca zero', () => {
-    const c = celulas({ ...base, tipo: 'resumo', linhas: [{ id: 'faltas', rotulo: 'Faltas', formato: 'numero', valor: 2, anterior: null }] });
-    expect(c.linhas[0]).toEqual(['Faltas', 2, '']);
+  it('sem comparação, não há coluna "Antes"', () => {
+    const c = celulas({ ...base, tipo: 'resumo', indicador: 'faltas', mudanca: null, linhas: [{ id: 'faltas', rotulo: 'Faltas', formato: 'numero', valor: 2, anterior: null }] });
+    expect(c.linhas[0]).toEqual(['Faltas', 2]);
+    expect(c.cab).not.toContain('Antes');
   });
   it('lucro sai com antes, partes e agora', () => {
     const c = celulas({ ...base, tipo: 'explicar_lucro', lucroAnterior: 10, lucroAtual: 15, partes: [{ rotulo: 'Comissões', valor: 5 }] });

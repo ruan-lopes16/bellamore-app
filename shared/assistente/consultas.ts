@@ -86,6 +86,23 @@ export async function carregarDadosDaPessoa(
   return { agendamentos: agendamentos.filter(dela), servicosExtras: extras.filter(dela), comissoes: comissoes.filter(dela) };
 }
 
+/** Só o dia e a situação de cada horário: nenhum valor sai do banco. */
+export async function carregarAgenda(db: ClienteDb, empresaId: string, l: Limites): Promise<AgendamentoFinRow[]> {
+  const linhas = await buscarTodasOuLancar<{ id: string; status: string; data_hora_inicio: string }>((de, ate) => db.from('agendamentos')
+    .select('id, status, data_hora_inicio').eq('empresa_id', empresaId)
+    .gte('data_hora_inicio', l.startIso).lte('data_hora_inicio', l.endIso)
+    .order('data_hora_inicio').order('id').range(de, ate));
+  return linhas.map(a => ({ ...a, valor: 0, pacote_cliente_id: null, cliente_id: null, profissional_id: null, servico_id: null }));
+}
+
+/** Clientes que a pessoa já atendeu. */
+export async function carregarClientesAtendidas(db: ClienteDb, empresaId: string, profissionalId: string): Promise<Set<string>> {
+  const linhas = await buscarTodasOuLancar<{ cliente_id: string | null }>((de, ate) => db.from('agendamentos')
+    .select('cliente_id').eq('empresa_id', empresaId).eq('status', 'concluido').eq('profissional_id', profissionalId)
+    .order('id').range(de, ate));
+  return new Set(linhas.map(l => l.cliente_id).filter((x): x is string => !!x));
+}
+
 /** Clientes com horário de hoje em diante (sem cancelado nem falta). */
 export async function carregarClientesComHorario(db: ClienteDb, empresaId: string, hoje: string): Promise<Set<string>> {
   const linhas = await buscarTodasOuLancar<{ cliente_id: string | null }>((de, ate) => db.from('agendamentos')

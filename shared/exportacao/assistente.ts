@@ -13,12 +13,17 @@ function tabela(r: Relatorio): { colunas: [string, number][]; linhas: LinhaAssis
   switch (r.tipo) {
     case 'resumo': {
       const texto = (v: number | null, formato: 'moeda' | 'numero') => (v === null ? '' : formato === 'moeda' ? formatarMoeda(v) : v);
+      const compara = r.linhas.some(l => l.anterior !== null);
       return {
-        colunas: [['Indicador', 24], ['Agora', 16], ['Antes', 16]],
-        linhas: r.linhas.map(l => [l.rotulo, texto(l.valor, l.formato), texto(l.anterior, l.formato)]),
+        colunas: compara ? [['Indicador', 24], ['Agora', 16], ['Antes', 16]] : [['Indicador', 24], ['Valor', 16]],
+        linhas: r.linhas.map(l => [l.rotulo, texto(l.valor, l.formato), ...(compara ? [texto(l.anterior, l.formato)] : [])]),
       };
     }
-    case 'comparar': return {
+    case 'comparar': if (r.emQuantidade) return {
+      colunas: [['Nome', 30], ['Atendimentos', 14], ['Parte do total', 14]],
+      linhas: [...r.comparacao.itens.map(i => [i.nome, i.quantidade, porcento(i.participacao)]), ['Total', r.comparacao.total, '']],
+    };
+    return {
       colunas: [['Nome', 30], ['Quantidade', 12], ['Total', 16], ['Média', 16], ['Parte do total', 14]],
       linhas: [
         ...r.comparacao.itens.map(i => [i.nome, i.quantidade, formatarMoeda(i.valor), i.media === null ? '' : formatarMoeda(i.media), porcento(i.participacao)]),

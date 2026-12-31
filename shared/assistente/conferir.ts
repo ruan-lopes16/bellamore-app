@@ -20,8 +20,10 @@ export type Catalogo = {
   hoje: string;
   equipe: PessoaEquipe[];
   servicos: string[];
-  /** Quem não vê o Financeiro: só os próprios números, e sem dizer quem mais existe na equipe. */
+  /** Quem só vê os próprios números: nenhuma resposta diz quem mais existe na equipe. */
   propria?: string;
+  /** A gestora logada, para "quanto eu faturei". Para a dona, "eu" é o estúdio. */
+  eu?: string;
 };
 export type OpcaoConferida = { texto: string; pedido: Pedido };
 export type Conferencia = { ok: true; pedido: Pedido } | { ok: false; texto: string; opcoes: OpcaoConferida[] };
@@ -372,7 +374,7 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
   }
   const periodo = pedido.periodo;
   function naoAchei(nome: string, ...ps: Pedido[]): Conferencia {
-    return duvida(`Não encontrei “${escrito(nome)}” ${restrito ? 'nos serviços' : 'na equipe nem nos serviços'}. Confira o nome, ou veja:`, ...ps);
+    return duvida(`Não encontrei “${escrito(nome)}”${restrito ? '' : ' na equipe nem nos serviços'}. Confira o nome, ou veja:`, ...ps);
   }
 
   /* Pessoa */
@@ -393,7 +395,8 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
     const citada = !!pessoa && normalizarBusca(pessoa).split(/\s+/).some(w => palavras.includes(w));
     if (!citada) pessoa = grupo === 'profissional' ? undefined : daBase;
   }
-  if (!pessoa && cat.propria && tem(/\b(eu|meus?|minhas?|faturei|fiz|ganhei|recebi|atendi|lucrei|vou receber)\b/)) pessoa = cat.propria;
+  const eu = cat.propria || cat.eu;
+  if (!pessoa && eu && tem(/\b(eu|meus?|minhas?|faturei|fiz|ganhei|recebi|atendi|lucrei|vou receber)\b/)) pessoa = eu;
   if (!citadas.length && !restrito) {
     for (const w of palavras) {
       if (w.length < 5 || COMUNS.has(w)) continue;
@@ -413,6 +416,8 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
     const p = pedido;
     return duvida('Não tenho certeza do período. Qual deles?', { ...p, periodo: inventado } as Pedido, p);
   }
+  // No Assistente da profissional, "faturamento do mês" é o dela. Com palavra desconhecida ou pedindo o estúdio, não supõe.
+  if (!pessoa && cat.propria && !estudioTodo && grupo !== 'profissional' && palavras.every(conhecida)) pessoa = cat.propria;
   if ('servico' in pedido && pedido.servico && !servico && !(continua && base && 'servico' in base && base.servico === pedido.servico)) {
     return naoAchei(pedido.servico, { tipo: 'comparar', agrupar: 'servico', periodo });
   }
@@ -470,6 +475,46 @@ export function conferir(pergunta: string, bruto: Pedido | null, anterior: Pedid
   const indicador = familias.length === 1 ? familias[0] : querResumo ? 'geral' : continua && semAssunto && base?.tipo === 'resumo' ? base.indicador : daIA;
   return { ok: true, pedido: { tipo: 'resumo', indicador, periodo, ...(pessoa ? { pessoa } : {}) } };
 }
+
+/* ── Leitura sem a IA ── */
+
+/** Ajuda, ação, hipótese ou motivo: quem separa isso é a IA. */
+const PRECISA_IA = /\b(como|onde|jeito|passo|cadastr\w*|marc\w*|mud(a|ar|e)|alter\w*|mand\w*|envi\w*|cancel(a|e|ar)|senha|alergi\w*|por ?que|pq|simul\w*|se|receber|recebi|deve\w*|pag(a|as|o|os|amento|amentos|ar|uei|ou)|tempo|preco|custa|valor d\w+)\b/;
+/** Palavras que mudam o sentido da conta: na dúvida, a IA lê. */
+const NUANCE = /\b(mais|menos|maior\w*|menor\w*|melhor\w*|pior\w*|outr\w+|so|apenas|cada|medi[ao]s?|historico|queda|cresceu|subiu|caiu|ranking|quem|vale)\b/;
+
+/**
+ * Lê a pergunta clara sem gastar a cota: um número, um período e, se houver, uma pessoa, um serviço ou uma
+ * forma de pagamento, só com palavras conhecidas. Qualquer dúvida devolve `null`, e a IA lê.
+ */
+export function lerSemIA(pergunta: string, anterior: Pedido | null, cat: Catalogo): Conferencia | null {
+  const t = normalizarBusca(pergunta).replace(/[^a-z0-9%/,]+/g, ' ').trim();
+  if (t.length > 120 || PRECISA_IA.test(t) || NUANCE.test(t.replace(/ticket medio/g, 'ticket'))) return null;
+  const { resto, periodos } = lerPeriodos(t, cat.hoje);
+  const palavras = resto.split(/[^a-z0-9]+/).filter(Boolean);
+  const nomes = cat.equipe.flatMap(p => normalizarBusca(p.nome).split(/\s+/));
+  const primeiros = new Set(cat.equipe.map(p => som(p.nome.trim().split(/\s+/)[0])));
+  const ehNome = (w: string) => primeiros.has(som(w));
+  const familias = FAMILIAS.filter(([, re]) => re.test(resto)).map(([f]) => f);
+  const temItem = METODOS_LIDOS.some(([, re]) => re.test(resto)) || servicosCitados(resto, cat.servicos, ehNome).length > 0;
+  const quantoFez = /\b(quanto|qnto|qto|qnt|total)\b/.test(resto) && /\b(fez|fiz|fizemos|fizeram|deu)\b/.test(resto);
+  const continua = temPeriodo(anterior) && /^(e|agora) /.test(t) && (periodos.length === 1 || palavras.some(ehNome) || familias.length === 1);
+  // "Quanto o Pix cobrou de taxa": o app não separa assim, e o Pix não pode sumir da resposta.
+  if (METODOS_LIDOS.some(([, re]) => re.test(resto)) && familias.some(f => f !== 'faturamento')) return null;
+  if (familias.length > 1 || !(familias.length === 1 || temItem || quantoFez || continua)) return null;
+
+  const r = conferir(pergunta, { tipo: 'resumo', indicador: familias[0] ?? 'faturamento', periodo: { chave: 'mes' } }, anterior, cat);
+  // Pergunta de número que o app não sabe atender: a IA também não saberia, e a dúvida sai na hora.
+  if (!r.ok) return /^(e )?(quant|qnt|qto)/.test(t) ? r : null;
+  const conhecida = (w: string) => /^\d+$/.test(w) || COMUNS.has(w) || nomes.includes(w) || ehNome(w)
+    || cat.servicos.some(s => palavrasDoServico(s).includes(palavrasDoServico(w)[0]))
+    || FAMILIAS.some(([, re]) => re.test(w)) || METODOS_LIDOS.some(([, re]) => re.test(w));
+  return r.pedido.tipo !== 'fora' && palavras.every(conhecida) ? r : null;
+}
+
+/** A pessoa pediu para comparar? Sem isso, a resposta traz só o número pedido. */
+export const pedeComparacao = (pergunta: string): boolean =>
+  /\b(compar\w*|(a|do que|que) (mais|menos)|(mais|menos|melhor|pior) (do )?que|em relacao|diferenca|cresc\w*|subi\w*|cai\w*|aument\w*|diminu\w*|mudou|evolu\w*|versus|vs)\b/.test(normalizarBusca(pergunta));
 
 /** O mesmo pedido, só de uma pessoa. */
 export function comPessoa(p: Pedido, pessoa: string): Pedido {

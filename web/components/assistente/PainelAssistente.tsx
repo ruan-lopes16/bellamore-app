@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Maximize2, Plus } from 'lucide-react';
-import { sugestoesDaTela } from '@shared/assistente/telas';
+import { perfilDoAssistente } from '@shared/assistente/acesso';
+import { APRESENTACAO, sugestoesDaTela } from '@shared/assistente/telas';
 import { Gaveta } from '@/components/Gaveta';
 import { PrivacyProvider } from '@/components/privacy';
 import { useScrollLock } from '@/lib/useScrollLock';
@@ -25,7 +26,7 @@ export default function PainelAssistente() {
       </>}>
         <div className="gaveta-corpo as-fio">
           {mensagens.length ? <Conversa /> : <>
-            <p className="as-apoio">Pergunte com as suas palavras ou comece por uma destas:</p>
+            <p className="as-apoio">{APRESENTACAO[perfilDoAssistente(usuario)].apoio} Ou comece por uma destas:</p>
             <ListaSugestoes itens={sugestoesDaTela(caminho, usuario)} />
           </>}
         </div>

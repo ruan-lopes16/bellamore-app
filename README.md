@@ -513,6 +513,7 @@ As migrations ficam em `supabase/migrations/` e devem ser rodadas em ordem no **
 | `117_email_cadastrado.sql` | "Esqueci minha senha" confere se o e-mail tem conta antes de enviar (com limite de consultas) |
 | `118_categorias_editaveis.sql` | Categorias de serviço todas da empresa: converte as antigas fixas em uso e impede excluir a que tem serviços (aplicar depois da 117) |
 | `119_assistente_permissao.sql` | Permissão "Usar o Assistente" (aplicar depois da 118) |
+| `120_assistente_faturamento_equipe.sql` | Permissão "Ver o faturamento da equipe no Assistente", desligada por padrão (aplicar depois da 119) |
 
 ---
 

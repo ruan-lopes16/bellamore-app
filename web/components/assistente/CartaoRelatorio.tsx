@@ -4,22 +4,16 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
 import { Entendi } from './Entendi';
-import type { Agrupamento, Pedido, PeriodoPedido } from '@shared/assistente/pedido';
+import { pedeComparacao } from '@shared/assistente/conferir';
 import { refazerSimulacao, type Relatorio } from '@shared/assistente/relatorios';
 import { porcento, type Frase } from '@shared/assistente/frase';
 import { exportacaoDoRelatorio } from '@shared/exportacao/assistente';
-import { dataBR } from '@shared/exportacao/tipos';
 import { formatarMoeda } from '@shared/moeda';
 import { ExportButton } from '@/components/ExportButton';
 import { Secret } from '@/components/privacy';
 import { useAssistente, type Mensagem } from './AssistenteProvider';
 
 type De<T extends Relatorio['tipo']> = Extract<Relatorio, { tipo: T }>;
-const PERIODOS = [['semana', 'Semana'], ['mes', 'Este mês'], ['mes_anterior', 'Mês passado'], ['trimestre', '3 meses'], ['ano', 'Ano']] as const;
-const OUTROS = { hoje: 'Hoje', semestre: '6 meses' } as const;
-const GRUPOS: [Agrupamento, string][] = [
-  ['profissional', 'Profissional'], ['servico', 'Serviço'], ['cliente', 'Cliente'], ['dia_semana', 'Dia da semana'], ['pagamento', 'Pagamento'],
-];
 /** Barras na tela; o resto fica na tabela. */
 const MAXIMO_BARRAS = 8;
 
@@ -40,33 +34,6 @@ function Opcoes<T extends string>({ rotulo, itens, atual, escolher }: {
   );
 }
 
-function rotuloDoPeriodo(p: PeriodoPedido): string {
-  if (p.chave === 'custom') return p.ini === p.fim ? dataBR(p.ini) : `${dataBR(p.ini)} a ${dataBR(p.fim)}`;
-  return PERIODOS.find(([k]) => k === p.chave)?.[1] ?? OUTROS[p.chave as keyof typeof OUTROS];
-}
-
-/** Botões que refazem o mesmo pedido com outro período ou agrupamento. Não usam a IA. */
-function Ajustes({ m, proprio = false }: { m: Mensagem; proprio?: boolean }) {
-  const { mudar } = useAssistente();
-  const pedido = m.pedido;
-  if (!pedido || !('periodo' in pedido)) return null;
-  const atual = pedido.periodo.chave;
-  const fixos: (readonly [string, string])[] = [...PERIODOS];
-  // O período pedido por escrito ("ontem", "de 3 a 10") aparece como mais uma opção, já marcada.
-  if (!fixos.some(([k]) => k === atual)) fixos.unshift([atual, rotuloDoPeriodo(pedido.periodo)]);
-  const semGrupo = proprio ? ['profissional', 'pagamento'] : 'pessoa' in pedido && pedido.pessoa ? ['profissional', 'pagamento'] : [];
-  return (
-    <>
-      <Opcoes rotulo="Período" itens={fixos} atual={atual}
-        escolher={k => mudar(m.id, { ...pedido, periodo: { chave: k } as PeriodoPedido } as Pedido, m.pessoaId)} />
-      {pedido.tipo === 'comparar' && !pedido.metodo && (
-        <Opcoes rotulo="Agrupar por" itens={GRUPOS.filter(([k]) => !semGrupo.includes(k) && !(pedido.servico && k === 'pagamento'))} atual={pedido.agrupar}
-          escolher={agrupar => mudar(m.id, { ...pedido, agrupar }, m.pessoaId)} />
-      )}
-    </>
-  );
-}
-
 function Tabela({ cabecalho, linhas }: { cabecalho: string[]; linhas: { chave: string; celulas: ReactNode[] }[] }) {
   return (
     <div className="as-tabela" tabIndex={0} role="region" aria-label="Tabela da resposta">
@@ -80,10 +47,10 @@ function Tabela({ cabecalho, linhas }: { cabecalho: string[]; linhas: { chave: s
   );
 }
 
-function Resumo({ r }: { r: De<'resumo'> }) {
-  const compara = r.linhas.some(l => l.anterior !== null);
+function Resumo({ r, comparado }: { r: De<'resumo'>; comparado: boolean }) {
+  const compara = comparado && r.linhas.some(l => l.anterior !== null);
   const valor = (v: number | null, formato: 'moeda' | 'numero') => (v === null ? '—' : formato === 'moeda' ? <Dinheiro v={v} /> : v);
-  return <Tabela cabecalho={['Indicador', 'Agora', ...(compara ? ['Antes'] : [])]}
+  return <Tabela cabecalho={['Indicador', compara ? 'Agora' : 'Valor', ...(compara ? ['Antes'] : [])]}
     linhas={r.linhas.map(l => ({ chave: l.id, celulas: [l.rotulo, valor(l.valor, l.formato), ...(compara ? [valor(l.anterior, l.formato)] : [])] }))} />;
 }
 
@@ -92,19 +59,21 @@ function Comparar({ r }: { r: De<'comparar'> }) {
   const { itens } = r.comparacao;
   const maior = Math.max(...itens.map(i => i.valor), 0);
   const fora = itens.length - MAXIMO_BARRAS;
+  /** Atendimentos em vez de dinheiro: é o que a gestora vê sem a permissão do faturamento. */
+  const valor = (v: number) => (r.emQuantidade ? v : <Dinheiro v={v} />);
   return (
     <>
       <Opcoes rotulo="Ver como" itens={[['barras', 'Barras'], ['tabela', 'Tabela']]} atual={ver} escolher={mostrar} />
-      <p className="as-total"><span>Total</span><b><Dinheiro v={r.comparacao.total} /></b></p>
+      <p className="as-total"><span>Total</span><b>{valor(r.comparacao.total)}</b></p>
       {ver === 'tabela'
-        ? <Tabela cabecalho={['Nome', 'Qtd.', 'Total', 'Média']} linhas={itens.map(i => ({
-          chave: i.chave, celulas: [i.nome, i.quantidade, <Dinheiro key="v" v={i.valor} />, i.media === null ? '—' : <Dinheiro key="m" v={i.media} />],
+        ? <Tabela cabecalho={r.emQuantidade ? ['Nome', 'Atendimentos'] : ['Nome', 'Qtd.', 'Total', 'Média']} linhas={itens.map(i => ({
+          chave: i.chave, celulas: r.emQuantidade ? [i.nome, i.quantidade] : [i.nome, i.quantidade, <Dinheiro key="v" v={i.valor} />, i.media === null ? '—' : <Dinheiro key="m" v={i.media} />],
         }))} />
         : <>
           <ul className="as-barras">
             {itens.slice(0, MAXIMO_BARRAS).map(i => (
               <li key={i.chave}>
-                <span>{i.nome}</span><b><Dinheiro v={i.valor} /></b>
+                <span>{i.nome}</span><b>{valor(i.valor)}</b>
                 <i aria-hidden><i style={{ width: `${maior > 0 ? Math.max(0, i.valor / maior) * 100 : 0}%` }} /></i>
               </li>
             ))}
@@ -179,9 +148,9 @@ function Ausentes({ r }: { r: De<'clientes_ausentes'> }) {
   );
 }
 
-function Corpo({ r, id }: { r: Relatorio; id: number }) {
+function Corpo({ r, id, comparado }: { r: Relatorio; id: number; comparado: boolean }) {
   switch (r.tipo) {
-    case 'resumo': return <Resumo r={r} />;
+    case 'resumo': return <Resumo r={r} comparado={comparado} />;
     case 'comparar': return <Comparar r={r} />;
     case 'explicar_lucro': return <Lucro r={r} />;
     case 'simular_comissao': return <Simular r={r} id={id} />;
@@ -192,25 +161,51 @@ function Corpo({ r, id }: { r: Relatorio; id: number }) {
 
 const temLinhas = (r: Relatorio) => (r.tipo === 'margem_servicos' ? r.itens.length > 0 : r.tipo === 'clientes_ausentes' ? r.clientes.length > 0 : true);
 
-/** `r` nulo: período sem movimento. Ficam só os botões, para tentar outro. */
+/** Pediu um número só (faturamento de alguém, um serviço, o Pix): a frase já é a resposta. */
+const direta = (r: Relatorio, m: Mensagem) => (r.tipo === 'resumo' ? r.indicador !== 'geral'
+  : r.tipo === 'comparar' && m.pedido?.tipo === 'comparar' && (!!m.pedido.metodo || (!!m.pedido.servico && m.pedido.agrupar === 'servico')));
+
+/** `r` nulo: período sem movimento. Fica só o que foi entendido, para tentar outro. */
 export function CartaoRelatorio({ m, r }: { m: Mensagem; r: Relatorio | null }) {
+  const pediu = pedeComparacao(m.pergunta);
+  const [aberto, abrir] = useState(false);
+  const [comparado, comparar] = useState(pediu);
+  if (!r) return <Entendi m={m} />;
   const buscando = m.estado === 'buscando';
-  if (!r) return m.pedido ? <><Entendi m={m} />{'periodo' in m.pedido && <section className="as-cartao" aria-label="Escolher outro período"><Ajustes m={m} /></section>}</> : null;
-  const exportar = temLinhas(r) ? exportacaoDoRelatorio(r) : null;
+  const curta = direta(r, m);
+  const mostraCartao = !curta || aberto;
+  // Aviso sobre comparação só interessa a quem está comparando.
+  const notas = r.notas.filter(n => comparado || !n.startsWith('Sem comparação'));
+  // O arquivo leva o que está na tela: sem comparação, sem a coluna "Antes".
+  const exportar = temLinhas(r)
+    ? exportacaoDoRelatorio(r.tipo === 'resumo' && !comparado ? { ...r, notas, linhas: r.linhas.map(l => ({ ...l, anterior: null })) } : r) : null;
+  const temAntes = r.tipo === 'resumo' && r.linhas.some(l => l.anterior !== null);
+  const avisos = (lista: string[]) => lista.map(n => <p key={n} className="as-nota"><Info size={15} aria-hidden />{n}</p>);
   return (
     <>
       <Entendi m={m} />
-      <Texto frase={r.texto} />
-      <section className="as-cartao" aria-label={r.titulo} data-buscando={buscando || undefined}>
-        <div className="as-topo">
-          <h3>{r.titulo}</h3>
-          {exportar && <ExportButton variant="icone" disabled={buscando} definicao={exportar.definicao} getLinhas={() => exportar.linhas} />}
+      <div className="as-frase" data-buscando={buscando || undefined}>
+        <Texto frase={r.texto} />
+        {r.tipo === 'resumo' && comparado && r.mudanca && <Texto frase={r.mudanca} />}
+      </div>
+      {buscando && <p className="as-espera" role="status"><i aria-hidden />Atualizando…</p>}
+      {!mostraCartao && avisos(notas)}
+      {mostraCartao && (
+        <section className="as-cartao" aria-label={r.titulo} data-buscando={buscando || undefined}>
+          <div className="as-topo">
+            <h3>{r.titulo}</h3>
+            {exportar && <ExportButton variant="icone" disabled={buscando} definicao={exportar.definicao} getLinhas={() => exportar.linhas} />}
+          </div>
+          <div className="as-corpo" inert={buscando}><Corpo r={r} id={m.id} comparado={comparado} /></div>
+          {avisos([...notas, r.fonte])}
+        </section>
+      )}
+      {(curta || temAntes) && (
+        <div className="as-escolhas">
+          {curta && <button type="button" className="cmd-botao pequeno" aria-expanded={aberto} onClick={() => abrir(!aberto)}>{aberto ? 'Fechar detalhes' : 'Ver detalhes'}</button>}
+          {temAntes && <button type="button" className="cmd-botao pequeno" aria-pressed={comparado} onClick={() => comparar(!comparado)}>{comparado ? 'Tirar comparação' : 'Comparar com antes'}</button>}
         </div>
-        <Ajustes m={m} proprio={r.tipo === 'comparar' && r.proprio} />
-        {buscando && <p className="as-espera" role="status"><i aria-hidden />Atualizando…</p>}
-        <div className="as-corpo" inert={buscando}><Corpo r={r} id={m.id} /></div>
-        {[...r.notas, r.fonte].map(n => <p key={n} className="as-nota"><Info size={15} aria-hidden />{n}</p>)}
-      </section>
+      )}
     </>
   );
 }

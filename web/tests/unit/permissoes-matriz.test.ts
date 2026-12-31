@@ -8,7 +8,7 @@ import {
 
 /**
  * Matriz de permissões (web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md): tela e banco
- * de acordo nas 29 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
+ * de acordo nas 30 chaves. Trava as correções da revisão de 2026-10-14 (migration 089).
  */
 const raiz = join(process.cwd(), '..');
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8');
@@ -42,6 +42,7 @@ const matriz = ler('web/tests/unit/fixtures/2026-10-14-matriz-permissoes.md');
  */
 const SO_TELA: Partial<Record<ChavePermissao, string>> = {
   'assistente.usar': 'não protege nenhuma tabela: a rota /api/assistente chama tem_permissao antes da IA',
+  'assistente.faturamento_equipe': 'só abre valores no Assistente da gestora; a leitura das tabelas segue financeiro.ver',
 };
 
 describe('matriz de permissões — catálogo', () => {

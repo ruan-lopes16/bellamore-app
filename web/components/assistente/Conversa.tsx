@@ -6,6 +6,8 @@ import { AlertCircle, ArrowRight, ArrowUp, Info, Square } from 'lucide-react';
 import type { TipoPedido } from '@shared/assistente/pedido';
 import type { Sugestao } from '@shared/assistente/relatorios';
 import { MENSAGEM_ASSISTENTE } from '@shared/assistente/evento';
+import { perfilDoAssistente } from '@shared/assistente/acesso';
+import { APRESENTACAO } from '@shared/assistente/telas';
 import { sugestoesPara } from '@shared/assistente/relatorios';
 import { CAMPO_ASSISTENTE, useAssistente, type Mensagem } from './AssistenteProvider';
 import { CartaoRelatorio } from './CartaoRelatorio';
@@ -98,7 +100,7 @@ export function Conversa() {
 }
 
 export function CampoPergunta() {
-  const { rascunho, escrever, perguntar, ocupado, parar, escrita } = useAssistente();
+  const { rascunho, escrever, perguntar, ocupado, parar, escrita, usuario } = useAssistente();
   const enviar = () => perguntar(rascunho);
   function teclar(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -110,7 +112,7 @@ export function CampoPergunta() {
       <form className="as-campo" onSubmit={e => { e.preventDefault(); enviar(); }}>
         <textarea id={CAMPO_ASSISTENTE} rows={1} maxLength={LIMITE} value={rascunho} disabled={!escrita}
           onChange={e => escrever(e.target.value)} onKeyDown={teclar}
-          placeholder={escrita ? 'Pergunte sobre o estúdio' : 'Escolha uma pergunta pronta'} aria-label="Pergunte ao Assistente" aria-describedby="assistente-aviso" />
+          placeholder={escrita ? APRESENTACAO[perfilDoAssistente(usuario)].campo : 'Escolha uma pergunta pronta'} aria-label="Pergunte ao Assistente" aria-describedby="assistente-aviso" />
         {ocupado
           ? <button type="button" onClick={parar} aria-label="Parar" title="Parar"><Square size={15} fill="currentColor" /></button>
           : <button type="submit" disabled={!rascunho.trim() || !escrita} aria-label="Enviar" title="Enviar"><ArrowUp size={19} /></button>}

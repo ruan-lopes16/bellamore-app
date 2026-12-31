@@ -36,6 +36,13 @@ function fechar(itens: Omit<ItemComparacao, 'participacao'>[]): Comparacao {
   };
 }
 
+/** A mesma comparação só com a quantidade: os valores não seguem para a tela. */
+export function soQuantidades(c: Comparacao): Comparacao {
+  const itens = c.itens.filter(i => i.quantidade > 0).sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const total = itens.reduce((s, i) => s + i.quantidade, 0);
+  return { total, itens: itens.map(i => ({ ...i, valor: i.quantidade, media: null, participacao: (i.quantidade / total) * 100 })) };
+}
+
 /** Atendimentos concluídos + serviços extras, já recortados ao período. O total é o do Financeiro. */
 export function compararAtendimentos(
   ags: AgendamentoFinRow[], extras: ServicoExtraFinRow[], por: Exclude<Agrupamento, 'pagamento'>,

@@ -7,8 +7,8 @@ import { CATALOGO_PERMISSOES, permissoesPadrao } from '@shared/permissoes';
 const root = join(__dirname, '..', '..', '..');
 const sql = readFileSync(join(root, 'supabase/migrations/083_permissoes_configuraveis.sql'), 'utf8');
 
-/** Catálogo em SQL vigente: a 119 recriou as duas funções da 113. */
-const sqlCatalogo = readFileSync(join(root, 'supabase/migrations/119_assistente_permissao.sql'), 'utf8');
+/** Catálogo em SQL vigente: a 120 recriou as duas funções da 119. */
+const sqlCatalogo = readFileSync(join(root, 'supabase/migrations/120_assistente_faturamento_equipe.sql'), 'utf8');
 
 /** Extrai a lista literal de `array[...]` logo depois de um marcador. */
 function arrayDepois(marcador: string): string[] {
@@ -18,7 +18,7 @@ function arrayDepois(marcador: string): string[] {
   return [...trecho.matchAll(/'([a-z_]+\.[a-z_]+)'/g)].map(m => m[1]).sort();
 }
 
-describe('migration 119 ↔ catálogo', () => {
+describe('migration 120 ↔ catálogo', () => {
   it('permissoes_chaves() lista exatamente as chaves do catálogo', () => {
     expect(arrayDepois('-- @chaves')).toEqual(CATALOGO_PERMISSOES.map(p => p.chave).sort());
   });

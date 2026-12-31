@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conferir, type Conferencia } from '@shared/assistente/conferir';
+import { conferir, lerSemIA, pedeComparacao, type Conferencia } from '@shared/assistente/conferir';
 import { palavrasDoServico } from '@shared/assistente/calculos';
 import type { Pedido } from '@shared/assistente/pedido';
 import { CASOS, CATALOGO, chaveDoPedido, type Caso } from '../avaliacao/perguntas';
@@ -106,4 +106,21 @@ describe('frases da segunda rodada', () => {
 
 it('serviços: ignora acento, plural e ligação', () => {
   expect(palavrasDoServico('Extensão de Cílios')).toEqual(['extensao', 'cilio']);
+});
+
+describe('leitura sem a IA', () => {
+  it('nas 200 perguntas, o que o app lê sozinho nunca sai errado', () => {
+    const lidas = CASOS.flatMap(c => { const l = lerSemIA(c.pergunta, c.anterior ?? null, CATALOGO); return l ? [{ c, l }] : []; });
+    for (const { c, l } of lidas) expect(l.ok ? chaveDoPedido(l.pedido) : 'pergunta', c.pergunta).toEqual(c.esperado === 'pergunta' ? 'pergunta' : chaveDoPedido(c.esperado));
+    // Abaixo disso, a economia da cota se perdeu.
+    expect(lidas.length).toBeGreaterThanOrEqual(80);
+  });
+  it.each(['quanto falta receber', 'recebi o pagamento da Ana?', 'quanto tenho pra pagar esse mês', 'quanto o pix cobrou de taxa', 'valor do lash lifting',
+    'como cancelo um horário', 'quanto a Ana me deve', 'comissão paga pra Ana', 'quem faturou mais', 'por que o lucro caiu'])('na dúvida, deixa para a IA: %s', q => {
+    expect(lerSemIA(q, null, CATALOGO)).toBeNull();
+  });
+  it('só quem pede recebe a comparação', () => {
+    for (const q of ['quanto thalia fez de bruto esse mês?', 'lucro de novembro', 'quanto entrou no pix']) expect(pedeComparacao(q), q).toBe(false);
+    for (const q of ['compare novembro com outubro', 'faturei mais que no mês passado?', 'o lucro cresceu?', 'faturamento em relação a outubro']) expect(pedeComparacao(q), q).toBe(true);
+  });
 });

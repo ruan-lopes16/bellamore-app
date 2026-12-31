@@ -2,7 +2,7 @@
  * Permissões configuráveis por papel e por pessoa
  * (spec docs/superpowers/specs/2026-10-02-permissoes-configuraveis-design.md).
  *
- * Fonte única do catálogo. A migration 119 (antes, a 113 e a 083) repete as chaves (`permissoes_chaves()`) e os
+ * Fonte única do catálogo. A migration 120 (antes, a 119, a 113 e a 083) repete as chaves (`permissoes_chaves()`) e os
  * padrões (`permissao_padrao()`) em SQL — o teste `permissoes-migration.test.ts` trava as
  * duas listas iguais. Ao criar uma chave: catálogo aqui + migration nova com as duas funções.
  *
@@ -56,7 +56,8 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'equipe.ver_acessos', grupo: 'Equipe e comissões', rotulo: 'Ver últimos acessos', descricao: 'Mostra na tela Equipe quem entrou na conta por último. Exige também "Convidar, editar e desativar pessoas da equipe". A dona sempre vê.', padrao: { gestor: false, profissional: false } },
   { chave: 'comissoes.ver_todas', grupo: 'Equipe e comissões', rotulo: 'Ver comissões de todas', descricao: 'A própria comissão é sempre liberada.', padrao: SIM_NAO },
   { chave: 'comissoes.pagar', grupo: 'Equipe e comissões', rotulo: 'Pagar comissões', descricao: '', padrao: SIM_NAO },
-  { chave: 'assistente.usar', grupo: 'Assistente', rotulo: 'Usar o Assistente', descricao: 'Perguntar com as próprias palavras. As respostas seguem as outras permissões da pessoa.', padrao: SIM_NAO },
+  { chave: 'assistente.usar', grupo: 'Assistente', rotulo: 'Usar o Assistente', descricao: 'Perguntar com as próprias palavras. A profissional vê só os próprios números. A gestora vê agenda, atendimentos, faltas e clientes, sem valores do estúdio.', padrao: SIM_NAO },
+  { chave: 'assistente.faturamento_equipe', grupo: 'Assistente', rotulo: 'Ver o faturamento da equipe no Assistente', descricao: 'Só para gestora. Exige também "Usar o Assistente" e "Ver Financeiro". Lucro, despesas, taxas e comissão das outras continuam de fora.', padrao: { gestor: false, profissional: false } },
   { chave: 'config.taxas', grupo: 'Configurações', rotulo: 'Editar taxas de reserva, cancelamento e maquininha', descricao: 'Os demais dados da empresa são só da dona.', padrao: SIM_NAO },
 ] as const satisfies readonly DefPermissao[];
 

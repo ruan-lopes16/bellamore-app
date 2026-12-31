@@ -1,9 +1,16 @@
 /** Perguntas prontas para a tela em que a pessoa está. Já trazem o pedido: não usam a IA. */
 import { pode, type PermissoesUsuario } from '../permissoes';
-import { alcanceDoPedido } from './acesso';
+import { alcanceDoPedido, type PerfilAssistente } from './acesso';
 import { sugestoesPara, type Sugestao } from './relatorios';
 import { AJUDA } from './textos';
 import type { PeriodoPedido, TemaAjuda } from './pedido';
+
+/** Como cada Assistente se apresenta: diz de saída sobre o que dá para perguntar. */
+export const APRESENTACAO: Record<PerfilAssistente, { apoio: string; grupo: string; campo: string }> = {
+  dona: { apoio: 'Pergunte com as suas palavras. As contas são as mesmas das outras telas.', grupo: 'Entender os números', campo: 'Pergunte sobre o estúdio' },
+  gestora: { apoio: 'Pergunte sobre a agenda, os atendimentos e as clientes.', grupo: 'Agenda e equipe', campo: 'Pergunte sobre a agenda' },
+  profissional: { apoio: 'Pergunte sobre os seus atendimentos, a sua comissão e as suas clientes.', grupo: 'Os seus números', campo: 'Pergunte sobre os seus números' },
+};
 
 const MES: PeriodoPedido = { chave: 'mes' };
 const ajuda = (texto: string, tema: TemaAjuda): Sugestao => ({ texto, pedido: { tipo: 'ajuda', tema } });
@@ -26,7 +33,9 @@ const POR_TELA: Record<string, Sugestao[]> = {
 };
 
 const liberada = (u: PermissoesUsuario, { pedido }: Sugestao): boolean => {
-  if (alcanceDoPedido(u, pedido) === 'negado') return false;
+  const alcance = alcanceDoPedido(u, pedido);
+  // As ideias de comparação daqui falam em faturamento: não servem para quem vê só quantidades.
+  if (alcance === 'negado' || (alcance === 'agenda' && pedido.tipo === 'comparar')) return false;
   if (pedido.tipo !== 'ajuda' || pedido.tema === 'outro') return true;
   const exige = AJUDA[pedido.tema].exige;
   return !exige || pode(u, exige);

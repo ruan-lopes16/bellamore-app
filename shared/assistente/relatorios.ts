@@ -11,21 +11,21 @@ import { clientesParaReconquistar, DIAS_RECONQUISTA, type ClienteReconquistar } 
 import { carregarUltimasVisitas } from '../dashboard-consultas';
 import { chaveMesBRT, limitesDias, somarDias, uniaoLimites } from '../periodos';
 import { pode, type PermissoesUsuario } from '../permissoes';
-import { alcanceDoPedido, avisosDeAcesso } from './acesso';
+import { alcanceDoPedido, avisosDeAcesso, EU, perfilDoAssistente, veEquipe, type AlcancePedido, type PerfilAssistente } from './acesso';
 import {
-  acharPessoas, compararAtendimentos, compararPagamentos, diferencaDoLucro, margemPorServico, servicoCasa, simularComissao,
+  acharPessoas, compararAtendimentos, compararPagamentos, diferencaDoLucro, margemPorServico, servicoCasa, simularComissao, soQuantidades,
   type Comparacao, type ComissaoSimulavel, type MargemServico, type ParteDoLucro, type PessoaEquipe, type Simulacao,
 } from './calculos';
 import {
-  carregarAtendimentos, carregarClientesComHorario, carregarComissoesPorServico, carregarDadosDaPessoa, carregarFechamentos, carregarPagamentos,
+  carregarAgenda, carregarAtendimentos, carregarClientesAtendidas, carregarClientesComHorario, carregarComissoesPorServico, carregarDadosDaPessoa, carregarFechamentos, carregarPagamentos,
   carregarNomesDeServicos, carregarPessoas, carregarServicosComMaterial,
 } from './consultas';
-import { conferir, type Catalogo, type Conferencia, type OpcaoConferida } from './conferir';
+import type { Catalogo, OpcaoConferida } from './conferir';
 import { mesesImportados, mesesImportadosEmParte, nomeDoMes, periodoDoPedido, type PeriodoCalculado } from './periodo';
-import type { Pedido, PeriodoPedido } from './pedido';
+import type { Indicador, Pedido, PeriodoPedido } from './pedido';
 import {
-  AJUDA, FONTE, fraseDaComparacao, fraseDaMargem, fraseDaPessoa, fraseDaSimulacao, fraseDoFiltro, fraseDoLucro, fraseDoResumo, fraseDosAusentes,
-  linhasDaPessoa, linhasDoResumo, METODO, NOTA_COMISSAO_DE_OUTRA, NOTA_HOJE, NOTA_LUCRO_DO_ESTUDIO, NOTA_SEM_ANTERIOR, notaComparacaoImportada, notaImportadoEmParte, notaSemComparacao,
+  AJUDA, FONTE, fraseDaAgenda, fraseDaComparacao, fraseDaQuantidade, fraseDasQuantidades, fraseDaMargem, fraseDaMudanca, fraseDaPessoa, fraseDaSimulacao, fraseDoFiltro, fraseDoLucro, fraseDoResumo, fraseDosAusentes,
+  linhaDosMarcados, linhasDaGestora, linhasDaPessoa, linhasDoResumo, METODO, NOTA_SO_QUANTIDADE, NOTA_HOJE, NOTA_LUCRO_DO_ESTUDIO, NOTA_SEM_ANTERIOR, notaComparacaoImportada, notaImportadoEmParte, notaSemComparacao,
   notaSimulacaoImportada, POR, SEM_ACESSO_AJUDA, type Ajuda, type LinhaResumo,
 } from './textos';
 import { plural, type Frase } from './frase';
@@ -38,8 +38,10 @@ export type ContextoAssistente = {
 
 type Base = { titulo: string; texto: Frase; notas: string[]; fonte: string };
 export type Relatorio = Base & (
-  | { tipo: 'resumo'; linhas: LinhaResumo[] }
-  | { tipo: 'comparar'; comparacao: Comparacao; proprio: boolean }
+  /** `mudanca`: diferença para o período anterior. A tela só mostra a quem pediu. */
+  | { tipo: 'resumo'; indicador: Indicador; linhas: LinhaResumo[]; mudanca: Frase | null }
+  /** `emQuantidade`: `valor` e `total` são atendimentos, não dinheiro. */
+  | { tipo: 'comparar'; comparacao: Comparacao; proprio: boolean; emQuantidade?: boolean }
   | { tipo: 'explicar_lucro'; lucroAtual: number; lucroAnterior: number; partes: ParteDoLucro[] }
   | { tipo: 'simular_comissao'; pessoa: PessoaEquipe; simulacao: Simulacao; base: BaseSimulacao }
   | { tipo: 'margem_servicos'; itens: MargemServico[]; semDados: string[] }
@@ -62,22 +64,48 @@ export type Resposta =
 export type Sugestao = { texto: string; pedido: Pedido };
 
 const MES: PeriodoPedido = { chave: 'mes' };
-const SUGESTOES: Sugestao[] = [
-  { texto: 'Como está o estúdio neste mês?', pedido: { tipo: 'resumo', indicador: 'geral', periodo: MES } },
-  { texto: 'Compare o faturamento por profissional', pedido: { tipo: 'comparar', agrupar: 'profissional', periodo: MES } },
-  { texto: 'Por que o lucro mudou?', pedido: { tipo: 'explicar_lucro', periodo: MES } },
-  { texto: 'Quais serviços rendem menos por hora?', pedido: { tipo: 'margem_servicos' } },
-  { texto: 'Quanto eu faturei por serviço?', pedido: { tipo: 'comparar', agrupar: 'servico', periodo: MES } },
-  { texto: 'Meus atendimentos por dia da semana', pedido: { tipo: 'comparar', agrupar: 'dia_semana', periodo: MES } },
-  { texto: 'Quem posso chamar de volta?', pedido: { tipo: 'clientes_ausentes' } },
-];
+const VOLTAR: Sugestao = { texto: 'Quem posso chamar de volta?', pedido: { tipo: 'clientes_ausentes' } };
+const minhas = (indicador: Indicador): Pedido => ({ tipo: 'resumo', indicador, periodo: MES, pessoa: EU });
+const SUGESTOES: Record<PerfilAssistente, Sugestao[]> = {
+  dona: [
+    { texto: 'Como está o estúdio neste mês?', pedido: { tipo: 'resumo', indicador: 'geral', periodo: MES } },
+    { texto: 'Compare o faturamento por profissional', pedido: { tipo: 'comparar', agrupar: 'profissional', periodo: MES } },
+    { texto: 'Por que o lucro mudou?', pedido: { tipo: 'explicar_lucro', periodo: MES } },
+    { texto: 'Quais serviços rendem menos por hora?', pedido: { tipo: 'margem_servicos' } },
+    VOLTAR,
+  ],
+  gestora: [
+    { texto: 'Como está a agenda de hoje?', pedido: { tipo: 'resumo', indicador: 'geral', periodo: { chave: 'hoje' } } },
+    { texto: 'Quanto o estúdio faturou neste mês?', pedido: { tipo: 'resumo', indicador: 'faturamento', periodo: MES } },
+    { texto: 'Quem atendeu mais neste mês?', pedido: { tipo: 'comparar', agrupar: 'profissional', periodo: MES } },
+    { texto: 'Quantas faltas e cancelamentos tivemos?', pedido: { tipo: 'resumo', indicador: 'faltas', periodo: MES } },
+    { texto: 'Quais dias da semana têm mais movimento?', pedido: { tipo: 'comparar', agrupar: 'dia_semana', periodo: MES } },
+    VOLTAR,
+  ],
+  profissional: [
+    { texto: 'Quanto eu faturei neste mês?', pedido: minhas('faturamento') },
+    { texto: 'Qual é a minha comissão neste mês?', pedido: minhas('comissoes') },
+    { texto: 'Quanto eu faturei por serviço?', pedido: { tipo: 'comparar', agrupar: 'servico', periodo: MES } },
+    { texto: 'Meus atendimentos por dia da semana', pedido: { tipo: 'comparar', agrupar: 'dia_semana', periodo: MES } },
+    { texto: 'Quais das minhas clientes posso chamar de volta?', pedido: { tipo: 'clientes_ausentes' } },
+  ],
+};
 
-/** Perguntas prontas que a pessoa pode ver. Quem vê o Financeiro não recebe as de "meus atendimentos". */
-export function sugestoesPara(u: PermissoesUsuario): Sugestao[] {
-  const gestao = pode(u, 'financeiro.ver');
-  return SUGESTOES.filter(s => alcanceDoPedido(u, s.pedido) !== 'negado'
-    && !(gestao && s.pedido.tipo === 'comparar' && s.pedido.agrupar !== 'profissional'));
-}
+/** Perguntas prontas do Assistente de cada uma. */
+export const sugestoesPara = (u: PermissoesUsuario): Sugestao[] =>
+  SUGESTOES[perfilDoAssistente(u)].flatMap(s => {
+    const alcance = alcanceDoPedido(u, s.pedido);
+    if (alcance === 'negado') return [];
+    // Com o faturamento liberado, a mesma comparação vem em dinheiro.
+    return [alcance === 'faturamento' ? { ...s, texto: s.texto.replace('Quem atendeu mais', 'Quem faturou mais') } : s];
+  });
+
+/** Opções de uma dúvida que a pessoa pode ver, com o nome do que vai aparecer. */
+export const opcoesPara = (u: PermissoesUsuario, opcoes: OpcaoConferida[]): OpcaoConferida[] => opcoes.flatMap(o => {
+  const alcance = alcanceDoPedido(u, o.pedido);
+  if (alcance === 'negado') return [];
+  return [alcance === 'agenda' ? { ...o, texto: o.texto.replace(/^Faturamento/, 'Atendimentos') } : o];
+});
 
 const pronto = (relatorio: Relatorio): Resposta => ({ estado: 'pronto', relatorio });
 const semMovimento = (k: KpisFinanceiros) => k.bruto === 0 && k.despesas === 0 && k.comissoes === 0 && k.taxasCartao === 0 && k.totalAgendamentos === 0;
@@ -97,22 +125,42 @@ export async function responderPedido(
       return { estado: 'ajuda', ajuda, notas: ajuda.exige && !pode(u, ajuda.exige) ? [SEM_ACESSO_AJUDA] : [] };
     }
     case 'resumo':
-      if (pedido.pessoa) return resumoDaPessoa(db, ctx, { ...pedido, pessoa: pedido.pessoa }, alcance === 'proprio', pessoaId);
-      return financeiro(db, ctx, pedido);
-    case 'explicar_lucro': return financeiro(db, ctx, pedido);
-    case 'comparar': return comparar(db, ctx, pedido, alcance === 'proprio', pessoaId);
+      if (pedido.pessoa) return resumoDaPessoa(db, ctx, { ...pedido, pessoa: pedido.pessoa }, alcance, pessoaId);
+      return alcance === 'agenda' ? agenda(db, ctx, pedido) : financeiro(db, ctx, pedido, alcance);
+    case 'explicar_lucro': return financeiro(db, ctx, pedido, alcance);
+    case 'comparar': return comparar(db, ctx, pedido, alcance, pessoaId);
     case 'simular_comissao': return simular(db, ctx, pedido, pessoaId);
     case 'margem_servicos': return margem(db, ctx, pedido.servico);
-    case 'clientes_ausentes': return ausentes(db, ctx);
+    case 'clientes_ausentes': return ausentes(db, ctx, alcance === 'proprio');
   }
 }
 
 const semAcesso = (u: PermissoesUsuario): Resposta => {
   const sugestoes = sugestoesPara(u);
-  return { estado: 'sem_acesso', texto: `Seu acesso não inclui esses números.${sugestoes.length ? ' Posso mostrar:' : ''}`, sugestoes };
+  return { estado: 'sem_acesso', texto: `O seu Assistente não mostra esses números.${sugestoes.length ? ' Posso mostrar:' : ''}`, sugestoes };
 };
 
-async function financeiro(db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'resumo' | 'explicar_lucro' }>): Promise<Resposta> {
+/** Agenda do estúdio para a gestora: só quantidades, e nenhum valor é consultado. */
+async function agenda(db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'resumo' }>): Promise<Resposta> {
+  const p = periodoDoPedido(pedido.periodo, ctx.hoje);
+  const dados = { ...DADOS_VAZIOS, agendamentos: await carregarAgenda(db, ctx.empresaId, uniaoLimites(p.anterior, p.atual)) };
+  const k = calcularKpisFinanceiros(dados, p.atual);
+  const kAnt = calcularKpisFinanceiros(dados, p.anterior);
+  if (!k.totalAgendamentos) return { estado: 'vazio', texto: 'Não há horários na agenda neste período.' };
+  const linhas = linhasDaGestora(linhasDoResumo(k, kAnt.totalAgendamentos ? kAnt : null), false);
+  const { indicador } = pedido;
+  return pronto({
+    tipo: 'resumo', indicador, titulo: `Agenda ${p.rotulo}`, fonte: FONTE.agenda, linhas: [...linhas, linhaDosMarcados(k)],
+    texto: indicador === 'geral' ? fraseDaAgenda(k, p, false) : fraseDoResumo(indicador, k, p),
+    mudanca: fraseDaMudanca(indicador === 'geral' ? 'atendimentos' : indicador, linhas, p),
+    notas: [...(pedido.periodo.chave === 'hoje' ? [NOTA_HOJE] : []), ...(kAnt.totalAgendamentos ? [] : [NOTA_SEM_ANTERIOR]), ...avisosDeAcesso(ctx.permissoes, false)],
+  });
+}
+
+async function financeiro(
+  db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'resumo' | 'explicar_lucro' }>, alcance: AlcancePedido,
+): Promise<Resposta> {
+  const tudo = alcance === 'tudo';
   const p = periodoDoPedido(pedido.periodo, ctx.hoje);
   const dados = await carregarDadosFinanceiros(db, ctx.empresaId, uniaoLimites(p.anterior, p.atual));
   const k = calcularKpisFinanceiros(dados, p.atual);
@@ -131,11 +179,14 @@ async function financeiro(db: ClienteDb, ctx: ContextoAssistente, pedido: Extrac
     ...(parcial.length ? [notaImportadoEmParte(meses(parcial))] : []),
     ...(comparavel ? [] : [travas.length ? notaSemComparacao(meses(travas)) : NOTA_SEM_ANTERIOR]),
     ...[notaAvulsasNoFechamento(k)].filter((n): n is string => n !== null),
-    ...avisosDeAcesso(ctx.permissoes, true),
+    ...avisosDeAcesso(ctx.permissoes, tudo),
   ];
   if (pedido.tipo === 'resumo') {
-    const linhas = linhasDoResumo(k, comparavel ? kAnt : null);
-    return pronto({ tipo: 'resumo', titulo: `Resumo do estúdio ${p.rotulo}`, texto: fraseDoResumo(pedido.indicador, k, p, linhas), notas, fonte: FONTE.resumo, linhas });
+    const todas = linhasDoResumo(k, comparavel ? kAnt : null);
+    const linhas = tudo ? todas : linhasDaGestora(todas, true);
+    const texto = !tudo && pedido.indicador === 'geral' ? fraseDaAgenda(k, p, true) : fraseDoResumo(pedido.indicador, k, p);
+    return pronto({ tipo: 'resumo', titulo: `Resumo do estúdio ${p.rotulo}`, texto, notas, fonte: tudo ? FONTE.resumo : FONTE.faturamento, linhas,
+      indicador: pedido.indicador, mudanca: fraseDaMudanca(pedido.indicador, linhas, p) });
   }
   if (!comparavel) return { estado: 'vazio', texto: notas.find(n => n.startsWith('Sem comparação'))! };
   const { diferenca, partes } = diferencaDoLucro(k, kAnt);
@@ -155,41 +206,39 @@ async function resolverPessoa(db: ClienteDb, empresaId: string, nome: string, pe
     : { estado: 'escolher_pessoa', texto: `Não encontrei “${nome}” na equipe. Quem você quer ver?`, opcoes: equipe.filter(x => x.ativo) };
 }
 
-/** Sem o Financeiro (`proprio`), só os próprios números, e sem dizer quem mais existe na equipe. */
-async function pessoaPermitida(db: ClienteDb, ctx: ContextoAssistente, nome: string, proprio: boolean, pessoaId?: string) {
+/** Quem não vê a equipe só acha a si mesma, e a recusa não diz quem mais existe. */
+async function pessoaPermitida(db: ClienteDb, ctx: ContextoAssistente, nome: string, alcance: AlcancePedido, pessoaId?: string): Promise<PessoaEquipe | Resposta> {
+  const u = ctx.permissoes;
+  if (nome === EU || !veEquipe(u)) {
+    const eu = (await carregarPessoas(db, ctx.empresaId)).find(x => x.id === ctx.usuarioId);
+    return eu && (!pessoaId || pessoaId === eu.id) && (nome === EU || acharPessoas(nome, [eu]).length) ? eu : semAcesso(u);
+  }
   const achada = await resolverPessoa(db, ctx.empresaId, nome, pessoaId);
-  return proprio && !('id' in achada && achada.id === ctx.usuarioId) ? semAcesso(ctx.permissoes) : achada;
+  return alcance === 'proprio' && 'id' in achada && achada.id !== ctx.usuarioId ? semAcesso(u) : achada;
 }
 
-/**
- * Confere o pedido da IA com a pergunta, a equipe e os serviços do estúdio, antes de buscar qualquer número.
- * As listas ficam no aparelho: não vão para a IA. Erro de banco é lançado, para não responder sem conferir.
- */
-export async function entender(
-  db: ClienteDb, ctx: ContextoAssistente, pergunta: string, pedido: Pedido | null, anterior: Pedido | null,
-): Promise<{ conferencia: Conferencia; catalogo: Catalogo }> {
-  const catalogo = await carregarCatalogo(db, ctx);
-  return { conferencia: conferir(pergunta, pedido, anterior, catalogo), catalogo };
-}
-
+/** Equipe e serviços, para ler e conferir a pergunta no aparelho. As listas não vão para a IA. */
 export async function carregarCatalogo(db: ClienteDb, ctx: ContextoAssistente): Promise<Catalogo> {
   const [equipe, servicos] = await Promise.all([carregarPessoas(db, ctx.empresaId), carregarNomesDeServicos(db, ctx.empresaId)]);
   const base = { hoje: ctx.hoje, equipe, servicos };
-  if (pode(ctx.permissoes, 'financeiro.ver')) return base;
-  // Só a própria pessoa: assim nenhuma resposta revela quem mais existe na equipe.
   const eu = equipe.filter(p => p.id === ctx.usuarioId);
+  if (veEquipe(ctx.permissoes)) return ctx.permissoes.isOwner || !eu.length ? base : { ...base, eu: eu[0].nome };
+  // Só a própria pessoa: assim nenhuma resposta revela quem mais existe na equipe.
   return { ...base, equipe: eu, propria: eu[0]?.nome ?? '' };
 }
 
 /** Faturamento igual ao da comparação por profissional; comissão igual à de Comissões. */
 async function resumoDaPessoa(
-  db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'resumo' }> & { pessoa: string }, proprio: boolean, pessoaId?: string,
+  db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'resumo' }> & { pessoa: string }, alcance: AlcancePedido, pessoaId?: string,
 ): Promise<Resposta> {
-  const pessoa = await pessoaPermitida(db, ctx, pedido.pessoa, proprio, pessoaId);
+  const pessoa = await pessoaPermitida(db, ctx, pedido.pessoa, alcance, pessoaId);
   if ('estado' in pessoa) return pessoa;
+  const dona = alcance === 'tudo';
+  const propria = !dona && pessoa.id === ctx.usuarioId;
+  const valores = dona || propria || alcance === 'faturamento';
   const p = periodoDoPedido(pedido.periodo, ctx.hoje);
   const limites = uniaoLimites(p.anterior, p.atual);
-  const comComissao = pessoa.id === ctx.usuarioId || pode(ctx.permissoes, 'comissoes.ver_todas');
+  const comComissao = dona || propria;
   const [dela, fechamentos] = await Promise.all([
     carregarDadosDaPessoa(db, ctx.empresaId, limites, pessoa.id, comComissao),
     carregarFechamentos(db, ctx.empresaId, limites),
@@ -198,30 +247,32 @@ async function resumoDaPessoa(
   const dados = { ...DADOS_VAZIOS, ...dela };
   const k = calcularKpisFinanceiros(dados, p.atual);
   const kAnt = calcularKpisFinanceiros(dados, p.anterior);
-  if (semMovimento(k)) return { estado: 'vazio', texto: `${pessoa.nome} não teve movimento neste período.` };
+  if (semMovimento(k)) return { estado: 'vazio', texto: `${propria ? 'Você' : pessoa.nome} não teve movimento neste período.` };
 
   const importados = (l: PeriodoCalculado['atual']) =>
     [...mesesImportados(fechamentos, l), ...mesesImportadosEmParte(fechamentos, l)].map(m => nomeDoMes(m, ctx.hoje));
   const noAtual = importados(p.atual);
   const noAnterior = importados(p.anterior);
   const comparavel = !noAtual.length && !noAnterior.length && !semMovimento(kAnt);
-  const linhas = linhasDaPessoa(k, comparavel ? kAnt : null, comComissao);
+  const todas = linhasDaPessoa(k, comparavel ? kAnt : null, comComissao);
+  const linhas = dona || propria ? todas : linhasDaGestora(todas, valores);
   const { indicador } = pedido;
   return pronto({
-    tipo: 'resumo', titulo: `Resumo de ${pessoa.nome} ${p.rotulo}`, texto: fraseDaPessoa(pessoa.nome, indicador, k, p, linhas), linhas,
-    fonte: FONTE.pessoa,
+    tipo: 'resumo', titulo: propria ? `Seus números ${p.rotulo}` : `Resumo de ${pessoa.nome} ${p.rotulo}`, linhas,
+    texto: !valores && indicador === 'geral' ? fraseDaAgenda(k, p, false, pessoa.nome) : fraseDaPessoa(pessoa.nome, indicador, k, p, linhas, propria),
+    indicador, mudanca: fraseDaMudanca(!valores && indicador === 'geral' ? 'atendimentos' : indicador, linhas, p),
+    fonte: valores ? FONTE.pessoa : FONTE.agenda,
     notas: [
       ...(indicador === 'lucro' || indicador === 'despesas' || indicador === 'taxas' ? [NOTA_LUCRO_DO_ESTUDIO] : []),
-      ...(indicador === 'comissoes' && !comComissao ? [NOTA_COMISSAO_DE_OUTRA] : []),
       ...(pedido.periodo.chave === 'hoje' ? [NOTA_HOJE] : []),
-      ...(noAtual.length ? [notaComparacaoImportada(noAtual)] : noAnterior.length ? [notaSemComparacao(noAnterior)] : comparavel ? [] : [NOTA_SEM_ANTERIOR]),
-      ...(proprio ? [] : avisosDeAcesso(ctx.permissoes, false)),
+      ...(noAtual.length ? valores ? [notaComparacaoImportada(noAtual)] : [] : noAnterior.length ? [notaSemComparacao(noAnterior)] : comparavel ? [] : [NOTA_SEM_ANTERIOR]),
+      ...(propria ? [] : avisosDeAcesso(ctx.permissoes, false)),
     ],
   });
 }
 
 async function comparar(
-  db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'comparar' }>, proprio: boolean, pessoaId?: string,
+  db: ClienteDb, ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'comparar' }>, alcance: AlcancePedido, pessoaId?: string,
 ): Promise<Resposta> {
   const u = ctx.permissoes;
   const { agrupar, servico, metodo } = pedido;
@@ -234,10 +285,12 @@ async function comparar(
         sugestoes: [{ texto: `Serviços de ${pedido.pessoa}`, pedido: { ...pedido, agrupar: 'servico' } }],
       };
     }
-    const achada = await pessoaPermitida(db, ctx, pedido.pessoa, proprio, pessoaId);
+    const achada = await pessoaPermitida(db, ctx, pedido.pessoa, alcance, pessoaId);
     if ('estado' in achada) return achada;
     pessoa = achada;
   }
+  const proprio = alcance === 'proprio' || (alcance !== 'tudo' && pessoa?.id === ctx.usuarioId);
+  const emQuantidade = alcance === 'agenda' && !proprio;
 
   let comparacao: Comparacao;
   const notas: string[] = pedido.periodo.chave === 'hoje' ? [NOTA_HOJE] : [];
@@ -258,6 +311,7 @@ async function comparar(
     if (!agendamentos.length && !extras.length) return { estado: 'vazio', texto: `Não houve atendimentos${servico ? ` de ${servico}` : ''} neste período.` };
     if (servico && extras.length) notas.push('Extra de comanda entra no valor, não na quantidade.');
     comparacao = compararAtendimentos(agendamentos, extras, agrupar);
+    if (emQuantidade) return emNumeros(ctx, pedido, p, soQuantidades(comparacao), pessoa);
     const importados = mesesImportados(fechamentos, p.atual);
     if (importados.length) notas.push(notaComparacaoImportada(importados.map(m => nomeDoMes(m, ctx.hoje))));
     const sessoes = agendamentos.filter(a => a.pacote_cliente_id).length;
@@ -272,6 +326,18 @@ async function comparar(
     tipo: 'comparar', titulo: `${oque} ${metodo ? '' : `${POR[agrupar]} `}${p.rotulo}${quem ? `, ${quem}` : ''}`,
     texto: filtro ? fraseDoFiltro(filtro, comparacao, p, quem ?? (proprio ? 'você' : undefined)) : fraseDaComparacao(agrupar, comparacao, proprio), notas,
     fonte: agrupar === 'pagamento' ? FONTE.pagamento : FONTE.atendimentos, comparacao, proprio,
+  });
+}
+
+/** Comparação da gestora sem os valores: quantos atendimentos, e nada de dinheiro. */
+function emNumeros(ctx: ContextoAssistente, pedido: Extract<Pedido, { tipo: 'comparar' }>, p: PeriodoCalculado, comparacao: Comparacao, pessoa: PessoaEquipe | null): Resposta {
+  const { agrupar, servico, periodo } = pedido;
+  if (!comparacao.total) return { estado: 'vazio', texto: `Não houve atendimentos${servico ? ` de ${servico}` : ''} neste período.` };
+  return pronto({
+    tipo: 'comparar', comparacao, proprio: false, emQuantidade: true, fonte: FONTE.quantidade,
+    titulo: `Atendimentos${servico ? ` de ${servico}` : ''} ${POR[agrupar]} ${p.rotulo}${pessoa ? `, ${pessoa.nome}` : ''}`,
+    texto: servico && agrupar === 'servico' ? fraseDaQuantidade(servico, comparacao, p, pessoa?.nome) : fraseDasQuantidades(comparacao),
+    notas: [NOTA_SO_QUANTIDADE, ...(periodo.chave === 'hoje' ? [NOTA_HOJE] : []), ...(pode(ctx.permissoes, 'agenda.ver_equipe') ? [] : avisosDeAcesso(ctx.permissoes, false))],
   });
 }
 
@@ -329,12 +395,14 @@ async function margem(db: ClienteDb, ctx: ContextoAssistente, servico?: string):
   });
 }
 
-async function ausentes(db: ClienteDb, ctx: ContextoAssistente): Promise<Resposta> {
-  const [visitas, comHorario] = await Promise.all([
+async function ausentes(db: ClienteDb, ctx: ContextoAssistente, soAtendidas: boolean): Promise<Resposta> {
+  const [visitas, comHorario, dela] = await Promise.all([
+    // A última visita vale com qualquer profissional; a lista é que fica só com quem ela atendeu.
     carregarUltimasVisitas(db, ctx.empresaId),
     carregarClientesComHorario(db, ctx.empresaId, ctx.hoje),
+    soAtendidas ? carregarClientesAtendidas(db, ctx.empresaId, ctx.usuarioId) : null,
   ]);
-  const clientes = clientesParaReconquistar(visitas, ctx.hoje, { limite: visitas.size }).filter(c => !comHorario.has(c.clienteId));
+  const clientes = clientesParaReconquistar(visitas, ctx.hoje, { limite: visitas.size }).filter(c => !comHorario.has(c.clienteId) && (!dela || dela.has(c.clienteId)));
   return pronto({
     tipo: 'clientes_ausentes', titulo: 'Para chamar de volta', texto: fraseDosAusentes(clientes.length, DIAS_RECONQUISTA), clientes, fonte: FONTE.ausentes,
     // Sem ver a agenda da equipe, a visita com outra profissional não aparece.

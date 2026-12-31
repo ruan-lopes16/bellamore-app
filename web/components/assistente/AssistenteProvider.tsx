@@ -9,7 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from 'next/navigation';
 import { pedidoEmCampos, type Pedido, type TipoPedido } from '@shared/assistente/pedido';
 import type { MotivoAssistente } from '@shared/assistente/evento';
-import type { Catalogo } from '@shared/assistente/conferir';
+import type { Catalogo, Conferencia } from '@shared/assistente/conferir';
 import type { Resposta, Sugestao } from '@shared/assistente/relatorios';
 import type { Simulacao } from '@shared/assistente/calculos';
 import type { Frase } from '@shared/assistente/frase';
@@ -129,32 +129,40 @@ export function AssistenteProvider({ empresaId, usuarioId, permissoes, escrita, 
     envio.current = controle;
     trocar(id, { estado: 'lendo', tipo: undefined, erro: undefined, motivo: undefined });
     try {
-      const r = await enviarPergunta(
-        { empresaId, pergunta: texto, anterior: antes?.pedido ? pedidoEmCampos(antes.pedido) : null },
-        controle.signal, tipo => { if (vale()) trocar(id, { tipo: tipo ?? undefined }); },
-      );
-      if (!vale()) return;
-      if (!r.ok) { trocar(id, { estado: 'erro', erro: r.texto, motivo: r.motivo }); return; }
-      let pedido: Pedido;
+      let lido: Catalogo;
+      let leitura: typeof import('@shared/assistente/conferir');
+      let permitidas: typeof import('@shared/assistente/relatorios').opcoesPara;
       try {
-        const { entender } = await import('@shared/assistente/relatorios');
-        const { conferencia: c, catalogo: lido } = await entender(
-          createClient(), { empresaId, usuarioId, permissoes, hoje: hojeBRT() }, texto, r.pedido, antes?.pedido ?? null,
-        );
-        if (!vale()) return;
-        temCatalogo.current = acesso;
-        setCatalogo(lido);
-        if (!c.ok) { trocar(id, { estado: 'pronta', resposta: { estado: 'confirmar', texto: c.texto, opcoes: c.opcoes } }); return; }
-        pedido = c.pedido;
+        const [{ carregarCatalogo, opcoesPara }, modulo] = await Promise.all([import('@shared/assistente/relatorios'), import('@shared/assistente/conferir')]);
+        leitura = modulo;
+        permitidas = opcoesPara;
+        lido = await carregarCatalogo(createClient(), { empresaId, usuarioId, permissoes, hoje: hojeBRT() });
       } catch {
         // Sem conferir, a resposta poderia ser de outra coisa: melhor mostrar o erro.
         if (vale()) trocar(id, { estado: 'erro', erro: 'Não consegui buscar os números. Confira a conexão.' });
         return;
       }
       if (!vale()) return;
-      // "E em novembro?" sobre a mesma pessoa: aproveita a escolha já feita na tela.
-      const mesma = antes?.pedido && 'pessoa' in pedido && 'pessoa' in antes.pedido && pedido.pessoa === antes.pedido.pessoa;
-      await executar(id, pedido, mesma ? antes.pessoaId : undefined);
+      temCatalogo.current = acesso;
+      setCatalogo(lido);
+      const anterior = antes?.pedido ?? null;
+      const concluir = async (c: Conferencia) => {
+        if (!c.ok) { trocar(id, { estado: 'pronta', resposta: { estado: 'confirmar', texto: c.texto, opcoes: permitidas(permissoes, c.opcoes) } }); return; }
+        const { pedido } = c;
+        // "E em novembro?" sobre a mesma pessoa: aproveita a escolha já feita na tela.
+        const mesma = anterior && 'pessoa' in pedido && 'pessoa' in anterior && pedido.pessoa === anterior.pessoa;
+        await executar(id, pedido, mesma ? antes?.pessoaId : undefined);
+      };
+      // Pergunta clara: o app lê sozinho, na hora e sem gastar a cota da IA.
+      const direta = leitura.lerSemIA(texto, anterior, lido);
+      if (direta) { await concluir(direta); return; }
+      const r = await enviarPergunta(
+        { empresaId, pergunta: texto, anterior: anterior ? pedidoEmCampos(anterior) : null },
+        controle.signal, tipo => { if (vale()) trocar(id, { tipo: tipo ?? undefined }); },
+      );
+      if (!vale()) return;
+      if (!r.ok) { trocar(id, { estado: 'erro', erro: r.texto, motivo: r.motivo }); return; }
+      await concluir(leitura.conferir(texto, r.pedido, anterior, lido));
     } catch {
       // Cancelada pela pessoa: `parar` ou `nova` já cuidaram da mensagem.
     }

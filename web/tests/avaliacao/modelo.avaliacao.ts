@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { configModelo } from '@/lib/assistente/cloudflare';
 import { nivelDaPergunta, perguntarModelo, type RespostaModelo } from '@/lib/assistente/modelo';
 import { acharPessoas } from '@shared/assistente/calculos';
-import { conferir } from '@shared/assistente/conferir';
+import { conferir, lerSemIA } from '@shared/assistente/conferir';
 import { CASOS, CATALOGO, chaveDoPedido, HOJE_TESTE } from './perguntas';
 
 /** Unidades da cota por milhão de tokens [entrada, saída], preços lidos em 2026-12-30. */
@@ -20,7 +20,9 @@ it('perguntas reais ao modelo', async () => {
   for (const m of [...cfg.modelos.simples, ...cfg.modelos.avancado]) if (!UNIDADES[m]) throw new Error(`Sem preço para ${m}`);
   // 'amostra' = 17 perguntas, para ver o gasto; 'resto' = as que a amostra não enviou.
   const parte = process.env.AVALIACAO;
-  const casos = CASOS.filter((_, i) => (parte === 'amostra' ? i % 12 === 0 : parte === 'resto' ? i % 12 !== 0 : true));
+  // O que o app lê sozinho não gasta cota e já é conferido nos testes: aqui vão só as que chegam à IA.
+  const paraIA = CASOS.filter(c => !lerSemIA(c.pergunta, c.anterior ?? null, CATALOGO));
+  const casos = paraIA.filter((_, i) => (parte === 'amostra' ? i % 12 === 0 : parte === 'resto' ? i % 12 !== 0 : true));
 
   const respostas: RespostaModelo[] = new Array(casos.length);
   const tempos: number[] = [];
@@ -71,13 +73,13 @@ it('perguntas reais ao modelo', async () => {
     `Chamadas por modelo: ${JSON.stringify(porModelo)}`,
     `Certos por nível: simples ${porNivel.simples.join('/')}, avançado ${porNivel.avancado.join('/')}`,
     `Certos ${certos}/${casos.length}; reserva ${certosReserva}/${casos.filter(c => c.reserva).length}; erros silenciosos ${silenciosos}; perguntou à toa ${perguntou}; só a IA ${soIA}; falhas do serviço ${falhas}`,
-    `Unidades: ${Math.round(total)} no total, ${Math.round(media)} por pergunta, cerca de ${media ? Math.floor(10000 / media) : 0} perguntas por dia`,
+    `Unidades: ${Math.round(total)} no total, ${Math.round(media)} por pergunta, cerca de ${media ? Math.floor(10000 / media) : 0} perguntas por dia com a IA; ${CASOS.length - paraIA.length} de ${CASOS.length} o app leu sozinho`,
     `Tempo: metade em até ${Math.round(tempos[Math.floor(tempos.length / 2)])} ms; pior ${Math.round(tempos[tempos.length - 1])} ms; primeiro sinal na tela, metade em até ${Math.round(primeiroSinal[Math.floor(primeiroSinal.length / 2)] ?? 0)} ms`,
   ].join('\n'));
 
   expect(falhas, 'falha do serviço: resultado não vale, rodar de novo').toBe(0);
-  if (casos.length < CASOS.length) return;
+  if (casos.length < paraIA.length) return;
   expect(silenciosos).toBe(0);
-  expect(certos).toBeGreaterThanOrEqual(CASOS.length * 0.95);
-  expect(certosReserva).toBeGreaterThanOrEqual(CASOS.filter(c => c.reserva).length * 0.95);
+  expect(certos).toBeGreaterThanOrEqual(paraIA.length * 0.95);
+  expect(certosReserva).toBeGreaterThanOrEqual(paraIA.filter(c => c.reserva).length * 0.95);
 }, 600_000);
