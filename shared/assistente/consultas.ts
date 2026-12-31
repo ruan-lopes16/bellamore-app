@@ -1,0 +1,69 @@
+/** Consultas que só o Assistente faz. Todas lançam o erro do banco; as demais vêm dos módulos existentes. */
+import {
+  buscarComDescontoRateado, buscarTodasOuLancar, carregarServicosExtras, COLUNAS_AGENDAMENTO_FIN,
+  COLUNAS_AGENDAMENTO_FIN_LEGADO, type ClienteDb,
+} from '../kpis-financeiros-consultas';
+import type { AgendamentoFinRow, PagamentoFinRow, ServicoExtraFinRow } from '../kpis-financeiros';
+import type { FinanceiroFechamentoRow } from '../fechamentos-mensais';
+import { limitesDias, type Limites } from '../periodos';
+import type { ComissaoServicoRow, PessoaEquipe, ServicoMargemRow } from './calculos';
+
+/** Concluídos e extras do período. `profissionalId` = só os dela. */
+export async function carregarAtendimentos(
+  db: ClienteDb, empresaId: string, l: Limites, profissionalId?: string,
+): Promise<{ agendamentos: AgendamentoFinRow[]; extras: ServicoExtraFinRow[] }> {
+  const [agendamentos, extras] = await Promise.all([
+    buscarComDescontoRateado<AgendamentoFinRow>(COLUNAS_AGENDAMENTO_FIN, COLUNAS_AGENDAMENTO_FIN_LEGADO, colunas => (de, ate) => {
+      let q = db.from('agendamentos').select(colunas).eq('empresa_id', empresaId).eq('status', 'concluido')
+        .gte('data_hora_inicio', l.startIso).lte('data_hora_inicio', l.endIso);
+      if (profissionalId) q = q.eq('profissional_id', profissionalId);
+      return q.order('data_hora_inicio').order('id').range(de, ate);
+    }),
+    carregarServicosExtras(db, empresaId, l),
+  ]);
+  return { agendamentos, extras: profissionalId ? extras.filter(x => x.profissional_id === profissionalId) : extras };
+}
+
+export function carregarPagamentos(db: ClienteDb, empresaId: string, l: Limites): Promise<PagamentoFinRow[]> {
+  return buscarTodasOuLancar<PagamentoFinRow>((de, ate) => db.from('pagamentos')
+    .select('id, metodo, valor, valor_liquido, created_at')
+    .eq('empresa_id', empresaId).eq('status', 'pago')
+    .gte('created_at', l.startIso).lte('created_at', l.endIso)
+    .order('created_at').order('id').range(de, ate));
+}
+
+export function carregarFechamentos(db: ClienteDb, empresaId: string, l: Limites): Promise<FinanceiroFechamentoRow[]> {
+  return buscarTodasOuLancar<FinanceiroFechamentoRow>((de, ate) => db.from('financeiro_ajustes_mensais')
+    .select('mes, receita_bruta, comissao_paga').eq('empresa_id', empresaId)
+    .gte('mes', `${l.startDate.slice(0, 7)}-01`).lte('mes', l.endDate)
+    .order('mes').order('id').range(de, ate));
+}
+
+/** Equipe inteira, inclusive quem saiu: os números antigos continuam sendo dela. */
+export async function carregarPessoas(db: ClienteDb, empresaId: string): Promise<PessoaEquipe[]> {
+  const linhas = await buscarTodasOuLancar<{ user_id: string; ativo: boolean | null; user: { nome: string | null } | null }>((de, ate) =>
+    db.from('empresa_membros').select('user_id, ativo, user:users(nome)').eq('empresa_id', empresaId)
+      .order('ativo', { ascending: false }).order('id').range(de, ate));
+  return linhas.filter(m => m.user?.nome).map(m => ({ id: m.user_id, nome: m.user!.nome!, ativo: m.ativo !== false }));
+}
+
+export function carregarServicosComMaterial(db: ClienteDb, empresaId: string): Promise<ServicoMargemRow[]> {
+  return buscarTodasOuLancar<ServicoMargemRow>((de, ate) => db.from('servicos')
+    .select('id, nome, preco, custo, duracao_minutos, insumos:servico_produtos(quantidade, produto:produtos(preco_custo))')
+    .eq('empresa_id', empresaId).eq('ativo', true).order('nome').order('id').range(de, ate));
+}
+
+export function carregarComissoesPorServico(db: ClienteDb, empresaId: string, l: Limites): Promise<ComissaoServicoRow[]> {
+  return buscarTodasOuLancar<ComissaoServicoRow>((de, ate) => db.from('comissoes')
+    .select('id, valor_servico, valor_comissao, ajuste_descricao, agendamento:agendamentos(servico_id), item:comanda_itens(servico_id)')
+    .eq('empresa_id', empresaId).gte('created_at', l.startIso).lte('created_at', l.endIso)
+    .order('created_at').order('id').range(de, ate));
+}
+
+/** Clientes com horário de hoje em diante (sem cancelado nem falta). */
+export async function carregarClientesComHorario(db: ClienteDb, empresaId: string, hoje: string): Promise<Set<string>> {
+  const linhas = await buscarTodasOuLancar<{ cliente_id: string | null }>((de, ate) => db.from('agendamentos')
+    .select('cliente_id').eq('empresa_id', empresaId).not('status', 'in', '("cancelado","faltou")')
+    .gte('data_hora_inicio', limitesDias(hoje, hoje).startIso).order('id').range(de, ate));
+  return new Set(linhas.map(l => l.cliente_id).filter((x): x is string => !!x));
+}

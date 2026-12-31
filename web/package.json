@@ -9,6 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "avaliar:assistente": "vitest run --config vitest.avaliacao.config.ts modelo",
+    "avaliar:notas": "vitest run --config vitest.avaliacao.config.ts notas",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },
